@@ -12561,13 +12561,23 @@ nebeneinander, Handbuch und Kommentar sagten „ab dem Tablet" — per Abfrage d
 Text angepasst, nicht das Layout. Danach Code-Review medium (drei kleine
 Befunde, alle per Abfrage „empfohlen"): Die Probe „eine Überschrift je Karte"
 deckt jetzt auch Trolleys und die Ansicht einer Person; die Kommentare nennen
-statt der Zahl den Grund (zwei Spalten von mindestens 340 px); in der Person
+den Grund (zwei Spalten von mindestens 340 px), die gemessene Zahl steht nur
+noch mit Datum dahinter; in der Person
 bleibt die Karte „Schulungsaufgaben im Jahr" bei 17 px/600 (`h2.aw-karte-titel`).
 Geprüft: Suite 8876 grün (drei Proben neu, jede neue und geänderte ohne ihren
 Fix rot), `tsc -b`, oxlint, Laufzeit-Messung der Auswertung 22 Läufe ohne
 Befund, im Pane Titel 20 px/700 und die Winkel bündig.
 
-**Offen:** ausrollen, danach noch einmal der Blick auf die echten Daten.
+**Ausgerollt am selben Abend** mit `dc8ff28d` (Betreiber: „Committen und
+pushen"), Lauf `46711308608` grün (build, ausrollen, deploy), die
+Laufzeit-Messung der CI (`46711308707`) ebenso. Nur das Frontend, keine
+Migration und keine Function; `scripts/ausrollen-pruefen.mjs` meldet vier von
+vier. `sw.js` liefert `shell-dc8ff28`. Im ausgelieferten CSS stehen
+`h2.aw-karte-titel` und der Winkel in seiner Spalte (`grid-column:3`),
+`.aw-unterkopf` ist fort; dieselbe Probe fand am alten Stand `shell-7d4b81e`
+das Gegenteil.
+
+**Offen:** der Blick auf die echten Daten.
 
 **Stand heute:** die Auswertung aus T126 (seit 16. Oktober nur für Admin und
 Planer), seither umgebaut mit T138 (Worte statt Balken), T139 und T145
@@ -12643,7 +12653,8 @@ ausgerollt (`f1ceb896`); offen ist nur der Blick am echten Gerät. Zuletzt
 **T226** vom 1. Dezember: die Auswertung neu gedacht, sieben Fragen statt
 Kennzahlen — am selben Tag ausgerollt (`1af351c0`), die Mitgliedsrechte-Probe
 ist live grün; nach dem ersten Blick auf die echten Daten stehen „Noch nie dran"
-und „Gruppenbesuche" als eigene Karten da (noch nicht ausgerollt).
+und „Gruppenbesuche" als eigene Karten da, am selben Abend ausgerollt
+(`dc8ff28d`); offen ist nur der Blick auf die echten Daten.
 Davor als letzte am 14. November
 **T180**: Die offene App lädt bei der Rückkehr still nach (besprochen,
 umgesetzt und am selben Tag ausgerollt, `757b7098`; offen ist nur der Blick am
