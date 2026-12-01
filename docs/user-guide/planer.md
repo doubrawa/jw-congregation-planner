@@ -27,7 +27,7 @@ Versammlungseinstellungen pflegen.
    – [Vortragsplan übernehmen](#vortragsplan-übernehmen)
 4. [Konflikte und offene Zuteilungen](#4-konflikte-und-offene-zuteilungen)
    – [Die Zusagen der Woche](#die-zusagen-der-woche)
-   – [Auswertung](#4a-auswertung-wie-die-zuteilungen-verteilt-sind)
+   – [Auswertung](#4a-auswertung-wen-wir-übersehen-haben)
 5. [Treffpunkte planen](#5-treffpunkte-planen)
    – [Weitere Pläne](#5a-weitere-pläne)
 6. [Personen verwalten](#6-personen-verwalten)
@@ -771,182 +771,104 @@ Schritt **Zuteilen** der Spur — führt wieder in den Plan.
 
 ---
 
-## 4a. Auswertung: wie die Zuteilungen verteilt sind
+## 4a. Auswertung: wen wir übersehen haben
 
-Unter **Planen und verwalten** → **Auswertung** siehst du, wie sich die
-Zuteilungen der vergangenen Wochen auf die Versammlung verteilen: wer zu oft
-oder zu selten dran ist, wer immer dasselbe macht, wer lange wartet, wo die
-Plätze knapp sind und wo oft abgesagt wird – dazu die **Anwesenden** je Monat.
-Die Auswertung sehen nur Planer und Admins. Sie rechnet aus den Wochen, die die
-App kennt; drucken lassen sich nur die Anwesenden (**Für den Bericht drucken**,
-siehe [Anwesenheit](#anwesenheit)).
+Unter **Planen und verwalten** → **Auswertung** stehen Fragen, auf die etwas zu
+tun folgt: oben, was **beim Planen** zu tun ist – wen wir übersehen haben, wer
+bei den Schulungsaufgaben und der Bibellesung dran wäre, wessen Zusagen offen
+sind –, darunter der **Überblick**: wo wir mehr Leute brauchen, die Anwesenheit
+je Monat, die Treffpunkte und Gruppenbesuche, die Trolleys. Am Handy steht alles
+untereinander, ab dem Tablet in zwei Spalten. Die Auswertung sehen nur Planer
+und Admins; sie rechnet aus den Wochen, die die App kennt – das letzte Jahr, bis
+vor die laufende Woche. Oben steht, welche Tage das sind, wie viele Wochen die
+App davon kennt und wie viele Zusammenkünfte stattfanden.
 
-![Auswertung der Zuteilungen](screenshots/planer-auswertung.png)
+![Auswertung](screenshots/planer-auswertung.png)
 
-- **Zeitraum** – das letzte Jahr, bis vor die laufende Woche. Oben steht,
-  welche Tage das sind, wie viele Wochen die App davon kennt und wie viele
-  Zusammenkünfte stattfanden. Ausgefallene Zusammenkünfte zählen nicht. Eine
-  Wahl kürzerer Zeiträume gibt es nicht: In drei Monaten sind die Zahlen zu
-  klein, als dass jemand auffiele.
-- **Kennzahlen** – alle Zuteilungen im Zeitraum, wie viele derer mit einem
-  Aufgabenbereich eingeteilt waren und wie viele nie dran waren. Wer den ganzen
-  Zeitraum abwesend oder noch nicht dabei war, zählt hier nicht mit.
-- **Was auffällt** – das Wichtigste zuerst: zu selten, zu oft, einseitig,
-  lange Wartezeit, viele Absagen, dann die Pflege der Bereiche (**Ohne Bereich
-  eingeteilt**, **Bereich im Jahr ungenutzt**). Je Person und Art steht nur der
-  deutlichste Fall da; wer lange wartet, steht je Bereich mit den ersten drei
-  Namen. Ein Tipp öffnet die Person – bei einer langen Wartezeit die
-  Wartezeiten mit diesem Bereich, bei vielen Absagen die Absagen;
-  **Alle Hinweise** zeigt den Rest.
-- Am Handy führen unter **Genauer ansehen** sechs Kacheln untereinander weiter – **Zu oft,
-  zu selten**, **Einseitig verteilt**, **Wartezeiten**, **Engpässe** (mit der
-  Zahl der knappen und, wenn es sie gibt, der fast knappen Bereiche),
-  **Treffpunkte, Absagen, Ballungen** und
-  **Anwesenheit** (mit der Zahl der Zusammenkünfte ohne Zahl); Zurück führt
-  wieder in den Überblick. Am Tablet steht alles auf einer Seite, die Engpässe
-  unter **Was auffällt**, die Anwesenheit ganz unten. Weil **Zu oft, zu selten**
-  dort gleich daneben steht, nennt **Was auffällt** diese beiden Arten dann
-  nicht noch einmal. Am Computer steht statt
-  der Karten **Einseitig verteilt** die Tabelle **Wer bekommt was** (Person ×
-  Bereich).
+Jede Zeile mit einem Namen öffnet die Person (siehe *Eine Person*); Zurück
+führt wieder zu den Fragen. Lange Listen zeigen die ersten Zeilen, **Alle …**
+zeigt den Rest.
 
-### Was zählt – und was erwartet wird
+### Wen haben wir übersehen?
 
-- Gezählt wird jeder Platz, auf dem eine Person der Versammlung stand –
-  Programmpunkte und Hilfsdienste. Der **öffentliche Vortrag** zählt nicht,
-  auch nicht beim eigenen Redner: Man hält ihn selten in der eigenen
-  Versammlung. Namen ohne Person zählen nicht, die Reinigung (sie geht an
-  Gruppen) auch nicht.
-- **Feste Rollen** zählen nicht: der feste Leiter des Wachtturm-Studiums und
-  was dem Vorsitz folgt, etwa das Anfangsgebet des Vorsitzenden und am
-  Wochenende das Lesen des Wachtturms.
-- **Erwartet** ist, was auf eine Person käme, wenn jeder Platz gleich auf alle
-  verteilt wäre, die ihn in seiner Zusammenkunft hätten haben können: die den
-  Bereich haben und da waren. Wer in einer Zusammenkunft fehlte, von dem wird
-  für ihre Plätze nichts erwartet. Wer das Wachtturm-Studium leitet – der feste
-  Leiter oder sein Vertreter –, von dem werden in dieser Zusammenkunft kein
-  Vorsitz und kein Lesen erwartet.
-- **Dabei seit** – erwartet wird erst ab der ersten Woche, in der jemand
-  irgendwo eingeteilt war: Ein Zugezogener stünde sonst unter „zu selten". Wer
-  noch nie eingeteilt war, gilt als von Anfang an dabei; wer erst für eine
-  kommende Woche eingeteilt ist, ebenso. Die Kehrseite: Wer lange übersehen und
-  dann einmal eingeteilt wurde, gilt erst ab da als dabei und fällt nicht mehr
-  auf.
-- Eine Einteilung in einem Bereich, den die Person **nicht hat**, zählt nicht
-  gegen ihre Erwartung – sie steht unter **Ohne Bereich eingeteilt** (siehe
-  *Pflege der Bereiche*).
-- **Zu oft, zu selten** heißt: mehr als die Hälfte über oder unter der
-  Erwartung **und** mindestens drei daneben – damit nicht jede kleine
-  Abweichung auffällt.
-- Die Ansicht **Zu oft, zu selten** vergleicht wahlweise die **Aufgaben**
-  (Programmpunkte, die Schulungsaufgaben eingeschlossen) oder alles **mit den
-  Hilfsdiensten**. Den zweiten Vergleich gibt es, weil „Automatisch" die
-  Hilfsdienste nach der Gesamtlast verteilt: Wer viele Aufgaben hat, bekommt
-  weniger Hilfsdienste.
-- Jede Zeile nennt die Zahl gegen das Übliche („Aufgaben: 7 · üblich: 1“ –
-  der Anteil, der auf jeden Anwesenden im Bereich fiele)
-  und sagt rechts neben dem Namen in einem Wort, wie es steht: **6 mehr** (rot),
-  **passt** (grau) oder **3 weniger** (gestrichelt). Gezählt wird gegen die
-  gerundete Erwartung, die in der Zeile steht.
+Jeder Aufgabenbereich zählt für sich. Wie oft man dort dran ist, folgt aus den
+Plätzen je Woche und den Personen mit dem Bereich: Haben acht Brüder **Ton und
+Video** und gibt es zwei Plätze je Woche, ist jeder etwa alle vier Wochen dran.
+Hier steht, wer **mehr als doppelt so lange wartet** wie dort üblich – je
+Person einmal, mit dem Bereich, in dem es am deutlichsten ist, und dem üblichen
+Abstand („Bibellesung · üblicher Abstand: 18 Wochen", rechts die Wartezeit).
 
-### Einseitig verteilt
+- **Abwesende Wochen zählen nicht** zur Wartezeit, ebenso Wochen ohne
+  Zusammenkunft und solche, in denen jemand einen festen Platz hatte (etwa die
+  Leitung des Wachtturm-Studiums).
+- Wer im Bereich **schon eingeplant** ist, steht nicht da. Ebenso, wer übers
+  Jahr **insgesamt mehr als seinen Teil** hat: Wer viel zu tun hat, wartet nicht
+  auf ein Gebet.
+- Bekommt jemand einen **Bereich neu**, merkt sich die App den Tag (seit dem
+  1. Dezember 2026) und zählt erst ab da – vorher konnte ihn niemand einteilen.
+  Wer „Schulung" neu hat, ist damit auch als Partner neu. Schaltest du einen
+  Bereich aus Versehen aus und am selben Tag wieder ein, bleibt sein alter Tag.
 
-Einseitig ist, wer mindestens sechs Zuteilungen hat und zwei Drittel davon in
-einem Bereich – und damit deutlich mehr, als dort zu erwarten ist: Wer
-Mikrofone und Bibellesung hat, hat zwangsläufig vor allem Mikrofone, weil es
-dort viel mehr Plätze gibt. Einseitig ist auch, wer in einem eigenen Bereich
-nie dran war, obwohl die anderen ihn im Schnitt mindestens viermal hatten und
-auf die Person selbst wenigstens ein Platz gekommen wäre. Ein Bereich, der
-schon unter **Bereich im Jahr ungenutzt** steht, steht hier nicht noch einmal.
-Die Karten zeigen je Person ihre Bereiche mit Balken; **Alle** zeigt auch die
-Unauffälligen.
+Darunter steht getrennt **Noch nie dran**: wer einen Bereich hat, in dem er das
+ganze Jahr nie eingeteilt war, und die App weiß nicht, seit wann er ihn hat (alle
+Bereiche, die es vor dem 1. Dezember 2026 schon gab). Ist er neu im Bereich,
+oder stimmt der Bereich nicht mehr? Das weißt nur du – den Bereich änderst du
+bei der Person.
 
-Am Computer steht statt der Karten die Tabelle **Wer bekommt was**: je Person
-jeder Bereich. Zuerst stehen nur die Personen da, die unter **Was auffällt**
-genannt sind (**Mit Hinweis**); **Alle** zeigt jede Person. Je dunkler das
-Feld, desto öfter. Gestrichelt heißt, sie hat den Bereich, war dort aber nie
-dran; ein Strich, sie hat ihn nicht; umrandet, sie war dort eingeteilt, ohne
-den Bereich zu haben. Die Spaltenköpfe stehen senkrecht, damit die Tabelle
-ohne Rollen in die Breite passt. Ein Tipp auf einen Namen öffnet die Person.
+### Schulungsaufgaben und Bibellesung
 
-### Wartezeiten
+Zwei Karten: die **Schulungsaufgaben** (samt dem Vortrag eines Schülers) und die
+**Bibellesung**. Oben steht, wer am längsten keinen Teil hatte – wer im Jahr noch
+keinen hatte, ganz oben, wer schon einen geplant hat, ganz unten (**geplant:
+…**). Je Zeile steht die letzte Lektion aus dem Arbeitsheft und mit wem, rechts
+die Wochen seit dem letzten Teil; abwesende Wochen zählen nicht. Hatte jemand
+dieselbe Lektion im Jahr schon einmal, steht es als Marke da („lmd Lektion 4 zum
+zweiten Mal"). Wer neu dabei ist, steht mit dem Tag da, seit dem er den Bereich
+hat. Unten: wie viele im Jahr einen Teil hatten und wie viele im Schnitt.
 
-Je Bereich – oben auszuwählen – steht da, wer am längsten nicht dran war,
-über das ganze Jahr. **Üblicher Abstand** ist der des Bereichs: die Personen,
-die ihn haben, geteilt durch seine Plätze je Woche (gerechnet wie unter **Engpässe**).
-Eine **lange Wartezeit** hat, wer mehr als doppelt so lange wartet; wer im Jahr
-nie dran war, wartet seit der ersten Woche, in der der Bereich in der App
-vorkommt. Zur Wartezeit zählen nur Wochen, in denen die Person hätte
-drankommen können: nicht abwesend, eine Zusammenkunft mit Plätzen des Bereichs
-fand statt, kein fester Platz wie die Leitung des Wachtturm-Studiums, schon
-dabei. Die übrigen stehen als **davon nicht einteilbar: …** dabei.
+### Zusagen im Blick
 
-Jede Zeile nennt die Wartezeit gegen den üblichen Abstand („seit 14 Wochen ·
-üblich: 6 Wochen“), dazu das letzte Mal; wer eine lange Wartezeit hat, trägt
-neben dem Namen rot **wartet lange**.
+Wer eine Zuteilung der **nächsten sieben Tage** noch nicht bestätigt hat –
+die Nachricht ist hinaus, eine Antwort fehlt –, und wer im Jahr **dreimal oder
+öfter abgesagt** hat. Je Person stehen die Gründe als Marken, darunter die
+nächste offene Aufgabe mit Tag. Wer kein App-Konto hat, steht hier nicht: Ihm
+sagst du es selbst und hakst in den Zusagen der Woche **weiß Bescheid** ab.
+**Zu den Zusagen der Woche** führt dorthin.
 
-Nicht lange wartet, wer im Bereich schon für diese oder eine kommende Woche
-eingeteilt ist (**geplant: …** – diese Zeilen stehen hinten) und wer übers Jahr
-insgesamt über der eigenen Erwartung liegt (**insgesamt über der Erwartung**):
-Wer viel zu tun hat, wartet nicht auf ein Gebet. Bei ihnen steht dann kein
-**wartet lange**.
-Darunter **Schnell wieder dran**: wer mindestens dreimal dran war, mit
-höchstens halb so viel Abstand wie üblich – je Woche ein Feld.
+### Wo brauchen wir mehr Leute?
 
-### Engpässe
+Die Bereiche auf den wenigsten Schultern zuerst: wie viele **Personen** ihn
+haben und der **Abstand** – alle wie viele Wochen jeder dran wäre –, darunter ein
+Balken für die Last je Person. **Knapp** ist ein Bereich, in dem jeder öfter als
+alle vier Wochen dran wäre, **fast knapp** einer unter sechs Wochen. Bei ihnen
+steht, wer **in Frage** käme: wer den Bereich hat, den die meisten mit diesem
+Bereich auch haben (bei Ton und Video oft die Mikrofone), diesen aber nicht – und
+Brüder, wenn alle mit dem Bereich Brüder sind. Ein Tipp zeigt die Namen.
 
-Je Bereich über das ganze Jahr: die **Plätze je Woche**, die **Personen**, die
-den Bereich haben, daraus der **Abstand** – alle wie viele Wochen jeder dran
-wäre – und wie oft **je Person im Jahr**. Gezählt werden die Wochen ab der
-ersten, in der der Bereich einen Platz hatte: Aus New World Scheduler kommen
-die Hilfsdienste oft nur wenige Monate zurück.
+### Treffpunkte und Gruppenbesuche
 
-Es stehen nur die **knappen Bereiche** da: die, in denen jeder öfter als alle
-vier Wochen dran wäre, und die, die niemand hat – mit dem Rat, mehr Personen
-freizugeben (den Aufgabenbereich vergibst du bei der Person). Ist keiner knapp,
-steht das in einem Satz da. Darunter stehen als Frühwarnung die **fast
-knappen** Bereiche: Dort wäre jeder öfter als alle sechs Wochen dran. Noch
-reicht es, aber fällt jemand länger aus, wird es knapp. Die Kachel am Handy
-zählt die knappen Bereiche und, wenn es welche gibt, die fast knappen.
+Wer wie oft einen Treffpunkt geleitet hat, der häufigste zuerst; oben die Zahl
+der Leiter und wie viele im Schnitt. Darunter je Gruppe, wann sie zuletzt besucht
+wurde und wann der nächste Besuch geplant ist.
 
-### Pflege der Bereiche
+### Trolleys
 
-- **Ohne Bereich eingeteilt** – wer im Jahr mindestens zweimal in einem
-  Bereich eingeteilt war, den die Person nicht hat: Vielleicht fehlt ihr der
-  Bereich unter **Personen**. Ein einziges Mal gilt als Aushilfe.
-- **Bereich im Jahr ungenutzt** – wer einen Bereich hat, in dem auf die Person
-  im Jahr mindestens drei Plätze gekommen wären, und nie dran war: Vielleicht
-  stimmt der Bereich nicht mehr.
-
-### Treffpunkte, Absagen, Ballungen
-
-- **Treffpunkte leiten** – wer die Zusammenkünfte für den Predigtdienst
-  geleitet hat, je Gruppe. Eine Gruppe steht nur da, wenn sie im Zeitraum
-  eigene Treffpunkte hatte.
-- **Absagen je Bereich** – wie viele Zuteilungen eines Bereichs abgesagt
-  wurden, gemessen an allen seinen Zuteilungen im Zeitraum; bei den Treffpunkten
-  an den geleiteten. Gezählt wird jede Absage, auch wenn der Platz danach neu
-  besetzt wurde – nach denselben Regeln wie die Zuteilungen: Eine Absage des
-  öffentlichen Vortrags oder des festen Studienleiters zählt nicht, und wer den
-  Vorsitz absagt, dem zählen Anfangsgebet und Lesen nicht als zweite Absage. Nimmt
-  jemand seine Absage zurück (**Doch bestätigen**), zählt sie nicht mehr. Eine
-  Absage auf einem Platz ohne Bereich – etwa einem, den es im Plan nicht mehr
-  gibt – zählt nur bei der Person, nicht hier und nicht in der Kachel. Hat
-  ein Bereich mindestens drei Absagen und doppelt so viel Anteil wie jeder
-  andere, steht er rot da und unter **Was auffällt**.
-- **Ballungen** – wer in einer Zusammenkunft einen Hilfsdienst und noch einen
-  Platz hatte, oder drei Wochen und mehr hintereinander im selben Bereich. Zwei
-  Programmpunkte derselben Person in einer Zusammenkunft zählen nicht: Das ist
-  meist ein gewolltes Paar, etwa Vorsitz und Wachtturm-Lesen.
+Die letzten vier Wochen: wie viele Termine, wie viele ohne Partner blieben, und
+je Trolley, wie oft er unterwegs war. Weiter zurück geht es nicht: Die App
+bewahrt Trolley-Termine acht Wochen auf (Abschnitt 11). Ohne Trolleys steht die
+Karte nicht da.
 
 ### Eine Person
 
 Ein Tipp auf einen Namen zeigt die Person: ihre Aufgaben gegen die Erwartung,
-ihre Hilfsdienste, wie oft sie abwesend war und wie oft sie abgesagt hat, ihre
-Wochen und je Bereich, wie oft und wann zuletzt – mit **mehr**, **passt** oder
-**weniger** wie unter **Zu oft, zu selten**. Hinten stehen die Bereiche, in
-denen sie eingeteilt war, ohne sie zu haben (**Bereich nicht vorhanden**, ohne
-Erwartung).
+ihre Hilfsdienste, wie oft sie abwesend war und wie oft sie abgesagt hat. Hatte
+sie im Jahr **Schulungsaufgaben**, stehen sie alle da, die neueste zuerst – die
+Lektion, der Programmpunkt mit dem Partner, der Tag; **zum zweiten Mal** steht
+bei einer Lektion, die sie schon hatte, **geplant** bei einer, die noch aussteht.
+Darunter ihre **Wochen** und je Bereich, wie oft und wann zuletzt – mit **mehr**,
+**passt** oder **weniger** gegen das, was auf sie gekommen wäre. Hinten stehen
+die Bereiche, in denen sie eingeteilt war, ohne sie zu haben (**Bereich nicht
+vorhanden**).
 
 Die **Wochen** stehen als Kalender da: je Monat eine Zeile, der neueste oben.
 Jede Woche hat zwei Felder – zuerst die Zusammenkunft unter der Woche, dann die
@@ -965,6 +887,23 @@ Am Donnerstag ist die Zusammenkunft vom Dienstag gehalten und steht gefüllt da,
 die am Sonntag gestrichelt. Gezählt wird die laufende Woche trotzdem erst ab
 Montag, wie überall in der Auswertung.
 
+### Was zählt
+
+- Gezählt wird jeder Platz, auf dem eine Person der Versammlung stand –
+  Programmpunkte und Hilfsdienste. Der **öffentliche Vortrag** zählt nicht,
+  auch nicht beim eigenen Redner: Man hält ihn selten in der eigenen
+  Versammlung. Namen ohne Person zählen nicht, die Reinigung (sie geht an
+  Gruppen) auch nicht.
+- **Feste Rollen** zählen nicht: der feste Leiter des Wachtturm-Studiums und
+  was dem Vorsitz folgt, etwa das Anfangsgebet des Vorsitzenden und am
+  Wochenende das Lesen des Wachtturms.
+- **Erwartet** ist, was auf eine Person käme, wenn jeder Platz gleich auf alle
+  verteilt wäre, die ihn in seiner Zusammenkunft hätten haben können: die den
+  Bereich da schon hatten und da waren.
+- **Dabei seit** – erwartet wird erst ab der ersten Woche, in der jemand
+  irgendwo eingeteilt war: Ein Zugezogener fiele sonst auf. Wer noch nie
+  eingeteilt war, gilt als von Anfang an dabei.
+
 ### Anwesenheit
 
 Die Anwesenden trägt der **Saalordner** oder **Zoom-Ordner** der Zusammenkunft
@@ -973,38 +912,31 @@ für Verkündiger). Du als Admin oder Planer kannst sie in jeder Zusammenkunft
 eintragen oder berichtigen: im **Programm** nach ihrem Beginn (**Anwesende
 fehlen** · **Eintragen**, sonst **Ändern**, mit „Eingetragen von …").
 
-Die Auswertung zeigt unter **Anwesenheit** den Verlauf: je eine Linie für die
-Zusammenkunft unter der Woche (runde Punkte) und am Wochenende (eckige Punkte),
-Monat für Monat der Durchschnitt; die Zahl oben links ist die oberste Linie.
-Ein Monat ohne Zahl unterbricht die Linie. Sie beginnt beim ersten Monat mit
-Zahl und wächst so auf ein Jahr. Darunter steht je Monat die Zahl der
-Zusammenkünfte, der **Durchschnitt**, ganz gerundet, und wie viele davon per
-Video zugeschaltet waren (**Davon per Video**, in Prozent – nur, wenn jemand
-zugeschaltet war). Gezählt wird nach dem **Tag** der
+Die Auswertung zeigt unter **Anwesenheit je Monat** eine Tabelle, der jüngste
+Monat zuerst: je Monat der Durchschnitt unter der Woche und am Wochenende, ganz
+gerundet, in Klammern wie viele Zusammenkünfte eine Zahl haben, dazu der Anteil
+per Video (nur, wenn jemand zugeschaltet war). Gezählt wird nach dem **Tag** der
 Zusammenkunft: Der Sonntag einer Woche, die am 28. September beginnt, gehört
 zum Oktober. Hat eine Zusammenkunft stattgefunden, aber keine Zahl, steht ihr
 Tag unter **Ohne Zahl** – ein Tipp darauf öffnet das Eintragen. Ausgefallene
 Zusammenkünfte stehen dort nicht, und auch keine vor der ersten Zusammenkunft
 mit Zahl: Was davor liegt, hat niemand gezählt. Trägst du eine ältere nach,
-zählt es ab ihr. **Für den Bericht drucken** legt die Monate
-des Jahres auf einen Bogen: je Monat und Art die Zusammenkünfte, alle
-Anwesenden zusammen und den Durchschnitt.
+zählt es ab ihr. **Für den Bericht drucken** legt die Monate des Jahres auf
+einen Bogen: je Monat und Art die Zusammenkünfte, alle Anwesenden zusammen und
+den Durchschnitt.
 
 Die Zahlen bleiben ein Jahr wie die Wochen (Abschnitt 11).
 
 ### Was die Auswertung nicht weiß
 
 - Sie kennt nur die Wochen, die die App aufbewahrt – ein Jahr (Abschnitt 11).
-  Sind erst wenige Wochen da, sind die Zahlen klein, und es fällt mehr auf, als
-  es sollte.
+  Sind erst wenige Wochen da, steht noch wenig da.
 - Abwesenheiten kennt sie, soweit sie in der App stehen. Aus New World
   Scheduler kamen sie erst ab dem Tag des Imports; für die Wochen davor rechnet
   die Auswertung so, als wäre jeder da gewesen.
-- Seit wann jemand dabei ist, schließt sie aus der ersten Einteilung (siehe
-  **Dabei seit**). Seit wann jemand einen Bereich hat, weiß sie nicht: Für
-  einen frisch vergebenen Bereich rechnet sie, als hätte die Person ihn schon
-  das ganze Jahr. Sie kann deshalb unter „zu selten" stehen, ohne dass etwas
-  schief liegt.
+- Seit wann jemand einen Bereich hat, merkt sich die App erst seit dem
+  1. Dezember 2026. Wer einen älteren Bereich nie genutzt hat, steht deshalb
+  unter **Noch nie dran** statt unter den Übersehenen.
 - Absagen merkt sich die App seit dem 17. Oktober 2026. Was davor abgesagt und
   schon neu besetzt war, fehlt in der Auswertung.
 
@@ -2224,7 +2156,7 @@ Aufgabe hat, braucht dafür ein Jahr Rückblick. Was zu einer Woche gehört, etw
 ihre Zusagen, bleibt so lange wie die Woche selbst.
 
 **Warum ein Jahr für Abwesenheiten und Absagen:** Die
-[Auswertung](#4a-auswertung-wie-die-zuteilungen-verteilt-sind) rechnet bis zu
+[Auswertung](#4a-auswertung-wen-wir-übersehen-haben) rechnet bis zu
 ein Jahr zurück. Wer abwesend war, von dem erwartet sie für diese Zeit nichts,
 und wie oft abgesagt wurde, zählt sie über den ganzen Zeitraum. Warum jemand weg
 war, braucht sie nicht: Den Grund löscht die App schon nach acht Wochen. Und

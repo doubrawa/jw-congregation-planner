@@ -95,6 +95,7 @@ export function leererZustand({ theme, fontScale, lang }: Vorlieben): AppState {
     tauschId: null,
     uebernehmen: null,
     speicherFehler: false,
+    bereicheWeg: {},
     substituteReqs: [],
     offenePlaetze: [],
     s89: null,

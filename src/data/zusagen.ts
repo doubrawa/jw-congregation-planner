@@ -19,7 +19,7 @@
  */
 
 import { dueKind, ERINNERUNG_STUNDE_UTC, type Rhythmus } from '../../supabase/functions/_shared/erinnerung.ts'
-import { kalendertagMs } from './meeting-dates'
+import { kalendertagMs, meetingDateMs } from './meeting-dates'
 import { vergangeneZusammenkuenfte } from './plan-versand'
 import { eachAssignedSlot, zusageStatus } from './planung/aufgaben'
 import type { Conflict } from './planung/konflikte'
@@ -118,4 +118,75 @@ export function naechsteErinnerung(termine: readonly number[], rhythmus: Rhythmu
     if (termine.some((termin) => dueKind(rhythmus, Math.round((termin - lauf) / 864e5)) !== null)) return lauf
   }
   return null
+}
+
+/** So viele Tage voraus blicken die Zusagen der Auswertung (T226). */
+export const ZUSAGEN_TAGE = 7
+/** Ab so vielen Absagen im Jahr fällt jemand auf (T226). */
+export const VIELE_ABSAGEN_AB = 3
+
+/** Eine Person, deren Zusagen die Auswertung nennt. */
+export interface ZusageImBlick {
+  pid: string
+  /** Die Zuteilungen der nächsten Tage, die noch auf ihre Zusage warten — die früheste zuerst, mit ihrem Tag (`meetingDateMs`). */
+  offen: { platz: ZusagePlatz; tag: number }[]
+  /** Die Absagen im Jahr, wenn es `VIELE_ABSAGEN_AB` oder mehr sind — sonst 0. */
+  absagen: number
+}
+
+/**
+ * **Zusagen im Blick** (T226; im Entwurf erst „Wer braucht einen Anruf?",
+ * Betreiber: „etwas weniger aggressives"): wer eine Zuteilung der nächsten
+ * `ZUSAGEN_TAGE` Tage noch nicht bestätigt hat, und wer im Jahr
+ * `VIELE_ABSAGEN_AB`-mal oder öfter abgesagt hat. Je Person eine Zeile, wer
+ * noch zusagen muss zuerst.
+ *
+ * „Noch nicht bestätigt" heißt: gesendet und im Plan „wartet" (`lageVon`) — wo
+ * die App nichts gesendet hat, konnte niemand zusagen, und ein Problem
+ * (abgesagt, abwesend) steht in den Zusagen der Woche unter „zu klären". Ohne
+ * Konto zählt nicht: Dort hakt der Planer „weiß Bescheid" ab, und „kein Konto"
+ * als Grund hat der Betreiber gestrichen. `konfliktVon` ist dieselbe Frage wie
+ * im Plan, je Woche.
+ */
+export function zusagenImBlick(args: {
+  weeks: readonly Week[]
+  services: readonly Service[]
+  confirmations: ConfirmationMap
+  sentLog: SentLog
+  persoenlich: PersoenlichLog
+  zeiten: MeetingTimes
+  konfliktVon: (wi: number, tab: MeetingKey, slot: SlotAssignment, key: string) => Conflict | undefined
+  heute: Date
+  /** Die Absagen des Jahres je Person (`Grundlage.absagen`). */
+  absagenJePerson: ReadonlyMap<string, number>
+}): ZusageImBlick[] {
+  const { weeks, zeiten, heute } = args
+  const von = kalendertagMs(heute)
+  const bis = von + ZUSAGEN_TAGE * 864e5
+  const offen = new Map<string, ZusageImBlick['offen']>()
+  weeks.forEach((week, wi) => {
+    // Nur Wochen, die in die nächsten Tage reichen: Montag bis Sonntag (UTC-Mitternacht wie `meetingDateMs`).
+    const montag = Date.parse(week.start)
+    if (Number.isNaN(montag) || montag + 7 * 864e5 <= von || montag >= bis) return
+    const plaetze = zusagenDerWoche({ ...args, week, konfliktVon: (tab, slot, key) => args.konfliktVon(wi, tab, slot, key) })
+    for (const platz of plaetze) {
+      const tag = meetingDateMs(week, platz.tab, zeiten)
+      if (platz.lage !== 'wartet' || platz.gesendet === null || platz.ohneKonto || !platz.slot.pid) continue
+      if (tag === null || tag < von || tag >= bis) continue
+      offen.set(platz.slot.pid, [...(offen.get(platz.slot.pid) ?? []), { platz, tag }])
+    }
+  })
+  const pids = new Set([...offen.keys(), ...[...args.absagenJePerson].filter(([, n]) => n >= VIELE_ABSAGEN_AB).map(([pid]) => pid)])
+  return [...pids]
+    .map((pid) => {
+      const n = args.absagenJePerson.get(pid) ?? 0
+      return { pid, offen: (offen.get(pid) ?? []).sort((a, b) => a.tag - b.tag), absagen: n >= VIELE_ABSAGEN_AB ? n : 0 }
+    })
+    .sort(
+      (a, b) =>
+        Number(b.offen.length > 0) - Number(a.offen.length > 0) ||
+        (a.offen[0]?.tag ?? 0) - (b.offen[0]?.tag ?? 0) ||
+        b.absagen - a.absagen ||
+        a.pid.localeCompare(b.pid),
+    )
 }

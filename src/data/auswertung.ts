@@ -1,8 +1,14 @@
 /**
- * **Auswertung der Zuteilungen** (T126, Entwurf auf der Leinwand „Auswertung der
- * Zuteilungen", 16.10.2026): wer zu oft, zu selten oder einseitig eingeteilt
- * ist, wer lange wartet, wo die Plätze knapp sind, wer die Treffpunkte leitet,
- * wo sich Aufgaben ballen — und wo die Bereiche einer Person nicht stimmen.
+ * **Auswertung der Zuteilungen** (T126, neu gedacht mit T226 am 1.12.2026):
+ * wen wir übersehen haben, wo wir mehr Leute brauchen, wer die Treffpunkte
+ * leitet — und was eine Person im Jahr hatte. Die Schulungsaufgaben rechnet
+ * `schulung-auswertung.ts`, die Zusagen `zusagen.ts`.
+ *
+ * Bis T226 stand hier, wer zu oft, zu selten oder einseitig eingeteilt ist, wo
+ * sich Aufgaben ballen und wo die Bereiche nicht stimmen. Mit echten Daten fand
+ * das kaum etwas (Messung 1.12.2026: kein Bereich knapp, niemand „nie dran"),
+ * und eine Regel über alle Aufgaben zugleich nannte 18 Personen, wo je Bereich
+ * gemessen zwei auffallen („nicht alle über einen Kamm scheren", Betreiber).
  *
  * Gerechnet aus den geladenen Wochen — höchstens ein Jahr (T125) —, gespeichert
  * wird nichts. Gemessen wird so, wie die Automatik verteilt (`waehler` in
@@ -29,18 +35,17 @@
  *  - **Erwartet** ist, was auf jemanden käme, wenn **jeder Platz** gleich auf
  *    alle verteilt wäre, die ihn in dieser Zusammenkunft hätten haben können:
  *    die den Bereich haben, da sind, schon dabei sind und nicht auf einem
- *    festen Platz stehen (`grundlage`). Eine Einteilung in einem Bereich, den
- *    die Person nicht hat, zählt nicht gegen sie — sie steht unter „Bereich
- *    ergänzen?" (`ohneBereich`).
+ *    festen Platz stehen (`grundlage`) — und den Bereich da schon hatten
+ *    (`Person.privSeit`). Eine Einteilung in einem Bereich, den die Person
+ *    nicht hat, zählt nicht gegen sie.
  *  - **Hilfsdienste** vergibt die Automatik nach der Gesamtlast (`byTotal`):
  *    Wer viele Aufgaben hat, bekommt weniger. Verglichen wird dort deshalb die
  *    Summe aus Aufgaben und Hilfsdiensten.
  *
  * **Die Jahresprobe vom 18.10.2026** (ein Jahr echter Daten, intern gerechnet)
  * fand rund ein Drittel Fehlalarme; daher stammen die feste Rolle in der
- * Erwartung, „dabei seit", die Einteilungen ohne Bereich, die Erwartung beim
- * Einseitigen, die Ballungen nur mit Hilfsdienst und dies: **Wartezeiten,
- * Engpässe und die Pflege der Bereiche rechnen über das ganze Jahr.** Gewartet
+ * Erwartung, „dabei seit" und dies: **Wartezeiten und Engpässe rechnen über
+ * das ganze Jahr.** Gewartet
  * wird seit dem letzten Mal, nicht seit Beginn eines Fensters, und der übliche
  * Abstand ist eine Eigenschaft des Bereichs — in kürzeren Fenstern gemessen war
  * er zu kurz und hing von deren Länge ab (Gebet 9, 7 und 2,5 Wochen bei 12, 6
@@ -53,12 +58,12 @@
 
 import { schluesselTeile } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
 import { istAbwesend, type AbsenceSet } from './absence'
-import { idAufloeser, isQualified, isSpeakerRole, istArt, istAusgefallen, MEETING_TABS } from './helpers'
+import { idAufloeser, isQualified, isSpeakerRole, istArt, istAusgefallen, MEETING_TABS, qualifiziertSeit } from './helpers'
 import { meetingOffset, montagVon, tagNach, versatzAbMontag, wochenZwischen } from './meeting-dates'
 import { allePlaetze, platzKey, platzMitZusage, type Platz } from './plaetze'
 import { folgtDemVorsitzIn, vorsitzPlatz } from './planung/vorsitz'
 import { bereichVon } from './planung/zuteilen'
-import type { Absage, FsInstance, Group, MeetingKey, MeetingTimes, Person, Service, Week } from './types'
+import type { Absage, FsInstance, Group, Gruppenbesuch, MeetingKey, MeetingTimes, Person, Service, Week } from './types'
 
 /**
  * **Die Auswertung blickt ein Jahr zurück** — immer. Bis zum 31.10.2026 gab es
@@ -75,27 +80,13 @@ export const OBERE_GRENZE = 1.5
 export const UNTERE_GRENZE = 0.5
 /** … und dazu mindestens so viele daneben — sonst ist eine 2 bei erwarteten 1 schon „zu oft". */
 export const MINDESTABSTAND = 3
-/**
- * Einseitig: so viel in einem Bereich, ab so vielen Zuteilungen — und dazu um
- * mehr als die Hälfte über dem Anteil, den der Bereich bei ihm haben sollte
- * (`OBERE_GRENZE`): Wer Mikrofone und Bibellesung hat, hat zwangsläufig vor
- * allem Mikrofone (Jahresprobe 18.10.2026).
- */
-export const UEBERWIEGT_AB = 2 / 3
-export const EINSEITIG_AB = 6
-/** „Nie dran" zählt nur, wo die anderen den Bereich im Schnitt mindestens so oft hatten. */
-export const NIE_AB_SCHNITT = 4
-/** „Bereich ergänzen?": so oft im Jahr in einem Bereich eingeteilt, den die Person nicht hat. */
-export const OHNE_BEREICH_AB = 2
-/** „Bereich noch aktuell?": so viele Plätze wären im Jahr auf die Person gekommen, und sie war nie dran. */
-export const NIE_GENUTZT_AB = MINDESTABSTAND
 
 /** Ist der Bereich ein Hilfsdienst (`svc:<dienst>`, `serviceQualKey`)? */
 export function istHilfsdienstBereich(bereich: string): boolean {
   return bereich.startsWith('svc:')
 }
 
-function median(werte: readonly number[]): number | null {
+export function median(werte: readonly number[]): number | null {
   if (werte.length === 0) return null
   const s = [...werte].sort((x, y) => x - y)
   const mitte = Math.floor(s.length / 2)
@@ -270,15 +261,32 @@ function dabeiSeit(
 }
 
 /**
- * Jeder gezählte Platz einer Zusammenkunft verteilt sich gleich auf alle, die
- * ihn hätten haben können (`frei`) und den Bereich haben. Hat ihn keiner, kommt
- * er auf niemanden — er bleibt trotzdem ein Platz des Bereichs.
+ * **Seit welcher Woche eine Person den Bereich hat** (T226) — der Montag des
+ * Tages, an dem er dazukam (`qualifiziertSeit`); `null`, wo die App es nicht
+ * weiß: Bereiche von vor dem 1.12.2026.
  */
-function erwartungVerteilen(plaetze: readonly Einteilung[], frei: readonly Person[], erwartet: Map<string, Map<string, number>>): void {
+export function bereichSeit(p: Person, bereich: string): string | null {
+  const tag = qualifiziertSeit(p, [bereich])
+  return tag ? montagVon(tag) : null
+}
+
+/** Hatte die Person den Bereich in der Woche dieses Montags schon? */
+function hatBereichAm(p: Person, bereich: string, montag: string): boolean {
+  if (!isQualified(p, bereich)) return false
+  const seit = bereichSeit(p, bereich)
+  return seit === null || seit <= montag
+}
+
+/**
+ * Jeder gezählte Platz einer Zusammenkunft verteilt sich gleich auf alle, die
+ * ihn hätten haben können (`frei`) und den Bereich da schon hatten. Hat ihn
+ * keiner, kommt er auf niemanden — er bleibt trotzdem ein Platz des Bereichs.
+ */
+function erwartungVerteilen(montag: string, plaetze: readonly Einteilung[], frei: readonly Person[], erwartet: Map<string, Map<string, number>>): void {
   const jeBereich = new Map<string, number>()
   for (const e of plaetze) if (e.bereich) jeBereich.set(e.bereich, (jeBereich.get(e.bereich) ?? 0) + 1)
   for (const [bereich, anzahl] of jeBereich) {
-    const kandidaten = frei.filter((p) => isQualified(p, bereich))
+    const kandidaten = frei.filter((p) => hatBereichAm(p, bereich, montag))
     if (kandidaten.length === 0) continue
     const je = erwartet.get(bereich) ?? new Map<string, number>()
     for (const p of kandidaten) je.set(p.id, (je.get(p.id) ?? 0) + anzahl / kandidaten.length)
@@ -374,7 +382,7 @@ export function grundlage(eingabe: {
         menge.add(`${week.start}|${tab}`)
         einteilbar.set(p.id, menge)
       }
-      erwartungVerteilen(hier, frei, erwartet)
+      erwartungVerteilen(week.start, hier, frei, erwartet)
     }
     if (stattgefunden) gehalten.push(week.start)
   }
@@ -439,56 +447,18 @@ function einteilungenJePerson(g: Grundlage): Map<string, Einteilung[]> {
   return out
 }
 
-/** Wie oft jede Person in jedem Bereich dran war: Person → Bereich → Anzahl. */
-function anzahlJeBereich(g: Grundlage): Map<string, Map<string, number>> {
-  const out = new Map<string, Map<string, number>>()
-  for (const e of g.einteilungen) {
-    if (!e.bereich) continue
-    const je = out.get(e.pid) ?? new Map<string, number>()
-    je.set(e.bereich, (je.get(e.bereich) ?? 0) + 1)
-    out.set(e.pid, je)
-  }
-  return out
-}
-
-/* ---- Kennzahlen ------------------------------------------------------------ */
-
-export interface Kennzahlen {
-  zuteilungen: number
-  /**
-   * Personen mit mindestens einem Bereich, der im Zeitraum Plätze hatte — ohne
-   * wen, der den ganzen Zeitraum fehlte oder noch nicht dabei war: Von ihm wird
-   * nichts erwartet.
-   */
-  mitBereichen: number
-  eingeteilt: number
-  /** Mit Bereich, aber im ganzen Zeitraum nie eingeteilt — obwohl da. */
-  nie: number
-}
-
-/** War die Person im Zeitraum wenigstens in einer Zusammenkunft da und schon dabei? */
-function warDa(g: Grundlage, p: Person): boolean {
-  return (g.verfuegbar.get(p.id) ?? 0) > 0
-}
-
-export function kennzahlen(g: Grundlage, persons: readonly Person[]): Kennzahlen {
-  const je = new Map<string, number>()
-  for (const e of g.einteilungen) je.set(e.pid, (je.get(e.pid) ?? 0) + 1)
-  // Wer den ganzen Zeitraum fehlte, steht nicht unter „nie dran".
-  const mitBereich = persons.filter((p) => je.has(p.id) || (warDa(g, p) && bereicheVon(g, p).length > 0))
-  const eingeteilt = mitBereich.filter((p) => je.has(p.id)).length
-  return { zuteilungen: g.einteilungen.length, mitBereichen: mitBereich.length, eingeteilt, nie: mitBereich.length - eingeteilt }
-}
-
 /* ---- Zu oft, zu selten ----------------------------------------------------- */
 
 /**
  * Was verglichen wird: die Aufgaben, oder alles mit den Hilfsdiensten. Die
  * Schulungsaufgaben allein verglich die Seite bis zur Jahresprobe auch — bei
  * Erwartungen von ein bis vier im Jahr meldete das nie etwas.
+ *
+ * Seit T226 steht der Vergleich nicht mehr als Liste da: Er entscheidet nur,
+ * wer insgesamt über seiner Erwartung liegt und deshalb nicht „übersehen" ist
+ * (`ueberDerErwartung`); die Person zeigt je Bereich die Lage (`lageVon`).
  */
 export type Vergleich = 'aufgaben' | 'hilfsdienste'
-export const VERGLEICHE: readonly Vergleich[] = ['aufgaben', 'hilfsdienste']
 export type Lage = 'oft' | 'rahmen' | 'selten'
 
 export interface VerteilungsZeile {
@@ -496,8 +466,6 @@ export interface VerteilungsZeile {
   /** Gezählte Zuteilungen in den eigenen Bereichen — bei den Hilfsdiensten samt Aufgaben. */
   n: number
   erwartet: number
-  /** Davon Hilfsdienste (nur beim Vergleich mit den Hilfsdiensten von Belang). */
-  hilfsdienste: number
   lage: Lage
 }
 
@@ -528,17 +496,15 @@ export function verteilung(g: Grundlage, persons: readonly Person[], vergleich: 
     const dabei = vergleich === 'hilfsdienste' ? bereiche.some(istHilfsdienstBereich) : bereiche.some((b) => gehoertZumVergleich(b, vergleich))
     if (!dabei) continue
     let n = 0
-    let hilfsdienste = 0
     for (const e of jePerson.get(p.id) ?? []) {
       // Eine Einteilung in einem Bereich, den die Person nicht hat, zählt nicht
-      // gegen ihre Erwartung — sie steht unter „Bereich ergänzen?".
+      // gegen ihre Erwartung — die Person zeigt sie hinten (`personBild`).
       if (!e.bereich || !isQualified(p, e.bereich) || !gehoertZumVergleich(e.bereich, vergleich)) continue
       n++
-      if (e.hilfsdienst) hilfsdienste++
     }
     let summe = 0
     for (const b of bereiche) if (gehoertZumVergleich(b, vergleich)) summe += erwartetVon(g, b, p.id)
-    zeilen.push({ pid: p.id, n, erwartet: summe, hilfsdienste, lage: lageVon(n, summe) })
+    zeilen.push({ pid: p.id, n, erwartet: summe, lage: lageVon(n, summe) })
   }
   const verhaeltnis = (z: VerteilungsZeile): number => (z.erwartet > 0 ? z.n / z.erwartet : z.n)
   const nach = (lage: Lage) => zeilen.filter((z) => z.lage === lage)
@@ -553,113 +519,6 @@ export function verteilung(g: Grundlage, persons: readonly Person[], vergleich: 
 /** Wer im Vergleich über seiner Erwartung liegt. */
 function ueberDerErwartung(v: Verteilung): Set<string> {
   return new Set([...v.oft, ...v.rahmen, ...v.selten].filter((z) => z.n > z.erwartet).map((z) => z.pid))
-}
-
-/* ---- Einseitig ------------------------------------------------------------- */
-
-export interface BereichsZahl {
-  bereich: string
-  n: number
-  /** Was auf die Person in diesem Bereich erwartet wurde. */
-  erwartet: number
-  /** Wie oft die anderen mit diesem Bereich ihn im Schnitt hatten. */
-  schnittAndere: number
-}
-
-export interface EinseitigZeile {
-  pid: string
-  gesamt: number
-  /** Je Bereich der Person, die meisten zuerst. */
-  bereiche: BereichsZahl[]
-  /** Der Bereich mit zwei Dritteln und mehr, deutlich über seinem erwarteten Anteil — sonst `null`. */
-  ueberwiegt: string | null
-  /** Bereiche, die er hat und in denen er nie dran war, obwohl die anderen sie oft hatten. */
-  nie: string[]
-}
-
-export function istEinseitig(z: EinseitigZeile): boolean {
-  return z.ueberwiegt !== null || z.nie.length > 0
-}
-
-/**
- * Je Person mit zwei und mehr Bereichen: wie sich ihre Zuteilungen verteilen —
- * die einseitigen zuerst. `schonGemeldet` nennt je Person die Bereiche, die
- * schon „Bereich noch aktuell?" meldet (`nieGenutzt`): Dort steht nicht
- * zusätzlich „nie".
- */
-export function einseitig(g: Grundlage, persons: readonly Person[], schonGemeldet: ReadonlyMap<string, readonly string[]> = new Map()): EinseitigZeile[] {
-  const zahl = anzahlJeBereich(g)
-  const anzahl = (pid: string, bereich: string): number => zahl.get(pid)?.get(bereich) ?? 0
-  const qualifiziert = new Map<string, Person[]>()
-  for (const b of g.plaetze.keys()) qualifiziert.set(b, persons.filter((p) => isQualified(p, b)))
-
-  const out: EinseitigZeile[] = []
-  for (const p of persons) {
-    const eigene = bereicheVon(g, p)
-    // Wer den ganzen Zeitraum fehlte, war in keinem Bereich „nie dran".
-    if (eigene.length < 2 || !warDa(g, p)) continue
-    const bereiche = eigene
-      .map((bereich) => {
-        const andere = (qualifiziert.get(bereich) ?? []).filter((q) => q.id !== p.id)
-        const summe = andere.reduce((s, q) => s + anzahl(q.id, bereich), 0)
-        return { bereich, n: anzahl(p.id, bereich), erwartet: erwartetVon(g, bereich, p.id), schnittAndere: andere.length ? summe / andere.length : 0 }
-      })
-      .sort((a, b) => b.n - a.n)
-    const gesamt = bereiche.reduce((s, b) => s + b.n, 0)
-    const erwartetGesamt = bereiche.reduce((s, b) => s + b.erwartet, 0)
-    const erster = bereiche[0]
-    // Der Anteil des stärksten Bereichs — gegen den Anteil, den er haben sollte.
-    const anteil = erster && gesamt > 0 ? erster.n / gesamt : 0
-    const sollAnteil = erster && erwartetGesamt > 0 ? erster.erwartet / erwartetGesamt : 0
-    const ueberwiegt = erster && gesamt >= EINSEITIG_AB && anteil >= UEBERWIEGT_AB && anteil >= OBERE_GRENZE * sollAnteil ? erster.bereich : null
-    // Nie dran zählt nur, wo auf ihn wenigstens ein Platz gekommen wäre — wer
-    // erst kurz dabei ist, war in den Bereichen der anderen noch nicht „nie".
-    const gemeldet = schonGemeldet.get(p.id) ?? []
-    const nie = bereiche
-      .filter((b) => b.n === 0 && b.schnittAndere >= NIE_AB_SCHNITT && b.erwartet >= 1 && !gemeldet.includes(b.bereich))
-      .map((b) => b.bereich)
-    out.push({ pid: p.id, gesamt, bereiche, ueberwiegt, nie })
-  }
-  return out.sort((a, b) => Number(istEinseitig(b)) - Number(istEinseitig(a)) || b.gesamt - a.gesamt)
-}
-
-/** Ein Feld der Tabelle Person × Bereich. */
-export interface MatrixZelle {
-  n: number
-  /** Hat die Person den Bereich? Ohne ihn zählt `n` nicht gegen ihre Erwartung. */
-  hat: boolean
-}
-
-export interface Matrix {
-  /** Die Bereiche mit Plätzen im Zeitraum, in der Reihenfolge der Spalten. */
-  bereiche: string[]
-  zeilen: { pid: string; einseitig: boolean; zellen: MatrixZelle[] }[]
-}
-
-/**
- * **Wer bekommt was**: Person × Bereich — wie oft, und ob die Person den
- * Bereich hat. `ordnung` gibt die Reihenfolge der Spalten vor (Bereiche, die
- * sie nicht kennt, kommen hinten an). Eine Zeile hat, wer einen der Bereiche
- * hat oder in einem eingeteilt war.
- */
-export function matrix(g: Grundlage, persons: readonly Person[], zeilen: readonly EinseitigZeile[], ordnung: readonly string[]): Matrix {
-  const rang = (b: string): number => {
-    const i = ordnung.indexOf(b)
-    return i < 0 ? ordnung.length : i
-  }
-  const bereiche = [...g.plaetze.keys()].sort((a, b) => rang(a) - rang(b) || a.localeCompare(b))
-  const zahl = anzahlJeBereich(g)
-  const einseitigeIds = new Set(zeilen.filter(istEinseitig).map((z) => z.pid))
-  return {
-    bereiche,
-    zeilen: persons
-      .filter((p) => zahl.has(p.id) || bereiche.some((b) => isQualified(p, b)))
-      .map((p) => ({
-        pid: p.id,
-        einseitig: einseitigeIds.has(p.id),
-        zellen: bereiche.map((b) => ({ n: zahl.get(p.id)?.get(b) ?? 0, hat: isQualified(p, b) })),
-      })),
-  }
 }
 
 /* ---- Engpässe -------------------------------------------------------------- */
@@ -752,32 +611,33 @@ export interface Warten {
   /** Wochen seit dem letzten Mal bis zur laufenden Woche — `null`: im Jahr nie dran. */
   wochen: number | null
   /**
-   * Davon die Wochen, in denen die Person nicht eingeteilt werden konnte:
-   * abwesend, keine Zusammenkunft, ein fester Platz, noch nicht dabei.
+   * Die Wochen der Wartezeit, in denen die Person nicht eingeteilt werden
+   * konnte: abwesend, keine Zusammenkunft, ein fester Platz, noch nicht dabei.
    */
   nichtEinteilbar: number
   /**
    * Die Wartezeit, wie sie zählt: nur Wochen, in denen die Person hätte
-   * drankommen können — wer im Jahr nie dran war, seit der ersten Woche des
-   * Bereichs. Danach wird sortiert und „wartet lange" entschieden.
+   * drankommen können — seit dem letzten Mal, frühestens seit sie den Bereich
+   * hat; wer im Jahr nie dran war und keinen Tag hat, seit der ersten Woche des
+   * Bereichs (`wartezeitSeit`). Danach wird sortiert und entschieden.
    */
   wartend: number
   /** Montag der Woche des letzten Mals (ISO). */
   zuletzt: string | null
+  /** Der Tag, seit dem die Person den Bereich hat (`qualifiziertSeit`) — `null`, wo die App es nicht weiß. */
+  seit: string | null
   /** Montag der nächsten Woche, in der die Person im Bereich schon eingeteilt ist — wer geplant ist, wartet nicht. */
   geplant: string | null
   /** Liegt die Person über das Jahr insgesamt über ihrer Erwartung? Dann wartet sie nicht. */
   ueber: boolean
+  /** Wartet mehr als `LANGE_AB`-mal so lange wie üblich: übersehen. */
   lange: boolean
-}
-
-export interface Schnell {
-  pid: string
-  /** Mittlerer Abstand in Wochen. */
-  abstand: number
-  mal: number
-  /** Je Woche des Jahres: dran oder nicht. */
-  wochen: boolean[]
+  /**
+   * Im Jahr nie dran, und die App weiß nicht, seit wann die Person den Bereich
+   * hat — und das länger als `LANGE_AB`-mal den üblichen Abstand: neu im
+   * Bereich, oder stimmt der Bereich nicht mehr? Nie zugleich `lange`.
+   */
+  nieDran: boolean
 }
 
 export interface Wartezeiten {
@@ -789,23 +649,40 @@ export interface Wartezeiten {
    */
   ueblich: number | null
   warten: Warten[]
-  schnell: Schnell[]
 }
 
-/** Länger als doppelt so lange wie üblich ist „wartet lange", höchstens halb so lange „schnell wieder". */
+/** Länger als doppelt so lange wie üblich ist „wartet lange". */
 export const LANGE_AB = 2
-export const SCHNELL_BIS = 0.5
 
 /**
- * **Wer wie lange wartet** — gerechnet über die Grundlage des Jahres
- * (`auswerten`). Gelistet ist, wer den Bereich hat und im Jahr wenigstens
+ * **Wie lange jemand wartet** — für die Wartezeiten je Bereich und für die
+ * Schüler dieselbe Rechnung: seit dem letzten Mal (Montag) bis in die laufende
+ * Woche; ohne ein letztes Mal seit `anfang`, dessen Woche mitzählt. Kam der
+ * Bereich später dazu (`seit`, ein Tag), erst ab dessen Woche — in ihr hätte man
+ * drankommen können. Wochen, in denen die Person nicht eingeteilt werden konnte
+ * (`einteilbar`: abwesend, keine Zusammenkunft, ein fester Platz), zählen nicht.
+ */
+export function wartezeitSeit(
+  g: Grundlage,
+  { zuletzt, anfang, seit, einteilbar }: { zuletzt: string | null; anfang: string; seit: string | null; einteilbar: (montag: string) => boolean },
+): { wartend: number; nichtEinteilbar: number } {
+  const vomLetzten = zuletzt ?? tagNach(anfang, -7)
+  const abBereich = seit === null ? null : tagNach(montagVon(seit), -7)
+  const ab = abBereich !== null && abBereich > vomLetzten ? abBereich : vomLetzten
+  const nichtEinteilbar = g.fenster.montage.filter((m) => m > ab && !einteilbar(m)).length
+  return { wartend: wochenZwischen(ab, g.fenster.bis) - nichtEinteilbar, nichtEinteilbar }
+}
+
+/**
+ * **Wer wie lange wartet** — gerechnet über die Grundlage des Jahres, je
+ * Bereich für sich. Gelistet ist, wer den Bereich hat und im Jahr wenigstens
  * einmal für einen Platz in Frage kam. Wer insgesamt über seiner Erwartung
  * liegt (`ueberErwartung`), wartet nicht: Die vielbeschäftigten Ältesten
  * „warteten lange" auf ein Gebet.
  */
 export function wartezeiten(g: Grundlage, persons: readonly Person[], bereich: string, ueberErwartung: ReadonlySet<string> = new Set()): Wartezeiten {
   const ueblich = engpass(g, bereich)?.abstand ?? null
-  const male = new Map<string, string[]>()
+  const zuletztJe = new Map<string, string>()
   // In welchen Zusammenkünften der Bereich Plätze hat — nur dort konnte man auf ihn warten.
   const tabs = new Set<MeetingKey>()
   let erste: string | null = null
@@ -813,13 +690,9 @@ export function wartezeiten(g: Grundlage, persons: readonly Person[], bereich: s
     if (e.bereich !== bereich) continue
     tabs.add(e.tab)
     if (erste === null || e.start < erste) erste = e.start
-    const liste = male.get(e.pid) ?? []
-    if (!liste.includes(e.start)) liste.push(e.start)
-    male.set(e.pid, liste)
+    const bisher = zuletztJe.get(e.pid)
+    if (bisher === undefined || e.start > bisher) zuletztJe.set(e.pid, e.start)
   }
-  const abstaende = (starts: string[]): number[] => starts.slice(1).map((s, i) => wochenZwischen(starts[i]!, s))
-  for (const liste of male.values()) liste.sort()
-
   const qualifiziert = persons.filter((p) => isQualified(p, bereich) && g.erwartet.get(bereich)?.has(p.id))
   const tabListe = [...tabs]
   /** Konnte die Person in der Woche dieses Montags einen Platz des Bereichs bekommen? */
@@ -836,16 +709,26 @@ export function wartezeiten(g: Grundlage, persons: readonly Person[], bereich: s
   }
   const warten = qualifiziert
     .map((p): Warten => {
-      const zuletzt = male.get(p.id)?.at(-1) ?? null
-      // Gewartet wird seit dem letzten Mal — wer nie dran war, seit der ersten Woche des Bereichs.
-      const ab = zuletzt ?? tagNach(erste ?? g.fenster.von, -7)
-      const wochen = wochenZwischen(ab, g.fenster.bis)
-      const nichtEinteilbar = g.fenster.montage.filter((m) => m > ab && !einteilbar(p.id, m)).length
-      const wartend = wochen - nichtEinteilbar
+      const zuletzt = zuletztJe.get(p.id) ?? null
+      const seit = qualifiziertSeit(p, [bereich])
+      // Wer nie dran war, wartet seit der ersten Woche des Bereichs.
+      const { wartend, nichtEinteilbar } = wartezeitSeit(g, { zuletzt, anfang: erste ?? g.fenster.von, seit, einteilbar: (m) => einteilbar(p.id, m) })
       const geplant = geplantAb.get(p.id) ?? null
       const ueber = ueberErwartung.has(p.id)
-      const lange = ueblich !== null && geplant === null && !ueber && wartend > LANGE_AB * ueblich
-      return { pid: p.id, wochen: zuletzt ? wochen : null, nichtEinteilbar, wartend, zuletzt, geplant, ueber, lange }
+      const ueberfaellig = ueblich !== null && geplant === null && wartend > LANGE_AB * ueblich
+      const nieDran = ueberfaellig && zuletzt === null && seit === null
+      return {
+        pid: p.id,
+        wochen: zuletzt === null ? null : wochenZwischen(zuletzt, g.fenster.bis),
+        nichtEinteilbar,
+        wartend,
+        zuletzt,
+        seit,
+        geplant,
+        ueber,
+        lange: ueberfaellig && !ueber && !nieDran,
+        nieDran,
+      }
     })
     // Wer geplant ist, wartet nicht und steht hinten; sonst wer am längsten wartet zuerst.
     .sort(
@@ -854,87 +737,112 @@ export function wartezeiten(g: Grundlage, persons: readonly Person[], bereich: s
         b.wartend - a.wartend ||
         a.pid.localeCompare(b.pid),
     )
-
-  const schnell: Schnell[] = []
-  if (ueblich !== null) {
-    for (const p of qualifiziert) {
-      const liste = male.get(p.id) ?? []
-      if (liste.length < 3) continue
-      const abstand = median(abstaende(liste))
-      if (abstand === null || abstand > SCHNELL_BIS * ueblich) continue
-      schnell.push({ pid: p.id, abstand, mal: liste.length, wochen: g.fenster.montage.map((s) => liste.includes(s)) })
-    }
-    schnell.sort((a, b) => a.abstand - b.abstand || b.mal - a.mal)
-  }
-  return { bereich, ueblich, warten, schnell }
+  return { bereich, ueblich, warten }
 }
 
-/* ---- Pflege der Bereiche --------------------------------------------------- */
+/* ---- Wen haben wir übersehen? ---------------------------------------------- */
 
-export interface OhneBereich {
+/** Eine Person, die in einem Bereich mehr als doppelt so lange wartet wie üblich — in ihrem deutlichsten. */
+export interface UebersehenZeile {
   pid: string
-  /** Je Bereich, den die Person nicht hat, wie oft sie dort eingeteilt war — die meisten zuerst. */
-  bereiche: { bereich: string; n: number }[]
+  bereich: string
+  wartend: number
+  ueblich: number
+  /** Montag der Woche des letzten Mals — `null`: im Jahr nie dran. */
+  zuletzt: string | null
+  /** Ohne letztes Mal: seit welchem Tag sie den Bereich hat. */
+  seit: string | null
 }
 
-/**
- * **Eingeteilt ohne den Bereich** (Jahresprobe 18.10.2026): Wer im Jahr
- * mindestens zweimal in einem Bereich eingeteilt war, den er nicht hat, dem
- * fehlt der Bereich wohl bei den Personen — „Bereich ergänzen?". Gegen die
- * Erwartung zählen diese Einteilungen nicht (`verteilung`): Ein Ältester mit
- * drei Bereichen und zwölf Einteilungen in fünf anderen stand sonst als „zu
- * oft" da.
- */
-export function ohneBereich(g: Grundlage, persons: readonly Person[]): OhneBereich[] {
-  const zahl = anzahlJeBereich(g)
-  const summe = (z: OhneBereich): number => z.bereiche.reduce((s, b) => s + b.n, 0)
-  const out: OhneBereich[] = []
-  for (const p of persons) {
-    const bereiche = [...(zahl.get(p.id) ?? [])]
-      .filter(([bereich, n]) => n >= OHNE_BEREICH_AB && !isQualified(p, bereich))
-      .map(([bereich, n]) => ({ bereich, n }))
-      .sort((a, b) => b.n - a.n || a.bereich.localeCompare(b.bereich))
-    if (bereiche.length > 0) out.push({ pid: p.id, bereiche })
-  }
-  return out.sort((a, b) => summe(b) - summe(a) || a.pid.localeCompare(b.pid))
-}
-
-export interface NieGenutzt {
+/** Eine Person, die in Bereichen ohne bekannten Tag im ganzen Jahr nie dran war. */
+export interface NieDranZeile {
   pid: string
-  /** Die Bereiche, in denen die Person im Jahr nie dran war, die erwartetsten zuerst. */
   bereiche: string[]
 }
 
+export interface Uebersehen {
+  lange: UebersehenZeile[]
+  nieDran: NieDranZeile[]
+}
+
 /**
- * **Ein Jahr nie dran** (Jahresprobe 18.10.2026): Hat jemand einen Bereich, in
- * dem auf ihn im Jahr mindestens drei Plätze gekommen wären, und war dort nie
- * dran, stimmt vielleicht der Bereich nicht mehr — „Bereich noch aktuell?".
+ * **Wen haben wir übersehen?** (T226) — aus den Wartezeiten je Bereich: wer
+ * mehr als doppelt so lange wartet wie dort üblich, je Person einmal, mit dem
+ * Bereich, in dem es am deutlichsten ist, das Auffälligste zuerst. Getrennt
+ * davon, wer in einem Bereich ohne bekannten Tag im Jahr nie dran war
+ * (`nieDran`): neu im Bereich, oder stimmt der Bereich nicht mehr? Das weiß
+ * nur der Planer.
  */
-export function nieGenutzt(g: Grundlage, persons: readonly Person[]): NieGenutzt[] {
-  const zahl = anzahlJeBereich(g)
-  const out: NieGenutzt[] = []
-  for (const p of persons) {
-    const bereiche = bereicheVon(g, p)
-      .filter((b) => !zahl.get(p.id)?.get(b) && erwartetVon(g, b, p.id) >= NIE_GENUTZT_AB)
-      .sort((a, b) => erwartetVon(g, b, p.id) - erwartetVon(g, a, p.id) || a.localeCompare(b))
-    if (bereiche.length > 0) out.push({ pid: p.id, bereiche })
+export function uebersehen(liste: readonly Wartezeiten[]): Uebersehen {
+  const faktor = (z: { wartend: number; ueblich: number }): number => z.wartend / z.ueblich
+  const beste = new Map<string, UebersehenZeile>()
+  const nie = new Map<string, string[]>()
+  for (const w of liste) {
+    if (w.ueblich === null) continue
+    for (const z of w.warten) {
+      if (z.nieDran) nie.set(z.pid, [...(nie.get(z.pid) ?? []), w.bereich])
+      if (!z.lange) continue
+      const zeile: UebersehenZeile = { pid: z.pid, bereich: w.bereich, wartend: z.wartend, ueblich: w.ueblich, zuletzt: z.zuletzt, seit: z.zuletzt === null ? z.seit : null }
+      const bisher = beste.get(z.pid)
+      if (!bisher || faktor(zeile) > faktor(bisher)) beste.set(z.pid, zeile)
+    }
   }
-  return out.sort((a, b) => b.bereiche.length - a.bereiche.length || a.pid.localeCompare(b.pid))
+  return {
+    lange: [...beste.values()].sort((a, b) => faktor(b) - faktor(a) || b.wartend - a.wartend || a.pid.localeCompare(b.pid)),
+    nieDran: [...nie]
+      .map(([pid, bereiche]) => ({ pid, bereiche: [...bereiche].sort() }))
+      .sort((a, b) => b.bereiche.length - a.bereiche.length || a.pid.localeCompare(b.pid)),
+  }
 }
 
-export interface Pflege {
-  ohneBereich: OhneBereich[]
-  nieGenutzt: NieGenutzt[]
+/* ---- Wer käme in Frage? ---------------------------------------------------- */
+
+/**
+ * Ab diesem Anteil gilt ein Bereich als verwandt: So viele von denen, die
+ * einen Bereich haben, haben ihn auch (Ton und Video: die meisten machen auch
+ * die Mikrofone).
+ */
+export const VERWANDT_AB = 0.5
+
+export interface InFrage {
+  /** Der Bereich, den die meisten mit diesem Bereich auch haben. */
+  verwandt: string
+  /** Wer ihn hat, diesen aber nicht — im Jahr da und Bruder oder Schwester wie die anderen. */
+  pids: string[]
 }
 
-/* ---- Treffpunkte ----------------------------------------------------------- */
-
-export interface TreffpunktGruppe {
-  /** Die Gruppe — `null` für die Treffpunkte der Versammlung. */
-  gruppe: string | null
-  /** Je Leiter, wie oft — wer Treffpunkte leiten kann und es nie tat, mit 0 bei seiner Gruppe. */
-  zeilen: LastZeile[]
+/**
+ * **Wer für einen knappen Bereich in Frage käme** (T226, „Wo brauchen wir
+ * mehr Leute?"): der Bereich, den die meisten mit diesem Bereich auch haben —
+ * wer jenen hat und diesen nicht, liegt zum Freigeben oder Anlernen am
+ * nächsten. Sind alle mit dem Bereich Brüder (oder alle Schwestern), kommen nur
+ * solche in Frage. Ohne verwandten Bereich oder ohne jemanden: `null`.
+ */
+export function inFrage(g: Grundlage, persons: readonly Person[], bereich: string): InFrage | null {
+  const haben = persons.filter((p) => isQualified(p, bereich) && g.erwartet.get(bereich)?.has(p.id))
+  if (haben.length === 0) return null
+  let verwandt: { bereich: string; anteil: number } | null = null
+  for (const b of [...g.plaetze.keys()].sort()) {
+    if (b === bereich) continue
+    const anteil = haben.filter((p) => isQualified(p, b)).length / haben.length
+    if (anteil >= VERWANDT_AB && (verwandt === null || anteil > verwandt.anteil)) verwandt = { bereich: b, anteil }
+  }
+  if (verwandt === null) return null
+  const ziel = verwandt.bereich
+  const geschlechter = new Set(haben.map((p) => Boolean(p.female)))
+  const pids = persons
+    .filter(
+      (p) =>
+        isQualified(p, ziel) &&
+        !isQualified(p, bereich) &&
+        (g.verfuegbar.get(p.id) ?? 0) > 0 &&
+        (geschlechter.size > 1 || geschlechter.has(Boolean(p.female))),
+    )
+    .map((p) => p.id)
+  return pids.length > 0 ? { verwandt: ziel, pids } : null
 }
+
+/* ---- Treffpunkte und Gruppenbesuche ---------------------------------------- */
 
 export interface LastZeile {
   pid: string
@@ -942,208 +850,39 @@ export interface LastZeile {
 }
 
 /**
- * **Wer die Treffpunkte leitet**, je Gruppe und für die Versammlung. Eine
- * Gruppe steht nur da, wenn sie im Zeitraum eigene Treffpunkte hatte — sonst
- * listete jede Gruppe einer Versammlung ohne Gruppentreffpunkte all ihre
- * Leiter mit „nie" (Jahresprobe 18.10.2026: sechs Gruppen, 16 Zeilen).
+ * **Wer die Treffpunkte leitet** — je Leiter, wie oft im Zeitraum, der
+ * häufigste zuerst. Ein Leiter, den die App nur als Text kennt (`lext`), zählt
+ * nicht: Er ist keine Person der Versammlung. Bis T226 stand das je Gruppe, mit
+ * „nie" für jeden, der leiten könnte; jetzt steht nur da, wer leitete.
  */
-export function treffpunkte(
-  fsWeeks: readonly (readonly FsInstance[])[],
-  fenster: Zeitfenster,
-  persons: readonly Person[],
-  groups: readonly Group[],
-): TreffpunktGruppe[] {
+export function treffpunktLeiter(fsWeeks: readonly (readonly FsInstance[])[], fenster: Zeitfenster, persons: readonly Person[]): LastZeile[] {
   const bekannt = new Set(persons.map((p) => p.id))
-  // Gruppe (die Versammlung als `null`, auch bei leerer Kennung) → Leiter → wie oft.
-  const zahl = new Map<string | null, Map<string, number>>()
-  // Die Gruppen mit eigenen Treffpunkten im Zeitraum — gleich, wer sie leitete.
-  const mitTreffpunkt = new Set<string>()
+  const zahl = new Map<string, number>()
   for (const wi of fenster.wochen) {
     for (const inst of fsWeeks[wi] ?? []) {
-      if (inst.grp) mitTreffpunkt.add(inst.grp)
       if (!inst.lpid || inst.lext || !bekannt.has(inst.lpid)) continue
-      const je = zahl.get(inst.grp || null) ?? new Map<string, number>()
-      je.set(inst.lpid, (je.get(inst.lpid) ?? 0) + 1)
-      zahl.set(inst.grp || null, je)
+      zahl.set(inst.lpid, (zahl.get(inst.lpid) ?? 0) + 1)
     }
   }
-  const gruppe = (id: string | null): TreffpunktGruppe => {
-    const zeilen = new Map(zahl.get(id))
-    if (id !== null && mitTreffpunkt.has(id)) {
-      for (const p of persons) if (p.priv.treffpunkt && p.grp === id && !zeilen.has(p.id)) zeilen.set(p.id, 0)
-    }
-    return { gruppe: id, zeilen: [...zeilen].map(([pid, n]) => ({ pid, n })).sort((a, b) => b.n - a.n || a.pid.localeCompare(b.pid)) }
-  }
-  return [...groups.map((g) => gruppe(g.id)), gruppe(null)].filter((g) => g.zeilen.length > 0)
+  return [...zahl].map(([pid, n]) => ({ pid, n })).sort((a, b) => b.n - a.n || a.pid.localeCompare(b.pid))
 }
 
-/* ---- Absagen --------------------------------------------------------------- */
-
-export interface AbsagenZeile {
-  bereich: string
-  n: number
-  /** Die gezählten Zuteilungen des Bereichs im Zeitraum — der Anteil bezieht sich darauf. */
-  von: number
-  /** `n / von`, höchstens 1: Derselbe Platz kann mehrmals abgesagt werden. */
-  anteil: number
+export interface BesuchStand {
+  grp: string
+  /** Montag der Woche des letzten Besuchs im Zeitraum — `null`: keiner. */
+  zuletzt: string | null
+  /** Montag der Woche des nächsten Besuchs ab der laufenden — `null`: keiner geplant. */
+  naechster: string | null
 }
 
-/** „Viele Absagen": mindestens so viele — und doppelt so viel Anteil wie jeder andere Bereich. */
-export const VIELE_ABSAGEN_FAKTOR = 2
-
-/**
- * **Absagen je Bereich** (Entwurf `HandyMehr`): wie viele Zuteilungen eines
- * Bereichs abgesagt wurden, gemessen an allen seinen Zuteilungen. Ein
- * Treffpunkt zählt gegen die geleiteten Treffpunkte (`treffpunktPlaetze`).
- * Die meisten zuerst.
- */
-export function absagenJeBereich(g: Grundlage, treffpunktPlaetze: number): AbsagenZeile[] {
-  const zahl = new Map<string, number>()
-  for (const a of g.absagen) if (a.bereich) zahl.set(a.bereich, (zahl.get(a.bereich) ?? 0) + 1)
-  return [...zahl]
-    .map(([bereich, n]) => {
-      const von = bereich === TREFFPUNKT_BEREICH ? treffpunktPlaetze : (g.plaetze.get(bereich) ?? 0)
-      return { bereich, n, von, anteil: von > 0 ? Math.min(1, n / von) : 1 }
-    })
-    .sort((a, b) => b.n - a.n || b.anteil - a.anteil || a.bereich.localeCompare(b.bereich))
-}
-
-/** Fällt ein Bereich mit seinen Absagen auf? Mindestens drei, und doppelt so viel Anteil wie jeder andere. */
-export function vieleAbsagen(zeilen: readonly AbsagenZeile[]): { zeile: AbsagenZeile; sonst: number }[] {
-  return zeilen.flatMap((zeile) => {
-    if (zeile.n < MINDESTABSTAND) return []
-    const sonst = Math.max(0, ...zeilen.filter((z) => z !== zeile).map((z) => z.anteil))
-    return zeile.anteil >= VIELE_ABSAGEN_FAKTOR * sonst ? [{ zeile, sonst }] : []
+/** **Wann jede Gruppe besucht wurde** (T226): der letzte Besuch im Zeitraum und der nächste, in der Folge der Gruppen. */
+export function gruppenbesuchStand(groups: readonly Group[], besuche: readonly Gruppenbesuch[], fenster: Zeitfenster): BesuchStand[] {
+  return groups.map((gr) => {
+    const wochen = besuche.filter((b) => b.grp === gr.id).map((b) => b.woche)
+    const vorher = wochen.filter((w) => w >= fenster.von && w < fenster.bis).sort()
+    const danach = wochen.filter((w) => w >= fenster.bis).sort()
+    return { grp: gr.id, zuletzt: vorher.at(-1) ?? null, naechster: danach[0] ?? null }
   })
-}
-
-/* ---- Ballungen ------------------------------------------------------------- */
-
-export interface Ballungen {
-  /** Ein Hilfsdienst und noch ein Platz in derselben Zusammenkunft (von Hand so eingeteilt). */
-  zweimal: { pid: string; start: string; tab: MeetingKey; bereiche: (string | null)[] }[]
-  /** Drei und mehr Wochen hintereinander im selben Bereich. */
-  folge: { pid: string; bereich: string; ab: string; wochen: number }[]
-}
-
-export const FOLGE_AB = 3
-
-/**
- * **Wo sich Aufgaben ballen.** Zweimal in einer Zusammenkunft zählt nur mit
- * einem Hilfsdienst: Zwei Programmpunkte derselben Person sind meist ein
- * gewolltes Paar — in der Jahresprobe las der Vorsitzende am Wochenende in 25
- * von 26 Wochen den Wachtturm, dazu Vorsitz und Besprechung, Vortrag und
- * Gebet. Wer aber Leser ist und zugleich am Zoom sitzt, ist doppelt belegt.
- */
-export function ballungen(g: Grundlage): Ballungen {
-  const jeZusammenkunft = new Map<string, Einteilung[]>()
-  // Person → Bereich → die Montage, an denen sie dort dran war.
-  const jeBereich = new Map<string, Map<string, string[]>>()
-  for (const e of g.einteilungen) {
-    const k = `${e.pid}|${e.start}|${e.tab}`
-    jeZusammenkunft.set(k, [...(jeZusammenkunft.get(k) ?? []), e])
-    if (e.bereich) {
-      const bereiche = jeBereich.get(e.pid) ?? new Map<string, string[]>()
-      const liste = bereiche.get(e.bereich) ?? []
-      if (!liste.includes(e.start)) liste.push(e.start)
-      bereiche.set(e.bereich, liste)
-      jeBereich.set(e.pid, bereiche)
-    }
-  }
-  const zweimal = [...jeZusammenkunft.values()]
-    .filter((liste) => liste.length >= 2 && liste.some((e) => e.hilfsdienst))
-    .map((liste) => ({ pid: liste[0]!.pid, start: liste[0]!.start, tab: liste[0]!.tab, bereiche: liste.map((e) => e.bereich) }))
-    .sort((a, b) => a.start.localeCompare(b.start) || a.tab.localeCompare(b.tab))
-  const folge: Ballungen['folge'] = []
-  for (const [pid, bereiche] of jeBereich) {
-    for (const [bereich, starts] of bereiche) {
-      starts.sort()
-      let ab = 0
-      for (let i = 1; i <= starts.length; i++) {
-        const weiter = i < starts.length && wochenZwischen(starts[i - 1]!, starts[i]!) === 1
-        if (weiter) continue
-        if (i - ab >= FOLGE_AB) folge.push({ pid, bereich, ab: starts[ab]!, wochen: i - ab })
-        ab = i
-      }
-    }
-  }
-  folge.sort((a, b) => a.ab.localeCompare(b.ab) || a.pid.localeCompare(b.pid))
-  return { zweimal, folge }
-}
-
-/* ---- Was auffällt ---------------------------------------------------------- */
-
-export type Hinweis =
-  | { art: 'selten' | 'oft'; pid: string; vergleich: Vergleich; n: number; erwartet: number }
-  | { art: 'einseitig'; pid: string; zeile: EinseitigZeile }
-  /** Je Bereich, wer lange wartet — wer am längsten zuerst. Ein Tipp führt zu den Wartezeiten. */
-  | { art: 'wartet'; bereich: string; pids: string[]; ueblich: number }
-  /** Ein Bereich, keine Person: Ein Tipp führt zu den Absagen (T126). */
-  | { art: 'absagen'; bereich: string; anteil: number; sonst: number }
-  | { art: 'ohneBereich'; pid: string; bereiche: { bereich: string; n: number }[] }
-  | { art: 'nieGenutzt'; pid: string; bereiche: string[] }
-
-/** Wen ein Hinweis nennt — ein Hinweis zu den Absagen nennt einen Bereich, niemanden. */
-export function personenMitHinweis(liste: readonly Hinweis[]): Set<string> {
-  return new Set(
-    liste.flatMap((h) => {
-      if (h.art === 'wartet') return h.pids
-      if (h.art === 'absagen') return []
-      return [h.pid]
-    }),
-  )
-}
-
-/**
- * **Was auffällt**, das Wichtigste zuerst: zu selten, zu oft, einseitig, wartet
- * lange, viele Absagen — dann die Pflege der Bereiche. Je Person und Art nur
- * der deutlichste Fall — wer in den Aufgaben und mit den Hilfsdiensten zu
- * selten dran ist, steht einmal da. Wer lange wartet, steht je Bereich: Einzeln
- * waren es in der Jahresprobe 22 bis 25 Zeilen.
- */
-export function hinweise(
-  verteilungen: readonly Verteilung[],
-  einseitige: readonly EinseitigZeile[],
-  warten: readonly Wartezeiten[],
-  absagen: readonly AbsagenZeile[] = [],
-  pflege: Pflege = { ohneBereich: [], nieGenutzt: [] },
-): Hinweis[] {
-  const staerke = (n: number, e: number): number => (e > 0 ? Math.abs(n - e) / e : n)
-  const besteJe = new Map<string, Extract<Hinweis, { art: 'selten' | 'oft' }>>()
-  for (const v of verteilungen) {
-    for (const z of [...v.selten, ...v.oft]) {
-      const art = z.lage === 'oft' ? 'oft' : 'selten'
-      const k = `${art}|${z.pid}`
-      const bisher = besteJe.get(k)
-      if (!bisher || staerke(z.n, z.erwartet) > staerke(bisher.n, bisher.erwartet)) {
-        besteJe.set(k, { art, pid: z.pid, vergleich: v.vergleich, n: z.n, erwartet: z.erwartet })
-      }
-    }
-  }
-  const nachStaerke = (a: { n: number; erwartet: number }, b: { n: number; erwartet: number }) => staerke(b.n, b.erwartet) - staerke(a.n, a.erwartet)
-  const selten = [...besteJe.values()].filter((h) => h.art === 'selten').sort(nachStaerke)
-  const oft = [...besteJe.values()].filter((h) => h.art === 'oft').sort(nachStaerke)
-  const einseitig: Hinweis[] = einseitige.filter(istEinseitig).map((zeile) => ({ art: 'einseitig', pid: zeile.pid, zeile }))
-
-  // Je Bereich, wer lange wartet. Vorn der Bereich, in dem die meisten warten —
-  // bei gleich vielen der, in dem einer am längsten wartet.
-  const wartet: Extract<Hinweis, { art: 'wartet' }>[] = []
-  const laengste = new Map<string, number>()
-  for (const w of warten) {
-    if (w.ueblich === null) continue
-    const lange = w.warten.filter((z) => z.lange).sort((a, b) => b.wartend - a.wartend || a.pid.localeCompare(b.pid))
-    const erster = lange[0]
-    if (!erster) continue
-    laengste.set(w.bereich, erster.wartend / w.ueblich)
-    wartet.push({ art: 'wartet', bereich: w.bereich, pids: lange.map((z) => z.pid), ueblich: w.ueblich })
-  }
-  const faktor = (h: { bereich: string }): number => laengste.get(h.bereich) ?? 0
-  wartet.sort((a, b) => b.pids.length - a.pids.length || faktor(b) - faktor(a) || a.bereich.localeCompare(b.bereich))
-
-  const viele: Hinweis[] = vieleAbsagen(absagen).map(({ zeile, sonst }) => ({ art: 'absagen', bereich: zeile.bereich, anteil: zeile.anteil, sonst }))
-  const ohne: Hinweis[] = pflege.ohneBereich.map((z) => ({ art: 'ohneBereich', pid: z.pid, bereiche: z.bereiche }))
-  const nie: Hinweis[] = pflege.nieGenutzt.map((z) => ({ art: 'nieGenutzt', pid: z.pid, bereiche: z.bereiche }))
-  return [...selten, ...oft, ...einseitig, ...wartet, ...viele, ...ohne, ...nie]
 }
 
 /* ---- Eine Person ----------------------------------------------------------- */
@@ -1320,20 +1059,13 @@ export function personBild(
 
 export interface Auswertung {
   grundlage: Grundlage
-  kennzahlen: Kennzahlen
-  verteilungen: Record<Vergleich, Verteilung>
-  einseitig: EinseitigZeile[]
-  /** Je Bereich mit Plätzen im Jahr. */
-  wartezeiten: Wartezeiten[]
   /** Je Bereich mit Plätzen im Jahr, die knappsten zuerst. */
   engpaesse: Engpass[]
-  /** Bereiche, die bei einer Person fehlen oder ein Jahr ungenutzt sind. */
-  pflege: Pflege
-  treffpunkte: TreffpunktGruppe[]
-  /** Je Bereich mit Absagen, die meisten zuerst (T126). */
-  absagen: AbsagenZeile[]
-  ballungen: Ballungen
-  hinweise: Hinweis[]
+  /** Je knappem oder fast knappem Bereich, wer dafür in Frage käme. */
+  inFrage: ReadonlyMap<string, InFrage>
+  uebersehen: Uebersehen
+  /** Wer im Jahr Treffpunkte leitete, wie oft. */
+  leiter: LastZeile[]
 }
 
 export function auswerten(eingabe: {
@@ -1341,7 +1073,6 @@ export function auswerten(eingabe: {
   fsWeeks: readonly (readonly FsInstance[])[]
   persons: readonly Person[]
   services: readonly Service[]
-  groups: readonly Group[]
   abwesend: AbsenceSet
   absagen?: readonly Absage[]
   heute: string
@@ -1349,31 +1080,25 @@ export function auswerten(eingabe: {
   const { persons } = eingabe
   const fenster = zeitfenster(eingabe.weeks, JAHR_WOCHEN, eingabe.heute)
   const g = grundlage({ ...eingabe, fenster })
-  const verteilungen = {
-    aufgaben: verteilung(g, persons, 'aufgaben'),
-    hilfsdienste: verteilung(g, persons, 'hilfsdienste'),
-  }
-  const pflege = { ohneBereich: ohneBereich(g, persons), nieGenutzt: nieGenutzt(g, persons) }
-  const einseitige = einseitig(g, persons, new Map(pflege.nieGenutzt.map((z) => [z.pid, z.bereiche])))
   // Wer übers Jahr insgesamt über seiner Erwartung liegt, wartet nicht — bei
   // den Hilfsdiensten gemessen an der Gesamtlast, wie die Automatik sie verteilt.
-  const ueber = { aufgaben: ueberDerErwartung(verteilungen.aufgaben), hilfsdienste: ueberDerErwartung(verteilungen.hilfsdienste) }
-  const wartezeitenListe = [...g.plaetze.keys()].map((b) => wartezeiten(g, persons, b, istHilfsdienstBereich(b) ? ueber.hilfsdienste : ueber.aufgaben))
-  const treffpunktGruppen = treffpunkte(eingabe.fsWeeks, fenster, persons, eingabe.groups)
-  // Die geleiteten Treffpunkte — gegen sie zählen die abgesagten.
-  const geleitet = treffpunktGruppen.reduce((s, gr) => s + gr.zeilen.reduce((t, z) => t + z.n, 0), 0)
-  const absagenListe = absagenJeBereich(g, geleitet)
+  const ueber = {
+    aufgaben: ueberDerErwartung(verteilung(g, persons, 'aufgaben')),
+    hilfsdienste: ueberDerErwartung(verteilung(g, persons, 'hilfsdienste')),
+  }
+  const warten = [...g.plaetze.keys()].map((b) => wartezeiten(g, persons, b, istHilfsdienstBereich(b) ? ueber.hilfsdienste : ueber.aufgaben))
+  const liste = engpaesse(g)
+  const kandidaten = new Map<string, InFrage>()
+  for (const e of liste) {
+    if (!istKnapp(e) && !istFastKnapp(e)) continue
+    const wer = inFrage(g, persons, e.bereich)
+    if (wer) kandidaten.set(e.bereich, wer)
+  }
   return {
     grundlage: g,
-    kennzahlen: kennzahlen(g, persons),
-    verteilungen,
-    einseitig: einseitige,
-    wartezeiten: wartezeitenListe,
-    engpaesse: engpaesse(g),
-    pflege,
-    treffpunkte: treffpunktGruppen,
-    absagen: absagenListe,
-    ballungen: ballungen(g),
-    hinweise: hinweise(Object.values(verteilungen), einseitige, wartezeitenListe, absagenListe, pflege),
+    engpaesse: liste,
+    inFrage: kandidaten,
+    uebersehen: uebersehen(warten),
+    leiter: treffpunktLeiter(eingabe.fsWeeks, fenster, persons),
   }
 }

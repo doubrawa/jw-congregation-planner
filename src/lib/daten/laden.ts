@@ -67,7 +67,7 @@ import {
   type GroupRow,
   type ServiceRow,
 } from './versammlung'
-import { trolleyFromRow, trolleyTerminFromRow, type TrolleyRow, type TrolleyTerminRow } from './predigtdienst'
+import { TROLLEY_TERMIN_SPALTEN, trolleyFromRow, trolleyTerminFromRow, type TrolleyRow, type TrolleyTerminRow } from './predigtdienst'
 import { planEintragFromRow, planFromRow, rueckblickAb, type PlanEintragRow, type PlanRow } from './plaene'
 import { absageFromRow, confirmationMap, type AbsageRow, type ConfirmationRow } from './zusagen'
 import { notifAbfrage, notificationsAus, type NotificationRow } from './mitteilungen'
@@ -152,6 +152,32 @@ async function alleSeiten<T>(
     zeilen.push(...(data ?? []))
   }
   return { data: zeilen.slice(0, gesamt), error: null }
+}
+
+/**
+ * **Die Trolley-Termine eines vergangenen Zeitraums** (T226), `von` bis vor
+ * `bis`: Beim Start lädt die App nur die ab dieser Woche. Die Auswertung will
+ * wissen, wie oft die Trolleys unterwegs waren und wer ohne Partner blieb;
+ * die Datenbank hält die Termine acht Wochen (`aufraeumen`). Ohne Datenbank
+ * (Entwicklerseite) `null`; ein Fehler wirft — „keine Termine" wäre falsch.
+ */
+export async function trolleyTermineLaden(congregationId: string, von: string, bis: string): Promise<TrolleyTermin[] | null> {
+  const db = supabase
+  if (!db) return null
+  const { data, error } = await alleSeiten<TrolleyTerminRow>((a, b) =>
+    db
+      .from('trolley_termine')
+      .select(TROLLEY_TERMIN_SPALTEN, { count: 'exact' })
+      .eq('congregation_id', congregationId)
+      .gte('datum', von)
+      .lt('datum', bis)
+      .order('datum')
+      .order('von')
+      .order('id')
+      .range(a, b),
+  )
+  if (error) throw new Error(`[trolley_termine] ${error.message}`)
+  return data.map(trolleyTerminFromRow)
 }
 
 export interface CongregationData {
@@ -350,7 +376,7 @@ export async function loadCongregationData(userId: string): Promise<LoadResult> 
     alleSeiten<TrolleyTerminRow>((von, bis) =>
       db
         .from('trolley_termine')
-        .select('id, trolley_id, datum, von, bis, person_id, partner_id, gemeinsam', { count: 'exact' })
+        .select(TROLLEY_TERMIN_SPALTEN, { count: 'exact' })
         .eq('congregation_id', congregationId)
         .gte('datum', montagVon(isoDay(new Date())))
         // Nach Tag und Zeit, wie der Reducer sie hält (`termineSortiert`) — zwei

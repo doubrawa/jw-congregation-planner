@@ -66,16 +66,17 @@ describe('UI-Wörterbücher (Fallback-Kette DE ← EN ← Sprache)', () => {
      */
     // Dubletten gibt es nie einzeln; „Alle {n} bestätigen" steht erst ab zwei offenen Aufgaben da.
     const MINDESTENS_ZWEI = new Set(['dublettenRow', 'alleNBestaetigen'])
-    // „Seite {n} von {m}", „Schritt {n} von {m}" (Film „Erste Schritte"), „{n}
-    // und mehr" (Legende der Auswertung), „{n} mehr", „{n} weniger" (Marken der
-    // Auswertung, T138): Auf die Zahl folgt eine Präposition, ein „und" oder
-    // ein Vergleichswort, kein Nomen — es gibt nichts zu beugen. Ebenso im Knopf
-    // der Abwesenheit: „Eintragen und {n} absagen" (oder „freigeben") — auf die
-    // Zahl folgt ein Verb, das Hauptwort dazu steht in der Zeile darüber.
+    // „Seite {n} von {m}", „Schritt {n} von {m}" (Film „Erste Schritte"), „Im
+    // Jahr mit Teil: {n} von {m}" (Schulungsaufgaben der Auswertung, T226),
+    // „{n} mehr", „{n} weniger" (Marken der Auswertung, T138): Auf die Zahl
+    // folgt eine Präposition oder ein Vergleichswort, kein Nomen — es gibt
+    // nichts zu beugen. Ebenso im Knopf der Abwesenheit: „Eintragen und {n}
+    // absagen" (oder „freigeben") — auf die Zahl folgt ein Verb, das Hauptwort
+    // dazu steht in der Zeile darüber.
     const KEIN_NOMEN = new Set([
       'seiteVon',
       'ersteSchritteSchritt',
-      'awUndMehr',
+      'awSchulungFuss',
       'awMehrN',
       'awWenigerN',
       'abwEintragenAbsagen',

@@ -431,6 +431,13 @@ export interface Person {
   female?: boolean // Schwester — steuert Partner-Zuordnung im Schülerteil und
   //                  die Brüder-Bereiche (Vorsitz, Gebet, Vortrag …)
   priv: Qualifications
+  /**
+   * **Seit wann die Person einen Bereich hat** (T226): Bereich → Tag (ISO).
+   * Gesetzt, wenn ein Bereich dazukommt (`bereicheSeit`); wer ihn erst neu
+   * hat, konnte vorher nicht eingeteilt werden, und die Auswertung zählt ihn
+   * erst ab da. Bereiche von vor dem 1. Dezember 2026 haben keinen Tag.
+   */
+  privSeit?: Readonly<Record<string, string>>
   grp?: string | null // Predigtdienstgruppe (Group.id) oder null = keine
   /**
    * Haushalt (Familie): Personen mit derselben Id gehören zusammen, und daran

@@ -12,7 +12,7 @@ import type {
   SlotAssignment,
   Week,
 } from './types'
-import { naechsteErinnerung, zusagenDerWoche } from './zusagen'
+import { naechsteErinnerung, VIELE_ABSAGEN_AB, zusagenDerWoche, zusagenImBlick } from './zusagen'
 
 /**
  * **Die Zusagen der Woche** (T121, Phase 5g, `GRueckmeldungen`): Nach „Plan
@@ -185,5 +185,56 @@ describe('Die nächste Erinnerung', () => {
 
   it('ohne wartende Plätze gibt es keine', () => {
     expect(naechsteErinnerung([], RHYTHMUS, um(7, 7))).toBeNull()
+  })
+})
+
+/*
+ * **Zusagen im Blick** (T226; im Entwurf „Wer braucht einen Anruf?"):
+ * Betreiber zum Entwurf: „Unbestätigt, bald fällig, Mehrere Absagen" — und die
+ * Überschrift „etwas weniger aggressiv". Dieselbe Woche wie oben, die Personen
+ * mit Kennung.
+ */
+describe('Zusagen im Blick', () => {
+  const mitKennung = (): Week => {
+    const w = structuredClone(WOCHE)
+    const kennung = (n: { name: string; pid?: string }) => Object.assign(n, { pid: n.name.split(' ')[0]!.toLowerCase() })
+    for (const tab of ['mid', 'we'] as const) for (const s of w[tab].sections) for (const i of s.items) (i as PartItem).names.forEach(kennung)
+    for (const liste of Object.values(w.mid.helpers)) liste.forEach(kennung)
+    return w
+  }
+  const blick = (over: { heute?: Date; absagen?: Map<string, number> } = {}) =>
+    zusagenImBlick({
+      weeks: [mitKennung()],
+      services: DIENSTE,
+      confirmations: CONFIRMATIONS,
+      sentLog: SENT,
+      persoenlich: PERSOENLICH,
+      zeiten: ZEITEN,
+      konfliktVon: (_wi, tab, slot) => konfliktVon(tab, slot),
+      heute: over.heute ?? MONTAG_FRUEH,
+      absagenJePerson: over.absagen ?? new Map(),
+    })
+
+  it('wer eine gesendete Zuteilung noch nicht bestätigt hat — nicht, wer zugesagt, abgesagt hat oder fehlt, noch nichts bekam oder ohne Konto ist', () => {
+    // Anna zugesagt, Carl abgesagt, Fritz abwesend, Emil nichts gesendet, Gustav ohne Konto: nur Dora.
+    expect(blick().map((z) => [z.pid, z.offen.map((o) => o.platz.slot.name), z.absagen])).toEqual([['dora', ['Dora Test'], 0]])
+  })
+
+  it('nur die nächsten sieben Tage: Dienstag in sieben Tagen noch nicht, in sechs schon', () => {
+    expect(blick({ heute: new Date(2026, 8, 1, 9, 0) })).toEqual([])
+    expect(blick({ heute: new Date(2026, 8, 2, 9, 0) }).map((z) => z.pid)).toEqual(['dora'])
+  })
+
+  it('was vorbei ist, fehlt — am Mittwoch steht der Dienstag nicht mehr da', () => {
+    expect(blick({ heute: new Date(2026, 8, 9, 9, 0) })).toEqual([])
+  })
+
+  it('dreimal oder öfter abgesagt im Jahr — zweimal noch nicht; wer noch zusagen muss, steht zuerst', () => {
+    expect(VIELE_ABSAGEN_AB).toBe(3)
+    const absagen = new Map([['carl', 3], ['emil', 2], ['dora', 4]])
+    expect(blick({ absagen }).map((z) => [z.pid, z.offen.length, z.absagen])).toEqual([
+      ['dora', 1, 4],
+      ['carl', 0, 3],
+    ])
   })
 })

@@ -5,13 +5,13 @@ import { describe, expect, it } from 'vitest'
 /**
  * **Jedes Muster der Legende hat die Farbe seiner Felder** (Auswertung, T126).
  *
- * Muster und Feld sind getrennte CSS-Regeln: `.aw-muster.is-leer` in der
- * Legende, `.aw-zelle.is-nie` in der Tabelle. Bis zum 17.10.2026 trugen die
- * Wochen einer Person `--umriss` neben einer Legende in `--text3`, und das
- * „nie" im Wartebalken `--text2` statt `--text3` wie seine Legende (Review).
- * Die Legende erklärte damit eine Farbe, die im Diagramm nicht vorkam. Seit dem
- * Kalender (24.10.2026) teilen sich die Felder einer Person und ihre Muster je
- * eine Regel — die Probe hält auch das fest.
+ * Muster und Feld sind getrennte CSS-Regeln: `.aw-muster.is-aufgabe` in der
+ * Legende, `.aw-halb.is-aufgabe` in den Wochen einer Person. Bis zum 17.10.2026
+ * trugen die Wochen einer Person `--umriss` neben einer Legende in `--text3`
+ * (Review): Die Legende erklärte eine Farbe, die im Diagramm nicht vorkam.
+ * Seit dem Kalender (24.10.2026) teilen sich Feld und Muster je eine Regel —
+ * die Probe hält das fest. Die Muster der Tabelle Person × Bereich sind mit ihr
+ * gegangen (T226).
  *
  * Gelesen wird die Datei selbst — unter vitest ist CSS leer.
  */
@@ -40,11 +40,6 @@ function farben(): Map<string, Set<string>> {
  * (Zahl, Feld, Strich, darüber, darunter) sind mit den Balken gegangen (T138).
  */
 const PAARE: Array<[string, string[]]> = [
-  ['.aw-muster.is-leer', ['.aw-mini.is-nie', '.aw-zelle.is-nie']],
-  ['.aw-muster.is-stufe1', ['.aw-zelle.is-stufe1']],
-  ['.aw-muster.is-stufe2', ['.aw-zelle.is-stufe2']],
-  ['.aw-muster.is-stufe3', ['.aw-zelle.is-stufe3']],
-  ['.aw-muster.is-ohne', ['.aw-zelle.is-ohne-bereich']],
   ['.aw-muster.is-aufgabe', ['.aw-halb.is-aufgabe']],
   ['.aw-muster.is-dienst', ['.aw-halb.is-dienst']],
   ['.aw-muster.is-beides', ['.aw-halb.is-beides']],

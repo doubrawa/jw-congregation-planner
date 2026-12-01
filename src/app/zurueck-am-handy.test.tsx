@@ -348,7 +348,7 @@ describe('Zurück am Handy', () => {
     expect(amGrund(), 'ein Eintrag zu viel oder zu wenig').toBe(true)
   })
 
-  it('die Auswertung: erst die Person, dann die Unteransicht, dann der Überblick — dann Start (T126)', async () => {
+  it('die Auswertung: erst die Person, dann die Fragen — dann Start (T126, T226)', async () => {
     // Die Testwochen (7.9.–4.10.2026) müssen zurückliegen, sonst hat die
     // Auswertung nichts zu zeigen. Nur das Datum steht, die Zeitgeber laufen.
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -356,15 +356,13 @@ describe('Zurück am Handy', () => {
     try {
       const { container } = zeige()
       klickMenue(container, t.navAuswertung)
-      fireEvent.click(container.querySelector('.aw-kachel')!)
-      fireEvent.click(container.querySelector('.aw-zeile-name')!)
+      fireEvent.click(container.querySelector('button.aw-z')!)
       await ausklingen()
       expect(container.querySelector('.aw-wochen'), 'die Person ist nicht offen').not.toBeNull()
 
       await zurueck()
-      expect(container.querySelector('.unteransicht-kopf h1')?.textContent).toBe(t.awVerteilungTitel)
-      await zurueck()
-      expect(container.querySelector('.aw-kachel'), 'nicht zurück im Überblick').not.toBeNull()
+      expect(container.querySelector('.aw-karte'), 'nicht zurück bei den Fragen').not.toBeNull()
+      expect(container.querySelector('.aw-wochen')).toBeNull()
       expect(aktiv(container)).toBe(t.navAuswertung)
       await zurueck()
       expect(aktiv(container)).toBe(t.navStart)

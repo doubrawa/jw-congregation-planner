@@ -256,6 +256,60 @@ export function privSetzen(priv: Qualifications, key: string, on: boolean): void
 }
 
 /**
+ * Ein ausgeschalteter Bereich (T226): an welchem Tag, und welchen Tag er bis
+ * dahin hatte — `null`: keinen, er stammte von vor dem 1.12.2026.
+ */
+export interface BereichWeg {
+  tag: string
+  seit: string | null
+}
+
+/**
+ * **Seit wann eine Person ihre Bereiche hat** (`Person.privSeit`, T226): Kommt
+ * ein Bereich dazu, gilt er ab `heute`; fällt er weg, fällt sein Tag mit.
+ * Einen Bereich, den sie schon hatte, behält sie mit seinem Tag — oder ohne,
+ * wenn er von vor dieser Buchführung stammt. Wurde er heute erst ausgeschaltet
+ * (`weg`, `bereicheWegMerken`), bekommt er seinen alten Tag zurück: Ein
+ * versehentliches Aus und Ein machte ihn sonst neu, und die Person fiele aus
+ * „Wen haben wir übersehen?".
+ */
+export function bereicheSeit(
+  vorher: Qualifications,
+  nachher: Qualifications,
+  seit: Readonly<Record<string, string>> | undefined,
+  heute: string,
+  weg: Readonly<Record<string, BereichWeg>> = {},
+): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const [key, an] of Object.entries(nachher as unknown as Record<string, boolean | undefined>)) {
+    if (!an) continue
+    const heuteWeg = weg[key]?.tag === heute ? weg[key] : undefined
+    const tag = privWert(vorher, key) ? (seit?.[key] ?? null) : heuteWeg ? heuteWeg.seit : heute
+    if (tag !== null) out[key] = tag
+  }
+  return out
+}
+
+/**
+ * Die Bereiche, die eine Änderung ausschaltet, mit dem Tag, den sie hatten —
+ * zu den heute schon ausgeschalteten (`weg`); ältere fallen heraus.
+ * `bereicheSeit` gibt ihn zurück, wenn derselbe Bereich heute wieder angeht.
+ */
+export function bereicheWegMerken(
+  vorher: Qualifications,
+  nachher: Qualifications,
+  seit: Readonly<Record<string, string>> | undefined,
+  heute: string,
+  weg: Readonly<Record<string, BereichWeg>> = {},
+): Record<string, BereichWeg> {
+  const out: Record<string, BereichWeg> = Object.fromEntries(Object.entries(weg).filter(([, w]) => w.tag === heute))
+  for (const [key, an] of Object.entries(vorher as unknown as Record<string, boolean | undefined>)) {
+    if (an && !privWert(nachher, key)) out[key] = { tag: heute, seit: seit?.[key] ?? null }
+  }
+  return out
+}
+
+/**
  * Der Name einer Person: „Vorname Nachname" (getrimmt), leer bei Namenlosen.
  *
  * **Es gibt keinen zweiten.** Bis zum 21. September 2026 konnte ein Feld `dn`
@@ -459,16 +513,42 @@ export function serviceQualKey(serviceKey: string): string {
 }
 
 /**
+ * Was außer dem Bereich selbst zu ihm berechtigt: Ein Gesprächsführer
+ * (`schulung`) darf auch als Partner einspringen — daher deckt der
+ * Partner-Slot beide Bereiche ab. `isQualified` und `qualifiziertSeit` lesen
+ * beide hier.
+ */
+const AUCH_DURCH: Readonly<Record<string, string>> = { schulungPartner: 'schulung' }
+
+/**
  * Qualifikationsprüfung; unbekannte Bereichs-Keys gelten als nicht erfüllt.
  * Bewusst KEINE Geschlechts-Sperre: welche Bereiche eine Schwester übernimmt
  * (z. B. wenn Brüder fehlen), entscheiden allein die Schalter im
  * Personen-Detail.
  */
 export function isQualified(p: Person, priv: string): boolean {
-  // Ein Gesprächsführer (schulung) darf auch als Partner einspringen — daher
-  // deckt der Partner-Slot beide Bereiche ab.
-  if (priv === 'schulungPartner') return Boolean(p.priv.schulungPartner || p.priv.schulung)
-  return privWert(p.priv, priv)
+  const auch = AUCH_DURCH[priv]
+  return privWert(p.priv, priv) || (auch !== undefined && privWert(p.priv, auch))
+}
+
+/**
+ * **Seit wann eine Person einen der Bereiche hat** (`Person.privSeit`, T226):
+ * der früheste Tag der Schalter, die ihn ihr geben — beim Partner auch der des
+ * Gesprächsführers (`isQualified`). `null`, sobald einer davon keinen Tag hat:
+ * Er stammt von vor dem 1.12.2026, die Person hat den Bereich schon länger.
+ * Ohne einen der Bereiche ebenfalls `null`.
+ */
+export function qualifiziertSeit(p: Person, bereiche: readonly string[]): string | null {
+  let frueh: string | null = null
+  for (const bereich of bereiche) {
+    for (const schalter of [bereich, AUCH_DURCH[bereich]]) {
+      if (schalter === undefined || !privWert(p.priv, schalter)) continue
+      const tag = p.privSeit?.[schalter]
+      if (tag === undefined) return null
+      if (frueh === null || tag < frueh) frueh = tag
+    }
+  }
+  return frueh
 }
 
 /**

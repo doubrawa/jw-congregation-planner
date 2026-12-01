@@ -227,38 +227,11 @@ export function videoAnteil(z: Pick<AnwesenheitImMonat, 'summe' | 'video'>): num
   return z.summe > 0 && z.video > 0 ? z.video / z.summe : null
 }
 
-/** Ein Monat des Verlaufs: je Art der Durchschnitt, `null` ohne Zahl. */
-export interface VerlaufsMonat {
-  monat: string
-  schnitt: Record<MeetingKey, number | null>
-}
-
 /** Der erste Tag des Monats „JJJJ-MM-01" — `monate` Monate vor dem von `tag` (negativ: danach). */
 export function monatVor(tag: string, monate: number): string {
   const [jahr = 0, monat = 1] = tag.split('-').map(Number)
   const d = new Date(jahr, monat - 1 - monate, 1)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
-}
-
-/**
- * **Der Verlauf für das Diagramm** (31.10.2026): aufsteigend, vom ersten Monat
- * mit Zahl bis zum jüngsten der Liste — lückenlos. Ein Monat dazwischen ohne
- * Zahl steht mit `null` da, damit die Linie dort abreißt, statt die Lücke zu
- * überbrücken. Vor dem ersten Monat mit Zahl hat niemand gezählt; dort beginnt
- * die Achse, sie füllt sich mit der Zeit auf ein Jahr.
- */
-export function anwesenheitVerlauf(monate: readonly AnwesenheitMonat[]): VerlaufsMonat[] {
-  const mitZahl = monate.filter((m) => MEETING_TABS.some((tab) => m.je[tab].anzahl > 0))
-  const erster = mitZahl.at(-1)?.monat
-  const letzter = monate[0]?.monat
-  if (erster === undefined || letzter === undefined) return []
-  const je = new Map(monate.map((m) => [m.monat, m]))
-  const out: VerlaufsMonat[] = []
-  for (let monat = erster; monat <= letzter; monat = monatVor(monat, -1)) {
-    const m = je.get(monat)
-    out.push({ monat, schnitt: { mid: m?.je.mid.schnitt ?? null, we: m?.je.we.schnitt ?? null } })
-  }
-  return out
 }
 
 /**

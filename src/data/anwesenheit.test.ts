@@ -14,7 +14,6 @@ import {
   anwesendeAusEingabe,
   anwesendGesamt,
   anwesenheitJeMonat,
-  anwesenheitVerlauf,
   beginnVon,
   darfAnwesenheit,
   heuteZuZaehlen,
@@ -199,38 +198,8 @@ describe('Die Anwesenheit je Monat', () => {
   })
 })
 
-describe('Der Verlauf für das Diagramm', () => {
-  const heute = new Date(2026, 9, 12, 9, 0)
-  /** Je eine Zahl am Wochenende in diesen Wochen. */
-  const sonntage = (...wochen: string[]) => wochen.map((w) => eintrag(w, 'we', 80, 10))
-
-  it('aufsteigend vom ersten Monat mit Zahl bis zum jüngsten — ein Monat ohne Zahl dazwischen steht mit null da', () => {
-    // Juni und August mit Zahl, der Juli ohne: Die Linie reißt dort ab.
-    const monate = anwesenheitJeMonat(sonntage('2026-06-01', '2026-08-03'), [], ZEITEN, '2025-11-01', '2026-10-01', heute)
-    expect(anwesenheitVerlauf(monate)).toEqual([
-      { monat: '2026-06-01', schnitt: { mid: null, we: 90 } },
-      { monat: '2026-07-01', schnitt: { mid: null, we: null } },
-      { monat: '2026-08-01', schnitt: { mid: null, we: 90 } },
-    ])
-  })
-
-  it('reicht bis zum jüngsten Monat der Liste — auch wenn dort nur Zahlen fehlen', () => {
-    const weeks = ['2026-09-07', '2026-09-28'].map((s) => woche(s))
-    const monate = anwesenheitJeMonat(sonntage('2026-09-07'), weeks, ZEITEN, '2025-11-01', '2026-10-01', heute)
-    // Der Sonntag 4.10. hat keine Zahl: Der Oktober steht da, mit null.
-    expect(anwesenheitVerlauf(monate).map((m) => [m.monat, m.schnitt.we])).toEqual([
-      ['2026-09-01', 90],
-      ['2026-10-01', null],
-    ])
-  })
-
-  it('ohne eine einzige Zahl kein Verlauf', () => {
-    expect(anwesenheitVerlauf([])).toEqual([])
-  })
-
-  it('über den Jahreswechsel — und rückwärts wie vorwärts in Monaten', () => {
-    const monate = anwesenheitJeMonat(sonntage('2025-12-01', '2026-01-26'), [], ZEITEN, '2025-11-01', '2026-10-01', heute)
-    expect(anwesenheitVerlauf(monate).map((m) => m.monat)).toEqual(['2025-12-01', '2026-01-01', '2026-02-01'])
+describe('Monate zurück und voraus', () => {
+  it('über den Jahreswechsel — rückwärts wie vorwärts', () => {
     expect(monatVor('2026-01-15', 1)).toBe('2025-12-01')
     expect(monatVor('2025-12-01', -1)).toBe('2026-01-01')
   })

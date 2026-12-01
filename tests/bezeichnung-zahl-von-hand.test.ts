@@ -29,11 +29,10 @@ describe('Von Hand gebaute „Bezeichnung: Wert"-Zeilen', () => {
   })
 
   it('es gibt sie — sonst prüfte die Probe nichts', () => {
-    // Mindestens zwei: „Schon an diesem Tag: …" beim Zuteilen setzt seine
-    // Zuteilungen als Elemente, je mit ihrem `lang` (`ZuteilungenText` bindet
-    // selbst), und „Zu bestätigen: 3" baut `wortMitZahl` (useT.ts), das die
-    // Zahl selbst bindet und in den Ziffern der Sprache schreibt.
-    expect(treffer.length).toBeGreaterThanOrEqual(2)
+    // Mindestens eine: die Besetzung des Saals (`saalBesetzung`, useT.ts). Die
+    // zweite, „Üblicher Abstand: …" der Wartezeiten, ist mit ihnen gegangen
+    // (T226).
+    expect(treffer.length).toBeGreaterThanOrEqual(1)
   })
 
   it('jede geht durch zahlBinden — die Zahl bricht nicht von ihrer Bezeichnung ab', () => {

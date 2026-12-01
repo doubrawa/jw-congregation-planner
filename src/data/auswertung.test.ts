@@ -2,42 +2,33 @@ import { describe, expect, it } from 'vitest'
 import { buildImportWeek, DEMO_SERVICES } from '../../tests/testdaten/testdaten'
 import { KEINE_ABWESENHEIT } from './absence'
 import {
-  absagenJeBereich,
   auswerten,
-  ballungen,
-  einseitig,
+  bereichSeit,
   engpaesse,
   FAST_KNAPP_UNTER,
   grundlage,
-  hinweise,
-  istEinseitig,
+  gruppenbesuchStand,
+  inFrage,
   istFastKnapp,
   istKnapp,
   JAHR_WOCHEN,
-  kennzahlen,
   KNAPP_UNTER,
   lageVon,
-  matrix,
-  nieGenutzt,
-  ohneBereich,
+  LANGE_AB,
   personBild,
-  personenMitHinweis,
-  treffpunkte,
+  treffpunktLeiter,
   TREFFPUNKT_BEREICH,
-  VERGLEICHE,
+  uebersehen,
   verteilung,
-  vieleAbsagen,
   wartezeiten,
   zeitfenster,
   type Grundlage,
-  type Hinweis,
-  type Wartezeiten,
 } from './auswertung'
 import { emptyQualifications, isSong, privSetzen, ROLE_OWN_SPEAKER, serviceQualKey } from './helpers'
 import { tagNach } from './meeting-dates'
 import { allePlaetze, platzKey } from './plaetze'
 import { bereichVon } from './planung/zuteilen'
-import type { Absage, FsInstance, Group, Meeting, MeetingTimes, Person, Week } from './types'
+import type { Absage, FsInstance, Meeting, MeetingTimes, Person, Week } from './types'
 
 /**
  * **Die Auswertung rechnet so, wie die Automatik verteilt** (T126). Jeder Fall
@@ -131,27 +122,8 @@ describe('Zeitraum', () => {
     expect(f.von).toBe(start(13))
     expect(f.wochen).toEqual([1, 2])
     // Die Montage stehen in derselben Reihenfolge wie die Indizes, die älteste
-    // zuerst — nach ihnen werden die Wochenfelder beschriftet und die Streifen
-    // „Schnell wieder" gefüllt.
+    // zuerst — nach ihnen werden die Wochenfelder beschriftet.
     expect(f.montage).toEqual([start(13), start(1)])
-  })
-
-  it('der Streifen „Schnell wieder" folgt den Montagen: jede Woche ihr Feld, die älteste zuerst', () => {
-    // a betet in den Wochen vor 6, 5 und 4, b vor 6 und 3: fünf Gebete in sechs
-    // Wochen, zwei Personen — üblich sind 2,4 Wochen. a ist mit einer Woche
-    // Abstand „schnell wieder", sein Streifen zeigt die ersten drei Felder.
-    const a = person('a', ['gebet'])
-    const b = person('b', ['gebet'])
-    const weeks = wochen(6)
-    weeks.forEach((w, i) => {
-      const vor = 6 - i
-      if (vor >= 4) setze(w.mid, 'gebet', a, 1)
-      if (vor === 6 || vor === 3) setze(w.we, 'gebet', b, 1)
-    })
-    const z = wartezeiten(g(weeks, [a, b]), [a, b], 'gebet')
-    expect(z.ueblich).toBeCloseTo(2.4)
-    expect(z.schnell.map((s) => s.pid)).toEqual(['a'])
-    expect(z.schnell[0]?.wochen).toEqual([true, true, true, false, false, false])
   })
 })
 
@@ -353,7 +325,6 @@ describe('Erwartet wird Platz für Platz', () => {
     const naechste = woche(-1)
     setze(naechste.mid, 'gebet', kommt, 1)
     const grund = g([...weeks, naechste], [a, kommt])
-    expect(kennzahlen(grund, [a, kommt])).toMatchObject({ mitBereichen: 2, nie: 1 })
     expect(erwartet(grund, 'gebet', 'kommt')).toBe(2)
     expect(wartezeiten(grund, [a, kommt], 'gebet').warten.find((z) => z.pid === 'kommt')).toMatchObject({ wochen: null, geplant: start(-1), lange: false })
   })
@@ -384,8 +355,8 @@ describe('Zu oft, zu selten', () => {
     const grund = g(weeks, [viel, wenig])
     const v = verteilung(grund, [viel, wenig], 'hilfsdienste')
     // viel: 6 Gebete, kein Mikrofon — mit der Gesamtlast im Rahmen, nicht „zu selten".
-    expect(zeilenVon(v).find((z) => z.pid === 'viel')).toMatchObject({ n: 6, hilfsdienste: 0, lage: 'rahmen' })
-    expect(zeilenVon(v).find((z) => z.pid === 'wenig')).toMatchObject({ n: 6, hilfsdienste: 6 })
+    expect(zeilenVon(v).find((z) => z.pid === 'viel')).toMatchObject({ n: 6, lage: 'rahmen' })
+    expect(zeilenVon(v).find((z) => z.pid === 'wenig')).toMatchObject({ n: 6 })
   })
 
   /*
@@ -405,149 +376,17 @@ describe('Zu oft, zu selten', () => {
     const grund = g(weeks, [aelt, b, leser])
     const v = verteilung(grund, [aelt, b, leser], 'aufgaben')
     expect(zeilenVon(v).find((z) => z.pid === 'aelt')).toMatchObject({ n: 4, lage: 'rahmen' })
-    expect(ohneBereich(grund, [aelt, b, leser])).toEqual([{ pid: 'aelt', bereiche: [{ bereich: 'leser', n: 8 }] }])
+    // Gegenprobe: Gezählt ist er dort trotzdem — nur nicht gegen seine Erwartung.
+    expect(grund.einteilungen.filter((e) => e.pid === 'aelt' && e.bereich === 'leser')).toHaveLength(8)
   })
 
-  it('zwei Vergleiche: die Aufgaben und alles mit den Hilfsdiensten — die Schulungsaufgaben zählen unter den Aufgaben', () => {
+  it('die Schulungsaufgaben zählen unter den Aufgaben', () => {
     // Bis zur Jahresprobe gab es „Schulungsaufgaben" eigens; bei ein bis vier im
     // Jahr meldete der Vergleich nie etwas.
-    expect(VERGLEICHE).toEqual(['aufgaben', 'hilfsdienste'])
     const s = person('s', ['schulung'], { female: true })
     const w = woche(1)
     setze(w.mid, 'schulung', s)
     expect(zeilenVon(verteilung(g([w], [s]), [s], 'aufgaben')).map((z) => [z.pid, z.n])).toEqual([['s', 1]])
-  })
-})
-
-describe('Einseitig', () => {
-  it('zwei Drittel in einem Bereich, ab sechs Zuteilungen — und nie Gesprächsführerin', () => {
-    const lena = person('lena', ['schulung'])
-    const elke = person('elke', ['schulung'])
-    const weeks = wochen(8)
-    weeks.forEach((w, i) => {
-      setze(w.mid, 'schulungPartner', lena, i % 3)
-      setze(w.mid, 'schulung', elke, i % 3)
-    })
-    const zeile = einseitig(g(weeks, [lena, elke]), [lena, elke]).find((z) => z.pid === 'lena')!
-    expect(zeile.ueberwiegt).toBe('schulungPartner')
-    expect(zeile.nie).toEqual(['schulung'])
-    expect(istEinseitig(zeile)).toBe(true)
-  })
-
-  it('unter sechs Zuteilungen überwiegt nichts — zu wenig, um es zu sagen', () => {
-    const p = person('p', ['gebet', 'bibellesung'])
-    const q = person('q', ['bibellesung'])
-    const weeks = wochen(5)
-    weeks.forEach((w, i) => {
-      setze(w.mid, 'gebet', p, 1)
-      if (i === 0) setze(w.mid, 'bibellesung', q)
-    })
-    const [zeile] = einseitig(g(weeks, [p, q]), [p, q])
-    expect(zeile).toMatchObject({ pid: 'p', gesamt: 5, ueberwiegt: null, nie: [] })
-  })
-
-  /*
-   * Jahresprobe: Mikrofone hat vier Plätze je Zusammenkunft — wer Mikrofone und
-   * Bibellesung hat, hat zwangsläufig vor allem Mikrofone. Zwei junge Brüder
-   * standen deshalb als „einseitig" da.
-   */
-  it('vor allem ein Bereich ist erst einseitig, wenn er deutlich über seinem erwarteten Anteil liegt', () => {
-    const mik = serviceQualKey('mik')
-    const jung = person('jung', [mik, 'bibellesung'])
-    const mikro = ['m2', 'm3', 'm4', 'm5', 'm6'].map((id) => person(id, [mik]))
-    const leser = ['b2', 'b3', 'b4'].map((id) => person(id, ['bibellesung']))
-    const weeks = wochen(12)
-    weeks.forEach((w, i) => {
-      // Vier Mikrofone je Woche: jung in acht der 48, sonst reihum die anderen.
-      for (const [tab, k] of [['mid', 0], ['mid', 1], ['we', 2], ['we', 3]] as const) {
-        hilfsdienst(w[tab], 'mik', i < 8 && k === 0 ? jung : mikro[(i + k) % 5]!)
-      }
-      setze(w.mid, 'bibellesung', i < 2 ? jung : leser[i % 3]!)
-    })
-    // Erwartet: 8,5 Mikrofone und 4,8 Lesungen — Mikrofone sollen fast zwei
-    // Drittel sein, sind 80 %: nicht deutlich darüber.
-    const alle = [jung, ...mikro, ...leser]
-    const zeile = einseitig(g(weeks, alle), alle).find((z) => z.pid === 'jung')!
-    expect(zeile).toMatchObject({ gesamt: 10, ueberwiegt: null })
-    expect(zeile.bereiche.map((b) => [b.bereich, b.n, Math.round(b.erwartet * 10) / 10])).toEqual([
-      [mik, 8, 8.5],
-      ['bibellesung', 2, 4.8],
-    ])
-    // Gegenprobe: Hat nur jung die Bibellesung, sollte er sie zwölfmal haben —
-    // dann sind 80 % Mikrofone einseitig.
-    const ohneLeser = [jung, ...mikro, ...leser.map((p) => ({ ...p, priv: emptyQualifications() }))]
-    expect(einseitig(g(weeks, ohneLeser), ohneLeser).find((z) => z.pid === 'jung')?.ueberwiegt).toBe(mik)
-  })
-
-  it('nie in einem Bereich, den die anderen im Schnitt viermal hatten', () => {
-    const claus = person('claus', [serviceQualKey('mik'), serviceQualKey('saal')])
-    const andere = person('andere', [serviceQualKey('saal')])
-    const weeks = wochen(5)
-    for (const w of weeks) {
-      hilfsdienst(w.mid, 'mik', claus)
-      hilfsdienst(w.mid, 'saal', andere)
-    }
-    const zeilen = einseitig(g(weeks, [claus, andere]), [claus, andere])
-    const z = zeilen.find((x) => x.pid === 'claus')!
-    expect(z.nie).toEqual(['svc:saal'])
-    expect(z.bereiche.find((b) => b.bereich === 'svc:saal')?.schnittAndere).toBe(5)
-    // `andere` hat nur einen Bereich — einseitig kann dort niemand sein.
-    expect(zeilen.map((x) => x.pid)).toEqual(['claus'])
-  })
-
-  it('wer den ganzen Zeitraum fehlte, war in keinem Bereich „nie dran" — erst ab einem Platz, der auf ihn gekommen wäre', () => {
-    const a = person('a', ['gebet', 'bibellesung'])
-    const weg = person('weg', ['gebet', 'bibellesung'])
-    const weeks = wochen(6)
-    for (const w of weeks) {
-      setze(w.mid, 'gebet', a, 1)
-      setze(w.mid, 'bibellesung', a)
-    }
-    const ganz = new Set(weeks.flatMap((_, wi) => [`weg|${wi}|mid`, `weg|${wi}|we`]))
-    expect(einseitig(g(weeks, [a, weg], 13, ganz), [a, weg]).map((z) => z.pid)).toEqual(['a'])
-    // Einmal da, unter der Woche: Auf ihn wäre je Bereich ein halber Platz
-    // gekommen — noch nicht „nie".
-    const einmal = new Set([...ganz].filter((k) => k !== 'weg|0|mid'))
-    expect(einseitig(g(weeks, [a, weg], 13, einmal), [a, weg]).find((z) => z.pid === 'weg')?.nie).toEqual([])
-    // Zweimal da: je ein ganzer — jetzt fällt er auf.
-    const zweimal = new Set([...einmal].filter((k) => k !== 'weg|1|mid'))
-    const zeile = einseitig(g(weeks, [a, weg], 13, zweimal), [a, weg]).find((z) => z.pid === 'weg')
-    expect([...(zeile?.nie ?? [])].sort()).toEqual(['bibellesung', 'gebet'])
-  })
-
-  it('ein Bereich, der schon „Bereich im Jahr ungenutzt" meldet, steht nicht zusätzlich unter „nie"', () => {
-    const a = person('a', ['gebet', 'bibellesung'])
-    const b = person('b', ['gebet', 'bibellesung'])
-    const weeks = wochen(6)
-    weeks.forEach((w, i) => {
-      setze(w.mid, 'gebet', a, 1)
-      setze(w.mid, 'bibellesung', a)
-      // b betet fünfmal — unter sechs überwiegt nichts, es geht nur um „nie".
-      if (i < 5) setze(w.we, 'gebet', b, 1)
-    })
-    const grund = g(weeks, [a, b])
-    expect(einseitig(grund, [a, b]).find((z) => z.pid === 'b')?.nie).toEqual(['bibellesung'])
-    const gemeldet = new Map([['b', ['bibellesung']]])
-    expect(einseitig(grund, [a, b], gemeldet).find((z) => z.pid === 'b')).toMatchObject({ nie: [], ueberwiegt: null })
-  })
-
-  it('die Tabelle Person × Bereich: ob die Person den Bereich hat, und wie oft — auch ohne ihn', () => {
-    const a = person('a', ['gebet', 'bibellesung'])
-    const b = person('b', ['gebet'])
-    const ohne = person('ohne', [])
-    const w = woche(1)
-    setze(w.mid, 'gebet', a, 1)
-    setze(w.mid, 'bibellesung', a)
-    setze(w.we, 'gebet', ohne, 1)
-    const grund = g([w], [a, b, ohne])
-    const m = matrix(grund, [a, b, ohne], einseitig(grund, [a, b, ohne]), ['gebet', 'bibellesung'])
-    expect(m.bereiche).toEqual(['gebet', 'bibellesung'])
-    expect(m.zeilen).toEqual([
-      { pid: 'a', einseitig: false, zellen: [{ n: 1, hat: true }, { n: 1, hat: true }] },
-      { pid: 'b', einseitig: false, zellen: [{ n: 0, hat: true }, { n: 0, hat: false }] },
-      // Ohne einen einzigen Bereich, aber eingeteilt: Er hat trotzdem eine Zeile.
-      { pid: 'ohne', einseitig: false, zellen: [{ n: 1, hat: false }, { n: 0, hat: false }] },
-    ])
   })
 })
 
@@ -617,20 +456,6 @@ describe('Engpässe', () => {
   })
 })
 
-describe('Wen ein Hinweis nennt', () => {
-  it('die Person eines Hinweises, alle, die lange warten — und beim Hinweis zu den Absagen niemanden', () => {
-    const liste: Hinweis[] = [
-      { art: 'oft', pid: 'a', vergleich: 'aufgaben', n: 9, erwartet: 3 },
-      { art: 'wartet', bereich: 'gebet', pids: ['b', 'c'], ueblich: 5 },
-      { art: 'absagen', bereich: 'leser', anteil: 0.5, sonst: 0.1 },
-      { art: 'nieGenutzt', pid: 'a', bereiche: ['gebet'] },
-      { art: 'ohneBereich', pid: 'd', bereiche: [{ bereich: 'leser', n: 2 }] },
-    ]
-    expect([...personenMitHinweis(liste)].sort()).toEqual(['a', 'b', 'c', 'd'])
-    expect(personenMitHinweis([])).toEqual(new Set())
-  })
-})
-
 /*
  * Wartezeiten (Jahresprobe 18.10.2026): Der übliche Abstand ist der des
  * Bereichs — Personen mit dem Bereich durch Plätze je Woche. Vorher war es der
@@ -656,30 +481,14 @@ describe('Wartezeiten', () => {
     // Der mittlere Abstand von a und b wäre eine Woche gewesen — dann „wartete"
     // schon a nach vier Wochen lange.
     expect(z.ueblich).toBe(4)
-    expect(z.warten.map((w) => [w.pid, w.wochen, w.wartend, w.lange])).toEqual([
-      ['c', null, 13, true], // nie — gewartet seit der ersten Woche des Bereichs
-      ['d', 12, 12, true],
-      ['a', 4, 4, false],
-      ['b', 1, 1, false],
+    expect(z.warten.map((w) => [w.pid, w.wochen, w.wartend, w.lange, w.nieDran])).toEqual([
+      // Nie dran, gewartet seit der ersten Woche des Bereichs — aber seit wann
+      // c den Bereich hat, weiß die App nicht: „Noch nie dran", nicht „wartet lange" (T226).
+      ['c', null, 13, false, true],
+      ['d', 12, 12, true, false],
+      ['a', 4, 4, false, false],
+      ['b', 1, 1, false, false],
     ])
-  })
-
-  it('schnell wieder: höchstens halb so lange wie üblich, mit den Wochen als Streifen', () => {
-    // Drei beten reihum alle vier Wochen, e jede Woche das Anfangsgebet am
-    // Sonntag (ohne Vorsitz eingetragen): 21 Gebete in zwölf Wochen, vier Personen.
-    const drei = ['v1', 'v2', 'v3'].map((id) => person(id, ['gebet']))
-    const e = person('e', ['gebet'])
-    const mehr = wochen(12)
-    mehr.forEach((w, i) => {
-      setze(w.we, 'gebet', e, 0)
-      const wer = drei[i % 4]
-      if (wer) setze(w.mid, 'gebet', wer, 1)
-    })
-    const alle = [...drei, e]
-    const z = wartezeiten(g(mehr, alle), alle, 'gebet')
-    expect(z.ueblich).toBeCloseTo(4 / (21 / 12))
-    expect(z.schnell.map((s) => [s.pid, s.abstand, s.mal])).toEqual([['e', 1, 12]])
-    expect(z.schnell[0]?.wochen).toEqual(Array.from({ length: 12 }, () => true))
   })
 
   /*
@@ -724,155 +533,210 @@ describe('Wartezeiten', () => {
   it('wer insgesamt über seiner Erwartung liegt, wartet nicht — sein Balken bleibt grau', () => {
     const z = wartezeiten(g(weeks, vier), vier, 'gebet', new Set(['d']))
     expect(z.warten.find((w) => w.pid === 'd')).toMatchObject({ wartend: 12, ueber: true, lange: false })
-    expect(z.warten.find((w) => w.pid === 'c')).toMatchObject({ ueber: false, lange: true })
+    // Gegenprobe: ohne die Ausnahme wartet d lange (erster Fall oben).
+    expect(wartezeiten(g(weeks, vier), vier, 'gebet').warten.find((w) => w.pid === 'd')).toMatchObject({ ueber: false, lange: true })
   })
 })
 
 /*
- * Die Pflege der Bereiche (Jahresprobe 18.10.2026): Wer ohne den Bereich
- * eingeteilt ist, dem fehlt er wohl; wer ihn ein Jahr nicht nutzt, hat ihn
- * vielleicht nicht mehr.
+ * **Wen haben wir übersehen?** (T226). Betreiber: „es sollte nicht pauschal
+ * alle typen von aufgaben/hilfsdiensten über einen kamm scheren … wenn eine
+ * person diese aufgabenart erst zugeteilt bekam, dann sollte er natürlich
+ * nicht auftauchen … und abwesenheiten sollten nicht als unregelmäßigkeit
+ * gelten." Sechs mit dem Gebet, ein Platz je Woche: üblich alle sechs Wochen,
+ * übersehen ist, wer mehr als zwölf wartet.
  */
-describe('Pflege der Bereiche', () => {
-  it('ohne Bereich eingeteilt: ab zweimal je Bereich — einmal ist Aushilfe', () => {
-    const x = person('x', ['gebet'])
-    const leser = person('leser', ['leser'])
+describe('Wen haben wir übersehen?', () => {
+  const vier = ['b1', 'b2', 'b3', 'b4'].map((id) => person(id, ['gebet']))
+  const x = person('x', ['gebet'])
+  const y = person('y', ['gebet'])
+  const sechs = [...vier, x, y]
+  // Zwanzig Wochen, reihum unter vier — x vor zwanzig Wochen, y vor elf.
+  const weeks = wochen(20)
+  weeks.forEach((w, i) => setze(w.mid, 'gebet', i === 0 ? x : i === 9 ? y : vier[i % 4]!, 1))
+  const jahr = (persons: Person[], abwesend = KEINE_ABWESENHEIT, liste = weeks) => g(liste, persons, JAHR_WOCHEN, abwesend)
+  const imGebet = (persons: Person[], abwesend = KEINE_ABWESENHEIT, liste = weeks) =>
+    uebersehen([wartezeiten(jahr(persons, abwesend, liste), persons, 'gebet')])
+
+  it('je Bereich gemessen: wer mehr als doppelt so lange wartet wie dort üblich — wer knapp darunter liegt, nicht', () => {
+    expect(LANGE_AB).toBe(2)
+    const u = imGebet(sechs)
+    expect(u.lange).toEqual([{ pid: 'x', bereich: 'gebet', wartend: 20, ueblich: 6, zuletzt: start(20), seit: null }])
+    // y wartet elf Wochen — nicht einmal doppelt so lange wie üblich.
+    expect(u.nieDran).toEqual([])
+  })
+
+  it('abwesende Wochen zählen nicht als Warten', () => {
+    // x war zehn der zwanzig Wochen ganz weg: Gewartet hat er zehn.
+    const weg = new Set([...Array.from({ length: 10 }, (_, i) => i + 5)].flatMap((wi) => [`x|${wi}|mid`, `x|${wi}|we`]))
+    expect(imGebet(sechs, weg).lange).toEqual([])
+    // Gegenprobe: weg nur am Wochenende — gebetet wird hier unter der Woche, er hätte drankommen können.
+    const amWochenende = new Set([...Array.from({ length: 10 }, (_, i) => i + 5)].map((wi) => `x|${wi}|we`))
+    expect(imGebet(sechs, amWochenende).lange.map((z) => z.pid)).toEqual(['x'])
+  })
+
+  it('wer einen Bereich erst neu hat, zählt ab dem Tag — vorher konnte niemand ihn einteilen', () => {
+    // Seit drei Wochen im Bereich, nie dran: weder übersehen noch „noch nie dran".
+    const neu = person('neu', ['gebet'], { privSeit: { gebet: tagNach(start(3), 2) } })
+    expect(imGebet([...sechs, neu])).toMatchObject({ lange: [{ pid: 'x' }], nieDran: [] })
+    // Gegenprobe: seit neunzehn Wochen im Bereich und nie dran — übersehen, mit
+    // dem Tag dazu. Gezählt wie nach einem letzten Mal: Die Woche, in der der
+    // Bereich dazukam, zählt mit, bis in die laufende — wie bei x seit vor zwanzig.
+    const lange = person('lange', ['gebet'], { privSeit: { gebet: tagNach(start(19), 2) } })
+    expect(imGebet([...sechs, lange]).lange.find((z) => z.pid === 'lange')).toEqual({
+      pid: 'lange',
+      bereich: 'gebet',
+      wartend: 20,
+      ueblich: 7,
+      zuletzt: null,
+      seit: tagNach(start(19), 2),
+    })
+  })
+
+  it('nie dran, und seit wann der Bereich da ist, weiß die App nicht: eigens unter „Noch nie dran"', () => {
+    const alt = person('alt', ['gebet'])
+    const u = imGebet([...sechs, alt])
+    expect(u.nieDran).toEqual([{ pid: 'alt', bereiche: ['gebet'] }])
+    expect(u.lange.map((z) => z.pid)).toEqual(['x'])
+    // Schon eingeplant, steht er auch dort nicht.
+    const naechste = woche(-1)
+    setze(naechste.mid, 'gebet', alt, 1)
+    expect(imGebet([...sechs, alt], KEINE_ABWESENHEIT, [...weeks, woche(0), naechste]).nieDran).toEqual([])
+  })
+
+  it('je Person einmal — mit dem Bereich, in dem es am deutlichsten ist; das Auffälligste zuerst', () => {
+    const warten = (pid: string, wartend: number) => ({
+      pid,
+      wochen: wartend,
+      nichtEinteilbar: 0,
+      wartend,
+      zuletzt: start(wartend),
+      seit: null,
+      geplant: null,
+      ueber: false,
+      lange: true,
+      nieDran: false,
+    })
+    const u = uebersehen([
+      { bereich: 'gebet', ueblich: 4, warten: [warten('p', 10), warten('q', 9)] },
+      { bereich: 'leser', ueblich: 5, warten: [warten('p', 16)] },
+    ])
+    // p: Gebet 2,5-fach, Lesen 3,2-fach — es zählt das Lesen. q: 2,25-fach, dahinter.
+    expect(u.lange.map((z) => [z.pid, z.bereich, z.wartend])).toEqual([
+      ['p', 'leser', 16],
+      ['q', 'gebet', 9],
+    ])
+  })
+})
+
+describe('Der Tag des Bereichs (T226)', () => {
+  it('die Woche, in der der Bereich dazukam — ohne Tag weiß die App es nicht', () => {
+    expect(bereichSeit(person('p', ['gebet'], { privSeit: { gebet: '2026-09-09' } }), 'gebet')).toBe('2026-09-07')
+    expect(bereichSeit(person('p', ['gebet']), 'gebet')).toBeNull()
+  })
+
+  it('vorher wird von niemandem etwas erwartet — die Plätze davor verteilen sich auf die anderen', () => {
+    const a = person('a', ['gebet'])
+    const neu = person('neu', ['gebet'], { privSeit: { gebet: start(2) } })
     const weeks = wochen(4)
-    weeks.forEach((w, i) => {
-      if (i < 3) setze(w.mid, 'leser', x)
-      if (i === 0) hilfsdienst(w.mid, 'mik', x)
-      setze(w.we, 'leser', leser)
-    })
-    expect(ohneBereich(g(weeks, [x, leser]), [x, leser])).toEqual([{ pid: 'x', bereiche: [{ bereich: 'leser', n: 3 }] }])
+    for (const w of weeks) setze(w.mid, 'gebet', a, 1)
+    const grund = g(weeks, [a, neu])
+    // Vier Gebete: die ersten zwei nur für a, die letzten zwei für beide.
+    expect(erwartet(grund, 'gebet', 'neu')).toBe(1)
+    expect(erwartet(grund, 'gebet', 'a')).toBe(3)
   })
 
-  it('Bereich im Jahr ungenutzt: wo auf die Person mindestens drei Plätze gekommen wären', () => {
-    const alt = person('alt', ['gebet', 'leser'])
-    const leser = ['r1', 'r2', 'r3'].map((id) => person(id, ['leser']))
-    const neu = person('neu', ['gebet', 'leser'])
-    const weeks = wochen(12)
-    weeks.forEach((w, i) => {
-      setze(w.mid, 'leser', leser[i % 3]!)
-      setze(w.we, 'leser', leser[(i + 1) % 3]!)
-      if (i === 0) setze(w.mid, 'gebet', alt, 1)
-      // neu ist erst seit zwei Wochen dabei — auf ihn kam noch kein Leser.
-      if (i >= 10) setze(w.mid, 'gebet', neu, 1)
-    })
-    const alle = [alt, ...leser, neu]
-    // Von 24 Lesungen wären auf alt rund sechs gekommen, auf neu keine ganze.
-    expect(nieGenutzt(g(weeks, alle, 52), alle)).toEqual([{ pid: 'alt', bereiche: ['leser'] }])
-  })
-})
-
-describe('Treffpunkte', () => {
-  const gruppe: Group = { id: 'g1', name: 'Gruppe 1', overseerId: null, assistantId: null }
-  const ohne: Group = { id: 'g2', name: 'Gruppe 2', overseerId: null, assistantId: null }
-  const co: Group = { id: 'g3', name: 'Gruppe 3', overseerId: null, assistantId: null }
-  const leiter = person('leiter', ['treffpunkt'], { grp: 'g1' })
-  const nie = person('nie', ['treffpunkt'], { grp: 'g1' })
-  const zwei = person('zwei', ['treffpunkt'], { grp: 'g2' })
-  const drei = person('drei', ['treffpunkt'], { grp: 'g3' })
-  const inst = (grp: string | null, lpid?: string, lext = false): FsInstance => ({
-    id: 'r', ruleId: 'r', grp, wd: 6, time: '09:30', place: 'Saal', leader: lpid ?? 'Kreisaufseher', ...(lpid ? { lpid } : {}), ...(lext ? { lext } : {}),
-  })
-
-  it('je Gruppe, wer wie oft leitete — wer leiten kann und nie leitete, mit 0', () => {
-    const weeks = [woche(2), woche(1)]
-    const fs = [[inst('g1', 'leiter'), inst(null, 'leiter')], [inst('g1', 'leiter'), inst('g1', undefined, true)]]
-    const t = treffpunkte(fs, zeitfenster(weeks, 13, HEUTE), [leiter, nie], [gruppe])
-    expect(t).toEqual([
-      { gruppe: 'g1', zeilen: [{ pid: 'leiter', n: 2 }, { pid: 'nie', n: 0 }] },
-      { gruppe: null, zeilen: [{ pid: 'leiter', n: 1 }] },
-    ])
-  })
-
-  it('eine Gruppe ohne eigene Treffpunkte im Zeitraum steht nicht da — leitete sie der Kreisaufseher, schon', () => {
-    // Jahresprobe: Die Versammlung hatte keine Gruppentreffpunkte, und alle sechs
-    // Gruppen listeten ihre Leiter mit „nie".
-    const weeks = [woche(1)]
-    const fs = [[inst(null, 'leiter'), inst('g3', undefined, true)]]
-    const t = treffpunkte(fs, zeitfenster(weeks, 13, HEUTE), [leiter, nie, zwei, drei], [gruppe, ohne, co])
-    expect(t).toEqual([
-      { gruppe: 'g3', zeilen: [{ pid: 'drei', n: 0 }] },
-      { gruppe: null, zeilen: [{ pid: 'leiter', n: 1 }] },
-    ])
-  })
-})
-
-describe('Ballungen', () => {
   /*
-   * Jahresprobe: Zwei Drittel der Fälle „zweimal" waren gewollte Paare — der
-   * Vorsitzende liest am Wochenende den Wachtturm, Vorsitz und Besprechung,
-   * Vortrag und Gebet. Ein echtes Signal war nur, wer zugleich einen
-   * Hilfsdienst hatte.
+   * Review 1.12.2026: Den Partner gibt auch die Schulung (`isQualified`). Ein
+   * neuer Schüler mit nur „Schulung" stand sofort unter „Noch nie dran:
+   * Partner" — mit einer Erwartung über das ganze Jahr, obwohl er erst seit zwei
+   * Wochen dabei war.
    */
-  it('zweimal in einer Zusammenkunft nur mit einem Hilfsdienst — zwei Programmpunkte sind kein Befund', () => {
-    const p = person('p', ['bibellesung', 'leser', 'vorsitzWe', serviceQualKey('mik'), serviceQualKey('ton')])
-    const weeks = wochen(3)
-    setze(weeks[0]!.mid, 'bibellesung', p)
-    setze(weeks[0]!.mid, 'leser', p)
-    setze(weeks[1]!.we, 'vorsitzWe', p)
-    setze(weeks[1]!.we, 'leser', p)
-    setze(weeks[2]!.mid, 'leser', p)
-    hilfsdienst(weeks[2]!.mid, 'mik', p)
-    hilfsdienst(weeks[2]!.we, 'mik', p)
-    hilfsdienst(weeks[2]!.we, 'ton', p)
-    expect(ballungen(g(weeks, [p])).zweimal).toEqual([
-      { pid: 'p', start: start(1), tab: 'mid', bereiche: ['leser', serviceQualKey('mik')] },
-      { pid: 'p', start: start(1), tab: 'we', bereiche: [serviceQualKey('ton'), serviceQualKey('mik')] },
-    ])
-  })
-
-  it('drei Wochen hintereinander im selben Bereich', () => {
-    const p = person('p', [serviceQualKey('mik')])
-    const weeks = wochen(4)
-    weeks.forEach((w, i) => {
-      if (i < 3) hilfsdienst(w.mid, 'mik', p)
-    })
-    expect(ballungen(g(weeks, [p])).folge).toEqual([{ pid: 'p', bereich: 'svc:mik', ab: start(4), wochen: 3 }])
+  it('wer neu „Schulung" hat, ist auch als Partner neu — der Tag der Schulung gilt für beide', () => {
+    const a = person('a', ['schulungPartner'], { female: true })
+    const b = person('b', ['schulungPartner'], { female: true })
+    const weeks = wochen(30)
+    weeks.forEach((w, i) => setze(w.mid, 'schulungPartner', i % 2 ? a : b))
+    const partner = (neu: Person) => {
+      const persons = [a, b, neu]
+      const grund = g(weeks, persons, JAHR_WOCHEN)
+      return { erwartet: erwartet(grund, 'schulungPartner', neu.id), nieDran: uebersehen([wartezeiten(grund, persons, 'schulungPartner')]).nieDran }
+    }
+    const neu = partner(person('neu', ['schulung'], { female: true, privSeit: { schulung: start(2) } }))
+    expect(neu.nieDran).toEqual([])
+    expect(neu.erwartet).toBeCloseTo(2 / 3)
+    // Gegenprobe: Ohne Tag weiß die App nicht, seit wann — dann „noch nie dran".
+    expect(partner(person('alt', ['schulung'], { female: true })).nieDran).toEqual([{ pid: 'alt', bereiche: ['schulungPartner'] }])
   })
 })
 
-describe('Was auffällt', () => {
-  /** Wer oder was ein Hinweis meint — für Listen wie „selten:c". */
-  const marke = (h: Hinweis): string => `${h.art}:${'pid' in h ? h.pid : h.bereich}`
-
-  it('zu selten vor zu oft vor einseitig vor wartet — je Person der deutlichste Fall', () => {
-    const a = person('a', ['gebet', serviceQualKey('mik')])
-    const b = person('b', ['gebet', serviceQualKey('mik')])
-    const c = person('c', ['gebet', serviceQualKey('mik')])
-    const weeks = wochen(9)
-    weeks.forEach((w, i) => {
-      setze(w.mid, 'gebet', a, 1)
-      hilfsdienst(w.mid, 'mik', i < 8 ? a : b)
-    })
-    const grund = g(weeks, [a, b, c])
-    const persons = [a, b, c]
-    const v = VERGLEICHE.map((x) => verteilung(grund, persons, x))
-    const arten = hinweise(v, einseitig(grund, persons), [wartezeiten(grund, persons, 'gebet')]).map(marke)
-    // c ist zu selten (in beiden Vergleichen, steht aber einmal da), a zu oft.
-    expect(arten.filter((x) => x === 'selten:c')).toHaveLength(1)
-    expect(arten.indexOf('selten:c')).toBeLessThan(arten.indexOf('oft:a'))
+describe('Wer käme in Frage? (T226)', () => {
+  const ton = ['t1', 't2', 't3'].map((id) => person(id, [serviceQualKey('ton'), serviceQualKey('mik')]))
+  const mik = ['m1', 'm2'].map((id) => person(id, [serviceQualKey('mik')]))
+  const schwester = person('s', [serviceQualKey('mik')], { female: true })
+  const anderer = person('o', ['gebet'])
+  const alle = [...ton, ...mik, schwester, anderer]
+  const weeks = wochen(4)
+  weeks.forEach((w, i) => {
+    hilfsdienst(w.mid, 'ton', ton[i % 3]!)
+    hilfsdienst(w.mid, 'mik', i % 2 ? mik[0]! : schwester)
+    setze(w.mid, 'gebet', anderer, 1)
   })
 
-  it('wer lange wartet, steht je Bereich — der mit den meisten Wartenden zuerst, darin wer am längsten wartet', () => {
-    const zeilen = (pids: [string, number, boolean][]) =>
-      pids.map(([pid, wartend, lange]) => ({ pid, wochen: wartend, nichtEinteilbar: 0, wartend, zuletzt: null, geplant: null, ueber: false, lange }))
-    const w = (bereich: string, ueblich: number, warten: [string, number, boolean][]): Wartezeiten => ({ bereich, ueblich, warten: zeilen(warten), schnell: [] })
-    const h = hinweise([], [], [
-      w('leser', 5, [['d', 30, true]]),
-      w('gebet', 4, [['a', 9, true], ['b', 12, true], ['c', 3, false]]),
-    ])
-    expect(h).toEqual([
-      { art: 'wartet', bereich: 'gebet', pids: ['b', 'a'], ueblich: 4 },
-      { art: 'wartet', bereich: 'leser', pids: ['d'], ueblich: 5 },
-    ])
+  it('wer den verwandten Bereich hat, diesen nicht — Brüder, wenn alle mit dem Bereich Brüder sind', () => {
+    // Alle drei mit Ton haben auch die Mikrofone.
+    expect(inFrage(g(weeks, alle), alle, serviceQualKey('ton'))).toEqual({ verwandt: serviceQualKey('mik'), pids: ['m1', 'm2'] })
   })
 
-  it('die Pflege der Bereiche steht nach den Absagen', () => {
-    const absagen = [{ bereich: 'gebet', n: 3, von: 10, anteil: 0.3 }]
-    const pflege = { ohneBereich: [{ pid: 'x', bereiche: [{ bereich: 'leser', n: 3 }] }], nieGenutzt: [{ pid: 'y', bereiche: ['gebet'] }] }
-    expect(hinweise([], [], [], absagen, pflege).map(marke)).toEqual(['absagen:gebet', 'ohneBereich:x', 'nieGenutzt:y'])
+  it('ohne verwandten Bereich niemand — das Gebet teilt keiner mit einem anderen Bereich', () => {
+    expect(inFrage(g(weeks, alle), alle, 'gebet')).toBeNull()
+  })
+
+  it('auswerten nennt sie nur bei knappen und fast knappen Bereichen', () => {
+    const a = auswerten({ weeks, fsWeeks: [], persons: alle, services: DEMO_SERVICES, abwesend: KEINE_ABWESENHEIT, heute: HEUTE })
+    // Drei mit Ton, ein Platz je Woche: alle drei Wochen — knapp.
+    expect(a.inFrage.get(serviceQualKey('ton'))?.pids).toEqual(['m1', 'm2'])
+    expect(a.engpaesse.find((e) => e.bereich === serviceQualKey('ton'))).toMatchObject({ abstand: 3 })
+  })
+})
+
+describe('Treffpunkte leiten (T226)', () => {
+  it('je Leiter, wie oft im Zeitraum — der häufigste zuerst; Freitext-Leiter und Unbekannte zählen nicht', () => {
+    const a = person('a', ['treffpunkt'])
+    const b = person('b', ['treffpunkt'])
+    const weeks = wochen(3)
+    const fsWeeks = [
+      [treffpunkt(1, 'a'), treffpunkt(3, 'b')],
+      [treffpunkt(1, 'a'), treffpunkt(3, 'gast', { lext: true })],
+      [treffpunkt(1, 'a'), treffpunkt(6, 'weg')],
+    ]
+    const fenster = zeitfenster(weeks, JAHR_WOCHEN, HEUTE)
+    expect(treffpunktLeiter(fsWeeks, fenster, [a, b])).toEqual([
+      { pid: 'a', n: 3 },
+      { pid: 'b', n: 1 },
+    ])
+  })
+})
+
+describe('Gruppenbesuche (T226)', () => {
+  it('je Gruppe der letzte Besuch im Zeitraum und der nächste ab der laufenden Woche', () => {
+    const fenster = zeitfenster(wochen(13), 13, HEUTE)
+    const besuche = [
+      { id: 'b1', woche: start(10), grp: 'g1', pid: 'a' },
+      { id: 'b2', woche: start(3), grp: 'g1', pid: 'a' },
+      { id: 'b3', woche: start(-2), grp: 'g1', pid: 'a' },
+      { id: 'b4', woche: start(-8), grp: 'g1', pid: 'a' },
+      // Vor dem Zeitraum: kein „zuletzt".
+      { id: 'b5', woche: start(30), grp: 'g2', pid: 'a' },
+    ]
+    const gruppen = [
+      { id: 'g1', name: 'Gruppe 1', overseerId: null, assistantId: null },
+      { id: 'g2', name: 'Gruppe 2', overseerId: null, assistantId: null },
+    ]
+    expect(gruppenbesuchStand(gruppen, besuche, fenster)).toEqual([
+      { grp: 'g1', zuletzt: start(3), naechster: start(-2) },
+      { grp: 'g2', zuletzt: null, naechster: null },
+    ])
   })
 })
 
@@ -1131,47 +995,11 @@ describe('Absagen', () => {
     ])
   })
 
-  it('ein abgesagter Treffpunkt zählt unter „Treffpunkte leiten" — gegen die geleiteten', () => {
+  it('ein abgesagter Treffpunkt zählt unter „Treffpunkte leiten"', () => {
     const w = woche(1)
     const g0 = grund([w], [absage('beter', w, `fs|${w.start}|inst-1`)])
     // Ein Treffpunkt ist keine Zusammenkunft — er hat seine Woche, aber keinen Tag darin.
     expect(g0.absagen).toEqual([{ pid: 'beter', bereich: TREFFPUNKT_BEREICH, wi: 0, tab: null }])
-    expect(absagenJeBereich(g0, 4)).toEqual([{ bereich: TREFFPUNKT_BEREICH, n: 1, von: 4, anteil: 0.25 }])
-  })
-
-  it('je Bereich: wie viele, gegen alle Zuteilungen des Bereichs — die meisten zuerst', () => {
-    const weeks = wochen(3)
-    for (const w of weeks) {
-      hilfsdienst(w.mid, 'mik', andere)
-      hilfsdienst(w.mid, 'mik', mik)
-      setze(w.mid, 'gebet', andere, 1)
-    }
-    const absagen = weeks.flatMap((w) => [absage('mik', w, schluessel(w, 'mid', serviceQualKey('mik'), 1))])
-    absagen.push(absage('beter', weeks[0]!, schluessel(weeks[0]!, 'mid', 'gebet', 1)))
-    const zeilen = absagenJeBereich(grund(weeks, absagen), 0)
-    // Sechs Mikrofon-Plätze, drei Gebete.
-    expect(zeilen).toEqual([
-      { bereich: serviceQualKey('mik'), n: 3, von: 6, anteil: 0.5 },
-      { bereich: 'gebet', n: 1, von: 3, anteil: 1 / 3 },
-    ])
-  })
-
-  it('viele Absagen: mindestens drei, und doppelt so viel Anteil wie jeder andere Bereich', () => {
-    const z = (bereich: string, n: number, von: number) => ({ bereich, n, von, anteil: n / von })
-    expect(vieleAbsagen([z('a', 9, 212), z('b', 4, 598), z('c', 1, 50)]).map((x) => x.zeile.bereich)).toEqual(['a'])
-    // Doppelt so viel Anteil fehlt: 4 % gegen 3 %.
-    expect(vieleAbsagen([z('a', 8, 200), z('b', 3, 100)])).toEqual([])
-    // Nur zwei — zu wenig, um aufzufallen.
-    expect(vieleAbsagen([z('a', 2, 10)])).toEqual([])
-    expect(vieleAbsagen([z('a', 3, 10)])).toEqual([{ zeile: z('a', 3, 10), sonst: 0 }])
-  })
-
-  it('der Hinweis steht nach den Personen, mit Anteil und dem höchsten der anderen', () => {
-    const zeilen = [
-      { bereich: 'schulung', n: 9, von: 212, anteil: 9 / 212 },
-      { bereich: 'gebet', n: 1, von: 96, anteil: 1 / 96 },
-    ]
-    expect(hinweise([], [], [], zeilen)).toEqual([{ art: 'absagen', bereich: 'schulung', anteil: 9 / 212, sonst: 1 / 96 }])
   })
 
   it('die Person: ihre Absagen im Zeitraum — nicht die der anderen', () => {
@@ -1202,39 +1030,6 @@ describe('Absagen', () => {
   })
 })
 
-describe('Kennzahlen', () => {
-  it('Zuteilungen, wer eingeteilt war und wer nie', () => {
-    const a = person('a', ['gebet'])
-    const nie = person('nie', ['gebet'])
-    const ohne = person('ohne', [])
-    const w = woche(1)
-    setze(w.mid, 'gebet', a, 1)
-    setze(w.we, 'gebet', a, 1)
-    expect(kennzahlen(g([w], [a, nie, ohne]), [a, nie, ohne])).toEqual({ zuteilungen: 2, mitBereichen: 2, eingeteilt: 1, nie: 1 })
-  })
-
-  it('wer den ganzen Zeitraum fehlte, ist nicht „nie dran" — von ihm wird nichts erwartet', () => {
-    const a = person('a', ['gebet'])
-    const weg = person('weg', ['gebet'])
-    const weeks = wochen(2)
-    setze(weeks[0]!.mid, 'gebet', a, 1)
-    const ganz = new Set(weeks.flatMap((_, wi) => [`weg|${wi}|mid`, `weg|${wi}|we`]))
-    expect(kennzahlen(g(weeks, [a, weg], 13, ganz), [a, weg])).toMatchObject({ mitBereichen: 1, eingeteilt: 1, nie: 0 })
-    // Gegenprobe: eine Zusammenkunft da — dann war er nie dran.
-    const einmalDa = new Set([...ganz].filter((x) => x !== 'weg|1|we'))
-    expect(kennzahlen(g(weeks, [a, weg], 13, einmalDa), [a, weg])).toMatchObject({ mitBereichen: 2, nie: 1 })
-  })
-
-  it('auswerten fügt alles zusammen — ohne Wochen ist alles leer, nicht kaputt', () => {
-    const a = auswerten({ weeks: [], fsWeeks: [], persons: [], services: DEMO_SERVICES, groups: [], abwesend: KEINE_ABWESENHEIT, heute: HEUTE })
-    expect(a.kennzahlen.zuteilungen).toBe(0)
-    expect(a.hinweise).toEqual([])
-    expect(a.wartezeiten).toEqual([])
-    expect(a.engpaesse).toEqual([])
-    expect(a.pflege).toEqual({ ohneBereich: [], nieGenutzt: [] })
-  })
-})
-
 /*
  * Die Auswertung rechnet über das ganze Jahr (Jahresprobe 18.10.2026; seit
  * dem 31.10.2026 ohne Wahl kürzerer Zeiträume): Wer vor einem halben Jahr
@@ -1247,14 +1042,12 @@ describe('auswerten: das Jahr', () => {
   const weeks = wochen(30)
   weeks.forEach((w, i) => setze(w.mid, 'gebet', i === 0 ? lang : beter[i % 4]!, 1))
   const rechne = (wochenListe: Week[] = weeks) =>
-    auswerten({ weeks: wochenListe, fsWeeks: [], persons, services: DEMO_SERVICES, groups: [], abwesend: KEINE_ABWESENHEIT, heute: HEUTE })
+    auswerten({ weeks: wochenListe, fsWeeks: [], persons, services: DEMO_SERVICES, abwesend: KEINE_ABWESENHEIT, heute: HEUTE })
 
-  it('wer vor dreißig Wochen zuletzt dran war, wartet dreißig Wochen', () => {
+  it('wer vor dreißig Wochen zuletzt dran war, wartet dreißig Wochen — und ist übersehen', () => {
     const a = rechne()
-    expect(a.kennzahlen.zuteilungen).toBe(30)
-    const zeile = a.wartezeiten[0]!.warten.find((z) => z.pid === 'lang')
-    expect(zeile).toMatchObject({ wochen: 30, lange: true })
-    expect(a.hinweise).toContainEqual({ art: 'wartet', bereich: 'gebet', pids: ['lang'], ueblich: 5 })
+    expect(a.grundlage.einteilungen).toHaveLength(30)
+    expect(a.uebersehen.lange).toEqual([{ pid: 'lang', bereich: 'gebet', wartend: 30, ueblich: 5, zuletzt: start(30), seit: null }])
   })
 
   it('das Jahr sind 52 Wochen — was davor liegt, zählt nicht', () => {
@@ -1262,10 +1055,10 @@ describe('auswerten: das Jahr', () => {
     lange.forEach((w) => setze(w.mid, 'gebet', beter[0]!, 1))
     const a = rechne(lange)
     expect(a.grundlage.fenster.wochen).toHaveLength(JAHR_WOCHEN)
-    expect(a.kennzahlen.zuteilungen).toBe(JAHR_WOCHEN)
+    expect(a.grundlage.einteilungen).toHaveLength(JAHR_WOCHEN)
   })
 
-  it('wer übers Jahr insgesamt über seiner Erwartung liegt, wartet nicht', () => {
+  it('wer übers Jahr insgesamt über seiner Erwartung liegt, ist nicht übersehen', () => {
     // lang liest dazu jede Woche, obwohl alle lesen dürfen: weit über seiner Erwartung.
     const mitLeser = [...beter, lang].map((p) => ({ ...p, priv: { ...p.priv, leser: true } }))
     const viel = weeks.map((w) => {
@@ -1273,10 +1066,11 @@ describe('auswerten: das Jahr', () => {
       setze(kopie.mid, 'leser', lang)
       return kopie
     })
-    const a = auswerten({ weeks: viel, fsWeeks: [], persons: mitLeser, services: DEMO_SERVICES, groups: [], abwesend: KEINE_ABWESENHEIT, heute: HEUTE })
-    expect(a.wartezeiten.find((w) => w.bereich === 'gebet')?.warten.find((z) => z.pid === 'lang')).toMatchObject({ ueber: true, lange: false })
-    // Auf ein Gebet wartet niemand mehr — aufs Lesen die anderen, die nie dran sind.
-    expect(a.hinweise.filter((h) => h.art === 'wartet').map((h) => h.art === 'wartet' && h.bereich)).toEqual(['leser'])
+    const a = auswerten({ weeks: viel, fsWeeks: [], persons: mitLeser, services: DEMO_SERVICES, abwesend: KEINE_ABWESENHEIT, heute: HEUTE })
+    expect(a.uebersehen.lange.map((z) => z.pid)).not.toContain('lang')
+    // Gegenprobe: Ohne das Lesen ist er übersehen (erster Fall oben). Die
+    // anderen lasen nie, und seit wann sie lesen dürfen, weiß die App nicht.
+    expect(a.uebersehen.nieDran).toEqual(beter.map((p) => ({ pid: p.id, bereiche: ['leser'] })))
   })
 })
 
@@ -1305,19 +1099,12 @@ describe('Ein Platz ohne Bereich (Altbestand)', () => {
   for (const w of weeks) ohneBereichSetzen(w.mid, 'besprechung', a)
   const grund = g(weeks, [a, b])
 
-  it('zählt als Zuteilung — a war dran, also nicht „nie"', () => {
+  it('zählt als Zuteilung — a war dran', () => {
     expect(grund.einteilungen.filter((e) => e.pid === 'a').map((e) => e.bereich)).toEqual([null, null, null])
-    expect(kennzahlen(grund, [a, b])).toMatchObject({ zuteilungen: 3, eingeteilt: 1 })
   })
 
-  it('ist keine Spalte und kein „Ohne Bereich eingeteilt"', () => {
+  it('ist kein Bereich mit Plätzen', () => {
     expect([...grund.plaetze.keys()]).not.toContain(null)
-    expect(matrix(grund, [a, b], einseitig(grund, [a, b]), ['gebet']).bereiche).not.toContain(null)
-    expect(ohneBereich(grund, [a, b])).toEqual([])
-  })
-
-  it('bildet keine Folge — drei Wochen ohne Bereich sind nicht „dreimal derselbe Bereich"', () => {
-    expect(ballungen(grund).folge).toEqual([])
   })
 
   it('zählt nicht gegen die Erwartung — und eine Woche mit Bereich daneben schon', () => {
@@ -1327,41 +1114,6 @@ describe('Ein Platz ohne Bereich (Altbestand)', () => {
     const mit = wochen(3)
     for (const w of mit) setze(w.mid, 'gebet', a, 1)
     expect(zeile(g(mit, [a, b]))?.n).toBe(3)
-  })
-})
-
-describe('Reihenfolge bei Gleichstand — dieselbe bei jedem Aufbau', () => {
-  /** Eine Grundlage von Hand: nur die Felder, um die es geht. */
-  const von = (teile: Partial<Grundlage>): Grundlage => ({ ...g([], []), ...teile })
-
-  it('die Tabelle: Bereiche, die die Ordnung nicht kennt, stehen hinten — untereinander nach dem Alphabet', () => {
-    // Ein neuer Hilfsdienst kennt die Ordnung der Spalten noch nicht. In der
-    // Reihenfolge, in der die Einteilungen kamen, wanderten die Spalten von
-    // Aufbau zu Aufbau.
-    const grund = von({ plaetze: new Map([['svc:zett', 1], ['gebet', 2], ['svc:alpha', 1]]) })
-    expect(matrix(grund, [], [], ['gebet']).bereiche).toEqual(['gebet', 'svc:alpha', 'svc:zett'])
-  })
-
-  it('die Absagen: bei gleich vielen der höhere Anteil zuerst, bei gleichem Anteil nach dem Alphabet', () => {
-    const absage = (bereich: string) => ({ pid: 'x', bereich, wi: 0, tab: 'mid' as const })
-    const grund = von({
-      absagen: [absage('gebet'), absage('leser'), absage('bibellesung')],
-      plaetze: new Map([['gebet', 10], ['leser', 2], ['bibellesung', 2]]),
-    })
-    expect(absagenJeBereich(grund, 0).map((z) => [z.bereich, z.anteil])).toEqual([
-      ['bibellesung', 0.5],
-      ['leser', 0.5],
-      ['gebet', 0.1],
-    ])
-  })
-
-  it('„Bereich im Jahr ungenutzt": bei gleicher Erwartung nach dem Alphabet', () => {
-    const p = person('p', ['leser', 'gebet'])
-    const grund = von({
-      plaetze: new Map([['leser', 9], ['gebet', 9]]),
-      erwartet: new Map([['leser', new Map([['p', 3]])], ['gebet', new Map([['p', 3]])]]),
-    })
-    expect(nieGenutzt(grund, [p])).toEqual([{ pid: 'p', bereiche: ['gebet', 'leser'] }])
   })
 })
 
@@ -1390,9 +1142,5 @@ describe('Zu oft ohne Erwartung', () => {
       ['a', 3, 0],
     ])
   })
-
-  it('unter „Was auffällt" dieselbe Reihenfolge', () => {
-    const h = hinweise([verteilung(grund, [a, b], 'aufgaben')], [], [])
-    expect(h.map((x) => `${x.art}:${'pid' in x ? x.pid : ''}`)).toEqual(['oft:b', 'oft:a'])
-  })
 })
+

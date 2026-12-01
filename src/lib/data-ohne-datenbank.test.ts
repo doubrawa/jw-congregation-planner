@@ -42,6 +42,8 @@ const abo = { endpoint: 'e1', p256dh: 'p', auth: 'a' }
 const OHNE_DATENBANK: Record<string, [() => unknown, unknown]> = {
   loadNotifications: [() => mitteilungen.loadNotifications('c1', [], STANDARD_ZEITEN), null],
   loadCongregationData: [() => laden.loadCongregationData('u1'), { ok: false, reason: 'error', message: 'kein Client' }],
+  // Ohne Datenbank zählt die Auswertung die Termine, die die App schon hat (T226).
+  trolleyTermineLaden: [() => laden.trolleyTermineLaden('c1', '2026-08-10', '2026-09-07'), null],
   saveWeek: [() => wochen.saveWeek('c1', woche), false],
   saveFsWeek: [() => wochen.saveFsWeek('c1', '2026-09-07', []), false],
   wocheGeschrieben: [() => wochen.wocheGeschrieben('2026-09-07'), undefined],

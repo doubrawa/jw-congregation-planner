@@ -36,8 +36,6 @@ const TRENNT = [
   ['trolleys/trolleys.css', '.trolley-spaltenkopf > *'],
   // Zwei Reiter fest nebeneinander: „воскресен|ье", „dimanch|e" bei 320 px.
   ['components/components.css', '.meeting-tab-name'],
-  // „вспомогательными" ragte bei 320 px und Stufe 1,45 aus dem Hinweis.
-  ['auswertung/auswertung.css', '.aw-hinweis-detail'],
   // „Планирование" ragte bei 1400 px und 1,45 aus der Wochenspalte beim Planen;
   // eine breitere Spalte nahm den Platz dem Plan, dort brach dann „Hoffman|n".
   ['planen/planen.css', '.wochen-spalte-titel'],
@@ -56,6 +54,9 @@ const TRENNT = [
   // Die Zeilen darunter und die Woche der Versammlung auf dem Start: Bis zum 29.10.2026 endeten
   // sie mit „…" — beim Planer am Tablet „Zusammenkunft unter …". Jetzt brechen sie um.
   ['dashboard/dashboard.css', '.start-zeile-text'],
+  // Die Fragen und Bereiche der Auswertung (T226): „Schulungsaufgaben", „Rundgangsordner".
+  ['auswertung/auswertung.css', '.aw-karte-titel'],
+  ['auswertung/auswertung.css', '.aw-last-name'],
 ] as const
 
 describe('Bei großer Schrift bekommt ein langes Wort Platz oder trennt', () => {
@@ -452,24 +453,6 @@ describe('Was neben einem Namen steht, rückt darunter, statt ihn zu zerbrechen'
     expect(liste).not.toMatch(/min-width:\s*0/)
   })
 
-  it('in den Bereichen der Auswertung ist die Spalte der Zahl so breit wie ihr breitestes „nie" — „niciodată" ragte 16 px hinaus', () => {
-    const A = 'auswertung/auswertung.css'
-    expect(deklarationen(A, '.aw-bereiche')).toMatch(
-      /grid-template-columns:\s*minmax\(0, 9em\) minmax\(0, 1fr\) minmax\(3\.2em, max-content\)/,
-    )
-    // Die Zeilen teilen sich die Spalten der Liste — die Balken enden in einer Flucht.
-    expect(deklarationen(A, '.aw-bereich')).toMatch(/grid-template-columns:\s*subgrid/)
-  })
-
-  it('in den Ballungen der Auswertung rückt das Was unter das Kästchen — „Mikrof|one", „4 Woche|n" brachen bei 320 px', () => {
-    const A = 'auswertung/auswertung.css'
-    expect(deklarationen(A, '.aw-ballung')).toMatch(/flex-wrap:\s*wrap/)
-    const was = deklarationen(A, '.aw-ballung-was')
-    expect(was).toMatch(/flex:\s*1 1 0/)
-    // Trennung und `anywhere` senkten die Mindestbreite: Das Wort bräche, statt dass das Was umrückt.
-    expect(was).not.toMatch(/min-width:\s*0|hyphens|anywhere/)
-  })
-
   it('im Kalender eines Zeitraums steht „Bis" unter „Von", sobald eines sein Datum nicht fasst — „niedz., 25 października" ragte 65 px hinaus', () => {
     const B = 'bausteine/bausteine.css'
     expect(deklarationen(B, '.kal-enden')).toMatch(/flex-wrap:\s*wrap/)
@@ -506,17 +489,16 @@ describe('Wird eine Zeile für die Schrift zu schmal, stehen ihre Teile unterein
   })
 
   /*
-   * Unter 20 em ragte „Однообразное распределение" bei 320 px hinaus; zu zweit
-   * nebeneinander brachen bei 375 px die Titel auf drei Zeilen („Treffpunkte, /
-   * Absagen, / Ballungen"). Jetzt steht am Handy jede allein, zwei Spalten erst
-   * ab dem Tablet.
+   * Die Zeilen der Auswertung (T226): Name und Erläuterung links, der Wert
+   * rechts („43 Wochen", „Abstand: 18 Wochen"). Wird die Karte zu schmal, rückt
+   * der Wert unter den Namen, der Winkel bleibt rechts.
    */
-  it('Kacheln der Auswertung: am Handy (bis 36 em) steht jede allein — ohne die Mindesthöhe zweier Zeilen', () => {
+  it('Zeilen der Auswertung: unter 17 em steht der Wert unter dem Namen', () => {
     const A = 'auswertung/auswertung.css'
-    expect(deklarationen(A, '.aw-kacheln')).toMatch(/container-type:\s*inline-size/)
-    const schmal = deklarationen(A, '.aw-kachel', '@container (max-width: 36em)')
-    expect(schmal).toMatch(/grid-column:\s*1 \/ -1/)
-    expect(schmal).toMatch(/min-height:\s*0/)
+    expect(deklarationen(A, '.aw-karte')).toMatch(/container-type:\s*inline-size/)
+    const schmal = '@container (max-width: 17em)'
+    expect(deklarationen(A, '.aw-z', schmal)).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\) 20px/)
+    expect(deklarationen(A, '.aw-z-wert', schmal)).toMatch(/grid-row:\s*2/)
   })
 
   it('Treffpunkte: Wird der Tag zu schmal, steht die Uhrzeit über dem Text — „Congregati|on" bei 320 px', () => {
@@ -534,12 +516,6 @@ describe('Wird eine Zeile für die Schrift zu schmal, stehen ihre Teile unterein
     expect(deklarationen('planen/planen.css', '.treff-leiter-zeile', P)).toMatch(/padding-inline-start:\s*0/)
     // Der Grundplan im selben Tag: „Congreg|ation", „Königreich|ssaal" brachen bei 320 px und 1,45.
     expect(deklarationen('planen/planen.css', '.regel-zeile', P)).toMatch(/grid-template-areas:\s*'zeit \. pfeil'\s*'text text text'/)
-  })
-
-  it('Hinweise der Auswertung: unter 12 em gibt der Pfeil seinen Platz an den Text ab — „обязанностями: |4" bei 320 px', () => {
-    const A = 'auswertung/auswertung.css'
-    expect(deklarationen(A, '.aw-hinweise')).toMatch(/container-type:\s*inline-size/)
-    expect(deklarationen(A, '.aw-hinweis > .zeichen', '@container (max-width: 12em)')).toMatch(/display:\s*none/)
   })
 })
 

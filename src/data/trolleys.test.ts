@@ -10,6 +10,7 @@ import {
   moeglichePartner,
   partnerGesucht,
   TROLLEY_ZEITEN,
+  trolleyRueckblick,
   trolleysSortiert,
   zeitraumGueltig,
 } from './trolleys'
@@ -187,5 +188,41 @@ describe('der Vorschlag für einen Tipp auf eine freie Zeit', () => {
   })
   it('höchstens bis 22 Uhr', () => {
     expect(freierZeitraum([], 'tr1', '2026-09-12', '21:00')).toEqual({ von: '21:00', bis: '22:00' })
+  })
+})
+
+describe('Die Trolleys im Rückblick (Auswertung, T226)', () => {
+  const termin = (id: string, trolleyId: string, datum: string, partner: string | null): TrolleyTermin => ({
+    id,
+    trolleyId,
+    datum,
+    von: '09:00',
+    bis: '11:00',
+    pid: 'p1',
+    partner,
+    gemeinsam: false,
+  })
+  const trolleys: Trolley[] = [
+    { id: 'tr2', name: 'Trolley 2', ort: '', hinweis: '' },
+    { id: 'tr1', name: 'Trolley 1', ort: '', hinweis: '' },
+  ]
+
+  it('wie viele Termine, wie viele ohne Partner — und je Trolley, auch ohne Termin', () => {
+    const termine = [
+      termin('a', 'tr1', '2026-08-10', 'p2'),
+      termin('b', 'tr1', '2026-08-20', null),
+      termin('c', 'tr1', '2026-09-06', 'p3'),
+      // Davor und ab dem Ende zählen nicht.
+      termin('d', 'tr2', '2026-08-09', null),
+      termin('e', 'tr2', '2026-09-07', null),
+    ]
+    expect(trolleyRueckblick(termine, trolleys, '2026-08-10', '2026-09-07')).toEqual({
+      termine: 3,
+      ohnePartner: 1,
+      jeTrolley: [
+        { trolleyId: 'tr1', n: 3 },
+        { trolleyId: 'tr2', n: 0 },
+      ],
+    })
   })
 })

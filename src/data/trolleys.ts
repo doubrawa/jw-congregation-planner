@@ -42,6 +42,25 @@ export function trolleysSortiert(trolleys: readonly Trolley[]): Trolley[] {
   return [...trolleys].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id.localeCompare(b.id))
 }
 
+/** Was die Auswertung über die Trolleys sagt (T226): in einem Zeitraum, wie oft sie unterwegs waren. */
+export interface TrolleyRueckblick {
+  termine: number
+  /** Davon ohne Partner — wer sich allein eintrug, fand niemanden mehr. */
+  ohnePartner: number
+  /** Je Trolley, wie oft — in der Folge der Trolleys, auch mit 0. */
+  jeTrolley: { trolleyId: string; n: number }[]
+}
+
+/** **Die Trolleys im Rückblick** — die Termine von `von` bis vor `bis` (ISO-Tage). */
+export function trolleyRueckblick(termine: readonly TrolleyTermin[], trolleys: readonly Trolley[], von: string, bis: string): TrolleyRueckblick {
+  const hier = termine.filter((t) => t.datum >= von && t.datum < bis)
+  return {
+    termine: hier.length,
+    ohnePartner: hier.filter((t) => t.partner === null).length,
+    jeTrolley: trolleysSortiert(trolleys).map((tr) => ({ trolleyId: tr.id, n: hier.filter((t) => t.trolleyId === tr.id).length })),
+  }
+}
+
 /** Termine in der Reihenfolge des Tages: Tag, Beginn, Trolley. */
 export function termineSortiert(termine: readonly TrolleyTermin[]): TrolleyTermin[] {
   return [...termine].sort(

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  bereicheSeit,
+  bereicheWegMerken,
   dauerAbtrennen,
   displayName,
   ersteZusammenkunftNach,
@@ -21,6 +23,7 @@ import {
   partnerGenderOk,
   personCompare,
   personLabel,
+  qualifiziertSeit,
   serviceQualKey,
   unlinkFamily,
 } from './helpers'
@@ -410,6 +413,64 @@ describe('listName (Anzeige in der Personenliste)', () => {
     // personLabel ist die Anrede (Detail-Kopf, Familien-Chips) — dort wäre
     // „Krüger, Simon" falsch.
     expect(personLabel(person({ fn: 'Simon', ln: 'Krüger' }))).toBe('Simon Krüger')
+  })
+})
+
+describe('Seit wann eine Person ihre Bereiche hat (T226)', () => {
+  const priv = (...an: string[]): Qualifications => {
+    const q = emptyQualifications() as unknown as Record<string, boolean>
+    for (const k of an) q[k] = true
+    return q as unknown as Qualifications
+  }
+
+  it('ein neuer Bereich gilt ab heute; ein alter behält seinen Tag — oder bleibt ohne, wenn er von davor stammt', () => {
+    const vorher = priv('gebet', 'leser')
+    expect(bereicheSeit(vorher, priv('gebet', 'leser', 'svc:ton'), { leser: '2026-11-03' }, '2026-12-01')).toEqual({
+      leser: '2026-11-03',
+      'svc:ton': '2026-12-01',
+    })
+  })
+
+  it('fällt ein Bereich weg, fällt sein Tag mit — kommt er wieder, zählt er neu', () => {
+    const ohne = bereicheSeit(priv('gebet', 'leser'), priv('gebet'), { leser: '2026-11-03' }, '2026-12-01')
+    expect(ohne).toEqual({})
+    expect(bereicheSeit(priv('gebet'), priv('gebet', 'leser'), ohne, '2026-12-08')).toEqual({ leser: '2026-12-08' })
+  })
+
+  /*
+   * Review 1.12.2026: Die Schalter wirken sofort. Wer einen Bereich aus Versehen
+   * aus- und gleich wieder einschaltet, stand ab heute als neu darin da — und
+   * fiel aus „Wen haben wir übersehen?".
+   */
+  it('am selben Tag aus und wieder an: der alte Tag gilt wieder — oder wieder keiner', () => {
+    const vorher = priv('gebet', 'leser')
+    const seit = { leser: '2026-11-03' }
+    const weg = bereicheWegMerken(vorher, priv(), seit, '2026-12-01')
+    expect(weg).toEqual({ gebet: { tag: '2026-12-01', seit: null }, leser: { tag: '2026-12-01', seit: '2026-11-03' } })
+    expect(bereicheSeit(priv(), vorher, {}, '2026-12-01', weg)).toEqual({ leser: '2026-11-03' })
+    // Gegenprobe: Erst am nächsten Tag wieder an — dann ist er neu.
+    expect(bereicheSeit(priv(), vorher, {}, '2026-12-02', weg)).toEqual({ gebet: '2026-12-02', leser: '2026-12-02' })
+    // Was von gestern ist, vergisst die nächste Änderung.
+    expect(bereicheWegMerken(priv('gebet'), priv(), {}, '2026-12-02', weg)).toEqual({ gebet: { tag: '2026-12-02', seit: null } })
+  })
+
+  /*
+   * Review 1.12.2026: Ein neuer Schüler mit nur „Schulung" stand sofort unter
+   * „Noch nie dran: Partner" — den Partner gibt auch die Schulung
+   * (`isQualified`), sein Tag stand aber nur an der Schulung.
+   */
+  it('qualifiziertSeit: der früheste Tag der Schalter, die den Bereich geben — ohne Tag bei einem davon keiner', () => {
+    const mit = (an: string[], privSeit: Record<string, string>): Person => person({ priv: priv(...an), privSeit })
+    expect(qualifiziertSeit(mit(['schulung'], { schulung: '2026-11-20' }), ['schulungPartner'])).toBe('2026-11-20')
+    expect(qualifiziertSeit(mit(['schulung', 'schulungPartner'], { schulung: '2026-11-20' }), ['schulungPartner'])).toBeNull()
+    expect(qualifiziertSeit(mit(['schulung', 'schulungVortrag'], { schulungVortrag: '2026-11-30' }), ['schulung', 'schulungVortrag'])).toBeNull()
+    expect(
+      qualifiziertSeit(mit(['schulung', 'schulungVortrag'], { schulung: '2026-11-25', schulungVortrag: '2026-11-30' }), ['schulung', 'schulungVortrag']),
+    ).toBe('2026-11-25')
+    // Ohne den Bereich gibt es keinen Tag — auch wenn noch einer da steht.
+    expect(qualifiziertSeit(mit([], { gebet: '2026-11-20' }), ['gebet'])).toBeNull()
+    // Gegenprobe: Der Partner gibt keine Schulung.
+    expect(qualifiziertSeit(mit(['schulungPartner'], { schulungPartner: '2026-11-20' }), ['schulung'])).toBeNull()
   })
 })
 

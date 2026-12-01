@@ -84,12 +84,7 @@ export function buildS89ForSlot(
   // Punkt, an dem er arbeiten soll. Dazu spielt `lff` dieselbe Rolle wie
   // `th`/`lmd`.
   //
-  // Die Zerlegung nutzt dieselbe Zusicherung, auf der schon `itemMinutes`
-  // ruht: Der Import setzt die Zeile als „[Rahmen ·] Zeit [· Quelle]" zusammen,
-  // der Rahmen trägt nie eine Ziffer — die erste Zahl ist also immer die Dauer,
-  // und was danach steht, ist die Quelle.
-  const zeitIdx = metaFrags.findIndex((f) => ersteZahl(f) !== null)
-  const point = (zeitIdx >= 0 ? metaFrags[zeitIdx + 1] : undefined) ?? ''
+  const point = schulungspunkt(item.meta)
   return {
     name: leadName || current, // Bibellesung hat keinen schulung-Slot → aktueller Name
     partner: partnerName,
@@ -99,6 +94,20 @@ export function buildS89ForSlot(
     // Der Ort kommt aus der tatsächlichen Zuteilung, nicht pauschal 'Hauptsaal'.
     aux: raum,
   }
+}
+
+/**
+ * **Der Schulungspunkt eines Schülerteils** — die Quelle der Meta-Zeile
+ * („th Lektion 11"), leer, wo keine steht. Nicht am Kürzel gesucht (siehe
+ * `buildS89ForSlot`), sondern an der Form: Der Import setzt die Zeile als
+ * „[Rahmen ·] Zeit [· Quelle]" zusammen, und der Rahmen trägt nie eine Ziffer —
+ * die erste Zahl ist also immer die Dauer, und was danach steht, ist die Quelle.
+ * Dieselbe Zusicherung, auf der schon `itemMinutes` ruht.
+ */
+export function schulungspunkt(meta: string | undefined): string {
+  const teile = (meta ?? '').split(' · ')
+  const zeitIdx = teile.findIndex((f) => ersteZahl(f) !== null)
+  return (zeitIdx >= 0 ? teile[zeitIdx + 1] : undefined) ?? ''
 }
 
 /**

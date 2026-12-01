@@ -130,9 +130,7 @@ const TEXT = [
   ['leiste-text', 'leiste', 4.5, 'Text in der Aktionsleiste'],
   ['akzent-text', 'akzent-flaeche', 4.5, 'Akzenttext auf der getönten Fläche des Akzents'],
   ['text2', 'akzent-flaeche', 4.5, 'Sekundärtext auf der getönten Fläche (Leiste der Ansicht)'],
-  ['text', 'akzent-flaeche', 4.5, 'Auswertung, Stufe 1'],
-  ['auf-akzent', 'stufe2', 4.5, 'Auswertung, Stufe 2'],
-  ['grund', 'stufe3', 4.5, 'Auswertung, Stufe 3'],
+  ['text', 'akzent-flaeche', 4.5, 'Text auf der getönten Fläche des Akzents'],
 ]
 
 const GRAFIK = [

@@ -102,6 +102,7 @@ function makeState(over: Partial<AppState> = {}): AppState {
     tauschId: null,
     uebernehmen: null,
     speicherFehler: false,
+    bereicheWeg: {},
     substituteReqs: [],
     offenePlaetze: [],
     s89: null,
@@ -669,6 +670,51 @@ describe('Personen', () => {
     const next = reducer(s, { type: 'updatePerson', id: target.id, patch: { fn: 'Manfred', ln: 'Albrecht', } })
     expect(next.weeks).toBe(s.weeks)
     expect(next.fsWeeks).toBe(s.fsWeeks)
+  })
+
+  it('updatePerson merkt sich den Tag, an dem ein Bereich dazukommt — wer ihn neu hat, zählt in der Auswertung erst ab da (T226)', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 1, 10, 0))
+    try {
+      const target = person('Manfred Albrecht')
+      const seit = (s: AppState) => s.persons.find((p) => p.id === target.id)?.privSeit
+      const next = reducer(makeState(), { type: 'updatePerson', id: target.id, patch: { priv: { ...target.priv, leser: true } } })
+      // Nur das Lesen ist neu; die Bereiche, die er schon hatte, bleiben ohne Tag.
+      expect(seit(next)).toEqual({ leser: '2026-12-01' })
+      // Ein Patch ohne Bereiche lässt die Tage in Ruhe.
+      expect(seit(reducer(next, { type: 'updatePerson', id: target.id, patch: { fn: 'Manfred' } }))).toEqual({ leser: '2026-12-01' })
+      // Fällt der Bereich weg, fällt sein Tag mit.
+      expect(seit(reducer(next, { type: 'updatePerson', id: target.id, patch: { priv: target.priv } }))).toEqual({})
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  /*
+   * Review 1.12.2026: Die Schalter wirken sofort. Ein versehentliches Aus und
+   * Ein machte einen alten Bereich neu ab heute — die Person fiel aus „Wen
+   * haben wir übersehen?".
+   */
+  it('updatePerson: am selben Tag aus und wieder an, behält ein Bereich seinen Tag — oder bleibt ohne', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const target = person('Manfred Albrecht')
+      const alt = Object.keys(target.priv).find((k) => isQualified(target, k))!
+      const seit = (s: AppState) => s.persons.find((p) => p.id === target.id)?.privSeit
+      const schalten = (s: AppState, an: Record<string, boolean>) =>
+        reducer(s, { type: 'updatePerson', id: target.id, patch: { priv: { ...target.priv, ...an } } })
+      vi.setSystemTime(new Date(2026, 10, 20, 10, 0))
+      const mitLeser = schalten(makeState(), { leser: true })
+      vi.setSystemTime(new Date(2026, 11, 1, 10, 0))
+      const aus = schalten(mitLeser, { [alt]: false, leser: false })
+      expect(seit(aus)).toEqual({})
+      expect(seit(schalten(aus, { leser: true }))).toEqual({ leser: '2026-11-20' })
+      // Gegenprobe: erst am nächsten Tag wieder an — dann sind beide neu.
+      vi.setSystemTime(new Date(2026, 11, 2, 10, 0))
+      expect(seit(schalten(aus, { leser: true }))).toEqual({ [alt]: '2026-12-02', leser: '2026-12-02' })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('updatePerson spiegelt das Admin-Recht in die Konten (eigenes Konto ausgenommen)', () => {

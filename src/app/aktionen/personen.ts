@@ -5,11 +5,30 @@
 
 import { kontoGehtMit } from '../eigene-person'
 import { fsDropPersonPid, fsRenameLeader } from '../../data/fs'
-import { aemterBeenden, displayName, linkFamily, neuWennGeaendert, unlinkFamily } from '../../data/helpers'
+import { aemterBeenden, bereicheSeit, bereicheWegMerken, displayName, linkFamily, neuWennGeaendert, unlinkFamily } from '../../data/helpers'
+import { isoDay } from '../../data/meeting-dates'
 import { dropPersonPid, renameInWeeks } from '../../data/namensbindung'
 import { tagebuchUmbenannt } from '../../data/planung/schluessel'
+import type { Person } from '../../data/types'
 import type { AppAction, AppState } from '../context'
 import { mitFreienPlaetzen, toastKey } from './gemeinsam'
+
+/**
+ * Ändern sich die Bereiche einer Person, zieht ihr Tag mit (`bereicheSeit`,
+ * T226): Ein neuer Bereich gilt ab heute, einer, der heute erst ausging, mit
+ * seinem alten Tag. Jeder Weg, der Bereiche schaltet (Person, Dienst,
+ * Rückfrage wegen geplanter Plätze), läuft über diese Aktion.
+ */
+function mitBereichSeit(state: AppState, p: Person, patch: Partial<Person>, heute: string): Partial<Person> {
+  if (!patch.priv) return {}
+  return { privSeit: bereicheSeit(p.priv, patch.priv, p.privSeit, heute, state.bereicheWeg[p.id]) }
+}
+
+/** Was eine Änderung der Bereiche ausschaltet, merkt sich die Sitzung bis zum Abend (`bereicheWegMerken`). */
+function mitBereichWeg(state: AppState, p: Person | undefined, patch: Partial<Person>, heute: string): AppState['bereicheWeg'] {
+  if (!p || !patch.priv) return state.bereicheWeg
+  return { ...state.bereicheWeg, [p.id]: bereicheWegMerken(p.priv, patch.priv, p.privSeit, heute, state.bereicheWeg[p.id]) }
+}
 
 /**
  * Die Person `id` aus dem Zustand nehmen — samt allem, was auf sie zeigt:
@@ -137,9 +156,11 @@ export function personen(state: AppState, action: PersonenAktion): AppState {
       }
     case 'updatePerson': {
       const oldPerson = state.persons.find((p) => p.id === action.id)
+      const heute = isoDay(new Date())
       const next = {
         ...state,
-        persons: state.persons.map((p) => (p.id === action.id ? { ...p, ...action.patch } : p)),
+        persons: state.persons.map((p) => (p.id === action.id ? { ...p, ...action.patch, ...mitBereichSeit(state, p, action.patch, heute) } : p)),
+        bereicheWeg: mitBereichWeg(state, oldPerson, action.patch, heute),
       }
       // Wer die Gruppe wechselt, ist in der alten weder Aufseher noch Gehilfe:
       // Er gehört ihr nicht mehr an (`aemterBeenden`). Seine

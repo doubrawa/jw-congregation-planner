@@ -12390,9 +12390,150 @@ todo liste".
 
 ### T226 · Die Auswertung neu denken ☐ offen
 
-**Nur aufgenommen** — weder entworfen noch gebaut. Zu klären ist zuerst, welche
-Fragen die Auswertung Planern und Admins beantworten soll; erst danach die
-Ansichten.
+**Entschieden am 1. Dezember 2026** (per Abfrage, nach „mach weiter"): Die
+Auswertung geht von Fragen aus, auf die eine Handlung folgt — nicht mehr von
+Kennzahlen, die vor allem zeigen, dass die Last gleich verteilt ist. Gewählt
+sind alle vorgeschlagenen:
+
+- **Wen haben wir übersehen?** — wer lange keine Aufgabe hatte, obwohl er sie
+  haben könnte, mit Weg direkt zum Einplanen.
+- **Wo brauchen wir mehr Leute?** — Bereiche auf wenigen Schultern, und wer
+  dafür in Frage käme (freigeben, ausbilden).
+- **Schulungsaufgaben im Blick** — je Schüler: wann zuletzt, welche Lektion,
+  mit welchem Partner.
+- **Wer braucht einen Anruf?** — wer oft absagt, Zuteilungen nicht bestätigt
+  oder kein Konto hat.
+- Dazu **Anwesenheit je Monat** als Zahlen (Zusammenkünfte, Durchschnitt,
+  davon per Video), **Treffpunkte und Gruppenbesuche** (wer leitet wie oft,
+  wann war jede Gruppe zuletzt besucht) und **Trolleys** (wie oft genutzt,
+  welche Termine ohne Partner blieben).
+
+**Für beide:** oben das Dringende fürs Planen, darunter der Überblick für Admin
+und Älteste. **Die heutige Auswertung wird ersetzt** (Kennzahlen, „Zu oft, zu
+selten", Person × Bereich, Wartezeiten, Ballungen); was beim Zuteilen schon
+steht, fällt hier weg. Vor dem Entwurf: jede Frage mit den echten Daten messen,
+nur gelesen, nur Zahlen.
+
+**Gemessen am 1. Dezember 2026** an der Sicherung vom 30. November (lokal, der
+Rechenweg der App, nur Zahlen; 52 Wochen, 103 Zusammenkünfte, 1400
+Einteilungen). Die heutige Auswertung findet fast nichts — kein Bereich knapp,
+niemand „nie dran", 18 Hinweise —, die neuen Fragen dagegen schon:
+
+| Frage | Ergebnis |
+| --- | --- |
+| Übersehen | von 85 Personen mit Bereich 18 seit über acht Wochen ohne Aufgabe (15 bis zwölf, drei bis 26 Wochen), sieben davon auch ohne etwas Geplantes |
+| Mehr Leute | Ton und Video: acht Personen, jeder alle 4,4 Wochen (12× im Jahr); Mikrofone alle 4,6; Eingang zehn Personen alle 6 Wochen; nach der heutigen Regel nichts knapp, zwei fast knapp |
+| Schulungsaufgaben | 174 Schülerteile, alle mit Lektion; 57 Schüler, Median drei Teile; seit dem letzten Teil Median zehn Wochen, 20 über zwölf, sechs über 26; 19 hatten eine Lektion zweimal |
+| Treffpunkte | 368, davon 248 ohne eingetragenen Leiter (die Gruppentreffpunkte); 15 Leiter, je Median neun, höchstens 16 |
+| Gruppenbesuche, Anwesenheit, Trolleys, Absagen, Konten | noch ohne echte Daten: 0 Besuche, eine Zeile Anwesenheit, zwei Termine, fünf Absagen, vier Konten — der Entwurf muss leer und gefüllt funktionieren |
+
+**Entwurf** als Seite „Neue Auswertung"
+(https://claude.ai/artifact/KQMiPsbPamn5W5DYuNuVX7, privat): am Handy und am
+Desktop, Hell/Dunkel, „Beispiel" und „Wie heute (Beta)"; Namen erfunden.
+
+**Zum Entwurf entschieden am 1. Dezember 2026** (per Abfrage):
+
+- **Übersehen** — Betreiber: „es sollte nicht pauschal alle typen von
+  aufgaben/hilfsdiensten über einen kamm scheren. es sollte berücksichtigt
+  werden, wie oft man dran kommen sollte bei der menge der aufgaben und
+  verfügbaren leute und da sollte ein deutlicher unterschied bei der person zum
+  rest sein. wenn eine person diese aufgabenart erst zugeteilt bekam, dann
+  sollte er natürlich nicht auftauchen, weil er vorher nicht eingeteilt werden
+  konnte. und abwesenheiten sollten nicht als unregelmäßigkeit gelten." Daraus
+  die Regel im Entwurf: je Bereich für sich; der übliche Abstand sind die
+  Personen mit dem Bereich geteilt durch die Plätze je Woche (`engpass`);
+  genannt wird, wer mehr als doppelt so lange wartet (`LANGE_AB`), gezählt nur
+  in Wochen, in denen er einteilbar war (abwesend, keine Zusammenkunft und fester
+  Platz zählen nicht); wer schon eingeplant ist oder insgesamt über seiner
+  Erwartung liegt, steht nicht da. Das ist die Regel von „wartet lange"
+  (`wartezeiten`), nur ohne eigene Liste. **Neu im Bereich:** Die App merkt
+  sich künftig den Tag, an dem eine Person einen Bereich bekommt, und zählt erst
+  ab da. Die heutigen Bereiche haben keinen Tag; wer dort im ganzen Jahr nie dran
+  war, steht deshalb getrennt unter „Noch nie dran — neu im Bereich, oder
+  stimmt der Bereich nicht mehr?" (folgt auf „Bereich noch aktuell?").
+- **Schulungsaufgaben:** zwei Listen, Schulungsaufgaben und Bibellesung, je
+  nach den Wochen seit dem letzten Teil (abwesende nicht gezählt), mit letzter
+  Lektion und Partner; eine Lektion zum zweiten Mal im Jahr ist markiert; wer neu
+  ist und noch keinen Teil hatte, steht oben. Ein Tipp öffnet die Person mit allen
+  Lektionen des Jahres.
+- **Anruf:** nur zwei Gründe — eine Zuteilung der nächsten sieben Tage noch
+  nicht bestätigt, drei oder mehr Absagen im Jahr. „Kein Konto" fällt weg.
+- **Aufbau wie gezeichnet:** am Handy untereinander, am Desktop links „Jetzt zu
+  tun", rechts der Überblick. Namen ohne Namensfarbe — in der Auswertung ist die
+  Person der Gegenstand (Regel aus T225). Wegfallen soll im Entwurf auch
+  „Bereich ergänzen?" (eingeteilt in einem Bereich, den die Person nicht hat).
+
+**Nachgemessen am 1. Dezember 2026**, dieselbe Sicherung:
+
+| Regel | Ergebnis |
+| --- | --- |
+| Acht Wochen ohne irgendeine Aufgabe (erster Entwurf) | 18 Personen |
+| Je Bereich mehr als doppelt so lange gewartet, abwesende Wochen nicht gezählt | 2 Personen: je eine bei Bibellesung und Lesen |
+| Hilfsdienste allein | niemand; die längste Wartezeit ist das 1,3-Fache des Üblichen |
+| Im Jahr nie dran im eigenen Bereich (eigene Gruppe „Noch nie dran") | 6: dreimal Lesen, zweimal Schulungsaufgaben, einmal Partner |
+| Je Bereich nicht halb so oft dran wie erwartet, ab dem ersten Mal | niemand — deshalb nicht im Entwurf |
+| Schulungsaufgaben | 46 von 49 dran, 128 Teile, Median drei je Person; seit dem letzten Teil Median elf Wochen, 19 über zwölf, sechs über 26; zwölf mit einer Lektion zweimal |
+| Bibellesung | 15 von 16 dran, 46 Teile; Median neun Wochen, fünf über zwölf, zwei über 26; sieben mit einer Lektion zweimal |
+
+Falle für den Bau: Wer die Erwartung erst ab dem ersten Mal einer Person zählt,
+muss die Plätze trotzdem durch alle Einteilbaren teilen. Mit nur den schon
+Eingeteilten verteilten sich die frühen Plätze des Jahres auf zu wenige, und
+fünf Personen standen fälschlich als „nicht halb so oft" da. Die Titel der
+Schülerteile kommen wörtlich von jw.org („Gespräche beginnen", „Interesse
+fördern", „Menschen zu Jüngern machen", „Unsere Glaubensansichten erklären"),
+die Lektion steht in `meta` („4 Min. · th Lektion 11").
+
+**Gebaut am 1. Dezember 2026** (Betreiber: „ja so bauen. nur die überschrift
+„Wer braucht einen Anruf?" ändern in etwas weniger aggressives. z.b. „Wer sagt
+oft ab?""). Die Karte heißt **„Zusagen im Blick"** — „Wer sagt oft ab?" träfe
+nur einen ihrer zwei Gründe (meine Wahl, im Bericht genannt).
+
+- **Der Tag je Bereich:** Spalte `persons.priv_seit` (Bereich → Tag), Migration
+  `20261201100000_bereich-seit.sql` und `schema.sql`; `Person.privSeit`,
+  `bereicheSeit` (helpers.ts), gesetzt in `updatePerson` (jeder Weg, der
+  Bereiche schaltet). Skripte, die Personen anlegen, lassen ihn leer — „Tag
+  unbekannt", wie bei allen Bereichen von davor.
+- **Rechnung:** `src/data/auswertung.ts` — `wartezeiten` zählt ab dem Tag des
+  Bereichs, wer nie dran war und keinen Tag hat, ist `nieDran` statt `lange`;
+  `uebersehen`, `inFrage` (verwandter Bereich ab der Hälfte Überschneidung,
+  Brüder, wo alle mit dem Bereich Brüder sind), `treffpunktLeiter`,
+  `gruppenbesuchStand`; die Erwartung verteilt einen Platz nur auf die, die den
+  Bereich da schon hatten. Fort: Kennzahlen, Matrix, „einseitig", Pflege,
+  Ballungen, Absagen je Bereich, Hinweise, „Schnell wieder dran". Neu
+  `src/data/schulung-auswertung.ts` (Listen, Lektion über `schulungspunkt` aus
+  s89.ts, doppelte Lektion, Teile der Person) und `zusagenImBlick`
+  (zusagen.ts). Trolleys: `trolleyRueckblick`, die vergangenen Termine lädt die
+  Auswertung nach (`trolleyTermineLaden`) — **die letzten vier Wochen**, weil die
+  Datenbank sie acht Wochen hält; ein Jahr hieße, die Aufbewahrung zu ändern.
+- **Ansicht:** `src/auswertung/` neu (`Karte.tsx`, `JetztZuTun.tsx`,
+  `Ueberblick.tsx`, `kontextBauen` in kontext.ts); die Person zeigt dazu ihre
+  Schulungsaufgaben des Jahres. Die Anwesenheit steht als Tabelle (der Verlauf
+  als Linie ist fort), „Ohne Zahl" und Drucken bleiben. Fort mit der Matrix:
+  die Tokens `--stufe2`/`--stufe3` samt Kontrastpaaren.
+- **Texte:** 55 neu, 96 fort, in allen zwölf Sprachen (fr das geschützte Leerzeichen als Escape, fa mit
+  ZWNJ per Skript). Handbuch `planer.md` Abschnitt 4a neu, Bild
+  `planer-auswertung.png` neu.
+- **Geprüft:** ganze Suite grün (neu: `schulung-auswertung.test.ts`,
+  `lib/zeilen.test.ts`, die Auswertung von Grund auf), `tsc -b`, oxlint (nur der
+  bekannte Spur-Hinweis), `npm run contrast`, Laufzeit-Messung `--satz voll
+  --axe --nur auswertung` 22 Läufe ohne Befund, im Pane eine Person mit
+  Lektionen per echtem Klick. Die neue Rechnung trifft an der Sicherung vom
+  30.11. die Messung: 2 übersehen, 6 noch nie dran, Schulungsaufgaben 46 von 49.
+- **/simplify und Code-Review max** (Betreiber „Ja, beide"; alle Befunde per
+  Abfrage „empfohlen"): Die Wartezeit rechnet eine Funktion für Bereiche und
+  Schüler (`wartezeitSeit`), die Schülerlisten suchen einmal (`schuelerListen`),
+  ohne Trolleys lädt die Karte nichts. Im Review gefunden und behoben: Der Tag
+  eines Bereichs kam nur vom gleichnamigen Schalter — ein neuer Schüler mit nur
+  „Schulung" stand sofort unter „Noch nie dran: Partner", ein alter mit neuem
+  Schülervortrag als „neu dabei" (jetzt `qualifiziertSeit`); ein Bereich, der am
+  selben Tag aus- und wieder eingeschaltet wird, behält seinen Tag
+  (`bereicheWeg`); die Schülerliste zählt ab dem letzten Teil; vier tote Zeichen
+  fort. Jede neue Probe wird ohne ihren Fix rot. Suite 8873 grün, Laufzeit-Messung
+  ohne Befund.
+
+**Offen:** committen und ausrollen (die CI spielt die Migration vor dem
+Frontend ein), danach die Mitgliedsrechte-Probe (Betreiber) und der Blick auf
+die echten Daten.
 
 **Stand heute:** die Auswertung aus T126 (seit 16. Oktober nur für Admin und
 Planer), seither umgebaut mit T138 (Worte statt Balken), T139 und T145
@@ -12450,8 +12591,8 @@ Phase 8 ☑☑☑☑☑☑☑☑☑☑ · Phase 9 ☑☑☑☑ · Nachgetragen �
 13. November ☑☑☑☑☑☑☑☑☑☑ · 18. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 22. November ☑☑☑ · 25. November ☑ ·
 28. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 30. November ☑ · 1. Dezember ☐
 
-**Offen ist T226** vom 1. Dezember: die Auswertung neu denken — bisher nur
-aufgenommen.
+**Offen ist T226** vom 1. Dezember: die Auswertung neu gedacht — gebaut und
+geprüft, noch nicht ausgerollt.
 
 **Die übrigen 225 Aufgaben sind abgearbeitet** — erledigt, entschieden oder mit
 Begründung als „kein Mangel" zurückgewiesen: die 184 mit eigenem Kopf,

@@ -280,6 +280,13 @@ alter table public.persons
 create index if not exists persons_grp_idx
   on public.persons (grp) where grp is not null;
 
+-- Seit wann eine Person ihre Bereiche hat (T226, 1.12.2026): Bereich → Tag
+-- (ISO). Die App setzt den Tag, wenn ein Bereich dazukommt; wer ihn erst neu
+-- hat, konnte vorher nicht eingeteilt werden, und die Auswertung zählt seine
+-- Wartezeit erst ab da. Die Bereiche von davor haben keinen Tag.
+alter table public.persons
+  add column if not exists priv_seit jsonb not null default '{}'::jsonb;
+
 create table if not exists public.members (
   user_id         uuid primary key references auth.users (id) on delete cascade,
   congregation_id uuid not null references public.congregations (id) on delete cascade,

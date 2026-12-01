@@ -1,10 +1,9 @@
 /*
- * Die Auswertung der Zuteilungen (T126, Entwurf vom 16.10.2026). Farben nur aus
- * tokens.css, Schriftgrößen als calc(<px> * var(--fs)), Richtungen logisch —
- * die Balken stehen mit `inset-inline-start`, damit sie von rechts nach links
- * mitkippen. Nichts rollt waagerecht (Betreiber, 16.10.2026) — auch die Tabelle
- * Person × Bereich nicht: Sie steht erst ab dem Desktop, ihre Spalten teilen
- * sich die Breite, die Köpfe stehen senkrecht (`.aw-matrix`).
+ * Die Auswertung (T126, neu mit T226 am 1.12.2026). Farben nur aus tokens.css,
+ * Schriftgrößen als calc(<px> * var(--fs)), Richtungen logisch — die Balken
+ * füllen sich mit `inline-size`, damit sie von rechts nach links mitkippen.
+ * Nichts rollt waagerecht (Betreiber, 16.10.2026): Zeilen rücken den Wert unter
+ * den Namen, die Tabelle der Anwesenheit teilt sich die Breite.
  */
 
 .auswertung {
@@ -29,33 +28,9 @@
   gap: 12px;
 }
 
-.aw-abschnitt {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.aw-abschnitt-kopf {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
-}
-
 .aw-leer {
   padding-block: 14px;
   color: var(--text2);
-}
-
-.aw-erklaerung {
-  margin: 0;
-  padding: 12px 16px;
-  border-radius: 16px;
-  background: var(--karte);
-  color: var(--text2);
-  font-size: calc(13.5px * var(--fs));
-  line-height: 1.45;
 }
 
 .aw-fussnote {
@@ -63,10 +38,259 @@
   line-height: 1.5;
 }
 
-/* „Alle zeigen", „Alle Hinweise": unter einer Liste, nicht über die Breite. */
+/* „Alle 49", „Zu den Zusagen der Woche": unter einer Liste, nicht über die Breite. */
 .aw-mehr {
   align-self: flex-start;
   margin-block: 8px 12px;
+}
+
+/* ---- Die Fragen (T226) --------------------------------------------------- */
+
+/* Über jeder Spalte, wofür sie ist: „Jetzt zu tun — beim Planen". */
+.aw-gruppen-titel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin: 4px 0 0;
+  color: var(--text2);
+  font-size: calc(14px * var(--fs));
+  font-weight: 600;
+}
+
+.aw-gruppen-titel > span {
+  color: var(--text3);
+  font-size: calc(13px * var(--fs));
+  font-weight: 500;
+}
+
+/* Eine Karte misst sich selbst: Wird sie für Name und Wert nebeneinander zu
+   schmal, rückt der Wert unter den Namen (`@container` unten). */
+.aw-karte {
+  container-type: inline-size;
+  padding-block: 14px 6px;
+}
+
+.aw-karte-kopf {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-block-end: 8px;
+}
+
+.aw-karte-titel {
+  margin: 0;
+  font-size: calc(17px * var(--fs));
+  font-weight: 600;
+  -webkit-hyphens: auto;
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+
+.aw-karte-kopf > .klein-text {
+  margin: 0;
+}
+
+/* Eine Zeile: Name, darunter Erläuterung und Marken, rechts der Wert, dann der
+   Winkel — wie die Zeilen der Einstellungen. */
+.aw-z {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) 20px;
+  align-items: center;
+  column-gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding-block: 8px;
+  border-block-start: 1px solid var(--linie);
+  text-align: start;
+}
+
+.aw-z.is-ohne-ziel {
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+}
+
+.aw-z > .zeichen {
+  color: var(--text3);
+}
+
+.aw-z-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.aw-z-name {
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+
+.aw-z-text > .klein-text {
+  overflow-wrap: break-word;
+}
+
+.aw-z-wert {
+  color: var(--text2);
+  font-size: calc(14px * var(--fs));
+  text-align: end;
+}
+
+.aw-z-wert:empty {
+  display: none;
+}
+
+/* Die Marken unter dem Namen brechen um, statt zu rollen. */
+.aw-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin-block-start: 4px;
+}
+
+.aw-chip {
+  padding: 1px 9px;
+  border: 1px solid var(--linie);
+  border-radius: var(--r-pill);
+  color: var(--text2);
+  font-size: calc(12.5px * var(--fs));
+}
+
+.aw-chip.is-problem {
+  border-color: color-mix(in srgb, var(--problem) 45%, var(--karte));
+  color: var(--problem);
+}
+
+/* Eine Überschrift in der Karte („Noch nie dran"). */
+.aw-unterkopf {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-block: 12px 4px;
+  border-block-start: 1px solid var(--linie);
+}
+
+.aw-unterkopf-titel {
+  margin: 0;
+  color: var(--text2);
+  font-size: calc(14px * var(--fs));
+  font-weight: 600;
+}
+
+.aw-unterkopf > .klein-text {
+  margin: 0;
+}
+
+.aw-fuss {
+  margin: 0;
+  padding-block: 8px 10px;
+  border-block-start: 1px solid var(--linie);
+}
+
+/* Ein Bereich mit seiner Last: Name und Marke, die Zahlen, darunter der Balken. */
+.aw-last {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-block: 9px;
+  border-block-start: 1px solid var(--linie);
+}
+
+.aw-last-kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.aw-last-name {
+  font-weight: 600;
+  -webkit-hyphens: auto;
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+
+.aw-last-balken {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--feld);
+}
+
+.aw-last-balken > i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--text2);
+}
+
+.aw-last-frage {
+  align-self: flex-start;
+  min-height: 32px;
+}
+
+.aw-last-namen > .aw-z:first-child {
+  border-block-start-style: dashed;
+}
+
+/* Die Anwesenheit als Tabelle: Die Spalten teilen sich die Breite, nichts
+   rollt waagerecht — zu enge Zellen brechen um. */
+.aw-tabelle {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: calc(13.5px * var(--fs));
+  font-variant-numeric: tabular-nums;
+}
+
+.aw-tabelle th,
+.aw-tabelle td {
+  padding-block: 8px;
+  overflow-wrap: break-word;
+  text-align: end;
+}
+
+.aw-tabelle th:first-child {
+  inline-size: 34%;
+  text-align: start;
+}
+
+.aw-tabelle thead th {
+  color: var(--text3);
+  font-size: calc(12.5px * var(--fs));
+  font-weight: 600;
+}
+
+.aw-tabelle tbody th {
+  font-weight: 500;
+}
+
+.aw-tabelle tbody > tr > * {
+  border-block-start: 1px solid var(--linie);
+}
+
+/* Zu schmal für Name und Wert nebeneinander (große Schrift am Handy): Der Wert
+   steht unter dem Namen, der Winkel bleibt rechts. */
+@container (max-width: 17em) {
+  .aw-z {
+    grid-template-columns: minmax(0, 1fr) 20px;
+  }
+
+  .aw-z.is-ohne-ziel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .aw-z-wert {
+    grid-column: 1;
+    grid-row: 2;
+    text-align: start;
+  }
+
+  .aw-z > .zeichen {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
 }
 
 /* ---- Kennzahlen ---------------------------------------------------------- */
@@ -113,12 +337,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.aw-kennzahl-von {
-  color: var(--text3);
-  font-size: calc(14px * var(--fs));
-  font-weight: 700;
-}
-
 /* Kein `anywhere`: Es senkte die Mindestbreite, und das Wort bräche, statt
    dass die Zahl umrückt. */
 .aw-kennzahl-text {
@@ -126,83 +344,6 @@
   font-size: calc(13px * var(--fs));
   line-height: 1.35;
   overflow-wrap: break-word;
-}
-
-/* ---- Was auffällt -------------------------------------------------------- */
-
-.aw-hinweise-karte {
-  padding-block: 4px;
-}
-
-.aw-hinweise {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  container-type: inline-size;
-  list-style: none;
-}
-
-.aw-hinweise > li + li {
-  border-block-start: 1px solid var(--linie);
-}
-
-.aw-hinweis {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 60px;
-  padding-block: 10px;
-  color: var(--text);
-  text-align: start;
-}
-
-.aw-hinweis-zeichen {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  background: var(--feld);
-  color: var(--text2);
-}
-
-.aw-hinweis-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.aw-hinweis-titel {
-  font-size: calc(15px * var(--fs));
-  font-weight: 700;
-  line-height: 1.3;
-}
-
-/* Ein langes Wort trennt nach der Sprache, notfalls irgendwo — sonst ragte bei
-   320 px und Stufe 1,45 „вспомогательными" 32 px hinaus (T128). */
-.aw-hinweis-detail {
-  color: var(--text2);
-  font-size: calc(13.5px * var(--fs));
-  line-height: 1.4;
-  -webkit-hyphens: auto;
-  hyphens: auto;
-  overflow-wrap: break-word;
-}
-
-/* Unter 12 em gibt der Pfeil seinen Platz an den Text ab (die ganze Zeile
-   bleibt ein Knopf): Bei 320 px und Stufe 1,45 fehlten „обязанностями: 4"
-   2 px, die Zahl stand allein in der nächsten Zeile (T128). Bei Stufe 1,3
-   bleibt der Pfeil. */
-@container (max-width: 12em) {
-  .aw-hinweis > .zeichen {
-    display: none;
-  }
 }
 
 /* ---- Legende ------------------------------------------------------------- */
@@ -231,78 +372,7 @@
   border-radius: 4px;
 }
 
-.aw-muster.is-leer {
-  border: 1.5px dashed var(--text3);
-}
-
-.aw-muster.is-stufe1,
-.aw-muster.is-stufe2,
-.aw-muster.is-stufe3 {
-  width: 16px;
-  height: 16px;
-}
-
-.aw-muster.is-stufe1 {
-  background: var(--akzent-flaeche);
-}
-
-.aw-muster.is-stufe2 {
-  background: var(--stufe2);
-}
-
-.aw-muster.is-stufe3 {
-  background: var(--stufe3);
-}
-
 /* Die Muster der Wochen einer Person stehen bei ihren Feldern (unten). */
-
-.aw-muster.is-ohne {
-  width: 16px;
-  height: 16px;
-  border: 1.5px solid var(--text2);
-}
-
-/* ---- Kacheln (Handy) ----------------------------------------------------- */
-
-/* Am Handy steht jede Kachel in ihrer eigenen Zeile: Zu zweit nebeneinander
-   brachen ihre Titel auf drei Zeilen („Treffpunkte, / Absagen, / Ballungen"),
-   die Werte auf zwei. Zwei Spalten erst ab 36 em, am Tablet — die Schwelle in
-   `em` wandert mit der Schriftstufe. Allein in der Zeile braucht die Kachel
-   ihre Mindesthöhe nicht: Titel und Wert stehen dann je in einer Zeile. */
-.aw-kacheln {
-  container-type: inline-size;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.aw-kachel {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  min-height: 120px;
-  padding: 14px;
-  border-radius: 20px;
-  background: var(--karte);
-  color: var(--akzent-text);
-  text-align: start;
-}
-
-/* Nach der Grundregel: Davor setzte deren `min-height` die Abfrage wieder außer Kraft. */
-@container (max-width: 36em) {
-  .aw-kachel {
-    grid-column: 1 / -1;
-    min-height: 0;
-  }
-}
-
-.aw-kachel-titel {
-  color: var(--text);
-  font-size: calc(15px * var(--fs));
-  font-weight: 700;
-  line-height: 1.3;
-}
 
 /* ---- Gruppen und Zeilen ------------------------------------------------- */
 
@@ -389,227 +459,6 @@
 .aw-marke.is-ruhig {
   background: var(--feld);
   color: var(--text2);
-}
-
-/* ---- Bereiche einer Person ----------------------------------------------- */
-
-.aw-person-karte {
-  gap: 12px;
-  padding-block: 14px 16px;
-}
-
-.aw-karte-kopf {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-height: 44px;
-  text-align: start;
-}
-
-.aw-karte-name {
-  color: var(--text);
-  font-size: calc(16px * var(--fs));
-  font-weight: 800;
-}
-
-/* Die Zeilen einer Liste teilen sich die Spalten (`subgrid`): Rechts steht die
-   Zahl oder „nie", so breit wie das breiteste der Liste, mindestens 3,2 em. In
-   einer festen Spalte ragten „niciodată" und „жодного разу" am Desktop bis
-   16 px hinaus (T128). */
-.aw-bereiche {
-  display: grid;
-  grid-template-columns: minmax(0, 9em) minmax(0, 1fr) minmax(3.2em, max-content);
-  gap: 8px 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.aw-bereich {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  align-items: center;
-  min-height: 24px;
-}
-
-.aw-bereich-name {
-  font-size: calc(13.5px * var(--fs));
-  overflow-wrap: anywhere;
-}
-
-.aw-bereich-zahl {
-  font-size: calc(13.5px * var(--fs));
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  text-align: end;
-}
-
-.aw-bereich-zahl.is-nie {
-  color: var(--text2);
-  font-weight: 600;
-}
-
-.aw-mini {
-  position: relative;
-  display: block;
-  height: 10px;
-}
-
-.aw-mini.is-nie {
-  border: 1.5px dashed var(--text3);
-  border-radius: 5px;
-}
-
-.aw-mini-wert {
-  position: absolute;
-  inset-block: 1px;
-  inset-inline-start: 0;
-  border-radius: 4px;
-  background: var(--umriss);
-}
-
-.aw-mini-wert.is-hervor {
-  background: var(--akzent);
-}
-
-.aw-mini-wert.is-problem {
-  background: var(--problem);
-}
-
-.aw-treffpunkt-gruppe {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-/* ---- Wer bekommt was (ab dem Tablet) ------------------------------------- */
-
-.aw-matrix-karte {
-  gap: 10px;
-  padding-block: 14px 16px;
-}
-
-/* Die Tabelle passt immer in die Breite — kein waagerechter Rollbalken
-   (Betreiber, 16.10.2026). Feste Spalten: die Namen ein knappes Drittel, die
-   Bereiche teilen sich den Rest, ihre Köpfe stehen senkrecht. Mit liegenden
-   Köpfen in einem rollenden Kasten war sie am Tablet bei vierzehn Bereichen
-   1621 px breit, bei 553 px Platz. */
-.aw-matrix {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: separate;
-  border-spacing: 3px;
-  font-variant-numeric: tabular-nums;
-}
-
-.aw-matrix th {
-  color: var(--text3);
-  font-size: calc(12px * var(--fs));
-  font-weight: 700;
-  text-align: center;
-  vertical-align: bottom;
-}
-
-/* Die Breite der Namen über `<col>`: An der ersten Kopfzelle nahm Chrome sie in
-   der festen Tabelle nicht an — die Spalte fiel auf die Breite der übrigen. */
-.aw-matrix-namen {
-  width: 24%;
-}
-
-.aw-matrix thead th:first-child {
-  text-align: start;
-}
-
-/* Senkrecht, von unten nach oben zu lesen: So braucht ein Kopf nur zwei
-   Zeilenhöhen an Breite, gleich wie lang der Bereich heißt — je Baustein
-   des Namens („Vorsitz · …") eine Zeile. */
-.aw-matrix-kopf {
-  display: inline-flex;
-  flex-direction: column;
-  transform: rotate(180deg);
-  font-size: calc(11px * var(--fs));
-  line-height: 1.2;
-  white-space: nowrap;
-  writing-mode: vertical-rl;
-}
-
-.aw-matrix tbody th {
-  color: var(--text);
-  overflow-wrap: anywhere;
-  text-align: start;
-  vertical-align: middle;
-}
-
-.aw-marke-einseitig {
-  display: block;
-  color: var(--problem);
-  font-size: calc(12px * var(--fs));
-  font-weight: 700;
-}
-
-.aw-zelle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 34px;
-  border-radius: 8px;
-  font-size: calc(13.5px * var(--fs));
-  font-weight: 700;
-}
-
-.aw-zelle.is-stufe1 {
-  background: var(--akzent-flaeche);
-  color: var(--text);
-}
-
-.aw-zelle.is-stufe2 {
-  background: var(--stufe2);
-  color: var(--auf-akzent);
-}
-
-.aw-zelle.is-stufe3 {
-  background: var(--stufe3);
-  color: var(--grund);
-}
-
-/* Ohne Wort: Bei vielen Bereichen ist die Spalte schmaler als „nie" — die
-   Legende sagt, was gestrichelt heißt, die Zelle sagt es dem Vorleseprogramm. */
-.aw-zelle.is-nie {
-  border: 1.5px dashed var(--text3);
-}
-
-.aw-zelle.is-ohne {
-  color: var(--punkt-leer);
-  font-weight: 400;
-}
-
-/* Eingeteilt, ohne den Bereich zu haben: umrandet, nicht gefüllt — die Zahl
-   zählt nicht gegen die Erwartung (Jahresprobe 18.10.2026). */
-.aw-zelle.is-ohne-bereich {
-  border: 1.5px solid var(--text2);
-  color: var(--text);
-}
-
-/* ---- Streifen und Wochenfelder ------------------------------------------- */
-
-.aw-streifen {
-  display: flex;
-  gap: 1px;
-}
-
-.aw-streifen-feld {
-  flex: 1;
-  min-width: 0;
-  height: 14px;
-  border-radius: 2px;
-  background: var(--punkt-leer);
-}
-
-/* Gefüllt im dunklen Ton des Akzents: In Hell höbe sich seine Fläche kaum
-   vom leeren Feld ab. */
-.aw-streifen-feld.is-an {
-  background: var(--akzent-text);
 }
 
 /* ---- Die Wochen einer Person als Kalender --------------------------------
@@ -769,56 +618,6 @@
   margin: 0;
 }
 
-/* ---- Ballungen ----------------------------------------------------------- */
-
-.aw-ballungen {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* Wann und Was nebeneinander, solange das Was sein längstes Wort fasst — sonst
-   steht es unter dem Kästchen. Daneben blieben bei 320 px und Stufe 1,45 rund
-   90 px: „Mikrof|one", „4 Woche|n" brachen mitten im Wort (T128). */
-.aw-ballung {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  min-height: 48px;
-}
-
-/* Lange Wörter im Kästchen („Infrasettimanale") trennen, statt hinauszuragen —
-   bei 320 px rollte sonst die Seite (gemessen 16.10.2026: 354 px). */
-.aw-ballung-wann {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  width: 7.5em;
-  padding: 6px 8px;
-  border-radius: 12px;
-  background: var(--feld);
-  font-size: calc(13.5px * var(--fs));
-  font-weight: 700;
-  -webkit-hyphens: auto;
-  hyphens: auto;
-  overflow-wrap: anywhere;
-}
-
-/* Ohne `min-width: 0`, Trennung und `anywhere`: Sie senkten die Mindestbreite,
-   und das Was bräche, statt unter das Kästchen zu rücken. */
-.aw-ballung-was {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  gap: 1px;
-  max-width: 100%;
-  overflow-wrap: break-word;
-}
-
 /* ---- Ab dem Tablet: alles auf einer Seite -------------------------------- */
 
 .aw-raster {
@@ -843,14 +642,8 @@
   justify-content: space-between;
 }
 
-/* Mindestens 180 px je Zahl, sonst rückt sie in die nächste Zeile. Die vier
-   der Person stehen in ihrer Unteransicht, ohne `auswertung--breit`. */
-.auswertung--breit .aw-kennzahlen > .aw-kennzahl {
-  flex-basis: 180px;
-}
-
-/* Am Desktop die Breite neben dem Menü: Die Tabelle Person × Bereich und die
-   zwei Spalten brauchen mehr als die 760 px der übrigen Bildschirme. */
+/* Am Desktop die Breite neben dem Menü: Die zwei Spalten brauchen mehr als
+   die 760 px der übrigen Bildschirme. */
 @media (min-width: 1180px) {
   .screen.auswertung--breit {
     max-width: 1240px;

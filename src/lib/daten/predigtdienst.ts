@@ -37,6 +37,9 @@ export interface TrolleyTerminRow {
   gemeinsam: boolean
 }
 
+/** Die Spalten eines `TrolleyTerminRow` — jede Abfrage der Termine liest dieselben. */
+export const TROLLEY_TERMIN_SPALTEN = 'id, trolley_id, datum, von, bis, person_id, partner_id, gemeinsam'
+
 export function trolleyTerminFromRow(r: TrolleyTerminRow): TrolleyTermin {
   // `time` kommt als „10:00:00" — die App führt „10:00", wie bei den Regeln.
   return {

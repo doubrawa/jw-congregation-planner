@@ -30,6 +30,8 @@ export interface PersonRow {
   role: string
   female: boolean
   priv: Qualifications
+  /** Fehlt in Sicherungen von vor der Migration `bereich-seit` (1.12.2026). */
+  priv_seit?: Record<string, string> | null
   grp: string | null
   fam: string | null
 }
@@ -94,6 +96,7 @@ export function personFromRow(r: PersonRow): Person {
     role: asRole(r.role),
     female: r.female || undefined,
     priv: normalizePriv(r.priv),
+    ...(r.priv_seit && Object.keys(r.priv_seit).length > 0 ? { privSeit: r.priv_seit } : {}),
     grp: r.grp ?? null,
     fam: r.fam ?? null,
   }
@@ -110,6 +113,7 @@ export function personToRow(p: Person, congregationId: string) {
     role: p.role,
     female: Boolean(p.female),
     priv: p.priv,
+    priv_seit: p.privSeit ?? {},
     grp: p.grp ?? null,
     fam: p.fam ?? null,
   }

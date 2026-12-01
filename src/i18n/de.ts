@@ -971,37 +971,13 @@ export const DE = {
     ohneGruppeTitle: 'Ohne Predigtdienstgruppe',
     ohneGruppeHint: 'Jeder Verkündiger gehört zu einer Predigtdienstgruppe. Ohne Zuordnung sieht die Person unter „Predigtdienst“ keine Gruppentreffpunkte. Tippe auf einen Namen, um die Gruppe festzulegen.',
     // Auswertung der Zuteilungen (T126, Entwurf vom 16.10.2026). Mengen von
-    // Wochen ({dauer}, {ueblich}) kommen aus `zeitspanne` (Intl), Zahlen ohne
-    // Einheit stehen als „Bezeichnung: {n}". Kein „er" und „sie": Wer im Bereich
-    // nie dran war, heißt „Bereich vorhanden, nie dran".
+    // Wochen ({dauer}) kommen aus `zeitspanne` (Intl), Zahlen ohne Einheit
+    // stehen als „Bezeichnung: {n}". Kein „er" und „sie". „Abstand: …" statt
+    // „alle …": „alle 1 Woche" wäre falsch, und so trägt der Satz jede Zahl.
     navAuswertung: 'Auswertung', awZusammenkuenfte: 'Zusammenkünfte: {n}',
-    awZuteilungen: 'Zuteilungen', awEingeteilt: 'eingeteilt', awVonGesamt: 'von {m}', awNieDran: 'nie dran',
-    awWasAuffaellt: 'Was auffällt', awHinweiseZahl: 'Hinweise: {n}',
-    awNichtsAuffaellig: 'Nichts fällt auf – die Zuteilungen liegen im Rahmen.',
-    awAlleHinweise: 'Alle Hinweise', awWeniger: 'Weniger zeigen', awAlleZeigen: 'Alle zeigen',
-    awHinweisSelten: 'Zu selten: {name}', awHinweisOft: 'Zu oft: {name}',
-    awHinweisEinseitig: 'Einseitig: {name}',
-    // „üblich" statt „erwartet" (T195): der Anteil, der jedem Anwesenden im
-    // Bereich zufiele — „erwartet: 0" klang nach Statistik und nach Pflicht.
-    awTextAufgaben: 'Aufgaben: {n} · üblich: {e}',
-    awTextGesamt: 'Mit Hilfsdiensten: {n} · üblich: {e}',
-    awVorAllemNie: 'Vor allem {bereich}, nie {nie}', awVorAllem: 'Vor allem {bereich}', awNieBereich: 'Nie {nie}',
-    awAusgewogen: 'Kein Bereich überwiegt',
-    // Wer lange wartet, steht je Bereich (Jahresprobe 18.10.2026): {namen} sind
-    // die ersten drei, der Rest als „+2". „Abstand: …" statt „alle …": „alle 1
-    // Woche" wäre falsch, und so trägt der Satz jede Zahl.
-    awHinweisWartezeit: 'Lange Wartezeit: {bereich}',
-    awTextWartezeit: '{namen} · üblicher Abstand: {ueblich}',
-    // Die Pflege der Bereiche (Jahresprobe): {liste} sind Paare aus `awBereichZahl`,
-    // {bereiche} Namen — einer oder mehrere, die Frage passt zu beidem.
-    awHinweisOhneBereich: 'Ohne Bereich eingeteilt: {name}', awTextOhneBereich: '{liste} – bei der Person ergänzen?',
+    awWeniger: 'Weniger zeigen', awAlleZeigen: 'Alle zeigen',
     awBereichZahl: '{bereich}: {n}',
-    awHinweisNieGenutzt: 'Bereich im Jahr ungenutzt: {name}', awTextNieGenutzt: '{bereiche} – noch aktuell?',
-    awPerson: 'Person',
-    awGenauer: 'Genauer ansehen', awVerteilungTitel: 'Zu oft, zu selten', awVerteilungStat: 'Zu oft: {n} · zu selten: {m}',
-    awEinseitigTitel: 'Einseitig verteilt', awPersonenZahl: 'Personen: {n}',
-    awWartezeitenTitel: 'Wartezeiten', awWartenLangeZahl: 'Warten lange: {n}',
-    awWeiteresTitel: 'Treffpunkte, Absagen, Ballungen', awBallungenZahl: 'Ballungen: {n}',
+    awPersonenZahl: 'Personen: {n}',
     awFussnote: 'Gerechnet aus den Wochen in der App, gespeichert wird nichts. Wer abwesend war oder noch nicht dabei, von dem wird für diese Zeit nichts erwartet. Der öffentliche Vortrag, feste Rollen und was dem Vorsitz folgt, zählen nicht mit.',
     awKeineDaten: 'Im letzten Jahr fand noch keine Zusammenkunft statt, die die App kennt.',
     // Die Anwesenden (T152, 29.10.2026): Saalordner und Zoom-Ordner zählen, wer
@@ -1013,10 +989,10 @@ export const DE = {
     anwesendUngueltig: 'Nur ganze Zahlen bis {max}.',
     anwesendZahl: 'Anwesend: {n}', anwesendSaalN: 'Im Saal: {n}', anwesendVideoN: 'Per Video: {n}',
     anwesendFehlt: 'Anwesende fehlen', anwesendEintragen: 'Eintragen', anwesendVon: 'Eingetragen von {name}',
-    awAnwesenheitTitel: 'Anwesenheit', awAnwesenheitKeine: 'Im letzten Jahr sind noch keine Anwesenden eingetragen.',
-    awAnwesenheitSchnitt: 'Durchschnitt: {n}', awAnwesenheitOhne: 'Ohne Zahl:', awAnwesenheitOhneN: 'Ohne Zahl: {n}',
-    // Der Verlauf über das Jahr (31.10.2026); {n} ist ein Prozent aus `Intl`.
-    awAnwesenheitVerlauf: 'Durchschnitt je Zusammenkunft, Monat für Monat', awAnwesenheitVideo: 'Davon per Video: {n}',
+    awAnwesenheitKeine: 'Im letzten Jahr sind noch keine Anwesenden eingetragen.',
+    awAnwesenheitOhne: 'Ohne Zahl:',
+    // Über der Tabelle je Monat (T226; bis dahin über dem Verlauf).
+    awAnwesenheitVerlauf: 'Durchschnitt je Zusammenkunft, Monat für Monat',
     awAnwesenheitDrucken: 'Für den Bericht drucken',
     druckAnwesenheitTitel: 'Anwesende bei den Zusammenkünften', druckAnwesendZusammenkuenfte: 'Zusammenkünfte',
     druckAnwesendeZusammen: 'Anwesende zusammen', druckSchnitt: 'Durchschnitt',
@@ -1039,40 +1015,16 @@ export const DE = {
     tauschOhneKonto: 'Ohne App-Konto — vorher persönlich absprechen', tauschDirektSicher: 'Abgesprochen? Tauschen',
     tauschHinweisOhneKonto: 'Wer kein App-Konto hat, sieht keine Anfrage. Sprecht euch persönlich ab — dann tauschst du gleich selbst.',
     tauschToastDirekt: 'Getauscht — {name} übernimmt deinen Platz',
-    awVergleich: 'Vergleich', awAufgaben: 'Aufgaben', awHilfsdienste: 'Hilfsdienste',
-    awErklaerungAufgaben: 'Verglichen wird mit dem, was auf jede Person käme, wenn die Plätze ihrer Bereiche gleich verteilt wären. Auffällig ist, wer um mehr als die Hälfte darüber oder darunter liegt.',
-    awErklaerungHilfsdienste: 'Hilfsdienste verteilt die App nach der Gesamtlast: Wer viele Aufgaben hat, bekommt weniger Hilfsdienste. Verglichen wird deshalb alles zusammen.',
-    awErklaerungOhneBereich: 'Einteilungen in Bereichen, die jemand nicht hat, zählen hier nicht mit – sie stehen unter „Was auffällt“ als „Ohne Bereich eingeteilt“.',
-    awUeblich: 'üblich',
-    awZuOft: 'Zu oft', awImRahmen: 'Im Rahmen', awZuSelten: 'Zu selten',
-    awNErwartet: '{n} · üblich {e}', awDavonHilfsdienste: 'davon Hilfsdienste: {n}',
+    awHilfsdienste: 'Hilfsdienste',
+    // „üblich" statt „erwartet" (T195): der Anteil, der jedem Anwesenden im
+    // Bereich zufiele — „erwartet: 0" klang nach Statistik und nach Pflicht.
+    awNErwartet: '{n} · üblich {e}',
     // Der Befund in einem Wort neben dem Namen (T138): gegen die gerundete Erwartung.
-    awMehrN: '{n} mehr', awWenigerN: '{n} weniger', awPasst: 'passt', awWartetLange: 'wartet lange',
-    awEinseitigErklaerung: 'Wer zwei Drittel der Zuteilungen in einem Bereich hat und damit deutlich mehr, als dort zu erwarten ist – oder in einem eigenen Bereich nie dran war, obwohl die anderen ihn oft hatten.',
-    awAuffaellig: 'Auffällig', awAlle: 'Alle', awNie: 'nie', awMitHinweis: 'Mit Hinweis',
-    awNieSchnitt: '{bereich}: bei den anderen im Schnitt {n}',
-    awMatrixTitel: 'Wer bekommt was',
-    awMatrixText: 'Zuteilungen je Person und Bereich. Gestrichelt: Bereich vorhanden, dort aber nie dran.',
-    awUndMehr: '{n} und mehr', awNieVorhanden: 'nie dran, Bereich vorhanden', awOhneBereich: 'Bereich nicht vorhanden',
-    awOhneBereichEingeteilt: 'eingeteilt, Bereich nicht vorhanden',
-    awEinseitigMarke: 'einseitig', awZelle: '{name}, {bereich}: {wert}',
-    awBereich: 'Bereich',
-    // Wartezeiten über das ganze Jahr (Jahresprobe 18.10.2026): Der übliche
-    // Abstand ist der des Bereichs, gewartet wird nur in Wochen, in denen jemand
-    // eingeteilt werden konnte — nicht abwesend, nicht auf einem festen Platz.
-    awUeblichText: 'Üblicher Abstand: {ueblich} – die Personen mit dem Bereich geteilt durch seine Plätze je Woche, über das ganze Jahr. Gezählt werden nur Wochen, in denen jemand eingeteilt werden konnte.',
-    awUeblichKeins: 'Niemand hat diesen Bereich – einen üblichen Abstand gibt es deshalb nicht.',
-    awWartetLaengsten: 'Wartet am längsten', awSeit: 'seit {dauer}', awNieImZeitraum: 'nie im Zeitraum',
-    awNieImJahr: 'nie im Jahr', awDavonNichtEinteilbar: 'davon nicht einteilbar: {dauer}',
-    awUeberErwartung: 'insgesamt über der Erwartung',
-    awSchnellTitel: 'Schnell wieder dran', awSchnellText: 'Höchstens halb so lange wie üblich zwischen zwei Malen.',
-    awAlleDauer: 'Abstand: {dauer}', awMale: 'Male: {n}',
-    awStreifenText: 'Je Woche ein Feld, die älteste zuerst. Gefüllt: in dieser Woche dran.',
-    awTreffpunkteTitel: 'Treffpunkte leiten', awTreffpunkteText: 'Zusammenkünfte für den Predigtdienst, je Gruppe',
+    awMehrN: '{n} mehr', awWenigerN: '{n} weniger', awPasst: 'passt',
+    awOhneBereich: 'Bereich nicht vorhanden',
+    awNieImZeitraum: 'nie im Zeitraum',
+    awAlleDauer: 'Abstand: {dauer}',
     awKeineTreffpunkte: 'Im Zeitraum hat niemand einen Treffpunkt geleitet.',
-    awBallungenTitel: 'Ballungen', awZweimal: 'Zweimal in einer Zusammenkunft, mit Hilfsdienst',
-    awHintereinander: 'Wochen hintereinander im selben Bereich', awFolgeText: '{bereich} · {dauer} hintereinander',
-    awKeineBallungen: 'Keine Ballungen im Zeitraum.',
     awAufgabenErwartet: 'Aufgaben, üblich {e}', awAbwesend: 'Zusammenkünfte abwesend',
     awLetzte: 'Die letzten {dauer}', awAufgabe: 'Aufgabe', awHilfsdienst: 'Hilfsdienst', awAbwesendKurz: 'abwesend',
     // Über den Wochen einer Person, wenn oben Geplantes steht (Betreiber 24.10.2026: „Ergänzen").
@@ -1083,27 +1035,45 @@ export const DE = {
     awEintragStand: '{bereich} · {stand}',
     awZweiFelder: 'Je Woche zwei Felder: erst die Zusammenkunft unter der Woche, dann die am Wochenende.',
     awJeBereich: 'Je Bereich', awZuletztVor: 'zuletzt vor {dauer}',
-    // Wartezeiten (Review 17.10.2026): Wer im Bereich schon eingeteilt ist, wartet nicht.
+    // Wer im Bereich schon eingeteilt ist, wartet nicht (Review 17.10.2026).
     awGeplant: 'geplant: {datum}',
-    // Engpässe (Jahresprobe 18.10.2026): je Bereich Plätze je Woche gegen die
-    // Personen, die ihn haben. Die Zahlen stehen als „Bezeichnung: {n}". Seit
-    // T139 oben nur die knappen; {dauer} ist die Grenze („4 Wochen").
-    awEngpaesseTitel: 'Engpässe',
-    awEngpaesseText: 'Knapp ist ein Bereich, in dem jeder öfter als alle {dauer} dran wäre – oder den niemand hat. Gerechnet über das ganze Jahr: die Plätze je Woche gegen die Personen, die den Bereich haben.',
-    awPlaetzeJeWoche: 'Plätze je Woche: {n}', awJePersonJahr: 'je Person im Jahr: {n}',
     awNiemandHatIhn: 'niemand hat den Bereich',
-    awKnappeBereiche: 'Knappe Bereiche', awKnappeZahl: 'Knappe Bereiche: {n}',
-    awKeinEngpass: 'Kein Bereich ist knapp: Niemand wäre öfter als alle {dauer} dran.',
     awMehrFreigeben: 'Mehr Personen freigeben: Aufgabenbereiche vergibst du bei der Person.',
-    // Die Frühwarnung (31.10.2026); {dauer} ist ihre Grenze („6 Wochen").
-    awFastKnapp: 'Fast knapp', awFastKnappZahl: 'fast knapp: {n}',
-    awFastKnappText: 'Noch reicht es, aber jeder ist hier öfter als alle {dauer} dran. Fällt jemand länger aus, wird es knapp.',
-    // Absagen (T126, seit 17.10.2026 aufgezeichnet). {anteil}/{sonst} sind Prozente aus `Intl`.
-    awAbsagenTitel: 'Absagen je Bereich', awAbsagenZahl: 'Absagen: {n}', awAnteilVon: '{anteil} von {m}',
-    awAbsagenText: 'Gezählt wird, wer seine Zuteilung abgesagt hat – auch wenn der Platz danach neu besetzt wurde. Der Anteil bezieht sich auf alle Zuteilungen des Bereichs.',
-    awKeineAbsagen: 'Im Zeitraum hat niemand abgesagt.',
-    awHinweisAbsagen: 'Viele Absagen: {bereich}', awTextAbsagen: '{anteil} der Zuteilungen abgesagt · sonst höchstens {sonst}',
+    // Absagen (T126, seit 17.10.2026 aufgezeichnet).
     awAbsagen: 'Absagen',
+    // Die Auswertung neu gedacht (T226, 1.12.2026): sieben Fragen statt
+    // Kennzahlen. Wochen ({dauer}) aus `zeitspanne`, Tage ({datum}) aus `Intl`,
+    // Zahlen ohne Einheit als „Bezeichnung: {n}". {punkt} ist die Lektion aus
+    // dem Arbeitsheft („th Lektion 11"), {bereiche} eine Aufzählung aus `Intl`.
+    awJetztZuTun: 'Jetzt zu tun', awBeimPlanen: 'beim Planen', awUeberblick: 'Überblick', awFuerAdmin: 'für Admin und Älteste',
+    awAlleN: 'Alle {n}', awLaedt: 'Einen Moment …',
+    awUebersehenTitel: 'Wen haben wir übersehen?', awUebersehenUnter: 'Wartet mehr als doppelt so lange wie sonst',
+    awNiemandUebersehen: 'Niemand wartet auffällig lange.',
+    awUeblicherAbstand: '{bereich} · üblicher Abstand: {dauer}',
+    awNieSeitBereich: '{bereich} · noch nie dran, Bereich seit {datum}',
+    awNochNieTitel: 'Noch nie dran', awNochNieFrage: 'Neu im Bereich, oder stimmt der Bereich nicht mehr?',
+    awImJahrNie: '{bereiche} · im Jahr nie eingeteilt',
+    awUebersehenFuss: 'Je Bereich gezählt, abwesende Wochen nicht. Wer schon eingeplant ist oder insgesamt mehr als seinen Teil hat, steht nicht da.',
+    awAmLaengstenOhneTeil: 'Am längsten ohne Teil', awMitBereichN: 'mit dem Bereich: {n}', awKeineSchueler: 'Niemand hat diesen Bereich.',
+    awNochKeinen: 'noch keinen', awNeuSeit: 'neu dabei seit {datum}', awNochKeinTeil: 'im Jahr noch kein Teil',
+    awZuletztPunkt: 'zuletzt {punkt}', awZuletztTag: 'zuletzt am {datum}', awMitName: 'mit {name}',
+    awLektionZweiterMal: '{punkt} zum zweiten Mal',
+    awSchulungFuss: 'Im Jahr mit Teil: {n} von {m} · im Schnitt: {d}',
+    awSchulungImJahr: 'Schulungsaufgaben im Jahr', awTeileN: 'Teile: {n}', awZumZweitenMal: 'zum zweiten Mal',
+    // Im Entwurf hieß die Karte „Wer braucht einen Anruf?" — Betreiber: „etwas weniger aggressives".
+    awZusagenTitel: 'Zusagen im Blick', awZusagenUnter: 'Noch nicht bestätigt in den nächsten sieben Tagen oder oft abgesagt',
+    awNochNichtBestaetigt: 'Noch nicht bestätigt', awAbsagenImJahr: 'Absagen im Jahr: {n}',
+    awZusagenAllesGut: 'Alles bestätigt, und niemand sagt auffällig oft ab.', awZuDenZusagen: 'Zu den Zusagen der Woche',
+    awMehrLeuteTitel: 'Wo brauchen wir mehr Leute?', awMehrLeuteUnter: 'Die Bereiche auf den wenigsten Schultern zuerst',
+    awKnappMarke: 'knapp', awFastKnappMarke: 'fast knapp', awInFrage: 'In Frage aus dem Bereich {bereich}: {n}',
+    awAnwesenheitJeMonat: 'Anwesenheit je Monat',
+    awMonat: 'Monat', awSpalteWoche: 'Woche', awSpalteWochenende: 'Wochenende', awSpalteVideo: 'Video',
+    awInKlammern: 'In Klammern: wie viele Zusammenkünfte im Monat eine Zahl haben.',
+    awTreffpunkteUndBesuche: 'Treffpunkte und Gruppenbesuche', awLeiterSchnitt: 'Leiter: {n} · im Schnitt {d} im Jahr',
+    awTreffpunkteN: 'Treffpunkte: {n}', awNichtBesucht: 'im Jahr nicht besucht', awKeineGruppenbesuche: 'Noch keine Gruppenbesuche eingetragen.',
+    awTrolleyRueckblick: 'Die letzten {dauer} · Termine: {n} · ohne Partner: {m}',
+    awTermineN: 'Termine: {n}', awKeineTrolleyTermine: 'In den letzten {dauer} war kein Trolley unterwegs.',
+    awTrolleyFehler: 'Die Termine ließen sich gerade nicht laden.',
     // Die App mit den Rechten einer anderen Stufe ansehen (`data/ansicht.ts`).
     // {stufe} ist der Name der Stufe.
     ansichtTitel: 'Ansicht zum Testen',

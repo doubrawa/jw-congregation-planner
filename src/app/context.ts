@@ -16,6 +16,7 @@ import {
 import type { Befund } from '../../supabase/functions/import-week/befunde.ts'
 import type { Ansicht } from '../data/ansicht'
 import type { Anwesenheit } from '../data/anwesenheit'
+import type { BereichWeg } from '../data/helpers'
 import type { Tausch, TauschAnfrage } from '../data/tausch'
 import type { FontScale } from '../data/constants'
 import type { OffenerPlatz } from '../data/offene-plaetze'
@@ -353,6 +354,13 @@ export interface AppState {
   uebernehmen: UebernehmenAuswahl | null
   /** Ein Schreibvorgang ist fehlgeschlagen — das Banner steht, bis man neu lädt oder es schließt (T187). */
   speicherFehler: boolean
+  /**
+   * **Heute ausgeschaltete Bereiche** (T226): Person → Bereich → wann und mit
+   * welchem Tag (`bereicheWegMerken`). Geht derselbe Bereich am selben Tag
+   * wieder an, gilt sein alter Tag (`bereicheSeit`) — ein versehentliches Aus
+   * und Ein machte ihn sonst neu. Nirgends gespeichert.
+   */
+  bereicheWeg: Readonly<Record<string, Readonly<Record<string, BereichWeg>>>>
   s89: S89Payload | null // offenes S-89-Formular
   langSheetOpen: boolean // Sprach-Sheet offen
   langSheetFor: 'cong' | 'alt' // Auswahl-Ziel: Versammlungssprache | weitere Programmsprache

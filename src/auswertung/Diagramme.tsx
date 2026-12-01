@@ -17,8 +17,6 @@ import { gerundet, type Kontext } from './kontext'
  * T138).
  */
 
-const anteil = (x: number, max: number): string => `${Math.max(0, Math.min(100, (x / max) * 100))}%`
-
 /** Rot, wenn etwas zu viel ist; gestrichelt, wenn etwas fehlt; sonst grau. */
 export type MarkenArt = 'problem' | 'fehlt' | 'ruhig'
 
@@ -46,32 +44,6 @@ export function LageMarke({ lage, n, erwartet, k }: { lage: Lage; n: number; erw
   const abstand = k.zahl(Math.abs(n - gerundet(erwartet)))
   const text = lage === 'oft' ? fill(k.t.awMehrN, { n: abstand }) : lage === 'selten' ? fill(k.t.awWenigerN, { n: abstand }) : k.t.awPasst
   return <Marke art={MARKE_DER_LAGE[lage]} text={text} />
-}
-
-/**
- * Ein schmaler Balken in einer Liste je Bereich — gestrichelt, wo nie.
- * `hervor` im Akzent (der überwiegende Bereich), `auffaellig` in der
- * Problemfarbe (ein Bereich mit vielen Absagen).
- */
-export function MiniBalken({ n, max, hervor = false, auffaellig = false }: { n: number; max: number; hervor?: boolean; auffaellig?: boolean }) {
-  if (n === 0) return <span className="aw-mini is-nie" aria-hidden="true" />
-  const klasse = auffaellig ? 'aw-mini-wert is-problem' : hervor ? 'aw-mini-wert is-hervor' : 'aw-mini-wert'
-  return (
-    <span className="aw-mini" aria-hidden="true">
-      <span className={klasse} style={{ width: anteil(n, max) }} />
-    </span>
-  )
-}
-
-/** Je Woche ein Feld, die älteste zuerst; gefüllt, wo dran. */
-export function Streifen({ wochen, aria }: { wochen: readonly boolean[]; aria: string }) {
-  return (
-    <div className="aw-streifen" role="img" aria-label={aria}>
-      {wochen.map((an, i) => (
-        <span key={i} className={an ? 'aw-streifen-feld is-an' : 'aw-streifen-feld'} />
-      ))}
-    </div>
-  )
 }
 
 /** Ein Monat in den Wochen einer Person — fertig beschriftet. */
@@ -150,26 +122,9 @@ export function WochenKalender({ jahre }: { jahre: readonly { jahr: string; mona
 }
 
 /** Ein Muster in der Legende — dieselbe Form wie im Diagramm. */
-export type MusterArt =
-  | 'leer'
-  | 'stufe1'
-  | 'stufe2'
-  | 'stufe3'
-  | 'ohne'
-  | 'aufgabe'
-  | 'dienst'
-  | 'beides'
-  | 'abgesagt'
-  | 'abwesend'
-  | 'ausgefallen'
-  | 'geplant'
+export type MusterArt = 'aufgabe' | 'dienst' | 'beides' | 'abgesagt' | 'abwesend' | 'ausgefallen' | 'geplant'
 
 const MUSTER_KLASSE: Record<MusterArt, string> = {
-  leer: 'aw-muster is-leer',
-  stufe1: 'aw-muster is-stufe1',
-  stufe2: 'aw-muster is-stufe2',
-  stufe3: 'aw-muster is-stufe3',
-  ohne: 'aw-muster is-ohne',
   aufgabe: 'aw-muster is-aufgabe',
   dienst: 'aw-muster is-dienst',
   beides: 'aw-muster is-beides',

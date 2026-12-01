@@ -3,9 +3,11 @@ import { personBild, lageVon, type FeldArt, type PersonWoche } from '../data/aus
 import type { AbsenceSet } from '../data/absence'
 import { MEETING_TABS } from '../data/helpers'
 import type { FsInstance, MeetingTimes, Person, Week } from '../data/types'
+import { schuelerteileVon, type Schuelerteil } from '../data/schulung-auswertung'
 import { monatsErster } from '../data/weitere-plaene'
 import { fill } from '../i18n/useT'
 import { LageMarke, Legende, WochenKalender, type KalenderMonat, type MusterArt } from './Diagramme'
+import { AwKarte, AwZeile } from './Karte'
 import { gerundet, type Kontext } from './kontext'
 
 /**
@@ -87,10 +89,38 @@ function stehtAn(wochen: readonly PersonWoche[]): boolean {
 }
 
 /**
+ * **Ihre Schulungsaufgaben im Jahr** (T226): jeder Teil als Schüler, der
+ * neueste zuerst — die Lektion, der Programmpunkt mit dem Partner, der Tag.
+ * Kam eine Lektion zum zweiten Mal, steht es dabei; was noch aussteht, heißt
+ * „geplant".
+ */
+function Schuelerteile({ teile, k }: { teile: readonly Schuelerteil[]; k: Kontext }) {
+  const { t } = k
+  const gehalten = teile.filter((x) => !x.geplant).length
+  return (
+    <AwKarte titel={t.awSchulungImJahr} unter={fill(t.awTeileN, { n: k.zahl(gehalten) })} ebene={2}>
+      {teile.map((teil, i) => {
+        const partner = teil.partner && (teil.partner.pid ? k.name(teil.partner.pid) : teil.partner.name)
+        const marken = [...(teil.geplant ? [{ text: t.awGeplantKurz }] : []), ...(teil.doppelt ? [{ text: t.awZumZweitenMal }] : [])]
+        return (
+          <AwZeile
+            key={`${teil.start}-${i}`}
+            name={k.tp(teil.punkt || teil.titel)}
+            unter={[teil.punkt ? k.tp(teil.titel) : '', partner ? fill(t.awMitName, { name: partner }) : ''].filter(Boolean).join(' · ')}
+            wert={k.datum(teil.start)}
+            marken={marken}
+          />
+        )
+      })}
+    </AwKarte>
+  )
+}
+
+/**
  * **Eine Person** (Entwurf `HandyPerson`): ihre Zuteilungen gegen die Erwartung,
- * ihre Wochen als Kalender (Entwurf `GWochenbildKalender`, 23.10.2026) und je
- * Bereich, wie oft und wann zuletzt — hinten die Bereiche, in denen sie
- * eingeteilt war, ohne sie zu haben.
+ * ihre Schulungsaufgaben im Jahr (T226), ihre Wochen als Kalender (Entwurf
+ * `GWochenbildKalender`, 23.10.2026) und je Bereich, wie oft und wann zuletzt
+ * — hinten die Bereiche, in denen sie eingeteilt war, ohne sie zu haben.
  */
 export function PersonAnsicht({
   k,
@@ -114,6 +144,7 @@ export function PersonAnsicht({
     () => personBild(k.a.grundlage, weeks, persons, abwesend, pid, { fsWeeks, zeiten }),
     [k.a.grundlage, weeks, fsWeeks, zeiten, persons, abwesend, pid],
   )
+  const teile = useMemo(() => schuelerteileVon(weeks, k.a.grundlage, pid), [weeks, k.a.grundlage, pid])
   if (!bild) return null
   const wochenAria = fill(t.awWochenBild, {
     name: k.name(pid),
@@ -142,6 +173,8 @@ export function PersonAnsicht({
           <span className="aw-kennzahl-text">{t.awAbsagen}</span>
         </div>
       </section>
+
+      {teile.length > 0 && <Schuelerteile teile={teile} k={k} />}
 
       <section className="karte aw-gruppe" aria-label={wochenAria}>
         {/* So viele Wochen, wie die App vom Zeitraum kennt — nicht die 52 des Zeitraums, und ohne das Geplante. */}
