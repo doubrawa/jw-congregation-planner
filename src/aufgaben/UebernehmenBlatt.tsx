@@ -1,4 +1,5 @@
 import { useApp } from '../app/context'
+import { SatzMitNamen } from '../bausteine/Name'
 import { Sheet } from '../components/Sheet'
 import { fill, useT } from '../i18n/useT'
 import type { Angebot } from './angebot-auswahl'
@@ -44,7 +45,11 @@ export function UebernehmenBlatt({ angebot }: { angebot: Angebot }) {
       onClose={schliessen}
     >
       <div className="sheet-inhalt uebernehmen">
-        {gesuch && <p>{fill(t.uebernehmenGesuch, { name: gesuch.declinedBy })}</p>}
+        {gesuch && (
+          <p>
+            <SatzMitNamen vorlage={t.uebernehmenGesuch} werte={{ name: gesuch.declinedBy }} />
+          </p>
+        )}
         {eintrag.schonHeute.length > 0 && (
           <p className="hinweis-schon">
             {t.sheetSchonHeute}: <ZuteilungenText liste={eintrag.schonHeute} />

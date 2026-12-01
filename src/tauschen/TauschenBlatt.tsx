@@ -3,13 +3,14 @@ import { useApp } from '../app/context'
 import { useKalendertag } from '../app/useKalendertag'
 import { AngebotText } from '../aufgaben/Angebot'
 import { AufgabeText, AufgabeWann } from '../aufgaben/AufgabeText'
+import { SatzMitNamen } from '../bausteine/Name'
 import { Punkt } from '../bausteine/Punkt'
 import { Sheet } from '../components/Sheet'
 import { useZweiTipp } from '../components/useZweiTipp'
 import { nameVon } from '../data/helpers'
 import { anfrageZu } from '../data/tausch'
 import type { MyTask } from '../data/types'
-import { fill, useT } from '../i18n/useT'
+import { useT } from '../i18n/useT'
 import type { TauschAngebot } from '../lib/tauschen'
 import { usePlatzZeile } from './usePlatzZeile'
 import { tauschFehlerText, useTauschen, useTauschFehler } from './useTauschen'
@@ -66,7 +67,9 @@ export function TauschenBlatt({ task }: { task: MyTask }) {
         </section>
         {offen ? (
           <section className="tausch-abschnitt">
-            <p className="tausch-angefragt">{fill(t.tauschAngefragtBei, { name: nameVon(state.persons, offen.an) })}</p>
+            <p className="tausch-angefragt">
+              <SatzMitNamen vorlage={t.tauschAngefragtBei} werte={{ name: nameVon(state.persons, offen.an) }} />
+            </p>
             <div className="aufgabe-handlungen">
               <button type="button" className="knopf-umriss" disabled={tausch.laeuft} onClick={() => ausfuehren(() => tausch.zurueckziehen(offen))}>
                 {t.tauschZurueckziehen}

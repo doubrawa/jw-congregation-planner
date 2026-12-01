@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useApp } from '../app/context'
 import { eigenePerson } from '../app/eigene-person'
 import { useKalendertag } from '../app/useKalendertag'
+import { Name } from '../bausteine/Name'
 import { PlanTitel } from '../components/PlanTitel'
 import { spannenText, werName } from '../components/weitere-plaene-anzeige'
 import { fromIso } from '../data/meeting-dates'
@@ -98,11 +99,12 @@ function PlanAnsicht({ plan, tag }: { plan: WeitererPlan; tag: string }) {
         {kommend(spannenImPlan(plan, state.planEintraege)).map((spanne) => {
           const eintrag = jeSpanne.get(spanne)
           const eigen = Boolean(eintrag && ((meineGruppe && eintrag.grp === meineGruppe) || (ich && eintrag.pid === ich.id)))
+          const wer = werName(eintrag, state, tu)
           return (
             <div key={spanne} className={eigen ? 'wp-liste-zeile is-eigen' : 'wp-liste-zeile'}>
               <span className="wp-liste-punkt" aria-hidden="true" />
               <span className="wp-liste-woche">{spannenText(plan, spanne, state.lang)}</span>
-              <span className="wp-liste-wer">{werName(eintrag, state, tu) || t.offenDash}</span>
+              <span className="wp-liste-wer">{wer ? <Name>{wer}</Name> : t.offenDash}</span>
             </div>
           )
         })}

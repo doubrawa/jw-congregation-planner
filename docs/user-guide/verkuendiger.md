@@ -137,8 +137,9 @@ durchgestrichen, und im Programm steht der Grund. Im Programm hat jeder
 Abschnitt seine Karte mit der Farbe des Arbeitshefts, das Lied steht rechts im
 Kopf. Neben jedem Punkt steht seine Dauer, darunter die Eingeteilten, ihre
 Aufgabe (Vorsitz, Gebet, Partner …) rechts am Rand wie das Lied – **dein
-eigener Platz** heißt dort **„Du"**. Ab dem Tablet stehen die Namen neben dem
-Punkt. **Am Computer** stehen beide Zusammenkünfte nebeneinander, jede mit
+eigener Platz** heißt dort **„Du"**. Die Namen stehen in Graublau (in der
+dunklen Darstellung hell), damit man sie zwischen den Titeln schnell findet;
+ausgedruckt sind sie schwarz. Ab dem Tablet stehen die Namen neben dem Punkt. **Am Computer** stehen beide Zusammenkünfte nebeneinander, jede mit
 Datum und Uhrzeit und unter ihrem Programm mit ihren eigenen Hilfsdiensten;
 die Karten zum Wählen fallen dort weg. Die Treffpunkte für den Predigtdienst
 stehen im Menü unter **Predigtdienst**:

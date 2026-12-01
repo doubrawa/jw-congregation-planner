@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { useApp } from '../app/context'
+import { Name } from '../bausteine/Name'
 import { Punkt } from '../bausteine/Punkt'
 import { Zeichen } from '../bausteine/Zeichen'
 import { ohneGruppe, personLabel } from '../data/helpers'
@@ -32,6 +33,21 @@ export function GruppenInhalt({ tabelle = false }: { tabelle?: boolean }) {
     const person = id ? state.persons.find((p) => p.id === id) : undefined
     return person ? personLabel(person) : ''
   }
+  // Aufseher und Gehilfe sagen, wer die Gruppe leitet — in der Namensfarbe
+  // (T225), wie „Wer plant" daneben.
+  const leiter = (id: string | null): ReactNode => {
+    const wer = name(id)
+    return wer ? <Name>{wer}</Name> : null
+  }
+  const leitung = (g: Group): ReactNode[] =>
+    [g.overseerId, g.assistantId]
+      .filter((id) => name(id))
+      .map((id, i) => (
+        <Fragment key={i}>
+          {i > 0 && ' · '}
+          {leiter(id)}
+        </Fragment>
+      ))
   const mitglieder = (g: Group): number => state.persons.filter((p) => p.grp === g.id).length
   const hinzufuegen = () => {
     const id = crypto.randomUUID()
@@ -67,8 +83,8 @@ export function GruppenInhalt({ tabelle = false }: { tabelle?: boolean }) {
               <span className="einst-zeile-name" dir="auto">
                 {tu(g.name)}
               </span>
-              <span dir="auto">{name(g.overseerId)}</span>
-              <span dir="auto">{name(g.assistantId)}</span>
+              <span dir="auto">{leiter(g.overseerId)}</span>
+              <span dir="auto">{leiter(g.assistantId)}</span>
               <span>{mitglieder(g)}</span>
               <Zeichen name="weiter" />
             </button>
@@ -77,7 +93,7 @@ export function GruppenInhalt({ tabelle = false }: { tabelle?: boolean }) {
               key={g.id}
               name={tu(g.name)}
               eigenerName
-              unter={[name(g.overseerId), name(g.assistantId)].filter(Boolean).join(' · ')}
+              unter={leitung(g).length > 0 ? leitung(g) : undefined}
               wert={fill(t.personenCount, { n: mitglieder(g) })}
               onTipp={() => setOffen(g.id)}
             />

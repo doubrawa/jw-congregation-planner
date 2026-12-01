@@ -1,6 +1,7 @@
 import { useApp } from '../app/context'
 import { AufgabeTermin, AufgabeText } from '../aufgaben/AufgabeText'
 import { GesperrterKnopf } from '../bausteine/GesperrterKnopf'
+import { Name } from '../bausteine/Name'
 import { Punkt } from '../bausteine/Punkt'
 import { Sheet } from '../components/Sheet'
 import { istZusammenkunft } from '../data/helpers'
@@ -93,7 +94,7 @@ export function PlanSendenBlatt({
                   <Punkt art="du" />
                   <span className="senden-zeile-text">
                     <span className="senden-name" dir="auto">
-                      {meldung.name}
+                      <Name>{meldung.name}</Name>
                     </span>
                     {/* Termin und Punkt in der Sprache des Programms, die Rolle in der des Lesers. */}
                     <span className="klein-text">

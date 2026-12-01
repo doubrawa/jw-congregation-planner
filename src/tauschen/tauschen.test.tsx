@@ -40,6 +40,17 @@ const woche = (start: string, name: string, pid: string): Week =>
     we: { date: '', end: '', sections: [], helpers: { mik: [{ name, pid }] } },
   }) as Week
 
+/**
+ * Ein Satz mit einem Namen darin (T225): der ganze Satz als Text eines
+ * Elements, der Name darin als eigenes Element in der Namensfarbe (`.name`).
+ * `getByText` mit dem Satz allein fände ihn nicht mehr — er steht in mehreren
+ * Knoten.
+ */
+const satzMitName = (satz: string, name: string): HTMLElement =>
+  screen.getByText(
+    (_, el) => el?.textContent === satz && [...el.children].some((kind) => kind.classList.contains('name') && kind.textContent === name),
+  )
+
 /** Simons Aufgabe: Mikrofone am Sonntag, 13. September. */
 const AUFGABE = { id: A, title: '', rolle: 'Mikrofone', date: 'Sonntag, 13. September · 10:00', at: Date.UTC(2026, 8, 13), status: 'offen', s89: null } as MyTask
 
@@ -112,9 +123,9 @@ describe('„Tauschen" an der eigenen Aufgabe', () => {
     expect(knopf(t.tauschAktion)).toBeUndefined()
   })
 
-  it('läuft eine Anfrage, steht darunter, bei wem', () => {
+  it('läuft eine Anfrage, steht darunter, bei wem — der Name in der Namensfarbe', () => {
     zeige(<AufgabeHandlungen task={AUFGABE} />, zustand({ tauschAnfragen: [ANFRAGE] }))
-    expect(screen.getByText(fill(t.tauschAngefragtBei, { name: 'Jonas Berger' }))).toBeTruthy()
+    expect(satzMitName(fill(t.tauschAngefragtBei, { name: 'Jonas Berger' }), 'Jonas Berger')).toBeTruthy()
   })
 })
 
@@ -175,7 +186,7 @@ describe('Das Tausch-Blatt', () => {
 
   it('läuft eine Anfrage, steht dort, bei wem — und „Zurückziehen" beendet sie', async () => {
     const { dispatch } = zeige(<TauschenBlatt task={AUFGABE} />, zustand({ tauschAnfragen: [ANFRAGE] }))
-    expect(screen.getByText(fill(t.tauschAngefragtBei, { name: 'Jonas Berger' }))).toBeTruthy()
+    expect(satzMitName(fill(t.tauschAngefragtBei, { name: 'Jonas Berger' }), 'Jonas Berger')).toBeTruthy()
     expect(knopf(t.tauschAnfragen)).toBeUndefined()
     fireEvent.click(knopf(t.tauschZurueckziehen)!)
     await vi.waitFor(() => expect(dispatch).toHaveBeenCalledWith({ type: 'tauschWeg', id: 'a1' }))
@@ -187,7 +198,10 @@ describe('Die Anfrage beim Gefragten', () => {
 
   it('wer fragt, was ich abgebe, was ich dafür übernehme', () => {
     zeige(<TauschAnfragen />, beiJonas())
-    expect(screen.getByText(fill(t.tauschFragtDich, { name: 'Simon Krüger' }))).toBeTruthy()
+    // Die Kopfzeile ist als Ganzes im Akzent — der Name darin ohne eigene Farbe (T225).
+    const kopf = screen.getByText(fill(t.tauschFragtDich, { name: 'Simon Krüger' }))
+    expect(kopf.closest('.aufgabe-wann')).toBeTruthy()
+    expect(kopf.querySelector('.name')).toBeNull()
     const paar = document.querySelector('.tausch-paar')!.textContent ?? ''
     // `\s`: Tag und Monat sind gebunden (geschütztes Leerzeichen, `zahlBinden`).
     expect(paar).toMatch(new RegExp(`${t.tauschGibstAb}Mikrofone · .*20\\.\\sSeptember`))

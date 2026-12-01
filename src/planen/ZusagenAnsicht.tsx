@@ -5,10 +5,10 @@ import { useDienste } from '../app/useDienste'
 import { useKalendertag } from '../app/useKalendertag'
 import { AufgabeText } from '../aufgaben/AufgabeText'
 import { GesperrterKnopf } from '../bausteine/GesperrterKnopf'
+import { Name, NamenSatz } from '../bausteine/Name'
 import { Punkt, type PunktArt } from '../bausteine/Punkt'
 import { Spur } from '../bausteine/Spur'
 import { datumsFormat } from '../components/datum-anzeige'
-import { namenSatz } from '../components/namen-satz'
 import { UnteransichtKopf } from '../components/UnteransichtKopf'
 import { WochenWahl } from '../components/WochenWahl'
 import { fromIso, meetingDate, meetingDateMs } from '../data/meeting-dates'
@@ -129,7 +129,9 @@ export function ZusagenAnsicht({ week, rawWeek, tpw, sprache }: { week: Week; ra
           )}
           {zugesagt.length > 0 && (
             <ZusagenKarte punkt="voll" titel={t.zusagenZugesagt} anzahl={zugesagt.length}>
-              <p className="zusagen-namen">{namenListe(zugesagt, state.lang)}</p>
+              <p className="zusagen-namen">
+                <NamenSatz namen={namenDerZugesagten(zugesagt)} lang={state.lang} />
+              </p>
             </ZusagenKarte>
           )}
         </div>
@@ -166,7 +168,7 @@ function ZusageText({ name, children }: { name: string; children: ReactNode }) {
   return (
     <span className="zusage-text">
       <span className="zusage-name" dir="auto">
-        {name}
+        <Name>{name}</Name>
       </span>
       {children}
     </span>
@@ -274,7 +276,7 @@ function PersoenlichZeile({ platz, aufgabe }: { platz: ZusagePlatz; aufgabe: Rea
   )
 }
 
-/** Die Namen der Zugesagten als ein Satz (`namenSatz`); wer zwei Aufgaben hat, steht einmal da. */
-function namenListe(plaetze: readonly ZusagePlatz[], lang: Lang): string {
-  return namenSatz([...new Set(plaetze.map((p) => p.slot.name))], lang)
+/** Die Namen der Zugesagten für den Satz (`NamenSatz`); wer zwei Aufgaben hat, steht einmal da. */
+function namenDerZugesagten(plaetze: readonly ZusagePlatz[]): string[] {
+  return [...new Set(plaetze.map((p) => p.slot.name))]
 }

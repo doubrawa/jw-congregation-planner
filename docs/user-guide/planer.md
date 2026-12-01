@@ -271,8 +271,9 @@ ihren Raum.
 - Programmpunkte (Vorsitz, Gebet, Bibellesung, Schulungsaufgaben …) und
   **Hilfsdienste** (Mikrofone, Ton, Ordner, Reinigung …) werden getrennt geführt.
 - **Jeder Platz ist eine Zeile**: vorn ein Punkt, dann der Name und die Rolle
-  (Leiter, Leser, Mikrofone …). Ein offener Platz heißt **Zuteilen** – er sagt,
-  was dort zu tun ist. Ab dem Tablet stehen die Plätze rechts neben ihrem
+  (Leiter, Leser, Mikrofone …), am Ende der Pfeil **›** – wie bei den anderen
+  Zeilen, die etwas öffnen. Wird es eng, steht die Rolle unter dem Namen. Ein
+  offener Platz heißt **Zuteilen** – er sagt, was dort zu tun ist. Ab dem Tablet stehen die Plätze rechts neben ihrem
   Programmpunkt. Der Punkt zeigt, wie der Platz steht; die Legende in der Karte
   **Besetzung** nennt die vier Lagen:
   - **voll** – bestätigt oder in den Zusagen der Woche als **weiß Bescheid**

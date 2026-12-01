@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useApp } from '../app/context'
+import { SatzMitNamen } from '../bausteine/Name'
 import { anwesendGesamt, zaehltSchon } from '../data/anwesenheit'
 import { nameVon } from '../data/helpers'
 import type { MeetingKey, Week } from '../data/types'
@@ -38,7 +39,11 @@ export function AnwesenheitZeile({ week, tab }: { week: Week; tab: MeetingKey })
           <span className="anwesend-gesamt is-fehlt">{t.anwesendFehlt}</span>
         )}
         {teile.length > 0 && <span className="klein-text">{teile.join(' · ')}</span>}
-        {von && <span className="klein-text">{fill(t.anwesendVon, { name: von })}</span>}
+        {von && (
+          <span className="klein-text">
+            <SatzMitNamen vorlage={t.anwesendVon} werte={{ name: von }} />
+          </span>
+        )}
       </div>
       {darf && (
         <button type="button" className="knopf-pille" onClick={() => setOffen(true)}>

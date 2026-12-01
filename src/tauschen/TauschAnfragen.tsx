@@ -46,6 +46,7 @@ function TauschAnfrageKarte({ anfrage }: { anfrage: TauschAnfrage }) {
     <section className="karte karte--held tausch-karte" aria-label={t.notifTauschAngefragt}>
       <div className="aufgabe-wann">
         <Punkt art="du" />
+        {/* Einfarbig im Akzent, ohne Namensfarbe (T225): Die ganze Zeile sagt „das betrifft dich". */}
         <span>{fill(t.tauschFragtDich, { name: nameVon(state.persons, anfrage.von) })}</span>
       </div>
       <h2 className="tausch-karte-titel">{t.notifTauschAngefragt}</h2>

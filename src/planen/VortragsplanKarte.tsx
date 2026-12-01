@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useApp } from '../app/context'
+import { Name, SatzMitNamen } from '../bausteine/Name'
 import { Sheet } from '../components/Sheet'
 import { gebundenesDatum } from '../components/datum-anzeige'
 import { ROLE_GUEST_SPEAKER, ROLE_OWN_SPEAKER } from '../data/helpers'
@@ -220,10 +221,10 @@ function VorschauEintrag({ zeile, tag }: { zeile: VorschauZeile; tag: string }) 
         <span className="vp-tag">{tag}</span>
         {art && <span className={art.klasse}>{t[art.text]}</span>}
       </div>
-      {vortrag && <VortragText vortrag={vortrag} durchgestrichen={zeile.art === 'entfaellt'} />}
+      {vortrag && <VortragText vortrag={vortrag} durchgestrichen={zeile.art === 'entfaellt'} blass={blass} />}
       {zeile.art === 'geaendert' && zeile.vorher && zeile.vorher.redner !== zeile.nachher?.redner && (
         <div className="vp-hinweis" dir="auto">
-          {fill(t.vpBisher, { name: zeile.vorher.redner || '—' })}
+          <SatzMitNamen vorlage={t.vpBisher} werte={{ name: zeile.vorher.redner || '—' }} />
         </div>
       )}
       {grund && <div className="vp-hinweis">{grund}</div>}
@@ -235,8 +236,12 @@ function VorschauEintrag({ zeile, tag }: { zeile: VorschauZeile; tag: string }) 
   )
 }
 
-/** Redner wie im Programm („Gastredner · Musterstadt: Max Mustermann"), dazu Thema und Lied. */
-function VortragText({ vortrag, durchgestrichen }: { vortrag: Vortrag; durchgestrichen: boolean }) {
+/**
+ * Redner wie im Programm („Gastredner · Musterstadt: Max Mustermann"), dazu
+ * Thema und Lied. Der Name in der Namensfarbe — außer in einer blassen Zeile,
+ * die nicht in die Woche kommt: Dort hielte die Farbe fest, was wegfällt.
+ */
+function VortragText({ vortrag, durchgestrichen, blass }: { vortrag: Vortrag; durchgestrichen: boolean; blass: boolean }) {
   const { state } = useApp()
   const { tu } = useT()
   const rolle = tu(vortrag.eigener ? ROLE_OWN_SPEAKER : ROLE_GUEST_SPEAKER)
@@ -250,7 +255,7 @@ function VortragText({ vortrag, durchgestrichen }: { vortrag: Vortrag; durchgest
         </>
       )}
       {': '}
-      <bdi>{vortrag.redner}</bdi>
+      {blass ? <bdi>{vortrag.redner}</bdi> : <Name>{vortrag.redner}</Name>}
     </>
   )
   return (

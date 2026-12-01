@@ -1,5 +1,6 @@
 import type { CSSProperties, MouseEvent } from 'react'
 import { useApp } from '../app/context'
+import { Name } from '../bausteine/Name'
 import { datumsFormat } from '../components/datum-anzeige'
 import { fromIso } from '../data/meeting-dates'
 import type { Trolley, TrolleyTermin } from '../data/types'
@@ -170,13 +171,13 @@ function TerminBlock({
       <TrolleyVorsatz name={trolley} />
       <span className="trolley-termin-zeit">{zeitSpanne(termin)}</span>{' '}
       <span className="trolley-termin-name" dir="auto">
-        {person}
+        <Name>{person}</Name>
       </span>
       {partner ? (
         <>
           <span className="sr-only">, </span>
           <span className="trolley-termin-name" dir="auto">
-            {partner}
+            <Name>{partner}</Name>
           </span>
         </>
       ) : (

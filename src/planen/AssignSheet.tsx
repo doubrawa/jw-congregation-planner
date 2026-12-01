@@ -2,6 +2,7 @@ import { Fragment, useId, useMemo, useState, type ReactNode } from 'react'
 import { useApp, type AppState } from '../app/context'
 import { useAbwesend } from '../app/useAbwesend'
 import { ZuteilungenText } from '../aufgaben/AufgabeText'
+import { Name } from '../bausteine/Name'
 import { Punkt } from '../bausteine/Punkt'
 import { abwesendText } from '../components/abwesenheit-anzeige'
 import { datumsFormat, gebundenesDatum } from '../components/datum-anzeige'
@@ -512,7 +513,9 @@ function AktuellKarte({
       <Punkt art={anzeige.lage} />
       <span className="zuteilen-aktuell-text">
         <span className="sr-only">{t.aktuellLbl} </span>
-        <span className="zuteilen-name">{platzName(aktuell.name, gruppe, i18n)}</span>
+        <span className="zuteilen-name">
+          <Name>{platzName(aktuell.name, gruppe, i18n)}</Name>
+        </span>
         {zeile && <span className={problem ? 'zuteilen-info is-problem' : 'zuteilen-info'}>{zeile}</span>}
         {s89 && (
           <button type="button" className="verweis-leise zuteilen-s89" onClick={() => onS89(s89)}>

@@ -12,6 +12,7 @@ import { zahlBinden } from '../i18n/zahl-binden'
 import { gebundenesDatum } from '../components/datum-anzeige'
 import { AusfallBanner } from '../components/WeekBadges'
 import { AnwesenheitZeile } from '../anwesenheit/AnwesenheitZeile'
+import { Name } from '../bausteine/Name'
 import { PersonZeile } from './PersonZeile'
 
 type Uebersetzer = (s: string) => string
@@ -380,7 +381,11 @@ function DienstWer({ helpers, service, me }: { helpers: Meeting['helpers']; serv
   return (
     <span className="prog-dienst-wer">
       {du && <span className="prog-du-pille">{t.chipDu}</span>}
-      {namen.length > 0 && <span className="prog-dienst-namen">{namen.join(', ')}</span>}
+      {namen.length > 0 && (
+        <span className="prog-dienst-namen">
+          <Name>{namen.join(', ')}</Name>
+        </span>
+      )}
       {offen && <span className="prog-dienst-offen">{t.offenWort}</span>}
     </span>
   )

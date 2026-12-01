@@ -35,6 +35,11 @@
   --text: #141516;
   --text2: #45484b;
   --text3: #63676a;
+  /* Namen, wo sie sagen, wer etwas macht (`.name`, T225): ein dunkles
+     Graublau aus dem Ton des Akzents, damit Programm und Pläne nicht wie eine
+     Wand aus Text wirken. Bewusst nicht der Akzent selbst — Namen sollen nicht
+     wie Verweise aussehen, und „Du" muss blauer bleiben als sie. */
+  --name: #314168;
 
   /* Der Akzent als Fläche (Hauptaktion, „du") — als Text in Hell zu schwach,
      dafür `--akzent-text`. */
@@ -82,6 +87,7 @@
   --text: #f4f4f1;
   --text2: #c5c7c4;
   --text3: #9b9e9b;
+  --name: #c5d1ec;
 
   --akzent: #99b5fe;
   --auf-akzent: #121314;

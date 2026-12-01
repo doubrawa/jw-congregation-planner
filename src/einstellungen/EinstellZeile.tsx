@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Zeichen } from '../bausteine/Zeichen'
 
 /**
@@ -18,7 +19,8 @@ export function EinstellZeile({
   onTipp,
 }: {
   name: string
-  unter?: string
+  /** Die Erläuterung darunter — auch mit Namen darin (Aufseher und Gehilfe einer Gruppe). */
+  unter?: ReactNode
   wert?: string
   eigen?: boolean
   eigenerName?: boolean

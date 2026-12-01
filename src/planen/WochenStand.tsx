@@ -3,6 +3,7 @@ import { useApp } from '../app/context'
 import { useAbwesend } from '../app/useAbwesend'
 import { useDienste } from '../app/useDienste'
 import { useKalendertag } from '../app/useKalendertag'
+import { SatzMitNamen } from '../bausteine/Name'
 import { Saal } from '../bausteine/Saal'
 import { Spur } from '../bausteine/Spur'
 import { zusammenkunftName } from '../components/anlass-name'
@@ -129,7 +130,7 @@ export function BesetzungKarte({ tab, tpw, sprache }: { tab: MeetingKey; tpw: (s
           {konfliktListe.map((c, i) => (
             <li key={`k${i}`} className="klaeren-zeile is-problem" data-art="konflikt">
               <span className="platz-punkt" aria-hidden="true" />
-              {konfliktText(c, t)}
+              <KonfliktSatz c={c} t={t} />
             </li>
           ))}
           {engpass.map((e) => (
@@ -172,11 +173,24 @@ export function BesetzungKarte({ tab, tpw, sprache }: { tab: MeetingKey; tpw: (s
   )
 }
 
-/** Der Satz zu einem Konflikt der Zusammenkunft — wie im früheren Banner. */
-function konfliktText(c: Conflict, t: Dict): string {
-  const tabName = zusammenkunftName(c.tab ?? 'mid', t)
-  if (c.kind === 'absent') return fill(t.konfliktAbsent, { name: c.name, tab: tabName })
-  if (c.kind === 'double') return fill(t.konfliktDouble, { name: c.name, n: c.count ?? 2, tab: tabName })
-  if (c.kind === 'partner') return fill(t.konfliktPartner, { name: c.name, zu: c.zu ?? '', tab: tabName })
-  return fill(t.konfliktHelperTask, { name: c.name, tab: tabName })
+/**
+ * Der Satz zu einem Konflikt der Zusammenkunft — wie im früheren Banner, die
+ * Namen in der Namensfarbe (T225). In einem eigenen Element: Die Zeile ist ein
+ * Raster, und jedes Stück des Satzes stünde sonst in einer eigenen Zelle.
+ */
+function KonfliktSatz({ c, t }: { c: Conflict; t: Dict }) {
+  const tab = zusammenkunftName(c.tab ?? 'mid', t)
+  const satz: { vorlage: string; werte: Record<string, string | number> } =
+    c.kind === 'absent'
+      ? { vorlage: t.konfliktAbsent, werte: { name: c.name, tab } }
+      : c.kind === 'double'
+        ? { vorlage: t.konfliktDouble, werte: { name: c.name, n: c.count ?? 2, tab } }
+        : c.kind === 'partner'
+          ? { vorlage: t.konfliktPartner, werte: { name: c.name, zu: c.zu ?? '', tab } }
+          : { vorlage: t.konfliktHelperTask, werte: { name: c.name, tab } }
+  return (
+    <span>
+      <SatzMitNamen {...satz} />
+    </span>
+  )
 }

@@ -1,11 +1,12 @@
 import { useApp } from '../app/context'
 import { useKalendertag } from '../app/useKalendertag'
+import { SatzMitNamen } from '../bausteine/Name'
 import { Punkt } from '../bausteine/Punkt'
 import { Saal } from '../bausteine/Saal'
 import { nameVon } from '../data/helpers'
 import { anfrageZu, tauschbar } from '../data/tausch'
 import type { MyTask } from '../data/types'
-import { aufgabenTitelSprache, aufgabenZeilen, fill, useT } from '../i18n/useT'
+import { aufgabenTitelSprache, aufgabenZeilen, useT } from '../i18n/useT'
 import { AufgabeWann } from './AufgabeText'
 import { useSaal } from './useSaal'
 import './aufgaben.css'
@@ -83,7 +84,11 @@ export function AufgabeHandlungen({ task }: { task: MyTask }) {
           {t.s89Kurz}
         </button>
       )}
-      {gefragt && <span className="klein-text aufgabe-tausch">{fill(t.tauschAngefragtBei, { name: gefragt })}</span>}
+      {gefragt && (
+        <span className="klein-text aufgabe-tausch">
+          <SatzMitNamen vorlage={t.tauschAngefragtBei} werte={{ name: gefragt }} />
+        </span>
+      )}
     </div>
   )
 }

@@ -6,6 +6,7 @@ import { AngebotText } from '../aufgaben/Angebot'
 import { aufgabeTag } from '../aufgaben/aufgabe-anzeige'
 import { AufgabeTermin, AufgabeText } from '../aufgaben/AufgabeText'
 import { useAlsBeantwortet } from '../aufgaben/useAlsBeantwortet'
+import { SatzMitNamen } from '../bausteine/Name'
 import { ZeitraumKalender } from '../bausteine/ZeitraumKalender'
 import { nameVon } from '../data/helpers'
 import { aufgabenLabel, aufgabenTermin, fill, useT } from '../i18n/useT'
@@ -170,7 +171,7 @@ export function AbwesenheitBlatt({ personId, onClose }: { personId: string | nul
       </div>
       <div className="abw-fuss">
         <p className="klein-text">
-          {fuer ? fill(t.abwHinweisFuer, { name: fuer }) : t.abwHinweis}
+          {fuer ? <SatzMitNamen vorlage={t.abwHinweisFuer} werte={{ name: fuer }} /> : t.abwHinweis}
           {(betroffen.length === 0 || bleibt > 0) && ` ${t.abwKonflikt}`}
         </p>
         {betroffen.length > 0 && <p className="abw-folge">{fill(worte.folge, { n: betroffen.length })}</p>}

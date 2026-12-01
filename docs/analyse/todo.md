@@ -12045,10 +12045,10 @@ in Gold auf Petrol und das maskable-Icon auf Weiß — auf den Stand gebracht.
 auf der getönten Akzentfläche (fünf Paarungen; Gegenprobe mit einer zu dunklen
 Stufe: rot). Die Probe zu den SVG-Dateien liest den Ordner statt zweier Namen.
 Ein Kommentar berief sich auf eine Messung der alten Werte, und dieser Eintrag
-sagte über das Favicon mehr, als gemessen war. Offen gelassen: Der Fokusring
-der Eingabefelder hat in Hell rund 2,7 : 1 gegen die Karte (mit der Minze
+sagte über das Favicon mehr, als gemessen war. Der Fokusring der
+Eingabefelder hat in Hell rund 2,7 : 1 gegen die Karte (mit der Minze
 2,5 : 1) — bewusst weich gestaltet; 3 : 1 bräuchte 65 bis 70 % statt 55 %
-Deckung.
+Deckung. **Entschieden am 26. November 2026** (Betreiber: „So lassen").
 
 **Ausgerollt am 25. November 2026** mit `42507d5d`, Lauf `45711892198` grün
 (build, ausrollen, deploy); an Datenbank und Functions änderte der Commit
@@ -12294,6 +12294,109 @@ Gegenprobe kurz vor dem Ausrollen gegen `shell-6b3e8e8`: alles umgekehrt.
 **Offen:** „Rückgängig" nach dem Bestätigen und nach „Automatisch" gegen die
 Datenbank des Betriebs, und der Blick am echten Gerät.
 
+## Aufgenommen am 30. November 2026 — Namen in eigener Farbe, Pfeil am Platz (T225)
+
+Betreiber: „kannst du mir mal zeigen wie es aussehen würde, wenn man alle namen
+in einer leicht anderen farbe sehen würde um das ganze hervorzuheben, damit es
+nicht nach einer wand von text aussieht", dazu: „woran man erkennen kann, dass
+man bei der planung auf einen namen klicken kann, um die zuteilung zu ändern -
+das ist momenten nicht so ersichtlich". Gezeigt als Vergleichsseite mit echten
+Ansichten der Entwicklerseite, je mit dem heutigen Stand daneben, Hell und
+Dunkel, Handy und Desktop: für die Namen Schiefer und Kornblume, für die Plätze
+„Feld mit Pfeil" und „Nur Pfeil". Gewählt: **Schiefer** und **Nur Pfeil**.
+
+- **Die Namensfarbe** (`--name` in `tokens.css`): Hell `#314168`, Dunkel
+  `#c5d1ec` — ein Graublau aus dem Ton des Akzents, in Hell dunkel, in Dunkel
+  hell; 10,1 : 1 und 10,9 : 1 auf der Karte. Bewusst nicht der Akzent selbst: Blau steht in der
+  App für Antippbares und für „du". Im Akzent sähen die Namen im Programm aus
+  wie Verweise, und am Handy wäre „Du" nur noch fetter als die Namen daneben.
+- **Wo:** Jeder Name, der sagt, wer etwas macht, steht in einem eigenen
+  Element `Name` (`.name`), auch mitten im Satz (`SatzMitNamen`, `NamenSatz`):
+  Programm und Hilfsdienste, Treffpunkte, Gruppenbesuche, Trolleys, Weitere
+  Pläne, Meine Aufgaben, Freie Plätze, Tauschen, Anwesenheit; beim Planen die
+  Plätze, „Zu klären", Zuteilen, Zusagen, Plan senden und Vortragsplan; in den
+  Einstellungen „Wer plant" und Aufseher und Gehilfe der Gruppen. Ein eigenes
+  Element statt einer Klasse am vorhandenen: So gewinnt die Farbe gegen die der
+  Zeile (`.wp-liste-wer` steht in `--text2`). Der eigene Eintrag in den
+  Weiteren Plänen hebt sich damit nur noch durch Fettdruck und den Punkt im
+  Akzent ab; seine eigene Farbregel ist fort.
+- **Nicht:** wo die Person selbst der Gegenstand ist (Personenliste, Person,
+  Profil, die Auswahl beim Zuteilen, Auswertung); in Meldungen, Rückfragen und
+  Beschriftungen für Vorleseprogramme; in Zeilen, die als Ganzes eine Farbe
+  tragen — rot ein Problem (Gruppenbesuche), im Akzent „Simon Krüger fragt
+  dich", blass Vergangenes (Weitere Pläne, Vortragsplan). Offene Plätze
+  („— offen —", „Zuteilen") und „Du" bleiben, wie sie waren. Gedruckt sind
+  Namen schwarz.
+- **Der Pfeil am Platz:** Jeder Platz beim Planen trägt am Ende den Pfeil
+  „weiter" (`Zeichen`) wie jede andere Zeile, die etwas öffnet (Personen,
+  Aufgaben, Einstellungen); vorher sah er aus wie Text. Am Desktop wird die
+  Zeile unter dem Zeiger leicht grau. Dafür ragt jeder Platz 10 px über seine
+  Spalte hinaus und holt sie innen wieder ein — bisher tat das nur der
+  gewählte.
+
+**Geprüft:** `npm run contrast` mit drei neuen Paarungen (Namen auf Karte, Feld
+und erhabener Fläche), alle bestanden. Die App gegen den gewählten Vorschlag,
+noch vor dem Nachtrag unten: zehn Ansichten der Namen (Programm unter der
+Woche, Wochenende, Treffpunkte, Desktop; Hell und Dunkel) bytegleich, acht
+Ansichten des Planens ohne Abweichung über 24 je Kanal — darunter nur die
+Kanten des Pfeils, SVG statt Maske; die Gegenprobe gegen den alten Stand
+weicht in 40 553 Pixeln ab. Seit dem Nachtrag weicht das Planen dort gewollt
+ab, wo der Name nicht mehr umbricht. Neue Probe `src/bausteine/name.test.tsx`:
+die Bausteine, eine Person am Platz, ein Platz beim Planen in allen vier Lagen,
+„mit wem" beim Trolley, und über ganze Ansichten — Programm in drei Reitern,
+Planen, Zusagen, Plan senden, Meine Aufgaben, Freie Plätze, Trolleys,
+Gruppenbesuche, Weitere Pläne und die Einstellungen —, dass jeder Name einer
+Person in der Namensfarbe steht und kein offener Platz; fünfzehn Sabotagen im
+Quelltext, alle rot. Typprüfung, oxlint (nur `Spur.tsx:112`), die ganze Suite
+(424 Dateien, 8914 Proben) und der Build grün. Handbücher: je ein Satz, 16
+Bilder neu, geändert nur Namen und Pfeile. Beim Vergleich der Bilder gegen HEAD
+reicht die übliche Schwelle 40 hier nicht: `--text2` und Schiefer unterscheiden
+sich je Kanal nur um bis zu 29.
+
+**Nachentschieden am 1. Dezember 2026** (Betreiber, per Abfrage: „Name
+einzeilig"): Mit dem Pfeil — er kostet 30 px — brach am Handy bei den
+Hilfsdiensten „Ulrich | Lang" um, wie auf der Vergleichsseite. Jetzt nimmt sich
+der Name zuerst seine ganze Breite (`flex: 1 0 auto`), und Rolle und Hinweis
+rücken bei Platzmangel in die zweite Zeile, rechts. In der schmalen Spalte am
+Desktop steht die Rolle damit meist unter dem Namen.
+
+**Nach `/code-review max`** (Betreiber: „Nur /code-review max", ohne
+/simplify; die Winkel nacheinander): acht Befunde, alle behoben, je einzeln
+abgefragt. Der wichtige: `tests/kein-wortbruch.test.ts` schrieb für den Namen
+beim Planen noch `flex: 1 1 0` fest und war seit dem Nachtrag rot — die Probe
+prüft jetzt `1 0 auto`, ihr Zweck (die Rolle rückt unter den Namen, kein Bruch
+mitten im Wort) bleibt. Dazu: Aufseher und Gehilfe der Gruppen in den
+Einstellungen ebenfalls in der Namensfarbe, wie „Wer plant" daneben; die Probe
+über alle Ansichten mit Namen statt nur Programm und Planen; die tote
+Farbregel des eigenen Eintrags in den Weiteren Plänen fort; drei Stellen im
+Wortlaut (ein Kommentar, die Farbe in Dunkel, der Satz zum Pfeil im
+Planer-Handbuch).
+
+## Aufgenommen am 1. Dezember 2026 — Die Auswertung neu denken (T226)
+
+Betreiber: „die auswertung müssen wir nochmal komplett überdenken. so richtig
+sinnvolle infos kann man da nicht raus ziehen. nimm das erstmal nur auf die
+todo liste".
+
+### T226 · Die Auswertung neu denken ☐ offen
+
+**Nur aufgenommen** — weder entworfen noch gebaut. Zu klären ist zuerst, welche
+Fragen die Auswertung Planern und Admins beantworten soll; erst danach die
+Ansichten.
+
+**Stand heute:** die Auswertung aus T126 (seit 16. Oktober nur für Admin und
+Planer), seither umgebaut mit T138 (Worte statt Balken), T139 und T145
+(Engpässe), T161 (ein Jahr fest, Matrix zuerst „Mit Hinweis", „Fast knapp",
+Anwesenheit als Linie). Was dort entschieden oder verworfen wurde, steht bei
+diesen Aufgaben.
+
+**Was die Bewertung mit Echtdaten am 31. Oktober schon zeigte** (eine
+Versammlung, zwölf Monate): alle Personen eingeteilt, niemand „nie dran", kein
+Bereich knapp; einseitig eine von 68 Zeilen bei einer Matrix von rund 4000 px
+Höhe am Desktop; die Zuteilungen je Monat folgen nur der Zahl der
+Zusammenkünfte. Absagen werden erst seit dem 16. Oktober erfasst, und die
+Anwesenheit war noch leer.
+
 ## Was bewusst offen bleibt
 
 | Punkt | Warum |
@@ -12321,7 +12424,7 @@ Datenbank des Betriebs, und der Blick am echten Gerät.
 
 ## Fortschritt
 
-Stand 28. November 2026 · ☑ erledigt · ⛔ geprüft, kein Mangel · ⚠ teilweise · ⏸ zurückgestellt · ☐ offen
+Stand 1. Dezember 2026 · ☑ erledigt · ⛔ geprüft, kein Mangel · ⚠ teilweise · ⏸ zurückgestellt · ☐ offen
 
 Phase 0 ☑☑☑☑ · Phase 1 ☑☑☑ · Phase 2 ☑☑☑⛔ · Phase 3 ☑☑☑☑ ·
 Phase 4 ☑☑☑☑☑☑☑☑ · Phase 5 ☑☑☑☑⛔ · Phase 6 ☑☑☑☑☑☑☑☑☑☑ · Phase 7 ☑☑☑☑☑☑☑☑☑ ·
@@ -12335,9 +12438,12 @@ Phase 8 ☑☑☑☑☑☑☑☑☑☑ · Phase 9 ☑☑☑☑ · Nachgetragen �
 29. Oktober ☑☑☑☑☑☑☑☑☑ · 30. Oktober ☑ · 31. Oktober ☑☑☑☑☑☑☑☑ ·
 1. November ☑ · 6. November ☑☑ · 7. November ☑☑☑☑☑☑☑ · 8. November ☑ ·
 13. November ☑☑☑☑☑☑☑☑☑☑ · 18. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 22. November ☑☑☑ · 25. November ☑ ·
-28. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑
+28. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 30. November ☑ · 1. Dezember ☐
 
-**Alle 224 Aufgaben sind abgearbeitet** — erledigt, entschieden oder mit
+**Offen ist T226** vom 1. Dezember: die Auswertung neu denken — bisher nur
+aufgenommen.
+
+**Die übrigen 225 Aufgaben sind abgearbeitet** — erledigt, entschieden oder mit
 Begründung als „kein Mangel" zurückgewiesen: die 184 mit eigenem Kopf,
 T185–T201 aus dem Impeccable-Audit vom 18. November, die nur als Tabelle
 stehen (alle vier Pakete umgesetzt und ausgerollt), T202–T203 vom
@@ -12346,10 +12452,12 @@ ausgerollt (`b37e1916`); die Mitgliedsrechte-Probe ist live grün, Google nimmt
 das Abo an — offen beim Abo nur der Blick am iPhone. Dazu **T205** vom
 25. November, Kornblume statt Minze als Akzentfarbe: am selben Abend
 ausgerollt (`42507d5d`); offen ist nur der Blick auf das Symbol eines Handys
-mit installierter App. Zuletzt **T206–T224** vom 28. November, die Bedienbarkeit
+mit installierter App. Dann **T206–T224** vom 28. November, die Bedienbarkeit
 für ältere Nutzer samt dem Nachtrag zu überladenen Blättern: am selben Tag
 ausgerollt (`a939f352`); offen ist nur „Rückgängig" gegen die Datenbank des
-Betriebs und der Blick am echten Gerät.
+Betriebs und der Blick am echten Gerät. Zuletzt **T225** vom 30. November:
+Namen in eigener Farbe und der Pfeil am Platz beim Planen — umgesetzt, noch
+nicht ausgerollt.
 Davor als letzte am 14. November
 **T180**: Die offene App lädt bei der Rückkehr still nach (besprochen,
 umgesetzt und am selben Tag ausgerollt, `757b7098`; offen ist nur der Blick am

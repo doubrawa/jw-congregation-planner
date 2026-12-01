@@ -12,8 +12,6 @@ import { fromIso, tagNach } from '../data/meeting-dates'
 import { minuten, uhrzeit } from '../data/trolleys'
 import type { Lang, Person, Trolley, TrolleyTermin } from '../data/types'
 import { inAnzeigeZiffern } from '../i18n/anzeige-ziffern'
-import type { Dict } from '../i18n/ui'
-import { fill } from '../i18n/useT'
 
 /** Wie viele Wochen man vorausblättern kann: ein Vierteljahr. */
 export const TROLLEY_WOCHEN = 13
@@ -43,20 +41,9 @@ export function zeitSpanne(t: Pick<TrolleyTermin, 'von' | 'bis'>): string {
   return inAnzeigeZiffern(`${t.von}–${t.bis}`)
 }
 
-/** Der andere im Termin, von einem selbst aus gesehen — `null`, wenn man allein steht. */
+/** Der andere im Termin, von einem selbst aus gesehen — `null`, wenn man allein steht (`MitWem`). */
 export function andererIm(termin: Pick<TrolleyTermin, 'pid' | 'partner'>, ich: string | undefined): string | null {
   return termin.pid === ich ? termin.partner : termin.pid
-}
-
-/** „mit Jonas Berger" — oder „Partner gesucht", wo man allein steht. */
-export function mitWem(
-  termin: Pick<TrolleyTermin, 'pid' | 'partner'>,
-  ich: string | undefined,
-  persons: readonly Person[],
-  t: Pick<Dict, 'trolleyMit' | 'trolleyPartnerGesucht'>,
-): string {
-  const anderer = andererIm(termin, ich)
-  return anderer ? fill(t.trolleyMit, { name: nameVon(persons, anderer) }) : t.trolleyPartnerGesucht
 }
 
 /** Der Name eines Trolleys, wie die Versammlung ihn vergeben hat — leer, wenn es ihn nicht mehr gibt. */

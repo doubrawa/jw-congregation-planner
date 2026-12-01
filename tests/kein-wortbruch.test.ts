@@ -255,10 +255,13 @@ describe('Im Fuß eines Blatts teilen sich die Knöpfe die Breite, bis einer umr
  * schrumpft der Text und bricht mitten im Wort.
  */
 describe('Was neben einem Namen steht, rückt darunter, statt ihn zu zerbrechen', () => {
-  it('beim Planen rückt die Rolle unter den Namen — „Albr|echt" brach bei großer Schrift am Desktop', () => {
+  it('beim Planen rückt die Rolle unter den Namen — „Albr|echt" brach bei großer Schrift am Desktop, „Ulrich | Lang" neben dem Pfeil am Handy', () => {
     expect(deklarationen('planen/planen.css', '.platz')).toMatch(/flex-wrap:\s*wrap/)
     const name = deklarationen('planen/planen.css', '.platz-name')
-    expect(name).toMatch(/flex:\s*1 1 0/)
+    // Der Name nimmt sich zuerst seine ganze Breite (T225). Mit `1 1 0` zählte
+    // er beim Umbrechen nur so breit wie sein längstes Wort und brach zwischen
+    // Vor- und Nachname, bevor die Rolle in die nächste Zeile rückte.
+    expect(name).toMatch(/flex:\s*1 0 auto/)
     expect(name).not.toMatch(/min-width:\s*0/)
     // Ganz ohne Notbremse ragte ein einzelnes sehr langes Wort hinaus.
     expect(name).toMatch(/max-width:\s*calc\(100% - 24px\)/)

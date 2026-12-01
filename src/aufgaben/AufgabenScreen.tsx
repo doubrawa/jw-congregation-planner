@@ -9,7 +9,8 @@ import { LAGE_DER_ZUSAGE } from '../data/saal'
 import { eigeneTermine } from '../data/trolleys'
 import type { MyTask } from '../data/types'
 import { aufgabenLabel, fill, useT, wortMitZahl } from '../i18n/useT'
-import { mitWem, tagKurz, trolleyNameVon, zuDenTrolleys } from '../trolleys/trolley-anzeige'
+import { MitWem } from '../trolleys/MitWem'
+import { tagKurz, trolleyNameVon, zuDenTrolleys } from '../trolleys/trolley-anzeige'
 import { Zeitspanne } from '../trolleys/Zeitspanne'
 import { AufgabeKarte } from './AufgabeKarte'
 import { AufgabeText, AufgabeWann } from './AufgabeText'
@@ -137,7 +138,7 @@ function TrolleyTermine() {
             <Punkt art={termin.partner ? 'voll' : 'offen'} />
             <button type="button" className="aufgaben-zeile-text" onClick={() => zuDenTrolleys(dispatch)}>
               <span className="aufgaben-zeile-titel" dir="auto">
-                {`${trolleyNameVon(state.trolleys, termin.trolleyId)} · ${mitWem(termin, ich, state.persons, t)}`}
+                {trolleyNameVon(state.trolleys, termin.trolleyId)} · <MitWem termin={termin} ich={ich} />
               </span>
               <span className="wann-zeile">
                 {tagKurz(termin.datum, state.lang)} · <Zeitspanne termin={termin} />

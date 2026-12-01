@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useApp } from '../app/context'
 import { eigenePerson } from '../app/eigene-person'
 import { useKalendertag } from '../app/useKalendertag'
+import { SatzMitNamen } from '../bausteine/Name'
 import { wochenSpanne } from '../components/datum-anzeige'
 import { besuchsGruppe, besuchsTreffpunktText, besucherName } from '../components/gruppenbesuch-anzeige'
 import { besuchStand } from '../data/gruppenbesuche'
@@ -9,7 +10,7 @@ import { useBesuchsLage } from '../components/useBesuchsLage'
 import { GruppenbesuchBogen } from '../druck/TreffpunktBogen'
 import { overseerGroup } from '../data/helpers'
 import { fromIso } from '../data/meeting-dates'
-import { fill, useT } from '../i18n/useT'
+import { useT } from '../i18n/useT'
 import { AnsichtDrucken } from './AnsichtDrucken'
 
 /**
@@ -65,7 +66,11 @@ export function GruppenbesucheAnsicht() {
                     {besuchsTreffpunktText(besuch.woche, inst, state.lang, tu)}
                   </span>
                 ))}
-                {name && <span className="gb-besuch-leiter">{fill(t.gbLeitetDann, { name })}</span>}
+                {name && (
+                  <span className="gb-besuch-leiter">
+                    <SatzMitNamen vorlage={t.gbLeitetDann} werte={{ name }} />
+                  </span>
+                )}
               </div>
             )
           })}

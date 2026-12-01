@@ -4,6 +4,7 @@ import { useApp } from '../app/context'
 import { eigenePerson } from '../app/eigene-person'
 import { useKalendertag } from '../app/useKalendertag'
 import { GesperrterKnopf } from '../bausteine/GesperrterKnopf'
+import { Name, SatzMitNamen } from '../bausteine/Name'
 import { EntfernenKnopf } from '../components/EntfernenKnopf'
 import { Sheet } from '../components/Sheet'
 import { darfTrolley, istDabei } from '../data/trolleys'
@@ -69,19 +70,21 @@ export function TerminBlatt({ termin, onClose }: { termin: TrolleyTermin; onClos
           </p>
         )}
         <ul className="trolley-personen" aria-label={t.trolleyWer}>
-          <li dir="auto">{nameVon(state.persons, termin.pid)}</li>
+          <li dir="auto">
+            <Name>{nameVon(state.persons, termin.pid)}</Name>
+          </li>
           <li dir="auto" className={termin.partner ? undefined : 'trolley-termin-gesucht'}>
-            {termin.partner ? nameVon(state.persons, termin.partner) : t.trolleyPartnerGesucht}
+            {termin.partner ? <Name>{nameVon(state.persons, termin.partner)}</Name> : t.trolleyPartnerGesucht}
           </li>
         </ul>
         {dabei && anderer && !vorbei && (
           <p className="klein-text" dir="auto">
-            {fill(t.trolleyAustragenHinweis, { name: vornameVon(state.persons, anderer) })}
+            <SatzMitNamen vorlage={t.trolleyAustragenHinweis} werte={{ name: vornameVon(state.persons, anderer) }} />
           </p>
         )}
         {kannDazu && (
           <p className="klein-text" dir="auto">
-            {fill(t.trolleyPartnerHinweis, { name: vornameVon(state.persons, termin.pid) })}
+            <SatzMitNamen vorlage={t.trolleyPartnerHinweis} werte={{ name: vornameVon(state.persons, termin.pid) }} />
           </p>
         )}
         {fehler && (

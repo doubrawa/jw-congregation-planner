@@ -325,10 +325,6 @@
   text-align: end;
 }
 
-.wp-liste-zeile.is-eigen .wp-liste-wer {
-  color: var(--text);
-}
-
 .wp-info {
   padding: 12px 0 14px;
   border-block-start: 1px solid var(--linie);

@@ -278,6 +278,16 @@
   font-size: calc(13.5px * var(--fs));
 }
 
+/* Ein Name, der sagt, wer etwas macht (T225) — im Programm, in Plänen, Listen
+   und mitten im Satz (`Name`, `SatzMitNamen`, `NamenSatz`). Die eigene Farbe hebt die Namen
+   vom übrigen Text ab. Gedruckt bleibt er schwarz: Der Aushang soll auch aus
+   einem Schwarzweißdrucker gut lesbar kommen. */
+@media screen {
+  .name {
+    color: var(--name);
+  }
+}
+
 /* Wann und wo eine Aufgabe ist — Tag, Uhrzeit, Ort. Größer und dunkler als das
    Kleingedruckte: Danach richtet man sich, und wer schlecht sieht, liest es
    sonst als Erstes nicht. */

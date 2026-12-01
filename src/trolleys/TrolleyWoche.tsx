@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { useApp } from '../app/context'
+import { Name } from '../bausteine/Name'
 import { datumsFormat, wochenSpanne } from '../components/datum-anzeige'
 import { fromIso } from '../data/meeting-dates'
 import type { Trolley, TrolleyTermin } from '../data/types'
@@ -107,7 +108,7 @@ function Buchung({ termin, trolley, onTermin }: { termin: TrolleyTermin; trolley
       <TrolleyVorsatz name={trolley} />
       <span className="trolley-termin-zeit">{zeitSpanne(termin)}</span>{' '}
       <span className="trolley-termin-name" dir="auto">
-        {partner ? `${person} · ${partner}` : person}
+        <Name>{partner ? `${person} · ${partner}` : person}</Name>
       </span>
       {!partner && (
         <>

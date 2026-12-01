@@ -2,19 +2,47 @@
 
 /* ---- Die Woche planen (T121, Entwurf `GPlanen`) ---------------------------- */
 
-/* Ein Platz: Punkt nach seiner Lage, Name, Rolle, rechts was nicht stimmt.
-   Die ganze Zeile ist der Knopf zum Zuteilen. Passen Name und Rolle nicht
-   nebeneinander, rückt die Rolle in die nächste Zeile, wie im Programm — in
-   der schmalen Namensspalte am Desktop bekam der Name bei großer Schrift sonst
-   45 px und brach mitten im Wort („Albr|echt", T128). */
+/* Ein Platz: Punkt nach seiner Lage, Name, Rolle, rechts was nicht stimmt,
+   am Ende der Pfeil. Die ganze Zeile ist der Knopf zum Zuteilen. Passen Name
+   und Rolle nicht nebeneinander, rückt die Rolle in die nächste Zeile, wie im
+   Programm — in der schmalen Namensspalte am Desktop bekam der Name bei großer
+   Schrift sonst 45 px und brach mitten im Wort („Albr|echt", T128).
+
+   Die Zeile ragt 10 px über die Spalte hinaus und holt sie innen wieder ein:
+   So stehen Punkt und Pfeil, wo die Spalte beginnt und endet, und die Fläche
+   unter dem Zeiger und der gewählte Platz am Desktop (`.is-gewaehlt`) haben
+   Luft um den Text. */
 .platz {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 12px;
-  width: 100%;
+  width: calc(100% + 20px);
   min-height: 44px;
+  margin-inline: -10px;
+  padding-inline: 10px 40px;
+  border-radius: 22px;
   text-align: start;
+}
+
+/* Der Pfeil sagt, dass ein Tipp das Zuteilen öffnet (T225) — derselbe wie an
+   jeder Zeile, die etwas öffnet. Er bleibt mittig am Ende, auch wenn die Rolle
+   in die zweite Zeile rückt. */
+.platz > .zeichen {
+  position: absolute;
+  inset-inline-end: 10px;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  margin-block-start: -10px;
+  color: var(--text3);
+}
+
+@media (hover: hover) {
+  .platz:hover:not(.is-gewaehlt) {
+    background: var(--schwebe);
+  }
 }
 
 /* Der Punkt — an der Zeile, in der Legende und in „Zu klären" derselbe. */
@@ -42,12 +70,14 @@
   background: transparent;
 }
 
-/* Der Name nimmt sich den Platz neben dem Punkt und bricht nur zwischen seinen
-   Wörtern um: Schmaler als sein längstes Wort wird er nicht (die Mindestbreite
-   eines Flex-Elements), höchstens so breit wie die Zeile neben dem Punkt — erst
-   dort bricht `overflow-wrap` als Notbremse. */
+/* Der Name bleibt auf einer Zeile (T225): Er nimmt sich zuerst seine ganze
+   Breite; passen Rolle oder Hinweis nicht mehr daneben, rücken sie in die
+   nächste Zeile. Mit `flex: 1 1 0` brach dort der Name, sobald der Pfeil am
+   Ende Platz brauchte („Ulrich | Lang"). Höchstens so breit wie die Zeile
+   neben dem Punkt — erst ein Name, der allein nicht passt, bricht zwischen
+   seinen Wörtern, `overflow-wrap` als Notbremse. */
 .platz-name {
-  flex: 1 1 0;
+  flex: 1 0 auto;
   max-width: calc(100% - 24px);
   font-weight: 500;
   overflow-wrap: break-word;
@@ -684,12 +714,8 @@
 }
 
 /* Der Platz, den die Spalte gerade zuteilt: erhaben, mit Rand. Ohne Versatz —
-   der Rand ist ein Schatten, die Zeile behält ihr Maß. */
+   der Rand ist ein Schatten, die Zeile behält ihr Maß (`.platz`). */
 .platz.is-gewaehlt {
-  margin-inline: -10px;
-  padding-inline: 10px;
-  width: calc(100% + 20px);
-  border-radius: 22px;
   background: var(--hoch);
   box-shadow: inset 0 0 0 1.5px var(--text);
 }

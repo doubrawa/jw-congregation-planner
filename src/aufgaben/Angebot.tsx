@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
+import { SatzMitNamen } from '../bausteine/Name'
 import type { MeetingAssignment, SubstituteReq } from '../data/types'
-import { fill, useT } from '../i18n/useT'
+import { useT } from '../i18n/useT'
 import { AufgabeTermin, ZuteilungenText } from './AufgabeText'
 import './aufgaben.css'
 
@@ -58,7 +59,7 @@ export function GesuchText({ req, id }: { req: SubstituteReq; id?: string }) {
       titel={tu(req.title)}
       wann={
         <>
-          <AufgabeTermin task={req} /> · {fill(t.gesuchFuer, { name: req.declinedBy })}
+          <AufgabeTermin task={req} /> · <SatzMitNamen vorlage={t.gesuchFuer} werte={{ name: req.declinedBy }} />
         </>
       }
       schonHeute={req.schonHeute}

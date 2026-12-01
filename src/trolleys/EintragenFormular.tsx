@@ -4,6 +4,7 @@ import { eigenePerson } from '../app/eigene-person'
 import { useKalendertag } from '../app/useKalendertag'
 import { BlattFeld } from '../bausteine/BlattFeld'
 import { GesperrterKnopf } from '../bausteine/GesperrterKnopf'
+import { SatzMitNamen } from '../bausteine/Name'
 import { Wahl } from '../bausteine/Wahl'
 import { DatePicker } from '../components/DatePicker'
 import { personLabel } from '../data/helpers'
@@ -12,7 +13,7 @@ import { eintragenHindernis, moeglichePartner, TROLLEY_ZEITEN, trolleysSortiert 
 import type { TrolleyTermin } from '../data/types'
 import { inAnzeigeZiffern } from '../i18n/anzeige-ziffern'
 import { LOCALES } from '../i18n/langs'
-import { fill, useT } from '../i18n/useT'
+import { useT } from '../i18n/useT'
 import { type Eingabe, TROLLEY_WOCHEN, vornameVon } from './trolley-anzeige'
 import { trolleyFehlerText, useTrolleyAktion } from './useTrolleyAktion'
 
@@ -92,11 +93,13 @@ export function EintragenFormular({
   const meldung = serverFehler ?? (hindernis ? trolleyFehlerText(hindernis, t, partnerName) : null)
   // Wer es erfährt: der Partner sofort, am Vortag beide — oder, allein, wer
   // dazukommen kann. „Mit Partner" ohne Partner: warum der Knopf noch blass ist.
-  const hinweis = partner
-    ? fill(t.trolleyPartnerHinweis, { name: partnerName })
-    : eingabe.mitPartner
-      ? t.trolleyPartnerZuerst
-      : t.trolleyGesuchtHinweis
+  const hinweis = partner ? (
+    <SatzMitNamen vorlage={t.trolleyPartnerHinweis} werte={{ name: partnerName }} />
+  ) : eingabe.mitPartner ? (
+    t.trolleyPartnerZuerst
+  ) : (
+    t.trolleyGesuchtHinweis
+  )
 
   return (
     <>

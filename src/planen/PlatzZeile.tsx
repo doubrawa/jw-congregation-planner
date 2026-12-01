@@ -1,3 +1,5 @@
+import { Name } from '../bausteine/Name'
+import { Zeichen } from '../bausteine/Zeichen'
 import type { PlatzLage } from '../data/saal'
 import { useT } from '../i18n/useT'
 import { LAGE_KLASSE } from './platz-anzeige'
@@ -6,7 +8,8 @@ import { LAGE_KLASSE } from './platz-anzeige'
  * **Ein Platz beim Planen** (T121, Entwurf `GPlanen`): der Punkt nach seiner
  * Lage — voll zugesagt oder nichts zu bestätigen, blass wartet, rot ein
  * Problem, gestrichelt offen —, der Name, die Rolle und rechts, was nicht
- * stimmt. Ein Tipp öffnet das Zuteilen.
+ * stimmt. Ein Tipp öffnet das Zuteilen; das sagt der Pfeil am Ende, wie an
+ * jeder Zeile, die etwas öffnet (T225) — vorher sah der Platz aus wie Text.
  *
  * Ein offener Platz heißt „Zuteilen": Er sagt, was hier zu tun ist. „Wartet"
  * steht sichtbar bei der Rolle, wie im Entwurf; die übrigen Stufen nennt der
@@ -44,10 +47,11 @@ export function PlatzZeile({
   return (
     <button type="button" className={klassen} aria-current={gewaehlt || undefined} onClick={onClick}>
       <span className="platz-punkt" aria-hidden="true" />
-      <span className="platz-name">{lage === 'offen' ? (leer ?? t.spurZuteilen) : name}</span>
+      <span className="platz-name">{lage === 'offen' ? (leer ?? t.spurZuteilen) : <Name>{name}</Name>}</span>
       {rolleText && <span className="platz-rolle">{rolleText}</span>}
       {hinweis && <span className="platz-hinweis">{hinweis}</span>}
       {status && !stufeSichtbar && <span className="sr-only">{status}</span>}
+      <Zeichen name="weiter" />
     </button>
   )
 }
