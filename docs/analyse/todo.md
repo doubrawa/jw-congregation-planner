@@ -12372,6 +12372,16 @@ Farbregel des eigenen Eintrags in den Weiteren Plänen fort; drei Stellen im
 Wortlaut (ein Kommentar, die Farbe in Dunkel, der Satz zum Pfeil im
 Planer-Handbuch).
 
+**Ausgerollt am 1. Dezember 2026** mit `f1ceb896`, Lauf `46600925181` grün
+(build, ausrollen, deploy), die Laufzeit-Messung der CI ebenso. An Datenbank
+und Functions änderte der Commit nichts; `scripts/ausrollen-pruefen.mjs`
+meldet vier von vier. `sw.js` liefert `shell-f1ceb89`. Im ausgelieferten CSS
+steht `--name` in beiden Darstellungen (`#314168`, `#c5d1ec`) und `.name` nur
+für den Bildschirm; die Farbregel des eigenen Eintrags der Weiteren Pläne ist
+fort.
+
+**Offen:** der Blick am echten Gerät.
+
 ## Aufgenommen am 1. Dezember 2026 — Die Auswertung neu denken (T226)
 
 Betreiber: „die auswertung müssen wir nochmal komplett überdenken. so richtig
@@ -12456,8 +12466,8 @@ mit installierter App. Dann **T206–T224** vom 28. November, die Bedienbarkeit
 für ältere Nutzer samt dem Nachtrag zu überladenen Blättern: am selben Tag
 ausgerollt (`a939f352`); offen ist nur „Rückgängig" gegen die Datenbank des
 Betriebs und der Blick am echten Gerät. Zuletzt **T225** vom 30. November:
-Namen in eigener Farbe und der Pfeil am Platz beim Planen — umgesetzt, noch
-nicht ausgerollt.
+Namen in eigener Farbe und der Pfeil am Platz beim Planen — am 1. Dezember
+ausgerollt (`f1ceb896`); offen ist nur der Blick am echten Gerät.
 Davor als letzte am 14. November
 **T180**: Die offene App lädt bei der Rückkehr still nach (besprochen,
 umgesetzt und am selben Tag ausgerollt, `757b7098`; offen ist nur der Blick am
