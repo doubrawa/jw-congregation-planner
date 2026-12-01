@@ -12577,7 +12577,9 @@ vier. `sw.js` liefert `shell-dc8ff28`. Im ausgelieferten CSS stehen
 `.aw-unterkopf` ist fort; dieselbe Probe fand am alten Stand `shell-7d4b81e`
 das Gegenteil.
 
-**Offen:** der Blick auf die echten Daten.
+**Mit den echten Daten angesehen am selben Abend** (Betreiber: „sieht soweit
+ok aus erst mal"): vorläufig abgenommen, weitere Wünsche sind möglich. Offen
+ist bei T226 nichts mehr.
 
 **Stand heute:** die Auswertung aus T126 (seit 16. Oktober nur für Admin und
 Planer), seither umgebaut mit T138 (Worte statt Balken), T139 und T145
@@ -12654,7 +12656,7 @@ ausgerollt (`f1ceb896`); offen ist nur der Blick am echten Gerät. Zuletzt
 Kennzahlen — am selben Tag ausgerollt (`1af351c0`), die Mitgliedsrechte-Probe
 ist live grün; nach dem ersten Blick auf die echten Daten stehen „Noch nie dran"
 und „Gruppenbesuche" als eigene Karten da, am selben Abend ausgerollt
-(`dc8ff28d`); offen ist nur der Blick auf die echten Daten.
+(`dc8ff28d`) und mit den echten Daten vorläufig abgenommen.
 Davor als letzte am 14. November
 **T180**: Die offene App lädt bei der Rückkehr still nach (besprochen,
 umgesetzt und am selben Tag ausgerollt, `757b7098`; offen ist nur der Blick am
