@@ -777,8 +777,9 @@ Unter **Planen und verwalten** → **Auswertung** stehen Fragen, auf die etwas z
 tun folgt: oben, was **beim Planen** zu tun ist – wen wir übersehen haben, wer
 bei den Schulungsaufgaben und der Bibellesung dran wäre, wessen Zusagen offen
 sind –, darunter der **Überblick**: wo wir mehr Leute brauchen, die Anwesenheit
-je Monat, die Treffpunkte und Gruppenbesuche, die Trolleys. Am Handy steht alles
-untereinander, ab dem Tablet in zwei Spalten. Die Auswertung sehen nur Planer
+je Monat, die Treffpunkte und Gruppenbesuche, die Trolleys. Am Handy und am
+Tablet steht alles untereinander, erst am breiten Bildschirm stehen die beiden
+Teile nebeneinander. Die Auswertung sehen nur Planer
 und Admins; sie rechnet aus den Wochen, die die App kennt – das letzte Jahr, bis
 vor die laufende Woche. Oben steht, welche Tage das sind, wie viele Wochen die
 App davon kennt und wie viele Zusammenkünfte stattfanden.
@@ -809,9 +810,9 @@ Abstand („Bibellesung · üblicher Abstand: 18 Wochen", rechts die Wartezeit).
   Wer „Schulung" neu hat, ist damit auch als Partner neu. Schaltest du einen
   Bereich aus Versehen aus und am selben Tag wieder ein, bleibt sein alter Tag.
 
-Darunter steht getrennt **Noch nie dran**: wer einen Bereich hat, in dem er das
-ganze Jahr nie eingeteilt war, und die App weiß nicht, seit wann er ihn hat (alle
-Bereiche, die es vor dem 1. Dezember 2026 schon gab). Ist er neu im Bereich,
+Gleich darunter steht eine eigene Karte **Noch nie dran**: wer einen Bereich
+hat, in dem er das ganze Jahr nie eingeteilt war, und die App weiß nicht, seit
+wann er ihn hat (alle Bereiche, die es vor dem 1. Dezember 2026 schon gab). Ist er neu im Bereich,
 oder stimmt der Bereich nicht mehr? Das weißt nur du – den Bereich änderst du
 bei der Person.
 
@@ -847,9 +848,10 @@ Brüder, wenn alle mit dem Bereich Brüder sind. Ein Tipp zeigt die Namen.
 
 ### Treffpunkte und Gruppenbesuche
 
-Wer wie oft einen Treffpunkt geleitet hat, der häufigste zuerst; oben die Zahl
-der Leiter und wie viele im Schnitt. Darunter je Gruppe, wann sie zuletzt besucht
-wurde und wann der nächste Besuch geplant ist.
+Zwei Karten: **Treffpunkte** zeigt, wer wie oft einen Treffpunkt geleitet hat,
+der häufigste zuerst; oben die Zahl der Leiter und wie viele im Schnitt.
+**Gruppenbesuche** zeigt je Gruppe, wann sie zuletzt besucht wurde und wann der
+nächste Besuch geplant ist. Ohne Gruppen steht diese Karte nicht da.
 
 ### Trolleys
 

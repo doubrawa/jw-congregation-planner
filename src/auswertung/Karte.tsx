@@ -9,6 +9,9 @@ import type { Kontext } from './kontext'
  * (`container-type`): Ist sie für Name und Wert nebeneinander zu schmal, rückt
  * der Wert unter den Namen. Die Überschrift ist `h3` unter den Gruppen der
  * Übersicht; wo die Karte direkt unter dem Seitentitel steht, `ebene` 2.
+ *
+ * Eine Karte trägt eine Liste; eine zweite bekommt ihre eigene Karte. Eine
+ * Überschrift mitten in der Karte sah aus wie eine Zeile ohne Namen.
  */
 export function AwKarte({ titel, unter, ebene = 3, children }: { titel: string; unter?: string; ebene?: 2 | 3; children: ReactNode }) {
   const Titel = ebene === 2 ? 'h2' : 'h3'
@@ -74,16 +77,6 @@ export function AwZeile({
       {inhalt}
       <Zeichen name="weiter" />
     </button>
-  )
-}
-
-/** Eine Überschrift innerhalb einer Karte, darunter auf Wunsch ein Satz. */
-export function AwUnterkopf({ titel, text }: { titel: string; text?: string }) {
-  return (
-    <div className="aw-unterkopf">
-      <h4 className="aw-unterkopf-titel">{titel}</h4>
-      {text && <p className="klein-text">{text}</p>}
-    </div>
   )
 }
 

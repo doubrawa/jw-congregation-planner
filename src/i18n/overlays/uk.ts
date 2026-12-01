@@ -944,7 +944,7 @@ export default {
   "awSpalteWochenende": "Вихідні",
   "awSpalteVideo": "Відео",
   "awInKlammern": "У дужках: скільки зібрань за місяць мають число.",
-  "awTreffpunkteUndBesuche": "Зустрічі для служіння і відвідини груп",
+  "awTreffpunkteTitel": "Зустрічі для служіння",
   "awLeiterSchnitt": "Ведучих: {n} · у середньому {d} на рік",
   "awTreffpunkteN": "Проведено: {n}",
   "awNichtBesucht": "без відвідин за рік",

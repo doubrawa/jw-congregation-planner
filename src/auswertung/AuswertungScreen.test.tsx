@@ -63,7 +63,7 @@ function verlauf(n: number): { weeks: Week[]; fsWeeks: FsInstance[][] } {
 
 const VERLAUF = verlauf(20)
 
-/** Trifft die Abfrage zu? Ab dem Tablet zwei Spalten. */
+/** Trifft die Abfrage zu? Ab dem Tablet die breite Fassung der Seite. */
 function breite(geraet: 'handy' | 'tablet') {
   const passt: string[] = { handy: [], tablet: ['(min-width: 768px)'] }[geraet]
   window.matchMedia = vi.fn((abfrage: string) => ({ matches: passt.includes(abfrage) })) as unknown as typeof window.matchMedia
@@ -176,23 +176,53 @@ describe('Die Fragen', () => {
   })
 
   it('oben „Jetzt zu tun", darunter der Überblick — die Karten in dieser Folge; ohne Trolleys keine Karte dafür', () => {
-    const { container } = zeige(zustand())
+    const s = zustand(verlauf(52))
+    // Ein Jahr lang nie Eingeteilte, und Gruppen: Beides steht als eigene Karte da.
+    expect(rechnung(s).uebersehen.nieDran.length).toBeGreaterThan(0)
+    expect(s.groups.length).toBeGreaterThan(0)
+    const { container } = zeige(s)
     expect([...container.querySelectorAll('.aw-gruppen-titel')].map((h) => h.textContent)).toEqual([
       `${t.awJetztZuTun} ${t.awBeimPlanen}`,
       `${t.awUeberblick} ${t.awFuerAdmin}`,
     ])
     expect([...container.querySelectorAll('.aw-karte-titel')].map((h) => h.textContent)).toEqual([
       t.awUebersehenTitel,
+      t.awNochNieTitel,
       bereich('schulung'),
       bereich('bibellesung'),
       t.awZusagenTitel,
       t.awMehrLeuteTitel,
       t.awAnwesenheitJeMonat,
-      t.awTreffpunkteUndBesuche,
+      t.awTreffpunkteTitel,
+      t.fsGruppenbesucheTab,
     ])
   })
 
-  it('ab dem Tablet zwei Spalten — links, was zu tun ist, rechts der Überblick', () => {
+  /*
+   * Eine Überschrift mitten in einer Karte sah aus wie eine Zeile ohne Namen
+   * („Noch nie dran · 6", Betreiber). Jede Liste hat ihre Karte, jede Karte
+   * genau eine Überschrift — mit nie Eingeteilten, Gruppen und Trolleys, und
+   * ebenso in der Ansicht einer Person.
+   */
+  it('jede Karte hat genau eine Überschrift — keine mitten in der Karte, auch nicht bei der Person', async () => {
+    const trolleys = [{ id: 'tr1', name: 'Trolley 1', ort: '', hinweis: '' }]
+    const trolleyTermine = [{ id: 'a', trolleyId: 'tr1', datum: '2026-10-01', von: '09:00', bis: '11:00', pid: 'p1', partner: null, gemeinsam: false }]
+    const s = zustand({ ...verlauf(52), trolleys, trolleyTermine })
+    const ueberschriften = (c: HTMLElement) =>
+      [...c.querySelectorAll('.aw-karte')].map((k) => [k.getAttribute('aria-label'), k.querySelectorAll('h2, h3, h4, h5, h6').length])
+    const { container } = zeige(s)
+    await act(async () => {})
+    const seite = ueberschriften(container)
+    expect(seite.map(([titel]) => titel)).toEqual(expect.arrayContaining([t.awNochNieTitel, t.fsGruppenbesucheTab, t.fsTrolleysTab]))
+    expect(seite.filter(([, n]) => n !== 1)).toEqual([])
+    cleanup()
+    const schueler = schuelerListen(s.weeks, s.persons, rechnung(s).grundlage).schulung.find((z) => z.teile > 0)!
+    const person = ueberschriften(personZeigen(s, schueler.pid))
+    expect(person.map(([titel]) => titel)).toContain(t.awSchulungImJahr)
+    expect(person.filter(([, n]) => n !== 1)).toEqual([])
+  })
+
+  it('ab dem Tablet die breite Fassung — zwei Spalten: erst, was zu tun ist, dann der Überblick', () => {
     breite('tablet')
     const { container } = zeige(zustand())
     expect(container.querySelector('.auswertung--breit')).not.toBeNull()
@@ -249,22 +279,42 @@ describe('Wen haben wir übersehen?', () => {
     expect(titel(container)).toBe(t.navAuswertung)
   })
 
-  it('niemand übersehen: ein Satz — und darunter, wer in einem Bereich ohne bekannten Tag nie dran war, mit der Frage', () => {
+  it('niemand übersehen: ein Satz — wer in einem Bereich ohne bekannten Tag nie dran war, steht in der Karte danach, mit der Frage', () => {
     const s = zustand(JAHR)
     const a = rechnung(s)
     expect(a.uebersehen.lange).toEqual([])
     const { container } = zeige(s)
     const k = karte(container, t.awUebersehenTitel)
     expect(k.querySelector('.aw-leer')?.textContent).toBe(t.awNiemandUebersehen)
-    expect(k.querySelector('.aw-unterkopf-titel')?.textContent).toBe(`${t.awNochNieTitel} · ${a.uebersehen.nieDran.length}`)
-    expect(k.querySelector('.aw-unterkopf .klein-text')?.textContent).toBe(t.awNochNieFrage)
+    expect(zeilen(k)).toEqual([])
+    const nie = karte(container, t.awNochNieTitel)
+    expect(k.nextElementSibling).toBe(nie)
+    expect(nie.querySelector('.aw-karte-kopf .klein-text')?.textContent).toBe(`${t.awNochNieFrage} · ${a.uebersehen.nieDran.length}`)
     const erster = a.uebersehen.nieDran[0]!
     const bereiche = new Intl.ListFormat(LOCALES.de, { type: 'conjunction' }).format(erster.bereiche.map(bereich))
-    expect(zeilen(k)[0]).toMatchObject({ name: name(erster.pid), unter: fill(t.awImJahrNie, { bereiche }) })
+    expect(zeilen(nie)[0]).toMatchObject({ name: name(erster.pid), unter: fill(t.awImJahrNie, { bereiche }) })
     // Drei stehen da, „Alle …" bringt den Rest.
-    expect(zeilen(k)).toHaveLength(3)
-    fireEvent.click(k.querySelector('.aw-mehr')!)
-    expect(zeilen(k)).toHaveLength(a.uebersehen.nieDran.length)
+    expect(zeilen(nie)).toHaveLength(3)
+    fireEvent.click(nie.querySelector('.aw-mehr')!)
+    expect(zeilen(nie)).toHaveLength(a.uebersehen.nieDran.length)
+  })
+
+  it('kennt die App bei jedem den Tag seiner Bereiche, steht keine Karte „Noch nie dran" da', () => {
+    const s = zustand(JAHR)
+    const nie = new Set(rechnung(s).uebersehen.nieDran.map((z) => z.pid))
+    expect(nie.size).toBeGreaterThan(0)
+    // Alle Bereiche erst seit dieser Woche: neu dort, weder übersehen noch nie dran.
+    const seit = tagNach(MONTAG, -3)
+    const mitTagen = {
+      ...s,
+      persons: s.persons.map((p) =>
+        nie.has(p.id) ? { ...p, privSeit: Object.fromEntries(Object.keys(p.priv).filter((b) => privWert(p.priv, b)).map((b) => [b, seit])) } : p,
+      ),
+    }
+    expect(rechnung(mitTagen).uebersehen.nieDran).toEqual([])
+    const { container } = zeige(mitTagen)
+    expect(container.querySelector(`section.aw-karte[aria-label="${t.awNochNieTitel}"]`)).toBeNull()
+    expect(karte(container, t.awUebersehenTitel)).not.toBeNull()
   })
 })
 
@@ -425,12 +475,12 @@ describe('Wo brauchen wir mehr Leute?', () => {
   })
 })
 
-describe('Treffpunkte und Gruppenbesuche', () => {
+describe('Treffpunkte und Gruppenbesuche — je eine Karte', () => {
   it('wer wie oft leitete, der häufigste zuerst — die Zahl im Kopf ist der Schnitt', () => {
     const s = zustand()
     const leiter = rechnung(s).leiter
     const { container } = zeige(s)
-    const k = karte(container, t.awTreffpunkteUndBesuche)
+    const k = karte(container, t.awTreffpunkteTitel)
     const schnitt = Math.round(leiter.reduce((x, z) => x + z.n, 0) / leiter.length)
     expect(k.querySelector('.aw-karte-kopf .klein-text')?.textContent).toBe(zahlBinden(fill(t.awLeiterSchnitt, { n: leiter.length, d: schnitt })))
     expect(zeilen(k).slice(0, 3)).toEqual(
@@ -445,12 +495,21 @@ describe('Treffpunkte und Gruppenbesuche', () => {
       { id: 'b2', woche: tagNach(MONTAG, 14), grp: g1!.id, pid: 'p1' },
     ]
     const { container } = zeige(zustand({ gruppenbesuche: besuche }))
-    const reihen = zeilen(karte(container, t.awTreffpunkteUndBesuche)).filter((z) => DEMO.groups.some((g) => g.name === z.name))
+    const gb = karte(container, t.fsGruppenbesucheTab)
+    expect(karte(container, t.awTreffpunkteTitel).nextElementSibling).toBe(gb)
+    const reihen = zeilen(gb)
+    expect(reihen.map((z) => z.name)).toEqual(DEMO.groups.map((g) => g.name))
     expect(reihen[0]).toEqual({ name: g1!.name, unter: fill(t.awZuletztVor, { dauer: zeitspanne(3, 'week', 'de') }), wert: fill(t.awGeplant, { datum: '26. Okt.' }), marken: [] })
     expect(reihen[1]).toMatchObject({ name: g2!.name, unter: t.awNichtBesucht, wert: '' })
     cleanup()
     const ohne = zeige(zustand()).container
-    expect(karte(ohne, t.awTreffpunkteUndBesuche).querySelector('.aw-leer')?.textContent).toBe(t.awKeineGruppenbesuche)
+    expect(karte(ohne, t.fsGruppenbesucheTab).querySelector('.aw-leer')?.textContent).toBe(t.awKeineGruppenbesuche)
+  })
+
+  it('ohne Gruppen keine Karte der Gruppenbesuche — die der Treffpunkte bleibt', () => {
+    const { container } = zeige(zustand({ groups: [] }))
+    expect(container.querySelector(`section.aw-karte[aria-label="${t.fsGruppenbesucheTab}"]`)).toBeNull()
+    expect(karte(container, t.awTreffpunkteTitel)).not.toBeNull()
   })
 })
 

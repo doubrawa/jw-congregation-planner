@@ -944,7 +944,7 @@ export default {
   "awSpalteWochenende": "نهاية الأسبوع",
   "awSpalteVideo": "فيديو",
   "awInKlammern": "بين القوسين: عدد الاجتماعات التي لها رقم في الشهر.",
-  "awTreffpunkteUndBesuche": "اجتماعات خدمة الحقل وزيارات الفرق",
+  "awTreffpunkteTitel": "اجتماعات خدمة الحقل",
   "awLeiterSchnitt": "المديرون: {n} · بمعدل {d} في السنة",
   "awTreffpunkteN": "أدارها: {n}",
   "awNichtBesucht": "لم تُزَر خلال السنة",

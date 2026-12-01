@@ -944,7 +944,7 @@ export default {
   "awSpalteWochenende": "Weekend",
   "awSpalteVideo": "Video",
   "awInKlammern": "In brackets: how many meetings that month have a number.",
-  "awTreffpunkteUndBesuche": "Field service meetings and group visits",
+  "awTreffpunkteTitel": "Field service meetings",
   "awLeiterSchnitt": "Conductors: {n} · {d} a year on average",
   "awTreffpunkteN": "Led: {n}",
   "awNichtBesucht": "not visited this year",

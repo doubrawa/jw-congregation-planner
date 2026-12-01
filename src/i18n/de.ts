@@ -1069,7 +1069,7 @@ export const DE = {
     awAnwesenheitJeMonat: 'Anwesenheit je Monat',
     awMonat: 'Monat', awSpalteWoche: 'Woche', awSpalteWochenende: 'Wochenende', awSpalteVideo: 'Video',
     awInKlammern: 'In Klammern: wie viele Zusammenkünfte im Monat eine Zahl haben.',
-    awTreffpunkteUndBesuche: 'Treffpunkte und Gruppenbesuche', awLeiterSchnitt: 'Leiter: {n} · im Schnitt {d} im Jahr',
+    awTreffpunkteTitel: 'Treffpunkte', awLeiterSchnitt: 'Leiter: {n} · im Schnitt {d} im Jahr',
     awTreffpunkteN: 'Treffpunkte: {n}', awNichtBesucht: 'im Jahr nicht besucht', awKeineGruppenbesuche: 'Noch keine Gruppenbesuche eingetragen.',
     awTrolleyRueckblick: 'Die letzten {dauer} · Termine: {n} · ohne Partner: {m}',
     awTermineN: 'Termine: {n}', awKeineTrolleyTermine: 'In den letzten {dauer} war kein Trolley unterwegs.',

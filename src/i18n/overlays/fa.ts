@@ -943,7 +943,7 @@ export default {
   "awSpalteWochenende": "آخر هفته",
   "awSpalteVideo": "ویدیو",
   "awInKlammern": "داخل پرانتز: چند جلسه در ماه عدد دارند.",
-  "awTreffpunkteUndBesuche": "جلسات خدمت موعظه و بازدید از گروه‌ها",
+  "awTreffpunkteTitel": "جلسات خدمت موعظه",
   "awLeiterSchnitt": "اداره‌کنندگان: {n} · به‌طور میانگین {d} در سال",
   "awTreffpunkteN": "اداره‌شده: {n}",
   "awNichtBesucht": "در سال بازدید نشده",

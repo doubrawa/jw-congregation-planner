@@ -12544,7 +12544,30 @@ Mitgliedsrechte-Probe ist grün — 0 von 55 verbotenen Versuchen kamen durch,
 alle 43 Gegenproben gingen durch, nichts blieb ungemessen, alles mit dem
 Kennzeichen des Laufs wieder entfernt.
 
-**Offen:** der Blick auf die echten Daten.
+**Nachtrag am selben Abend, nach dem Blick auf die echten Daten** (Betreiber:
+„Wen haben wir übersehen?" stehe auf der gleichen Ebene wie die Namen, „Noch
+nie dran · 6" sei grau und ohne Namen). Gemessen: die Frage 17 px/600, die
+Namen 15,5 px/600; der Unterkopf stand zwischen Linien wie eine Zeile. Gezeigt
+als Vergleich mit den Testdaten der Entwicklerseite (Heute, „Abschnitt",
+„Eigene Karte"; hell und dunkel), per Abfrage gewählt: **Eigene Karte**. Die
+Frage steht jetzt in 20 px/700; „Noch nie dran" und „Gruppenbesuche" sind je
+eine eigene Karte, jede Karte hat genau eine Überschrift (`AwUnterkopf` fort).
+Dazu steht der Winkel in Zeilen ohne Wert wieder in seiner Spalte (vorher
+30 px weiter links). Den Titel „Treffpunkte" (`awTreffpunkteTitel`) tragen die
+anderen Sprachen als erste Hälfte des bisherigen Titels („Field service
+meetings"), nicht als Reiterwort („Meetings"). Handbuch 4a und Bild neu.
+Nebenbei gemessen: Die beiden Spalten stehen erst ab etwa 1280 px
+nebeneinander, Handbuch und Kommentar sagten „ab dem Tablet" — per Abfrage den
+Text angepasst, nicht das Layout. Danach Code-Review medium (drei kleine
+Befunde, alle per Abfrage „empfohlen"): Die Probe „eine Überschrift je Karte"
+deckt jetzt auch Trolleys und die Ansicht einer Person; die Kommentare nennen
+statt der Zahl den Grund (zwei Spalten von mindestens 340 px); in der Person
+bleibt die Karte „Schulungsaufgaben im Jahr" bei 17 px/600 (`h2.aw-karte-titel`).
+Geprüft: Suite 8876 grün (drei Proben neu, jede neue und geänderte ohne ihren
+Fix rot), `tsc -b`, oxlint, Laufzeit-Messung der Auswertung 22 Läufe ohne
+Befund, im Pane Titel 20 px/700 und die Winkel bündig.
+
+**Offen:** ausrollen, danach noch einmal der Blick auf die echten Daten.
 
 **Stand heute:** die Auswertung aus T126 (seit 16. Oktober nur für Admin und
 Planer), seither umgebaut mit T138 (Worte statt Balken), T139 und T145
@@ -12619,7 +12642,8 @@ Namen in eigener Farbe und der Pfeil am Platz beim Planen — am 1. Dezember
 ausgerollt (`f1ceb896`); offen ist nur der Blick am echten Gerät. Zuletzt
 **T226** vom 1. Dezember: die Auswertung neu gedacht, sieben Fragen statt
 Kennzahlen — am selben Tag ausgerollt (`1af351c0`), die Mitgliedsrechte-Probe
-ist live grün; offen ist nur der Blick auf die echten Daten.
+ist live grün; nach dem ersten Blick auf die echten Daten stehen „Noch nie dran"
+und „Gruppenbesuche" als eigene Karten da (noch nicht ausgerollt).
 Davor als letzte am 14. November
 **T180**: Die offene App lädt bei der Rückkehr still nach (besprochen,
 umgesetzt und am selben Tag ausgerollt, `757b7098`; offen ist nur der Blick am

@@ -4,7 +4,7 @@ import { wochenZwischen } from '../data/meeting-dates'
 import type { Trolley } from '../data/types'
 import { fill } from '../i18n/useT'
 import { Marke } from './Diagramme'
-import { AwKarte, AwUnterkopf, AwZeile, KurzListe } from './Karte'
+import { AwKarte, AwZeile, KurzListe } from './Karte'
 import { gerundet, type Kontext } from './kontext'
 import { TROLLEY_WOCHEN, type TrolleyStand } from './useTrolleyRueckblick'
 
@@ -67,19 +67,14 @@ function LastZeile({ e, hoechste, k }: { e: Engpass; hoechste: number; k: Kontex
   )
 }
 
-/**
- * **Treffpunkte und Gruppenbesuche** (T226) — wer wie oft Treffpunkte leitete,
- * der häufigste zuerst, und je Gruppe der letzte Besuch und der nächste.
- */
-export function TreffpunkteKarte({ k, besuche }: { k: Kontext; besuche: readonly BesuchStand[] }) {
+/** **Treffpunkte** (T226) — wer wie oft Treffpunkte leitete, der häufigste zuerst. */
+export function TreffpunkteKarte({ k }: { k: Kontext }) {
   const { t } = k
   const leiter = k.a.leiter
   const schnitt = leiter.length > 0 ? leiter.reduce((s, z) => s + z.n, 0) / leiter.length : 0
-  const besucht = besuche.some((b) => b.zuletzt !== null || b.naechster !== null)
-  const gruppen = besuche.length > 0
   return (
     <AwKarte
-      titel={t.awTreffpunkteUndBesuche}
+      titel={t.awTreffpunkteTitel}
       unter={leiter.length > 0 ? fill(t.awLeiterSchnitt, { n: k.zahl(leiter.length), d: k.zahl(Math.round(schnitt)) }) : undefined}
     >
       {leiter.length === 0 && <p className="aw-leer">{t.awKeineTreffpunkte}</p>}
@@ -89,8 +84,21 @@ export function TreffpunkteKarte({ k, besuche }: { k: Kontext; besuche: readonly
         k={k}
         zeile={(z) => <AwZeile key={z.pid} name={k.name(z.pid)} wert={fill(t.awTreffpunkteN, { n: k.zahl(z.n) })} onTipp={() => k.personOeffnen(z.pid)} />}
       />
-      {gruppen && <AwUnterkopf titel={t.fsGruppenbesucheTab} />}
-      {gruppen && !besucht && <p className="aw-leer">{t.awKeineGruppenbesuche}</p>}
+    </AwKarte>
+  )
+}
+
+/**
+ * **Gruppenbesuche** (T226) — je Gruppe der letzte Besuch und der nächste.
+ * Ohne Gruppen steht die Karte nicht da.
+ */
+export function GruppenbesucheKarte({ k, besuche }: { k: Kontext; besuche: readonly BesuchStand[] }) {
+  const { t } = k
+  if (besuche.length === 0) return null
+  const besucht = besuche.some((b) => b.zuletzt !== null || b.naechster !== null)
+  return (
+    <AwKarte titel={t.fsGruppenbesucheTab}>
+      {!besucht && <p className="aw-leer">{t.awKeineGruppenbesuche}</p>}
       {besucht &&
         besuche.map((b) => (
           <AwZeile

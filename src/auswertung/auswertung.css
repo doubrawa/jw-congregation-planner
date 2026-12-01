@@ -75,17 +75,26 @@
 .aw-karte-kopf {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding-block-end: 8px;
+  gap: 3px;
+  padding-block-end: 12px;
 }
 
+/* Die Frage steht klar über den Namen der Zeilen (15,5 px, 600). */
 .aw-karte-titel {
   margin: 0;
-  font-size: calc(17px * var(--fs));
-  font-weight: 600;
+  font-size: calc(20px * var(--fs));
+  font-weight: 700;
+  line-height: 1.25;
   -webkit-hyphens: auto;
   hyphens: auto;
   overflow-wrap: break-word;
+}
+
+/* In der Person (`ebene` 2) steht die Karte zwischen Abschnitten mit kleinen
+   Köpfen („Die letzten 4 Wochen") — dort bleibt sie bei 17 px. */
+h2.aw-karte-titel {
+  font-size: calc(17px * var(--fs));
+  font-weight: 600;
 }
 
 .aw-karte-kopf > .klein-text {
@@ -110,7 +119,10 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, auto);
 }
 
+/* Der Winkel bleibt in seiner Spalte, auch wenn der Wert fehlt — sonst rückte
+   er in dessen Spalte, neben die Winkel der Zeilen mit Wert. */
 .aw-z > .zeichen {
+  grid-column: 3;
   color: var(--text3);
 }
 
@@ -159,26 +171,6 @@
 .aw-chip.is-problem {
   border-color: color-mix(in srgb, var(--problem) 45%, var(--karte));
   color: var(--problem);
-}
-
-/* Eine Überschrift in der Karte („Noch nie dran"). */
-.aw-unterkopf {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding-block: 12px 4px;
-  border-block-start: 1px solid var(--linie);
-}
-
-.aw-unterkopf-titel {
-  margin: 0;
-  color: var(--text2);
-  font-size: calc(14px * var(--fs));
-  font-weight: 600;
-}
-
-.aw-unterkopf > .klein-text {
-  margin: 0;
 }
 
 .aw-fuss {

@@ -16,9 +16,9 @@ import { zusagenImBlick } from '../data/zusagen'
 import { fill, useT } from '../i18n/useT'
 import { konflikteVon } from '../planen/useKonflikte'
 import { AwKarte } from './Karte'
-import { SchulungKarte, UebersehenKarte, ZusagenKarte } from './JetztZuTun'
+import { NochNieKarte, SchulungKarte, UebersehenKarte, ZusagenKarte } from './JetztZuTun'
 import { PersonAnsicht } from './PersonAnsicht'
-import { MehrLeuteKarte, TreffpunkteKarte, TrolleysKarte } from './Ueberblick'
+import { GruppenbesucheKarte, MehrLeuteKarte, TreffpunkteKarte, TrolleysKarte } from './Ueberblick'
 import { useTrolleyRueckblick } from './useTrolleyRueckblick'
 import { kontextBauen, type Kontext } from './kontext'
 import './auswertung.css'
@@ -29,8 +29,12 @@ import './auswertung.css'
  * Kennzahlen: oben, was beim Planen zu tun ist — wen wir übersehen haben, wer
  * bei den Schulungsaufgaben dran wäre, wessen Zusagen offen sind —, darunter
  * der Überblick: wo wir mehr Leute brauchen, die Anwesenheit je Monat, die
- * Treffpunkte und Gruppenbesuche, die Trolleys. Am Handy untereinander, ab dem
- * Tablet zwei Spalten. Jede Zeile mit Person öffnet sie als Unteransicht.
+ * Treffpunkte und Gruppenbesuche, die Trolleys. Zwei Spalten von mindestens
+ * 340 px, die umbrechen (`.aw-raster`): Nebeneinander stehen sie erst, wenn die
+ * Seite für beide breit genug ist — am breiten Bildschirm, wo `auswertung--breit`
+ * ihr mehr Breite gibt; am Handy und am Tablet untereinander (gemessen am
+ * 1.12.2026: nebeneinander ab etwa 1280 px Fensterbreite). Jede Zeile mit Person
+ * öffnet sie als Unteransicht.
  *
  * Bis T226 standen hier Kennzahlen, „Zu oft, zu selten", eine Tabelle Person ×
  * Bereich, Wartezeiten, Ballungen und Absagen je Bereich. Mit echten Daten
@@ -116,6 +120,7 @@ export function AuswertungScreen() {
             {t.awJetztZuTun} <span>{t.awBeimPlanen}</span>
           </h2>
           <UebersehenKarte k={k} />
+          <NochNieKarte k={k} />
           {SCHUL_LISTEN.map((liste) => (
             <SchulungKarte key={liste} k={k} liste={liste} zeilen={schule[liste]} />
           ))}
@@ -129,7 +134,8 @@ export function AuswertungScreen() {
           <AwKarte titel={t.awAnwesenheitJeMonat} unter={t.awAnwesenheitVerlauf}>
             <AnwesenheitAnsicht monate={anwesenheitMonate} zahl={k.zahl} prozent={k.prozent} />
           </AwKarte>
-          <TreffpunkteKarte k={k} besuche={besuche} />
+          <TreffpunkteKarte k={k} />
+          <GruppenbesucheKarte k={k} besuche={besuche} />
           <TrolleysKarte k={k} stand={trolleys} trolleys={state.trolleys} />
         </div>
       </div>

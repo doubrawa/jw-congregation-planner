@@ -944,7 +944,7 @@ export default {
   "awSpalteWochenende": "Fine settimana",
   "awSpalteVideo": "Video",
   "awInKlammern": "Tra parentesi: quante adunanze del mese hanno un numero.",
-  "awTreffpunkteUndBesuche": "Adunanze per il servizio e visite ai gruppi",
+  "awTreffpunkteTitel": "Adunanze per il servizio",
   "awLeiterSchnitt": "Conduttori: {n} · in media {d} all’anno",
   "awTreffpunkteN": "Condotte: {n}",
   "awNichtBesucht": "nessuna visita nell’anno",

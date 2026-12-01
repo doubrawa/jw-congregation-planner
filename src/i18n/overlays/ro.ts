@@ -944,7 +944,7 @@ export default {
   "awSpalteWochenende": "Weekend",
   "awSpalteVideo": "Video",
   "awInKlammern": "În paranteze: câte întruniri din lună au un număr.",
-  "awTreffpunkteUndBesuche": "Întrunirile pentru serviciu și vizitele la grupe",
+  "awTreffpunkteTitel": "Întrunirile pentru serviciu",
   "awLeiterSchnitt": "Conducători: {n} · în medie {d} pe an",
   "awTreffpunkteN": "Conduse: {n}",
   "awNichtBesucht": "nevizitată în an",

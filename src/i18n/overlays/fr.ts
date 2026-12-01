@@ -944,7 +944,7 @@ export default {
   "awSpalteWochenende": "Week-end",
   "awSpalteVideo": "Vidéo",
   "awInKlammern": "Entre parenthèses\u00a0: combien de réunions du mois ont un chiffre.",
-  "awTreffpunkteUndBesuche": "Réunions pour la prédication et visites des groupes",
+  "awTreffpunkteTitel": "Réunions pour la prédication",
   "awLeiterSchnitt": "Responsables\u00a0: {n} · {d} par an en moyenne",
   "awTreffpunkteN": "Dirigées\u00a0: {n}",
   "awNichtBesucht": "pas de visite dans l’année",

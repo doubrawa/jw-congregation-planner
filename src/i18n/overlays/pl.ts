@@ -944,7 +944,7 @@ export default {
   "awSpalteWochenende": "Weekend",
   "awSpalteVideo": "Wideo",
   "awInKlammern": "W nawiasie: ile zebrań w miesiącu ma liczbę.",
-  "awTreffpunkteUndBesuche": "Zbiórki do służby i wizyty w grupach",
+  "awTreffpunkteTitel": "Zbiórki do służby",
   "awLeiterSchnitt": "Prowadzący: {n} · średnio {d} w roku",
   "awTreffpunkteN": "Poprowadzone: {n}",
   "awNichtBesucht": "bez wizyty w roku",

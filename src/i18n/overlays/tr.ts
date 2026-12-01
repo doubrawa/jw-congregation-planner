@@ -944,7 +944,7 @@ export default {
   "awSpalteWochenende": "Hafta sonu",
   "awSpalteVideo": "Video",
   "awInKlammern": "Parantez içinde: o aydaki kaç ibadetin sayısı var.",
-  "awTreffpunkteUndBesuche": "Tarla hizmeti buluşmaları ve grup ziyaretleri",
+  "awTreffpunkteTitel": "Tarla hizmeti buluşmaları",
   "awLeiterSchnitt": "İdare edenler: {n} · yılda ortalama {d}",
   "awTreffpunkteN": "İdare ettiği: {n}",
   "awNichtBesucht": "yıl içinde ziyaret edilmedi",

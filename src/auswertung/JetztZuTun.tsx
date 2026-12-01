@@ -2,18 +2,18 @@ import { median } from '../data/auswertung'
 import type { SchuelerZeile, SchulListe } from '../data/schulung-auswertung'
 import type { ZusageImBlick } from '../data/zusagen'
 import { aufgabenLabel, fill, useT } from '../i18n/useT'
-import { AwKarte, AwUnterkopf, AwZeile, KurzListe, type AwMarke } from './Karte'
+import { AwKarte, AwZeile, KurzListe, type AwMarke } from './Karte'
 import { gerundet, type Kontext } from './kontext'
 
 /**
  * **Wen haben wir übersehen?** (T226) — je Bereich gemessen: wer mehr als
- * doppelt so lange wartet wie dort üblich (`uebersehen`). Darunter getrennt,
- * wer in einem Bereich ohne bekannten Tag im Jahr nie dran war — neu dort, oder
- * stimmt der Bereich nicht mehr? Ein Tipp öffnet die Person.
+ * doppelt so lange wartet wie dort üblich (`uebersehen`). Ein Tipp öffnet die
+ * Person. Wer in einem Bereich ohne bekannten Tag nie dran war, steht in der
+ * Karte danach (`NochNieKarte`).
  */
 export function UebersehenKarte({ k }: { k: Kontext }) {
   const { t } = k
-  const { lange, nieDran } = k.a.uebersehen
+  const { lange } = k.a.uebersehen
   return (
     <AwKarte titel={t.awUebersehenTitel} unter={lange.length > 0 ? `${t.awUebersehenUnter} · ${k.zahl(lange.length)}` : t.awUebersehenUnter}>
       {lange.length === 0 && <p className="aw-leer">{t.awNiemandUebersehen}</p>}
@@ -34,25 +34,35 @@ export function UebersehenKarte({ k }: { k: Kontext }) {
           />
         )}
       />
-      {nieDran.length > 0 && (
-        <>
-          <AwUnterkopf titel={`${t.awNochNieTitel} · ${k.zahl(nieDran.length)}`} text={t.awNochNieFrage} />
-          <KurzListe
-            liste={nieDran}
-            zeigen={3}
-            k={k}
-            zeile={(z) => (
-              <AwZeile
-                key={z.pid}
-                name={k.name(z.pid)}
-                unter={fill(t.awImJahrNie, { bereiche: k.liste(z.bereiche.map(k.bereich)) })}
-                onTipp={() => k.personOeffnen(z.pid)}
-              />
-            )}
-          />
-        </>
-      )}
       <p className="klein-text aw-fuss">{t.awUebersehenFuss}</p>
+    </AwKarte>
+  )
+}
+
+/**
+ * **Noch nie dran** (T226) — wer einen Bereich ohne bekannten Tag hat und im
+ * Jahr nie dran war: neu dort, oder stimmt der Bereich nicht mehr? Ohne solche
+ * steht die Karte nicht da.
+ */
+export function NochNieKarte({ k }: { k: Kontext }) {
+  const { t } = k
+  const { nieDran } = k.a.uebersehen
+  if (nieDran.length === 0) return null
+  return (
+    <AwKarte titel={t.awNochNieTitel} unter={`${t.awNochNieFrage} · ${k.zahl(nieDran.length)}`}>
+      <KurzListe
+        liste={nieDran}
+        zeigen={3}
+        k={k}
+        zeile={(z) => (
+          <AwZeile
+            key={z.pid}
+            name={k.name(z.pid)}
+            unter={fill(t.awImJahrNie, { bereiche: k.liste(z.bereiche.map(k.bereich)) })}
+            onTipp={() => k.personOeffnen(z.pid)}
+          />
+        )}
+      />
     </AwKarte>
   )
 }

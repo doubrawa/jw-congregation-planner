@@ -944,7 +944,7 @@ export default {
   "awSpalteWochenende": "Fin de semana",
   "awSpalteVideo": "Video",
   "awInKlammern": "Entre paréntesis: cuántas reuniones del mes tienen una cifra.",
-  "awTreffpunkteUndBesuche": "Reuniones para el servicio y visitas a los grupos",
+  "awTreffpunkteTitel": "Reuniones para el servicio",
   "awLeiterSchnitt": "Conductores: {n} · {d} al año de media",
   "awTreffpunkteN": "Dirigidas: {n}",
   "awNichtBesucht": "sin visita en el año",

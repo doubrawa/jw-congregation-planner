@@ -133,8 +133,9 @@ SHOTS=(
   "planer-weitere-plaene|s=planen&tab=wp&me=p6"
   # Die Auswertung (T126) zeigt nur Vergangenes: Die Uhr steht deshalb auf dem
   # 12. Oktober (`uhr=`), sonst läge keine der vier Testwochen zurück. Im
-  # Fenster steht die Seite wie am Tablet — alles untereinander, ohne Kacheln;
-  # das Bild zeigt den Anfang: Kennzahlen, „Was auffällt" und die Engpässe.
+  # Fenster steht die Seite wie am Tablet: Für die zwei Spalten (je mindestens
+  # 340 px) ist sie dort zu schmal, die Karten stehen untereinander. Das Bild
+  # zeigt „Jetzt zu tun" und den Anfang des Überblicks (T226).
   "planer-auswertung|s=auswertung&me=p6&uhr=2026-10-12|${W}x1700"
   "planer-personen|s=personen"
   # höher als der Rest: unter den Stammdaten folgen die Zeitleiste der
