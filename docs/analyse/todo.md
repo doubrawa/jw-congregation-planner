@@ -12539,8 +12539,12 @@ Migrationen, Katalog gleich, 9 Functions, Rauchtest). `sw.js` liefert
 `shell-1af351c`. Im ausgelieferten Bündel stehen die neuen Fragen und
 `priv_seit`; „Zu oft, zu selten" und „Einseitig" sind fort.
 
-**Offen:** die Mitgliedsrechte-Probe (Betreiber) und der Blick auf die echten
-Daten.
+**Live bestätigt am selben Tag** (Betreiber: „mach die probe"): Die
+Mitgliedsrechte-Probe ist grün — 0 von 55 verbotenen Versuchen kamen durch,
+alle 43 Gegenproben gingen durch, nichts blieb ungemessen, alles mit dem
+Kennzeichen des Laufs wieder entfernt.
+
+**Offen:** der Blick auf die echten Daten.
 
 **Stand heute:** die Auswertung aus T126 (seit 16. Oktober nur für Admin und
 Planer), seither umgebaut mit T138 (Worte statt Balken), T139 und T145
@@ -12614,8 +12618,8 @@ Betriebs und der Blick am echten Gerät. Danach **T225** vom 30. November:
 Namen in eigener Farbe und der Pfeil am Platz beim Planen — am 1. Dezember
 ausgerollt (`f1ceb896`); offen ist nur der Blick am echten Gerät. Zuletzt
 **T226** vom 1. Dezember: die Auswertung neu gedacht, sieben Fragen statt
-Kennzahlen — am selben Tag ausgerollt (`1af351c0`); offen sind die
-Mitgliedsrechte-Probe und der Blick auf die echten Daten.
+Kennzahlen — am selben Tag ausgerollt (`1af351c0`), die Mitgliedsrechte-Probe
+ist live grün; offen ist nur der Blick auf die echten Daten.
 Davor als letzte am 14. November
 **T180**: Die offene App lädt bei der Rückkehr still nach (besprochen,
 umgesetzt und am selben Tag ausgerollt, `757b7098`; offen ist nur der Blick am
