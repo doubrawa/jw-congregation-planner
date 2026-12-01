@@ -12388,7 +12388,7 @@ Betreiber: „die auswertung müssen wir nochmal komplett überdenken. so richti
 sinnvolle infos kann man da nicht raus ziehen. nimm das erstmal nur auf die
 todo liste".
 
-### T226 · Die Auswertung neu denken ☐ offen
+### T226 · Die Auswertung neu denken ✅ umgesetzt und ausgerollt (1. Dezember 2026)
 
 **Entschieden am 1. Dezember 2026** (per Abfrage, nach „mach weiter"): Die
 Auswertung geht von Fragen aus, auf die eine Handlung folgt — nicht mehr von
@@ -12531,9 +12531,16 @@ nur einen ihrer zwei Gründe (meine Wahl, im Bericht genannt).
   fort. Jede neue Probe wird ohne ihren Fix rot. Suite 8873 grün, Laufzeit-Messung
   ohne Befund.
 
-**Offen:** committen und ausrollen (die CI spielt die Migration vor dem
-Frontend ein), danach die Mitgliedsrechte-Probe (Betreiber) und der Blick auf
-die echten Daten.
+**Ausgerollt am 1. Dezember 2026** mit `1af351c0` (Betreiber: „push"), Lauf
+`46664109201` grün (build, ausrollen, deploy), die Laufzeit-Messung der CI
+ebenso. Die CI spielte die Migration `20261201100000_bereich-seit` vor dem
+Frontend ein; `scripts/ausrollen-pruefen.mjs` meldet vier von vier (alle 17
+Migrationen, Katalog gleich, 9 Functions, Rauchtest). `sw.js` liefert
+`shell-1af351c`. Im ausgelieferten Bündel stehen die neuen Fragen und
+`priv_seit`; „Zu oft, zu selten" und „Einseitig" sind fort.
+
+**Offen:** die Mitgliedsrechte-Probe (Betreiber) und der Blick auf die echten
+Daten.
 
 **Stand heute:** die Auswertung aus T126 (seit 16. Oktober nur für Admin und
 Planer), seither umgebaut mit T138 (Worte statt Balken), T139 und T145
@@ -12589,12 +12596,9 @@ Phase 8 ☑☑☑☑☑☑☑☑☑☑ · Phase 9 ☑☑☑☑ · Nachgetragen �
 29. Oktober ☑☑☑☑☑☑☑☑☑ · 30. Oktober ☑ · 31. Oktober ☑☑☑☑☑☑☑☑ ·
 1. November ☑ · 6. November ☑☑ · 7. November ☑☑☑☑☑☑☑ · 8. November ☑ ·
 13. November ☑☑☑☑☑☑☑☑☑☑ · 18. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 22. November ☑☑☑ · 25. November ☑ ·
-28. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 30. November ☑ · 1. Dezember ☐
+28. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 30. November ☑ · 1. Dezember ☑
 
-**Offen ist T226** vom 1. Dezember: die Auswertung neu gedacht — gebaut und
-geprüft, noch nicht ausgerollt.
-
-**Die übrigen 225 Aufgaben sind abgearbeitet** — erledigt, entschieden oder mit
+**Alle 226 Aufgaben sind abgearbeitet** — erledigt, entschieden oder mit
 Begründung als „kein Mangel" zurückgewiesen: die 184 mit eigenem Kopf,
 T185–T201 aus dem Impeccable-Audit vom 18. November, die nur als Tabelle
 stehen (alle vier Pakete umgesetzt und ausgerollt), T202–T203 vom
@@ -12606,9 +12610,12 @@ ausgerollt (`42507d5d`); offen ist nur der Blick auf das Symbol eines Handys
 mit installierter App. Dann **T206–T224** vom 28. November, die Bedienbarkeit
 für ältere Nutzer samt dem Nachtrag zu überladenen Blättern: am selben Tag
 ausgerollt (`a939f352`); offen ist nur „Rückgängig" gegen die Datenbank des
-Betriebs und der Blick am echten Gerät. Zuletzt **T225** vom 30. November:
+Betriebs und der Blick am echten Gerät. Danach **T225** vom 30. November:
 Namen in eigener Farbe und der Pfeil am Platz beim Planen — am 1. Dezember
-ausgerollt (`f1ceb896`); offen ist nur der Blick am echten Gerät.
+ausgerollt (`f1ceb896`); offen ist nur der Blick am echten Gerät. Zuletzt
+**T226** vom 1. Dezember: die Auswertung neu gedacht, sieben Fragen statt
+Kennzahlen — am selben Tag ausgerollt (`1af351c0`); offen sind die
+Mitgliedsrechte-Probe und der Blick auf die echten Daten.
 Davor als letzte am 14. November
 **T180**: Die offene App lädt bei der Rückkehr still nach (besprochen,
 umgesetzt und am selben Tag ausgerollt, `757b7098`; offen ist nur der Blick am
