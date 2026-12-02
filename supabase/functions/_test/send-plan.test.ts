@@ -797,6 +797,14 @@ describe('Eine zurückgezogene Zusage erreicht den Betroffenen sofort', () => {
       expect(zeilenIn('assignment_log').map((z) => z.task_key)).toEqual([`fs|${WOCHE}|r1`])
       expect(zeilenIn('notifications').map((z) => z.user_id)).toEqual([U_BERND])
     })
+
+    it('mit dem Bereich Predigtdienst dasselbe, mit dem der Zusammenkünfte nichts', async () => {
+      expect((await ruf({ action: 'plan', weekStart: WOCHE, bereich: 'predigtdienst' })).status).toBe(200)
+      expect(zeilenIn('assignment_log').map((z) => z.task_key)).toEqual([`fs|${WOCHE}|r1`])
+      writes = []
+      expect((await ruf({ action: 'plan', weekStart: WOCHE, bereich: 'zusammenkuenfte' })).status).toBe(200)
+      expect(zeilenIn('notifications')).toEqual([])
+    })
   })
 
   describe('der Planer (4.10.2026)', () => {
@@ -808,11 +816,27 @@ describe('Eine zurückgezogene Zusage erreicht den Betroffenen sofort', () => {
       ]
     })
 
-    it('sendet die ganze Woche wie der Admin — Zusammenkünfte und alle Treffpunkte', async () => {
+    it('ohne Bereich (eine App von vorher) sendet er die ganze Woche wie der Admin — Zusammenkünfte und alle Treffpunkte', async () => {
       expect((await plan()).status).toBe(200)
       expect(zeilenIn('assignment_log').map((z) => z.task_key).sort()).toEqual(
         [KEY_ANNA, KEY_BERND, KEY_OHNE, `fs|${WOCHE}|r1`, `fs|${WOCHE}|r2`].sort(),
       )
+    })
+
+    it('mit dem Bereich Zusammenkünfte nur Programm und Hilfsdienste — kein Treffpunkt', async () => {
+      expect((await ruf({ action: 'plan', weekStart: WOCHE, bereich: 'zusammenkuenfte' })).status).toBe(200)
+      expect(zeilenIn('assignment_log').map((z) => z.task_key).sort()).toEqual([KEY_ANNA, KEY_BERND, KEY_OHNE].sort())
+    })
+
+    it('mit dem Bereich Predigtdienst nur die Treffpunkte', async () => {
+      expect((await ruf({ action: 'plan', weekStart: WOCHE, bereich: 'predigtdienst' })).status).toBe(200)
+      expect(zeilenIn('assignment_log').map((z) => z.task_key).sort()).toEqual([`fs|${WOCHE}|r1`, `fs|${WOCHE}|r2`])
+    })
+
+    it('ein unbekannter Bereich wird abgewiesen, ohne dass etwas hinausgeht', async () => {
+      expect((await ruf({ action: 'plan', weekStart: WOCHE, bereich: 'alles' })).status).toBe(400)
+      expect(zeilenIn('assignment_log')).toEqual([])
+      expect(zeilenIn('notifications')).toEqual([])
     })
 
     it('meldet den Entzug einer Zusammenkunft wie der Admin', async () => {

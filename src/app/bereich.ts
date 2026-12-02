@@ -57,35 +57,42 @@ export const zumPlanen = (thema: Thema, von?: NonNullable<AppState['planenVon']>
 
 /**
  * **Die Wochen der Zusammenkünfte** — von der Wahl auf „Planung" und mit
- * „Alle Wochen" auf dem Start (T144): Wo neben dem Plan Platz für die Wochen
- * ist (`WOCHEN_SPALTE_BREITE`), gleich in den Plan mit der Spalte daneben,
- * sonst auf die Seite der Wochen. Beides liegt unter „Planung".
+ * „Alle Wochen" auf dem Start: Wo neben dem Plan Platz für die Wochen ist
+ * (`WOCHEN_SPALTE_BREITE`), gleich in den Plan mit der Spalte daneben, sonst
+ * auf die Seite der Wochen. `von`: Start, wenn sie von dort kamen — dann führt
+ * Zurück auch wieder dorthin, nicht zur Wahl, die man nie gesehen hat.
  */
-export const zuDenWochen = (mitSpalte: boolean): AppAction =>
-  mitSpalte ? zumPlanen('zusammenkuenfte', 'planung') : { type: 'navigate', screen: 'wochen' }
+export const zuDenWochen = (mitSpalte: boolean, von: 'planung' | 'start' = 'planung'): AppAction =>
+  mitSpalte
+    ? zumPlanen('zusammenkuenfte', von)
+    : { type: 'navigate', screen: 'wochen', ...(von === 'start' ? { von } : {}) }
+
+/** Wohin Zurück beim Planen führt — `null`: Es führt aus dem Planen hinaus (`zumAnsehen`). */
+export type ZurueckZiel = 'planung' | 'wochen' | 'start'
 
 /**
- * **Wohin Zurück unter „Planung" führt** (T144, Betreiber: „ist da noch ein
- * genereller ablauffehler?") — eine Ebene hinauf, dorthin, woher man kam: die
- * Seite der Wochen zur Wahl, ein Plan von dort zu den Wochen — auch wenn er bei
- * den Treffpunkten aufging, weil dort das Erste zu tun ist —, jeder andere zur
- * Wahl. Am breiten Bildschirm stehen die Wochen neben dem Plan; dann geht es
- * gleich zur Wahl.
+ * **Wohin Zurück beim Planen führt** — eine Ebene hinauf, dorthin, woher man
+ * kam: die Seite der Wochen zur Wahl oder, wenn sie von Start kam, nach Start;
+ * ein Plan von dort zu den Wochen, einer von der Wahl zur Wahl, einer von der
+ * Planungs-Karte auf Start nach Start. Am breiten Bildschirm stehen die Wochen
+ * neben dem Plan; dann geht es gleich dorthin, woher die Wochen kamen.
  *
- * `null`: kein Bildschirm unter „Planung", oder das Planen kam nicht von dort
- * (aus der Ansicht, von Start, aus einer Mitteilung), oder es gibt keine Wahl —
- * dann beenden ✕ und „Fertig" es wie bisher und führen in die Ansicht. Bis zum
- * 25.10.2026 galt das für jeden Weg hinein: Planung → Woche → „Fertig" landete
- * in der Ansicht statt bei den Wochen.
+ * `null`: kein Bildschirm des Planens, oder das Planen kam aus der Ansicht oder
+ * aus einer Mitteilung, oder es gibt keine Wahl — dann beendet „Fertig" es und
+ * führt in die Ansicht.
  */
 export function zurueckInDerPlanung(
   screen: Screen,
   von: AppState['planenVon'],
+  wochenVon: AppState['wochenVon'],
   r: Rechte,
   mitSpalte: boolean,
-): 'planung' | 'wochen' | null {
+): ZurueckZiel | null {
   // Die Wochen sehen nur Planer — und die haben immer die Wahl.
-  if (screen === 'wochen') return 'planung'
-  if (screen !== 'planen' || (von !== 'planung' && von !== 'wochen') || !hatPlanungsWahl(r)) return null
-  return von === 'wochen' && !mitSpalte ? 'wochen' : 'planung'
+  if (screen === 'wochen') return wochenVon === 'start' ? 'start' : 'planung'
+  if (screen !== 'planen') return null
+  if (von === 'start') return 'start'
+  if ((von !== 'planung' && von !== 'wochen') || !hatPlanungsWahl(r)) return null
+  if (von === 'planung' || mitSpalte) return 'planung'
+  return 'wochen'
 }

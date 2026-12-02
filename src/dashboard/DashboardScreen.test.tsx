@@ -9,6 +9,7 @@ import {
   useStaticStore,
 } from '../app/context'
 import { demoZustand } from '../../tests/testdaten/demo-start'
+import { wochenSpanne } from '../components/datum-anzeige'
 import { emptyQualifications, serviceQualKey } from '../data/helpers'
 import { sentKey } from '../data/planung/schluessel'
 import { helferKey, punktKey } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
@@ -534,6 +535,31 @@ describe('Die nächsten Aufgaben danach, je eine Zeile', () => {
     expect(zeilenTexte(container)).toEqual([`${t.privZeugnis} · 09:00–11:00`])
   })
 
+  /*
+   * „Du bist dran" aus einem Weiteren Plan stand nur im Plan selbst — auf Start
+   * und unter „Meine Aufgaben" fehlte es, ein Trolley-Termin dagegen stand da.
+   */
+  it('eine Woche, in der man in einem Weiteren Plan selbst dran ist, steht als Zeile da — ein Tipp führt zu den Plänen', () => {
+    const montag = (n: number): string => {
+      const d = new Date(inTagen(n))
+      d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    }
+    const woche = montag(7)
+    const plan = { id: 'pl1', name: 'Grundreinigung', von: montag(0), bis: montag(21), entwurf: false }
+    const { container, dispatch } = zeige({
+      plaene: [plan],
+      planEintraege: [{ id: 'e1', planId: 'pl1', datum: woche, grp: null, pid: ICH.id }],
+    })
+    const zeile = zeilen(container).find((z) => z.textContent?.includes('Grundreinigung'))!
+    expect(zeile.querySelector('.start-zeile-text')?.textContent).toBe(`Grundreinigung · ${wochenSpanne(woche, 'de')}`)
+    expect(zeile.querySelector('.zusage-stand')).toBeNull()
+    // Vorn kein Tag: Der Montag der Woche ist kein Termin, die Spanne steht in der Zeile.
+    expect(zeile.querySelector('.start-zeile-tag')?.textContent).toBe('')
+    fireEvent.click(zeile)
+    expect(dispatch).toHaveBeenCalledWith({ type: 'navigate', screen: 'programm', thema: 'weitere' })
+  })
+
   it('die Zeile trennt wie der Titel der großen Karte — der Programmpunkt nach der Sprache des Programms, die Rolle nach der des Lesers', () => {
     // Seit dem 29.10.2026 bricht die Zeile um, statt mit „…" zu enden. Russische
     // App, deutsche Versammlung: „Versammlungsbibelstudium" trennte nach
@@ -776,21 +802,21 @@ describe('Die Planungs-Karte gehört dem Planer — und steht bei ihm gleich dan
     expect(spalten[0]!.lastElementChild?.className).toBe('start-woche')
   })
 
-  it('„Alle Wochen" führt zu den Wochen — ohne Platz für die Spalte auf ihre Seite (T121, Phase 10; T144)', () => {
+  it('„Alle Wochen" führt zu den Wochen — ohne Platz für die Spalte auf ihre Seite, mit Start als Herkunft', () => {
     // jsdom kennt keine Breite: Hier gilt die Fassung des Handys. Die Wochen
     // haben seit T144 eine eigene Seite unter der Wahl von „Planung".
     const { container, dispatch } = planer({ weeks: [importiert(W1)] })
     fireEvent.click([...container.querySelectorAll('button')].find((b) => b.textContent === t.alleWochen)!)
-    expect(dispatch).toHaveBeenCalledWith({ type: 'navigate', screen: 'wochen' })
+    expect(dispatch).toHaveBeenCalledWith({ type: 'navigate', screen: 'wochen', von: 'start' })
   })
 
-  it('… und wo die Wochen neben den Plan passen, ins Planen — Zurück führt dann zur Wahl (T144)', () => {
+  it('… und wo die Wochen neben den Plan passen, ins Planen — Zurück führt dann wieder nach Start', () => {
     const vorher = window.matchMedia
     window.matchMedia = vi.fn((abfrage: string) => ({ matches: abfrage === '(min-width: 1400px)' })) as unknown as typeof window.matchMedia
     try {
       const { container, dispatch } = planer({ weeks: [importiert(W1)] })
       fireEvent.click([...container.querySelectorAll('button')].find((b) => b.textContent === t.alleWochen)!)
-      expect(dispatch).toHaveBeenCalledWith({ type: 'navigate', screen: 'planen', thema: 'zusammenkuenfte', von: 'planung' })
+      expect(dispatch).toHaveBeenCalledWith({ type: 'navigate', screen: 'planen', thema: 'zusammenkuenfte', von: 'start' })
     } finally {
       window.matchMedia = vorher
     }
@@ -910,7 +936,7 @@ describe('Eine Zeile je Woche, in der etwas zu tun ist', () => {
     const { container, dispatch } = planer({ weeks, confirmations: allesBestaetigt(weeks) })
     fireEvent.click(container.querySelector('.dash-plan-woche')!)
     expect(dispatch).toHaveBeenCalledWith({
-      type: 'navigate', screen: 'planen', woche: { wi: 2, tab: 'mid' },
+      type: 'navigate', screen: 'planen', woche: { wi: 2, tab: 'mid' }, von: 'start',
     })
   })
 
@@ -924,7 +950,46 @@ describe('Eine Zeile je Woche, in der etwas zu tun ist', () => {
     fireEvent.click(erste)
     // Und Planen öffnet dort, wo noch etwas zu tun ist.
     expect(dispatch).toHaveBeenCalledWith({
-      type: 'navigate', screen: 'planen', woche: { wi: 0, tab: 'we' },
+      type: 'navigate', screen: 'planen', woche: { wi: 0, tab: 'we' }, von: 'start',
+    })
+  })
+
+  /*
+   * **Jeder Bereich zählt sich.** Ein Treffpunkt ohne Leiter zählte unter den
+   * offenen Plätzen der Woche mit: „30/36" am Balken und daneben „Offen: 8".
+   */
+  describe('die Treffpunkte haben ihre eigene Zeile', () => {
+    const offenerTreffpunkt: FsInstance = { id: 'f-sa', ruleId: null, grp: null, wd: 6, time: '09:30', place: 'Saal', leader: '' }
+    const zeileDerTreffpunkte = (c: HTMLElement) =>
+      [...c.querySelectorAll('.dash-plan-woche')].find((z) => z.querySelector('.dash-plan-range')?.textContent === t.fsTreffpunkteTab)
+
+    it('eine fertige Woche mit offenem Treffpunkt: keine Zeile der Woche, aber eine der Treffpunkte', () => {
+      const weeks = WOCHEN.map(besetzt)
+      const { container, dispatch } = planer({
+        weeks, confirmations: allesBestaetigt(weeks), sentLog: allesGesendet(weeks), fsWeeks: [[], [offenerTreffpunkt]],
+      })
+      const zeilen = [...container.querySelectorAll('.dash-plan-woche')]
+      expect(zeilen).toHaveLength(1)
+      const treffpunkte = zeileDerTreffpunkte(container)!
+      expect(chip(treffpunkte, 'offen')).toBe(fill(t.lageOffen, { n: 1 }))
+      fireEvent.click(treffpunkte)
+      expect(dispatch).toHaveBeenCalledWith({ type: 'navigate', screen: 'planen', woche: { wi: 1, tab: 'fs' }, von: 'start' })
+    })
+
+    it('„Offen" an der Woche ist, was ihr Balken offen zeigt — der Treffpunkt zählt nicht mit', () => {
+      const weeks = [importiert(W1), ...WOCHEN.slice(1).map(besetzt)]
+      const { container } = planer({ weeks, confirmations: allesBestaetigt(weeks), fsWeeks: [[offenerTreffpunkt]] })
+      const woche = [...container.querySelectorAll('.dash-plan-woche')].find((z) => z !== zeileDerTreffpunkte(container))!
+      expect(chip(woche, 'offen')).toBe(fill(t.lageOffen, { n: 5 }))
+      expect(woche.querySelector('.dash-plan-zahl')?.textContent).toBe('0/5')
+      expect(chip(zeileDerTreffpunkte(container)!, 'offen')).toBe(fill(t.lageOffen, { n: 1 }))
+    })
+
+    it('Gegenprobe: ohne offenen Treffpunkt keine Zeile der Treffpunkte', () => {
+      const weeks = WOCHEN.map(besetzt)
+      const { container } = planer({ weeks, confirmations: allesBestaetigt(weeks), sentLog: allesGesendet(weeks) })
+      expect(zeileDerTreffpunkte(container)).toBeUndefined()
+      expect(container.querySelector('.dash-plan-text')?.textContent).toBe(t.dashAllesZugeteilt)
     })
   })
 
@@ -943,7 +1008,7 @@ describe('Eine Zeile je Woche, in der etwas zu tun ist', () => {
     expect(chip(zeile, 'probleme')).toBe(fill(t.lageProbleme, { n: 1 }))
     fireEvent.click(zeile)
     expect(dispatch).toHaveBeenCalledWith({ type: 'setFsBereich', bereich: 'gruppenbesuche' })
-    expect(dispatch).toHaveBeenCalledWith({ type: 'navigate', screen: 'planen', thema: 'predigtdienst' })
+    expect(dispatch).toHaveBeenCalledWith({ type: 'navigate', screen: 'planen', thema: 'predigtdienst', von: 'start' })
   })
 
   /*
@@ -970,7 +1035,7 @@ describe('Eine Zeile je Woche, in der etwas zu tun ist', () => {
     expect(container.querySelector('.dash-plan-text')?.textContent).toBe(t.dashAllesZugeteilt)
     fireEvent.click(container.querySelector('.dash-plan .dash-plan-woche')!)
     // Mit Thema: Wer zuletzt im Predigtdienst war, käme sonst dort heraus.
-    expect(dispatch).toHaveBeenCalledWith({ type: 'navigate', screen: 'planen', thema: 'zusammenkuenfte' })
+    expect(dispatch).toHaveBeenCalledWith({ type: 'navigate', screen: 'planen', thema: 'zusammenkuenfte', von: 'start' })
   })
 })
 
@@ -1158,7 +1223,7 @@ describe('Die Karte gibt Treffpunkte, Abwesenheiten und Tagebuch weiter', () => 
 
   const fertig = (): Week[] => WOCHEN.map(besetzt)
 
-  it('ein Treffpunkt ohne Leiter macht die Woche zu einer mit offener Zuteilung', () => {
+  it('ein Treffpunkt ohne Leiter steht offen in der Zeile der Treffpunkte — ein Tipp öffnet sie', () => {
     const weeks = fertig()
     const offen: FsInstance = { id: 'mi', ruleId: 'mi', grp: null, wd: 3, time: '09:30', place: 'Saal', leader: '' }
     const { container, dispatch } = planer({
@@ -1167,12 +1232,13 @@ describe('Die Karte gibt Treffpunkte, Abwesenheiten und Tagebuch weiter', () => 
       fsWeeks: [[offen], [], [], []],
     })
     const zeile = container.querySelector('.dash-plan-woche')!
+    expect(zeile.querySelector('.dash-plan-range')?.textContent).toBe(t.fsTreffpunkteTab)
     expect(chip(zeile, 'offen')).toBe(fill(t.lageOffen, { n: 1 }))
     fireEvent.click(zeile)
-    expect(dispatch).toHaveBeenCalledWith({ type: 'navigate', screen: 'planen', woche: { wi: 0, tab: 'fs' } })
+    expect(dispatch).toHaveBeenCalledWith({ type: 'navigate', screen: 'planen', woche: { wi: 0, tab: 'fs' }, von: 'start' })
   })
 
-  it('ein abwesender Treffpunkt-Leiter ist ein Konflikt', () => {
+  it('ein abwesender Treffpunkt-Leiter ist ein Problem der Treffpunkte', () => {
     const weeks = fertig()
     const leitung: FsInstance = {
       id: 'mi', ruleId: 'mi', grp: null, wd: 3, time: '09:30', place: 'Saal', leader: 'Anton Alt', lpid: 'p-a',
@@ -1182,7 +1248,9 @@ describe('Die Karte gibt Treffpunkte, Abwesenheiten und Tagebuch weiter', () => 
       { id: 'a1', personId: 'p-a', userId: null, from: '2026-09-09', to: '2026-09-09', reason: '' },
     ]
     const { container } = planer({ weeks, confirmations, absences, fsWeeks: [[leitung], [], [], []] })
-    expect(chip(container.querySelector('.dash-plan-woche')!, 'probleme')).toBe(fill(t.lageProbleme, { n: 1 }))
+    const zeile = container.querySelector('.dash-plan-woche')!
+    expect(zeile.querySelector('.dash-plan-range')?.textContent).toBe(t.fsTreffpunkteTab)
+    expect(chip(zeile, 'probleme')).toBe(fill(t.lageProbleme, { n: 1 }))
   })
 
   it('was im Tagebuch steht, ist gesendet — die Woche verschwindet von der Karte', () => {

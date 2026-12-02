@@ -8,6 +8,7 @@ import {
   planNachDatum,
   planSpannen,
   planStand,
+  eigeneSpannen,
   plaeneZumAnsehen,
   spannenDerGruppe,
   spannenDerPerson,
@@ -536,5 +537,34 @@ describe('Deine Gruppe ist dran', () => {
     const eintraege = [{ ...woche('2026-09-21', null), pid: 'p1' }, woche('2026-09-07', 'g1'), { ...woche('2026-09-14', null), pid: 'p1' }]
     expect(spannenDerPerson(eintraege, 'pl-s', 'p1')).toEqual(['2026-09-14', '2026-09-21'])
     expect(spannenDerPerson(eintraege, 'anderer', 'p1')).toEqual([])
+  })
+})
+
+/*
+ * **Für Start und „Meine Aufgaben"**: Dort fehlte, wo man in einem Plan selbst
+ * dran ist — man sah es nur, wenn man den Plan öffnete.
+ */
+describe('eigeneSpannen: wo man selbst dran ist, über alle Pläne', () => {
+  const ich = (datum: string, planId = 'pl-s'): PlanEintrag => ({ ...woche(datum, null), planId, pid: 'p1' })
+
+  it('ab der laufenden Woche, nach Datum, mit ihrem Plan — aus jedem Plan, den man ansehen kann', () => {
+    const zweiter = saal({ id: 'pl-2', name: 'Grundreinigung', von: '2026-09-07', bis: '2026-09-27' })
+    const eintraege = [ich('2026-09-21'), ich('2026-09-14', 'pl-2'), ich('2026-08-31')]
+    const spannen = eigeneSpannen([saal({ von: '2026-08-31' }), zweiter], eintraege, 'p1', '2026-09-08')
+    expect(spannen.map((s) => [s.plan.name, s.spanne])).toEqual([
+      ['Grundreinigung', '2026-09-14'],
+      ['Winterdienst', '2026-09-21'],
+    ])
+  })
+
+  it('die laufende Woche zählt noch — bis zu ihrem Sonntag', () => {
+    expect(eigeneSpannen([saal()], [ich('2026-09-07')], 'p1', '2026-09-13').map((s) => s.spanne)).toEqual(['2026-09-07'])
+  })
+
+  it('Gegenprobe: nicht die Gruppe, nicht ein Entwurf, nicht ohne Person', () => {
+    const eintraege = [woche('2026-09-14', 'g1'), ich('2026-09-21')]
+    expect(eigeneSpannen([saal()], [woche('2026-09-14', 'g1')], 'p1', '2026-09-07')).toEqual([])
+    expect(eigeneSpannen([saal({ entwurf: true })], eintraege, 'p1', '2026-09-07')).toEqual([])
+    expect(eigeneSpannen([saal()], eintraege, null, '2026-09-07')).toEqual([])
   })
 })

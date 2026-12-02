@@ -72,15 +72,23 @@ export function PlanSendenBlatt({
   const zuletztText = zuletzt ? fill(t.planSendenZuletzt, { zeit: relativeZeit(zuletzt, state.lang) }) : null
   const [offenSatz, alleSatz] = gruppe ? [t.fsSendenOffen, t.fsSendenAlle] : [t.planSendenOffen, t.planSendenAlle]
 
+  // Gesendet wird nur dieser Bereich (`versandBereichVon`) — die Zeile über
+  // dem Titel sagt es, sonst läse sich „dieser Woche" wie die ganze Woche.
+  const bereichsName = art === 'treffpunkte' ? t.fsTreffpunkteTab : t.navZusammenkuenfte
   return (
-    <Sheet variante="lang" label={t.planSenden} title={t.planSenden} onClose={onClose}>
+    <Sheet
+      variante="lang"
+      label={`${t.planSenden} · ${bereichsName}`}
+      eyebrow={<div className="sheet-marke">{bereichsName}</div>}
+      title={t.planSenden}
+      onClose={onClose}
+    >
       <div className="sheet-inhalt senden">
-        {/* Die Spur einer Zusammenkunft nur aus ihrem Plan. Aus den
-            Treffpunkten zeigte das Blatt sonst die Zahlen des Dienstags
-            (`mtab('fs')` ist 'mid') — dort gibt es keine Spur (16.10.2026).
-            Gefragt wird die Art des Plans, nicht der Reiter: Beim
-            Gruppenaufseher ist es immer der Plan der Treffpunkte. */}
-        {art === 'zusammenkuenfte' && istZusammenkunft(state.tab) && <PlanSpur tab={state.tab} />}
+        {/* Die Spur zählt die Zusammenkünfte der Woche — sie steht nur in
+            deren Blatt, nicht in dem der Treffpunkte. Gefragt wird die Art des
+            Plans, nicht der Reiter: Beim Gruppenaufseher ist es immer der Plan
+            der Treffpunkte. */}
+        {art === 'zusammenkuenfte' && istZusammenkunft(state.tab) && <PlanSpur />}
         {/* „Alle wissen Bescheid" erst, wenn etwas hinausging — eine Woche, in
             der noch niemand eingeteilt ist, beschreibt die Spur darüber. */}
         {(n > 0 || zuletzt) && <p className="senden-satz">{n > 0 ? fill(offenSatz, { n }) : alleSatz}</p>}

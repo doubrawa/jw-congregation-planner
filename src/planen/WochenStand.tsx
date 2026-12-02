@@ -7,6 +7,7 @@ import { SatzMitNamen } from '../bausteine/Name'
 import { Saal } from '../bausteine/Saal'
 import { Spur } from '../bausteine/Spur'
 import { zusammenkunftName } from '../components/anlass-name'
+import { wochentagDer } from '../components/datum-anzeige'
 import { engpaesse } from '../data/bedarf'
 import { istAusgefallen } from '../data/helpers'
 import { fromIso } from '../data/meeting-dates'
@@ -17,38 +18,44 @@ import type { MeetingKey } from '../data/types'
 import type { Dict } from '../i18n/ui'
 import { besetzungText, fill, useT } from '../i18n/useT'
 import { bereichsName } from '../personen/priv-label'
-import { spurDerWoche, wochenZahlen } from './plan-spur'
+import { spurDerWoche, zahlenDerWoche } from './plan-spur'
 import { LAGE_KLASSE } from './platz-anzeige'
-import { useKonflikte } from './useKonflikte'
+import { konfliktJeZusammenkunft, useKonflikte } from './useKonflikte'
 
 /**
- * **Wie weit die Woche ist** (T121, Entwurf `GPlanen`): Zuteilen, Senden,
- * Zusagen — die Zahlen aus denselben Funktionen wie Saal und „Plan senden"
- * (`wochenZahlen`).
+ * **Wie weit die Woche ist** (Entwurf `GPlanen`): Zuteilen, Senden, Zusagen —
+ * für die ganze Woche, wie in den Wochen und auf der Seite, zu der „Zusagen"
+ * führt (`zahlenDerWoche`). Den einzelnen Tag zeigt die Besetzung darunter.
  */
-export function PlanSpur({ tab }: { tab: MeetingKey }) {
+export function PlanSpur() {
   const { state, dispatch } = useApp()
   const { t } = useT()
   const tag = useKalendertag()
+  const abwesend = useAbwesend()
   const week = state.weeks[state.week]
-  const fsWeek = state.fsWeeks[state.week]
-  const { services, confirmations, persoenlich, sentLog } = state
+  const { weeks, persons, services, confirmations, persoenlich, sentLog } = state
+  const wi = state.week
   const zeiten = state.congregation.times
   /*
    * Gemerkt: Der Wochenstreifen zeichnet drei Wochen, und jeder Dispatch
    * rendert sie neu — `offeneMeldungen` läuft dabei über alle Plätze der
    * Woche und das ganze Tagebuch.
    */
-  // Fällt die Zusammenkunft aus (T30), gibt es nichts zu besetzen, zu senden
-  // oder zuzusagen.
   const zahlen = useMemo(
     () =>
-      week && !istAusgefallen(week, tab)
-        ? wochenZahlen(week, fsWeek, tab, { services, confirmations, persoenlich, sentLog, zeiten }, fromIso(tag))
+      week
+        ? zahlenDerWoche(
+            week,
+            { services, confirmations, persoenlich, sentLog, zeiten },
+            fromIso(tag),
+            konfliktJeZusammenkunft(weeks, wi, persons, services, abwesend),
+          )
         : null,
-    [week, fsWeek, tab, services, confirmations, persoenlich, sentLog, zeiten, tag],
+    [week, weeks, wi, persons, services, abwesend, confirmations, persoenlich, sentLog, zeiten, tag],
   )
-  if (!zahlen) return null
+  // Fällt alles aus oder ist alles vorbei, gibt es nichts zu besetzen, zu
+  // senden oder zuzusagen.
+  if (!zahlen || zahlen.gesamt === 0) return null
   // „Zusagen" führt zu den Zusagen der Woche (Entwurf `GPlanen`: `ziele`).
   const zuDenZusagen = (): void => dispatch({ type: 'setTab', tab: 'zusagen' })
   return <Spur schritte={spurDerWoche(zahlen, t, { zusagen: zuDenZusagen })} label={t.spurWoche} />
@@ -105,11 +112,13 @@ export function BesetzungKarte({ tab, tpw, sprache }: { tab: MeetingKey; tpw: (s
     () => (da ? engpaesse(da[tab], dienste, persons, abwesend, state.week, tab) : []),
     [da, tab, dienste, persons, abwesend, state.week],
   )
-  if (!b) return null
+  if (!b || !da) return null
 
   const konfliktListe = [...konflikte.liste].sort((x, y) => (KONFLIKT_RANG[x.kind] ?? 9) - (KONFLIKT_RANG[y.kind] ?? 9))
   const { besetzt, gesamt } = besetztVon(b)
-  const zahl = besetzungText(t, besetzt, gesamt)
+  // Der Tag steht dabei: Die Spur darüber zählt die ganze Woche.
+  const tagName = wochentagDer(da, tab, state.congregation.times, state.lang) ?? zusammenkunftName(tab, t)
+  const zahl = `${tagName} · ${besetzungText(t, besetzt, gesamt)}`
   const offenGesamt = offen.reduce((summe, slot) => summe + slot.n, 0)
   const bereichName = (key: string): string => bereichsName(key, dienste, t, tu)
 

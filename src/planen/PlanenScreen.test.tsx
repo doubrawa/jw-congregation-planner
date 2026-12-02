@@ -130,16 +130,26 @@ const abschnitt = (c: HTMLElement, name: string): HTMLElement | undefined =>
 afterEach(cleanup)
 
 describe('Der Stand der Woche (T121)', () => {
+  // Montag der Testwoche: Beide Zusammenkünfte liegen voraus — die Spur zählt nur, was noch ansteht.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 7, 8, 0))
+  })
+  afterEach(() => vi.useRealTimers())
+
   /** Der Wert unter einem Schritt der Spur, am Namen des Schritts gefunden. */
   const spurWert = (c: HTMLElement, name: string) =>
     [...seite(c).querySelectorAll('.spur-schritt')]
       .find((s) => s.querySelector('.spur-name')?.textContent === name)
       ?.querySelector('.spur-wert')?.textContent
 
-  it('zählt die offenen Zuteilungen der gewählten Zusammenkunft', () => {
-    // 2 Programmplätze + 2 Mikrofone
+  it('die Spur zählt die ganze Woche, die Besetzung darunter den gewählten Tag', () => {
+    // Dienstag: 2 Programmplätze + 2 Mikrofone; Sonntag: 2 Mikrofone.
     const { container } = zeige()
-    expect(spurWert(container, t.spurZuteilen)).toBe('0/4')
+    expect(spurWert(container, t.spurZuteilen)).toBe('0/6')
+    expect(seite(container).querySelector('.besetzung-zahl')?.textContent).toBe(
+      `Dienstag · ${zahlBinden('Besetzung: 0/4')}`,
+    )
     const offen = seite(container).querySelector('.klaeren-zeile[data-art="offen"]')!
     expect(offen.textContent).toContain(zahlBinden('Offene Zuteilungen: 4'))
   })
@@ -157,10 +167,15 @@ describe('Der Stand der Woche (T121)', () => {
   })
 
   it('eine ausgefallene Zusammenkunft hat nichts zu besetzen (T30)', () => {
-    // Eine Zahl führte den Planer an einen Plan, den es nicht gibt.
+    // Eine Zahl führte den Planer an einen Plan, den es nicht gibt. Die Spur
+    // zählt die Woche — es bleibt der Sonntag mit seinen zwei Mikrofonen.
     const { container } = zeige({ weeks: [woche({ dev: { mid: { cancelled: true } } })] })
-    expect(seite(container).querySelector('.spur')).toBeNull()
+    expect(spurWert(container, t.spurZuteilen)).toBe('0/2')
     expect(seite(container).querySelector('.besetzung')).toBeNull()
+    cleanup()
+    // Fällt alles aus, gibt es keine Spur.
+    const ganz = zeige({ weeks: [woche({ dev: { mid: { cancelled: true }, we: { cancelled: true } } })] })
+    expect(seite(ganz.container).querySelector('.spur')).toBeNull()
   })
 
   it('auf dem Treffpunkt-Reiter steht er nicht — er meint die Zusammenkunft', () => {
@@ -241,7 +256,9 @@ describe('Die Aktionsleiste (T121, Phase 5c)', () => {
     expect(document.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe(t.autoTitel)
     fireEvent.keyDown(window, { key: 'Escape' })
     fireEvent.click(container.querySelector('.aktion-haupt')!)
-    expect(document.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe(t.planSenden)
+    expect(document.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe(
+      `${t.planSenden} · ${t.navZusammenkuenfte}`,
+    )
   })
 })
 
@@ -316,11 +333,10 @@ describe('Zuteilen am Desktop: die Spalte neben dem Plan (T121, Phase 5d-2)', ()
 })
 
 describe('Die Reiter', () => {
-  it('die Zusammenkünfte haben drei: beide Zusammenkünfte und „Woche einrichten"', () => {
-    // Die Treffpunkte waren bis T120 ein vierter Reiter; sie sind jetzt das
-    // Thema Predigtdienst und stehen im Menü.
+  it('die Zusammenkünfte haben zwei: beide Zusammenkünfte — „Woche einrichten" ist kein Reiter', () => {
+    // Die Treffpunkte sind das Thema Predigtdienst und stehen im Menü.
     const { container } = zeige()
-    expect(reiter(container)).toEqual(['Dienstag', 'Sonntag', t.wocheEinrichten])
+    expect(reiter(container)).toEqual(['Dienstag', 'Sonntag'])
   })
 
   it('der Predigtdienst hat drei: Treffpunkte der Woche, Grundplan und Gruppenbesuche — die Trolleys plant niemand', () => {
@@ -330,8 +346,8 @@ describe('Die Reiter', () => {
 
   it('ein Reiterwechsel schlägt durch', () => {
     const { container, dispatch } = zeige()
-    fireEvent.click([...seite(container).querySelectorAll('.meeting-tabs .meeting-tab')][2]!)
-    expect(dispatch).toHaveBeenCalledWith({ type: 'setTab', tab: 'edit' })
+    fireEvent.click([...seite(container).querySelectorAll('.meeting-tabs .meeting-tab')][1]!)
+    expect(dispatch).toHaveBeenCalledWith({ type: 'setTab', tab: 'we' })
   })
 
   it('eine verlegte Zusammenkunft trägt ihren echten Tag im Reiter (T30)', () => {
@@ -504,17 +520,20 @@ describe('Woche einrichten (T64, T121 `GWochePlanen`)', () => {
   it('ist eine Ebene unter dem Plan: Titel und Zurück statt der Karten der Tage', () => {
     const { container, dispatch } = zeige({ tab: 'edit' })
     expect(seite(container).querySelector('.unteransicht-kopf .seitentitel')?.textContent).toBe(t.wocheEinrichten)
+    // Am Handy trägt der Kopf der App Titel und Zurück; dieser Kopf steht erst ab Tablet.
+    expect(seite(container).querySelector('.unteransicht-kopf')?.classList.contains('unteransicht-kopf--ab-tablet')).toBe(true)
     expect(seite(container).querySelector('.meeting-tabs')).toBeNull()
     fireEvent.click(seite(container).querySelector<HTMLButtonElement>(`.unteransicht-kopf [aria-label="${t.a11yZurueck}"]`)!)
     expect(dispatch).toHaveBeenCalledWith({ type: 'setTab', tab: 'mid' })
   })
 
-  it('der Admin kommt über die Karte neben den Tagen hin — sie trägt ihr Wort, nicht nur ein Zeichen', () => {
+  it('der Admin kommt über einen Knopf mit Pfeil neben den Tagen hin — mit Wort, nicht nur Zeichen, und ohne „gedrückt"', () => {
     const { container, dispatch } = zeige()
-    const karte = [...seite(container).querySelectorAll('.meeting-tabs .meeting-tab')].find(
-      (b) => b.textContent === t.wocheEinrichten,
-    )!
-    fireEvent.click(karte)
+    const knopf = seite(container).querySelector<HTMLButtonElement>('.woche-einrichten-knopf')!
+    expect(knopf.textContent).toBe(t.wocheEinrichten)
+    expect(knopf.classList.contains('meeting-tab')).toBe(false)
+    expect(knopf.hasAttribute('aria-pressed')).toBe(false)
+    fireEvent.click(knopf)
     expect(dispatch).toHaveBeenCalledWith({ type: 'setTab', tab: 'edit' })
   })
 })
@@ -685,11 +704,10 @@ describe('Der Planer plant alles wie der Admin (15.10.2026)', () => {
     return w
   }
 
-  it('die Zusammenkünfte mit dem Reiter „Woche einrichten" — wie beim Admin', () => {
-    const planer = reiter(zeige({ ...ALS_PLANER }).container)
-    cleanup()
-    expect(planer).toEqual(reiter(zeige({}).container))
-    expect(planer).toHaveLength(3)
+  it('die Zusammenkünfte mit dem Knopf „Woche einrichten" — wie beim Admin', () => {
+    const planer = zeige({ ...ALS_PLANER }).container
+    expect(reiter(planer)).toEqual(['Dienstag', 'Sonntag'])
+    expect(seite(planer).querySelector('.woche-einrichten-knopf')?.textContent).toBe(t.wocheEinrichten)
   })
 
   it('„Woche einrichten" führt ihn in die Bearbeitung: der Anlass der Woche steht da', () => {

@@ -148,14 +148,14 @@ const knopf = (wo: HTMLElement, text: string) =>
   [...wo.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!
 const suche = (c: HTMLElement) => c.querySelector<HTMLInputElement>('.personen-suche input')!
 const zaehler = (c: HTMLElement) => c.querySelector('.personen-zahl')?.textContent
-/** Ein Knopf der Auswahl, erkannt am Wort vor seiner Zahl. */
+/** Das Wort eines Knopfs der Auswahl — ohne seinen Punkt und seine Zahl. */
+const wortVon = (b: Element) => [...b.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)?.textContent
+/** Ein Knopf der Auswahl, erkannt an seinem Wort. */
 const auswahl = (c: HTMLElement, wort: string) =>
-  [...c.querySelectorAll<HTMLButtonElement>('.personen-auswahl')].find((b) => b.firstChild?.textContent === wort)!
-/** Ein Stand in der Karte oben, erkannt an seinem Wort. */
-const stand = (c: HTMLElement, wort: string) =>
-  [...c.querySelectorAll<HTMLButtonElement>('.personen-stand-knopf')].find(
-    (b) => b.querySelector('.klein-text')?.textContent === wort,
-  )!
+  [...c.querySelectorAll<HTMLButtonElement>('.personen-auswahl')].find((b) => wortVon(b) === wort)!
+/** Was die Stände zählen, in der Folge der Reihe. */
+const standZahlen = (c: HTMLElement) =>
+  [t.standAngemeldet, t.standLink, t.standOhneLink].map((w) => auswahl(c, w).querySelector('.personen-auswahl-zahl')?.textContent)
 /** Das Blatt „Filter" öffnen — es liegt am Dokument, nicht im Bildschirm. */
 const filterBlatt = (c: HTMLElement) => {
   fireEvent.click(auswahl(c, t.filterWeitere))
@@ -235,27 +235,44 @@ describe('Stand der Anmeldung', () => {
     expect(unter(container, 2)).toBe(t.standLink)
   })
 
-  it('oben gezählt — ein Tipp grenzt ein, ein zweiter hebt es wieder auf', () => {
+  it('die Stände gezählt in der Reihe — ein Tipp grenzt ein, ein zweiter hebt es wieder auf', () => {
     const { container } = zeige(MIT_STAENDEN)
-    expect([...container.querySelectorAll('.personen-stand-zahl')].map((z) => z.textContent)).toEqual(['1', '1', '1'])
-    fireEvent.click(stand(container, t.standLink))
+    expect(standZahlen(container)).toEqual(['1', '1', '1'])
+    fireEvent.click(auswahl(container, t.standLink))
     expect(namen(container)).toEqual(['Cohn, Clara'])
-    expect(stand(container, t.standLink).getAttribute('aria-pressed')).toBe('true')
-    fireEvent.click(stand(container, t.standLink))
+    expect(auswahl(container, t.standLink).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(auswahl(container, t.standLink))
     expect(namen(container)).toHaveLength(3)
   })
 
-  it('„Noch nicht angemeldet" zeigt, wer einen Link hat, und wer keinen hat', () => {
+  /*
+   * Am Handy stand die Auswahl auf zwei Reihen: die Stände als Karte darüber,
+   * darunter „Alle · Noch nicht angemeldet · Abwesend" — eine Wahl, und
+   * „Noch nicht angemeldet" war nur die Summe zweier Stände.
+   */
+  it('eine Reihe: Alle, die drei Stände mit ihrem Punkt, Abwesend, Filter — keine Karte, kein „Noch nicht angemeldet"', () => {
     const { container } = zeige(MIT_STAENDEN)
-    fireEvent.click(auswahl(container, t.zusagenOhneKonto))
-    expect(namen(container)).toEqual(['Alt, Anton', 'Cohn, Clara'])
-    expect(auswahl(container, t.zusagenOhneKonto).textContent).toBe(`${t.zusagenOhneKonto}2`)
+    expect(container.querySelector('.personen-stand')).toBeNull()
+    expect([...container.querySelectorAll('.personen-auswahl')].map(wortVon)).toEqual([
+      t.filterAlle,
+      t.standAngemeldet,
+      t.standLink,
+      t.standOhneLink,
+      t.abwesendChip,
+      t.filterWeitere,
+    ])
+    // Der Punkt erklärt die Punkte der Liste: voll, blass, gestrichelt.
+    expect([t.standAngemeldet, t.standLink, t.standOhneLink].map((w) => auswahl(container, w).querySelector('.punkt')?.getAttribute('class'))).toEqual([
+      expect.stringContaining('voll'),
+      expect.stringContaining('wartet'),
+      expect.stringContaining('offen'),
+    ])
   })
 
   it('die Zahlen zählen unter der Suche — was sie ausschließt, zählt nicht mit', () => {
     const { container } = zeige(MIT_STAENDEN)
     fireEvent.change(suche(container), { target: { value: 'cohn' } })
-    expect([...container.querySelectorAll('.personen-stand-zahl')].map((z) => z.textContent)).toEqual(['0', '1', '0'])
+    expect(standZahlen(container)).toEqual(['0', '1', '0'])
     expect(auswahl(container, t.filterAlle).textContent).toBe(`${t.filterAlle}1`)
   })
 
@@ -264,7 +281,7 @@ describe('Stand der Anmeldung', () => {
     expect(container.querySelector('.personen-zeile .punkt')).toBeNull()
     expect(container.querySelector('.personen-stand')).toBeNull()
     expect(unter(container, 0)).toBe('Verkündiger')
-    expect([...container.querySelectorAll('.personen-auswahl')].map((b) => b.firstChild?.textContent)).toEqual([
+    expect([...container.querySelectorAll('.personen-auswahl')].map(wortVon)).toEqual([
       t.filterAlle,
       t.abwesendChip,
       t.filterWeitere,
@@ -487,7 +504,7 @@ describe('Suche und Filter überstehen das Detail', () => {
     const liste = zustand({ members: BRAND_KONTO })
     const { container, rerender } = render(<Buehne state={liste} dispatch={dispatch} />)
     fireEvent.change(suche(container), { target: { value: 'c' } })
-    fireEvent.click(auswahl(container, t.zusagenOhneKonto))
+    fireEvent.click(auswahl(container, t.standOhneLink))
     fireEvent.change(feld(filterBlatt(container), t.geschlecht), { target: { value: 'w' } })
     fireEvent.click(knopf(document.body, t.fertig))
     expect(namen(container)).toEqual(['Cohn, Clara'])
@@ -501,7 +518,7 @@ describe('Suche und Filter überstehen das Detail', () => {
     // Zurück: `selectPerson` mit null.
     rerender(<Buehne state={liste} dispatch={dispatch} />)
     expect(suche(container).value).toBe('c')
-    expect(auswahl(container, t.zusagenOhneKonto).getAttribute('aria-pressed')).toBe('true')
+    expect(auswahl(container, t.standOhneLink).getAttribute('aria-pressed')).toBe('true')
     expect(auswahl(container, t.filterWeitere).textContent).toBe(`${t.filterWeitere}1`)
     expect(namen(container)).toEqual(['Cohn, Clara'])
     expect(zaehler(container)).toBe(zahlBinden('Personen: 1'))
@@ -717,7 +734,7 @@ describe('Links senden', () => {
   const dialog = () => document.querySelector<HTMLElement>(`[role="dialog"][aria-label="${t.linksSenden}"]`)
   /** In die Auswahl „Ohne Link" und das Blatt öffnen. */
   const blatt = (c: HTMLElement) => {
-    fireEvent.click(stand(c, t.standOhneLink))
+    fireEvent.click(auswahl(c, t.standOhneLink))
     fireEvent.click(knopf(c, t.linksSenden))
     return dialog()!
   }
@@ -739,7 +756,7 @@ describe('Links senden', () => {
   it('steht nur in der Auswahl „Ohne Link" — „alle" sind dort genau die', () => {
     const { container } = zeige(MIT_STAENDEN)
     expect(knopf(container, t.linksSenden)).toBeUndefined()
-    fireEvent.click(stand(container, t.standOhneLink))
+    fireEvent.click(auswahl(container, t.standOhneLink))
     expect(knopf(container, t.linksSenden)).toBeDefined()
   })
 
@@ -751,21 +768,21 @@ describe('Links senden', () => {
 
   it('hat jeder ein Konto oder einen gültigen Link, steht er nicht da — die Auswahl ist leer', () => {
     const { container } = zeige({ members: [konto('p-a'), konto('p-b')], anmeldeLinks: COHN_LINK })
-    fireEvent.click(stand(container, t.standOhneLink))
+    fireEvent.click(auswahl(container, t.standOhneLink))
     expect(zeilen(container)).toHaveLength(0)
     expect(knopf(container, t.linksSenden)).toBeUndefined()
   })
 
   it('ein abgelaufener Link zählt wie keiner — wer so steht, ist dabei', () => {
     const { container } = zeige({ members: BRAND_KONTO, anmeldeLinks: [link('p-c', -1)] })
-    fireEvent.click(stand(container, t.standOhneLink))
+    fireEvent.click(auswahl(container, t.standOhneLink))
     expect(namen(container)).toEqual(['Alt, Anton', 'Cohn, Clara'])
   })
 
   it('in Persisch stehen die Zahlen in den Ziffern der Sprache — im Stand oben und an beiden Wegen', () => {
     const tFa = dict('fa')
     const { container } = zeige({ ...MIT_STAENDEN, persons: [...PERSONEN, DAHL, ERNST], lang: 'fa' })
-    fireEvent.click(stand(container, tFa.standOhneLink))
+    fireEvent.click(auswahl(container, tFa.standOhneLink))
     fireEvent.click(knopf(container, tFa.linksSenden))
     const b = document.querySelector<HTMLElement>(`[role="dialog"][aria-label="${tFa.linksSenden}"]`)!
     const drei = ziffernDerSprache('3', 'fa')
@@ -837,7 +854,7 @@ describe('Links senden', () => {
 
   it('genau die, die die Liste zeigt — die Suche grenzt mit ein', () => {
     const { container } = zeige({ ...MIT_STAENDEN, persons: [...PERSONEN, DAHL] })
-    fireEvent.click(stand(container, t.standOhneLink))
+    fireEvent.click(auswahl(container, t.standOhneLink))
     fireEvent.change(suche(container), { target: { value: 'dahl' } })
     fireEvent.click(knopf(container, t.linksSenden))
     // Anton hat ebenso keinen Link, steht aber nicht in der Liste.

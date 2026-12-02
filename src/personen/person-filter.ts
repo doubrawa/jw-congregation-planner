@@ -4,11 +4,11 @@ import type { Person, Role } from '../data/types'
 import type { AnmeldeStand, PersonLage } from './person-lage'
 
 /**
- * **Die Auswahl über der Liste** (T121, Entwurf `GPersonen`) — eine zur Zeit:
- * ein Stand der Anmeldung (oben gezählt), „Nicht angemeldet" (mit Link oder
- * ohne) oder wer heute abwesend ist. Leer heißt: alle.
+ * **Die Auswahl über der Liste** (Entwurf `GPersonen`) — eine zur Zeit, in
+ * einer Reihe: ein Stand der Anmeldung oder wer heute abwesend ist. Leer heißt:
+ * alle.
  */
-export type Auswahl = '' | AnmeldeStand | 'nichtAngemeldet' | 'abwesend'
+export type Auswahl = '' | AnmeldeStand | 'abwesend'
 
 /**
  * Zustand der Suchleiste über der Personenliste. Leerer String = kein Filter,
@@ -57,8 +57,6 @@ export function passtZurAuswahl(auswahl: Auswahl, lage: PersonLage): boolean {
   switch (auswahl) {
     case '':
       return true
-    case 'nichtAngemeldet':
-      return lage.stand !== 'angemeldet'
     case 'abwesend':
       return lage.abwesenheit !== undefined
     default:

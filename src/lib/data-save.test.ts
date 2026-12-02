@@ -1173,15 +1173,15 @@ describe('Weitere Schreiber mit Gegenfall', () => {
 
   it('sendPlan: Antwort der Function, fehlende Zahlen als null bzw. leer — gescheitert null', async () => {
     chain.functions.invoke.mockReturnValueOnce(Promise.resolve({ data: { personen: 3, ohneKonto: ['Person ohne Konto'] }, error: null }))
-    expect(await sendPlan('2026-09-07', '2026-09-08')).toEqual({ personen: 3, ohneKonto: ['Person ohne Konto'] })
+    expect(await sendPlan('2026-09-07', '2026-09-08', 'zusammenkuenfte')).toEqual({ personen: 3, ohneKonto: ['Person ohne Konto'] })
     expect(chain.functions.invoke).toHaveBeenCalledWith('send-plan', {
-      body: { action: 'plan', weekStart: '2026-09-07', heute: '2026-09-08' },
+      body: { action: 'plan', weekStart: '2026-09-07', heute: '2026-09-08', bereich: 'zusammenkuenfte' },
     })
     chain.functions.invoke.mockReturnValueOnce(Promise.resolve({ data: null, error: null }))
-    expect(await sendPlan('2026-09-07', '2026-09-08')).toEqual({ personen: 0, ohneKonto: [] })
+    expect(await sendPlan('2026-09-07', '2026-09-08', 'zusammenkuenfte')).toEqual({ personen: 0, ohneKonto: [] })
     const fehler = vi.spyOn(console, 'error').mockImplementation(() => {})
     chain.functions.invoke.mockReturnValueOnce(Promise.resolve({ data: null, error: { message: 'boom' } }))
-    expect(await sendPlan('2026-09-07', '2026-09-08')).toBeNull()
+    expect(await sendPlan('2026-09-07', '2026-09-08', 'zusammenkuenfte')).toBeNull()
     expect(fehler).toHaveBeenCalledWith('[send-plan/plan]', 'boom')
   })
 })

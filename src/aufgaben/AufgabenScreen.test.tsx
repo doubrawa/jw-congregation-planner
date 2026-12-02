@@ -234,3 +234,38 @@ describe('Trolley', () => {
     expect(dispatch).toHaveBeenCalledWith({ type: 'navigate', screen: 'programm', thema: 'predigtdienst' })
   })
 })
+
+/*
+ * „Meine Aufgaben" nennt alles, was einen betrifft — auch die Wochen, in denen
+ * man in einem Weiteren Plan selbst dran ist. Sie standen nur im Plan.
+ */
+describe('Weitere Pläne', () => {
+  const montag = (n: number): string => {
+    const d = new Date(inTagen(n))
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  }
+  const plan = { id: 'pl1', name: 'Grundreinigung', von: montag(0), bis: montag(21), entwurf: false }
+  const bereich = (c: HTMLElement) => c.querySelector('[data-bereich="plaene"]')
+
+  it('je Woche eine Zeile mit dem Namen des Plans — ohne Bestätigen; ein Tipp führt zu den Plänen', () => {
+    const { container, dispatch } = zeige({
+      plaene: [plan],
+      planEintraege: [{ id: 'e1', planId: 'pl1', datum: montag(7), grp: null, pid: ICH.id }],
+    })
+    const b = bereich(container)!
+    expect(b.querySelector('h2')?.textContent).toBe(t.navWeiterePlaene)
+    expect(b.querySelector('.aufgaben-zeile-titel')?.textContent).toBe('Grundreinigung')
+    expect(b.querySelector('.aufgaben-zeile-knopf')).toBeNull()
+    fireEvent.click(b.querySelector('.aufgaben-zeile-text')!)
+    expect(dispatch).toHaveBeenCalledWith({ type: 'navigate', screen: 'programm', thema: 'weitere' })
+  })
+
+  it('Gegenprobe: die Woche der eigenen Gruppe steht hier nicht — sie ist keine eigene Zuteilung', () => {
+    const { container } = zeige({
+      plaene: [plan],
+      planEintraege: [{ id: 'e1', planId: 'pl1', datum: montag(7), grp: 'g1', pid: null }],
+    })
+    expect(bereich(container)).toBeNull()
+  })
+})

@@ -36,7 +36,7 @@ import { PersonenScreen } from '../personen/PersonenScreen'
 import { AssignSheet } from '../planen/AssignSheet'
 import { PlanenScreen } from '../planen/PlanenScreen'
 import { PlanungScreen, PlanungWochenScreen } from '../planen/PlanungScreen'
-import { zuteilenInSpalte } from '../planen/planen-raster'
+import { unteransichtDesPlans, zuteilenInSpalte } from '../planen/planen-raster'
 import { ProfilScreen } from '../profil/ProfilScreen'
 import { ProgrammScreen } from '../programm/ProgrammScreen'
 import { useApp, type AppAction, type Toast } from './context'
@@ -116,16 +116,18 @@ export function AppShell() {
   const geplant = geplantesThema(rechte, state.tab)
 
   /*
-   * **Zurück im Planen: dorthin, woher man kam** (T144, Betreiber 25.10.2026:
-   * „ist da noch ein genereller ablauffehler?"). Aus „Planung" führt Zurück
+   * **Zurück im Planen: dorthin, woher man kam.** Aus „Planung" führt Zurück
    * eine Ebene hinauf — von der Woche zu den Wochen, von dort zur Wahl, dann zu
-   * Start —, aus der Ansicht („Planen" neben dem Titel) wieder in die Ansicht;
-   * von außen (Start, Mitteilung, Push) wie bisher zu Start. Jede Ebene bringt
-   * ihren eigenen Eintrag mit (`useBackDismiss`); der Pfeil im Kopf am Handy
-   * schließt, was die Zurück-Taste schlösse (`zurueckWieDieTaste`).
+   * Start —, von der Planungs-Karte auf Start (auch über „Alle Wochen") wieder
+   * nach Start, aus der Ansicht („Planen" neben dem Titel) wieder in die
+   * Ansicht; aus einer Mitteilung zu Start. Jede Ebene bringt ihren eigenen
+   * Eintrag mit (`useBackDismiss`); Start ist die unterste, die des Bildschirms.
+   * Der Pfeil im Kopf am Handy schließt, was die Zurück-Taste schlösse
+   * (`zurueckWieDieTaste`).
    */
-  const zurueck = zurueckInDerPlanung(state.screen, state.planenVon, rechte, wochenSpalte)
-  useBackDismiss(zurueck !== null, () => navigate('planung'), 'unteransicht')
+  const zurueck = zurueckInDerPlanung(state.screen, state.planenVon, state.wochenVon, rechte, wochenSpalte)
+  const ueberDieWahl = zurueck === 'planung' || (zurueck === 'wochen' && state.wochenVon !== 'start')
+  useBackDismiss(ueberDieWahl, () => navigate('planung'), 'unteransicht')
   useBackDismiss(zurueck === 'wochen', () => navigate('wochen'), 'unteransicht')
   useBackDismiss(state.screen === 'planen' && state.planenVon === 'ansicht', () => dispatch(zumAnsehen(geplant)), 'unteransicht')
 
@@ -321,17 +323,26 @@ export function AppShell() {
     aktiv: state.screen === 'profil',
     onClick: () => navigate('profil'),
   }
-  // Am Handy trägt beim Planen aus der Ansicht der Kopf des Planens ✕ und
-  // „Fertig"; aus „Planung" ist das Planen eine Unterseite mit Zurück (T144).
-  const planenKopf = state.screen === 'planen' && zurueck === null
-  // Unterseiten mit Zurück am Handy: die Mitteilungen und was unter „Planung" liegt
-  // — dort mit dem Titel des Bereichs neben Zurück, wie im Kopf des Planens.
-  const unterseite = state.screen === 'mitteilungen' || zurueck !== null
-  const unterseiteTitel = !zurueck
-    ? undefined
-    : state.screen === 'wochen'
-      ? bereichsTitel(t, 'zusammenkuenfte')
-      : planenTitel(t, geplant)
+  /*
+   * **Am Handy ein Kopf je Seite.** Beim Planen aus der Ansicht trägt ihn der
+   * Kopf des Planens mit „Fertig"; kam das Planen von der Wahl, den Wochen oder
+   * von Start, ist es eine Unterseite mit Zurück. In einer Unteransicht des Plans
+   * („Woche einrichten", die Zusagen der Woche) trägt der Kopf deren Titel, und
+   * Zurück führt in den Plan — ein zweiter Kopf darunter mit einem dritten
+   * Ausgang fällt am Handy weg (`UnteransichtKopf` mit `abTablet`).
+   */
+  const unteransichtImPlan = state.screen === 'planen' && unteransichtDesPlans(state.tab, rechte)
+  const planenKopf = state.screen === 'planen' && zurueck === null && !unteransichtImPlan
+  const unterseite = state.screen === 'mitteilungen' || zurueck !== null || unteransichtImPlan
+  const unterseiteTitel = unteransichtImPlan
+    ? state.tab === 'edit'
+      ? t.wocheEinrichten
+      : t.spurZusagen
+    : !zurueck
+      ? undefined
+      : state.screen === 'wochen'
+        ? bereichsTitel(t, 'zusammenkuenfte')
+        : planenTitel(t, geplant)
   const menue = abschnitte([])
   // Texte für die Error Boundaries: die Klasse kann useT() nicht aufrufen.
   const fehlerTexte = { titel: t.errTitel, text: t.errText, aktion: t.offlineRetry }

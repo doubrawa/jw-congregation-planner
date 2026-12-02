@@ -329,7 +329,7 @@ describe('Was neben einem Namen steht, rückt darunter, statt ihn zu zerbrechen'
     expect(deklarationen(A, '.aw-kennzahl-text')).not.toMatch(/anywhere/)
   })
 
-  it('die Reiter der Zusammenkünfte teilen sich die Breite — passt ein Wochentag nicht, rückt die Bearbeiten-Karte um', () => {
+  it('die Reiter der Zusammenkünfte teilen sich die Breite — passt ein Wochentag nicht, rückt der Knopf „Woche einrichten" um', () => {
     // Neben der Karte blieben beim Planen bei 320 px 74 px: „niedziel|a", „Tuesda|y" ab Stufe 1,15.
     const C = 'components/components.css'
     expect(deklarationen(C, '.meeting-tabs')).toMatch(/flex-wrap:\s*wrap/)
@@ -338,7 +338,7 @@ describe('Was neben einem Namen steht, rückt darunter, statt ihn zu zerbrechen'
     expect(reiter).not.toMatch(/min-width:\s*0/)
     // `anywhere` senkte die Mindestbreite: Das Wort bräche, statt dass die Karte umrückt.
     expect(deklarationen(C, '.meeting-tab-name')).not.toMatch(/anywhere/)
-    const karte = deklarationen(C, '.meeting-tab--icon')
+    const karte = deklarationen(C, '.woche-einrichten-knopf')
     expect(karte).toMatch(/flex:\s*none/)
     expect(karte).toMatch(/margin-inline-start:\s*auto/)
   })

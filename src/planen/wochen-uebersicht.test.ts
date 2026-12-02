@@ -93,7 +93,15 @@ function quellen(weeks: Week[], over: Partial<UebersichtQuellen> = {}): Uebersic
 }
 
 const stand = (over: Partial<Wochenstand>): Wochenstand => ({
-  wi: 0, tab: 'mid', konflikte: 0, nichtBesetzbar: 0, offen: 0, nichtGesendet: 0, ...over,
+  wi: 0,
+  tab: 'mid',
+  besetzung: { voll: 0, wartet: 0, problem: 0, offen: 0, du: false },
+  zuKlaeren: 0,
+  nichtBesetzbar: 0,
+  offen: 0,
+  nichtGesendet: 0,
+  treffpunkte: { probleme: 0, offen: 0, nichtGesendet: 0 },
+  ...over,
 })
 
 describe('Welche Wochen die Übersicht zeigt', () => {
@@ -120,8 +128,8 @@ describe('Welche Wochen die Übersicht zeigt', () => {
 })
 
 describe('Was eine Woche oben rechts sagt', () => {
-  it('Probleme vor offenen Plätzen — Konflikte und nicht Besetzbares zusammen', () => {
-    expect(lageDerWoche(stand({ konflikte: 1, nichtBesetzbar: 2, offen: 4 }))).toEqual({ art: 'probleme', n: 3 })
+  it('Probleme vor offenen Plätzen — zu Klärendes und nicht Besetzbares zusammen', () => {
+    expect(lageDerWoche(stand({ zuKlaeren: 1, nichtBesetzbar: 2, offen: 4 }))).toEqual({ art: 'probleme', n: 3 })
   })
 
   it('offene Plätze vor dem Versand', () => {

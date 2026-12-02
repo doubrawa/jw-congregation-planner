@@ -119,7 +119,7 @@ describe('Die Blätter (T173)', () => {
   it('ein Blatt mit Klick ist ein anderer Auftrag als sein Bildschirm — der Name sagt es', () => {
     const programm = auftraege('kern', ' › Programmpunkt · 320 px')
     expect(programm.map(auftragsName)).toEqual(['s=planen&tab=mid › Programmpunkt · 320 px · de · dunkel · Stufe 1.45'])
-    expect(programm[0]).toMatchObject({ klicks: ['.meeting-tab--icon', '.einrichten-verweis', '.programm-zeile.is-bearbeitbar'] })
+    expect(programm[0]).toMatchObject({ klicks: ['.woche-einrichten-knopf', '.einrichten-verweis', '.programm-zeile.is-bearbeitbar'] })
   })
 })
 

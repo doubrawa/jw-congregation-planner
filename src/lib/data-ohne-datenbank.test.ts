@@ -77,7 +77,7 @@ const OHNE_DATENBANK: Record<string, [() => unknown, unknown]> = {
   substituteTake: [() => zusagen.substituteTake('k1'), undefined],
   platzFuellen: [() => zusagen.platzFuellen('k1'), undefined],
   substituteWithdraw: [() => zusagen.substituteWithdraw('k1'), undefined],
-  sendPlan: [() => versand.sendPlan('2026-09-07', '2026-09-08'), null],
+  sendPlan: [() => versand.sendPlan('2026-09-07', '2026-09-08', 'predigtdienst'), null],
   erinnerungSenden: [() => versand.erinnerungSenden('2026-09-07', '2026-09-08'), null],
   sendPlanEntzug: [() => versand.sendPlanEntzug([{ taskKey: 'k1' } as never]), undefined],
   markNotificationRead: [() => mitteilungen.markNotificationRead('c1', 'u1', 'n1'), undefined],

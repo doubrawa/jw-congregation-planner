@@ -323,3 +323,45 @@ export function weekConflicts(
 
   return conflicts
 }
+
+/** Was von einer Zuteilung gebraucht wird, um sie einer Person zuzuordnen. */
+export interface Zugeteilt {
+  name?: string
+  pid?: string
+}
+
+/**
+ * Der Konflikt einer Zuteilung an ihrem Platz — `platz` ist sein `task_key`
+ * (`platzKey`). Pflicht, auch wo heute kein Konflikt nur einen Platz trifft:
+ * Ohne Schlüssel fiele ein solcher Konflikt dort still weg.
+ */
+export type KonfliktVon<T> = (z: Zugeteilt | undefined, platz: string) => T
+
+/**
+ * Die Prüfung „in welchem Konflikt steht diese Zuteilung?" — **eine** Stelle
+ * für alle Plätze und beide Datenquellen: der Plan, seine Zusagen und die
+ * Zahlen der Woche auf Start und unter „Planung".
+ *
+ * Sie muss die Person genauso bestimmen wie die Konfliktprüfung selbst: erst
+ * die Id, sonst der Anzeigename, aufgelöst über die Personenliste
+ * (`idAufloeser`). Das ist kein Feinschliff — im Demo-Bestand tragen die
+ * Hilfsdienst-Plätze gar keine Id. Ein direkter Vergleich von `pid`/Name ließ
+ * den abwesenden Ordner im Banner stehen, während sein Chip unmarkiert blieb.
+ *
+ * Steht eine Person in mehreren, gilt die Abwesenheit: Sie sagt, warum der
+ * Platz so nicht bleiben kann. Ein Konflikt, der nur einen Platz trifft
+ * (`Conflict.platz`, das unpassende Paar), gilt nur dort — ihr Hilfsdienst am
+ * selben Abend steht deshalb nicht in Frage, und ebenso wenig ihr zweiter
+ * Schülerteil, wenn sie dort zum Gesprächsführer passt.
+ */
+export function machKonfliktVon(persons: Person[], conflicts: Conflict[]): KonfliktVon<Conflict | undefined> {
+  const werIst = idAufloeser(persons)
+  const je = new Map<string, Conflict[]>()
+  for (const c of conflicts) je.set(c.kennung, [...(je.get(c.kennung) ?? []), c])
+  return (z, platz) => {
+    if (!z?.name) return undefined
+    const kennung = werIst(z as { name: string; pid?: string }) ?? kennungVon(z.name)
+    const hier = (je.get(kennung) ?? []).filter((c) => !c.platz || c.platz === platz)
+    return hier.find((c) => c.kind === 'absent') ?? hier[0]
+  }
+}

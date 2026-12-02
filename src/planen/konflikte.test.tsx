@@ -20,7 +20,8 @@ import { besetzung } from '../data/saal'
 import type { Meeting, Person, Service, Week } from '../data/types'
 import { BesetzungKarte } from './WochenStand'
 import { HelpersPanel } from './HelpersPanel'
-import { konflikteVon, machKonfliktVon } from './useKonflikte'
+import { machKonfliktVon } from '../data/planung/konflikte'
+import { konflikteVon } from './useKonflikte'
 import { problemGrund } from './platz-anzeige'
 
 /**

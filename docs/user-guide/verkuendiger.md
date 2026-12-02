@@ -97,10 +97,12 @@ Wichtigste zusammen.
   darunter **Bestätigen** und **Ich kann nicht**, bei einem Hilfsdienst auch
   **Tauschen**, daneben **Zettel (S‑89)**.
 - Darunter **deine nächsten Aufgaben** danach, je eine Zeile mit ihrem Stand
-  als Wort – **Zu bestätigen**, **Bestätigt** (mit Haken) oder **Verhindert**;
+  als Wort – **Zu bestätigen**, **Bestätigt** (mit Haken) oder **Abgesagt**;
   ein Tipp öffnet die Aufgabe. Nach dem Tag einsortiert stehen dort auch deine
   [Trolley-Termine](#trolleys) („Trolley · 09:00–11:00"); ein Tipp darauf
-  führt zu den Trolleys. Die Liste zeigt erst drei Zeilen. Gibt es mehr, klappt
+  führt zu den Trolleys. Ebenso die Wochen oder Monate, in denen du in einem
+  der [Weiteren Pläne](#weitere-pläne) selbst dran bist („Grundreinigung ·
+  12.–18. Oktober"); ein Tipp darauf führt zu den Plänen. Die Liste zeigt erst drei Zeilen. Gibt es mehr, klappt
   **Alle zeigen** darunter alle auf, die noch kommen, und **Weniger zeigen**
   wieder zu. Alle zusammen stehen auch unter **Meine Aufgaben**. Die große
   Karte wird ein Trolley-Termin nie – er hat keine Zusage.
@@ -288,7 +290,9 @@ Woche – oder, wenn der Plan monatlich wechselt, in welchem Monat – mit der
 Reinigung oder Instandhaltung dran ist; manche Wochen übernimmt auch eine
 einzelne Person. Oben unter „Deine Gruppe ist dran" stehen die Wochen bzw.
 Monate deiner Gruppe, unter „Du bist dran" die, die du selbst übernimmst; in
-der Liste darunter sind sie hervorgehoben. Gibt es mehrere Pläne, wählst du
+der Liste darunter sind sie hervorgehoben. Was du selbst übernimmst, steht
+außerdem auf der Startseite und unter **Meine Aufgaben** – ohne Bestätigen,
+denn ein Plan ist eine Ankündigung. Gibt es mehrere Pläne, wählst du
 oben einen aus; gedruckt wird der, den du gerade siehst.
 
 ### Zusätzliche Klasse
@@ -327,7 +331,9 @@ die **Gruppenbesuche**, die **Trolleys** und die **Weiteren Pläne** haben einen
 ## 4. Meine Aufgaben
 
 Unter **Meine Aufgaben** siehst du alle Zuteilungen, die dich betreffen, in
-zeitlicher Reihenfolge. **Vergangenes fällt heraus** – ab dem Tag nach der
+zeitlicher Reihenfolge – darunter deine Trolley-Termine und, unter **Weitere
+Pläne**, die Wochen oder Monate, in denen du in einem Plan selbst dran bist.
+**Vergangenes fällt heraus** – ab dem Tag nach der
 Zusammenkunft. Es wird dir also nicht mehr zum Bestätigen vorgelegt und zählt
 auf der Startseite nicht mehr mit. Was du für andere übernehmen kannst, steht
 gleich darunter im Menü unter **Freie Plätze** (siehe
@@ -410,7 +416,7 @@ Farbe (blass: wartet, voll: zugesagt, rot: abgesagt):
 
 - **Bestätigen** rechts sagt die Aufgabe zu – der Planer sieht, dass du sie
   übernimmst. Danach steht dort **Bestätigt** mit einem Haken, nach einer
-  Absage **Verhindert**.
+  Absage **Abgesagt** – dasselbe Wort, das auch der Planer liest.
 - Nach dem Bestätigen steht unten zehn Sekunden lang die Meldung, dass es
   angekommen ist – mit **Rückgängig**: Ein Tipp darauf nimmt die Zusage zurück,
   und die Aufgabe steht wieder offen da. Das gilt auch nach **Alle …
@@ -517,15 +523,21 @@ Du bekommst es auf drei Wegen zu sehen, und dafür musst du nichts suchen:
   Plätze** und springt direkt zum Bereich **Einspringen**, statt oben auf der
   Seite zu landen.
 - **Beim Öffnen der App** – dasselbe Blatt, das dich an unbestätigte
-  Zuteilungen erinnert, zeigt darunter den Bereich **Einspringen**. Mit
-  **Später** legst du das Blatt weg; beim nächsten Öffnen fragt es wieder.
-  Mit **Nein, danke** fragt es nach dieser Anfrage nicht mehr – auf keinem
-  deiner Geräte. Niemand erfährt davon, und unter **Freie Plätze** kannst du
-  sie trotzdem noch übernehmen. Einspringen kannst du, müssen tust du es nicht.
+  Zuteilungen erinnert. Hast du selbst etwas zu bestätigen, geht es zuerst um
+  deine Aufgaben: Die Anfragen stehen dann als eine Zeile darunter
+  („Einspringen: 4"), ein Tipp darauf führt zu **Freie Plätze**. Hast du nichts
+  zu bestätigen, zeigt das Blatt die Anfragen selbst, je mit **Übernehmen** und
+  **Nein, danke**. Mit **Später** legst du das Blatt weg; beim nächsten Öffnen
+  fragt es wieder. Einspringen kannst du, müssen tust du es nicht.
 - Unter **Freie Plätze** im Menü, gleich unter **Meine Aufgaben** – dort steht
   der Bereich **Einspringen** ganz oben, solange die Anfrage offen ist. Die
   Zahl am Menüpunkt sagt, wie viel du gerade übernehmen könntest (Gesuche und
   freie Plätze zusammen).
+
+**Nein, danke** – im Blatt beim Öffnen wie unter **Freie Plätze** – sagt, dass
+du diese Anfrage nicht übernimmst: Das Blatt legt sie dir dann nicht mehr vor,
+auf keinem deiner Geräte. Niemand erfährt davon, und unter **Freie Plätze**
+kannst du sie trotzdem noch übernehmen.
 
 Alle zeigen dasselbe: den gesuchten Dienst, den Termin und für wen („für
 Bernd Klein"). Hast du an dem Tag **schon etwas anderes**, steht es darunter
@@ -916,8 +928,8 @@ Beim Planen gibt es zwei Reiter:
 | **Treffpunkte** | Ausschließlich die Treffpunkte **deiner** Gruppe, Woche für Woche: **Uhrzeit** und **Ort** ändern, einen Treffpunkt für diese Woche **entfernen** oder einen zusätzlichen **ergänzen**, Leiter eintragen. Am Handy unten in der Leiste: **Automatisch** (wirkt nur auf deine Gruppe; **Rückgängig** in der Meldung danach nimmt es zurück) und **Plan senden** — es benachrichtigt die Leiter deiner Gruppe, die davon noch nichts wissen. |
 | **Grundplan** | Nur den **Grundplan deiner Gruppe** — die Regel, nach der ihr euch regelmäßig trefft: Wochentag, Uhrzeit, Ort und ob sie jede Woche gilt oder z. B. jeden ersten im Monat. |
 
-Die Zusammenkünfte siehst du nur an. **Fertig** (am Handy auch das Kreuz oben)
-führt vom Planen zurück zum Ansehen.
+Die Zusammenkünfte siehst du nur an. **Fertig** (am Handy oben rechts) führt
+vom Planen zurück zum Ansehen; gespeichert ist jede Änderung schon vorher.
 
 Die **Besuche des Dienstaufsehers** planen Admins und Planer; du siehst sie beim
 Ansehen unter **Gruppenbesuche** und kannst deine Gruppe darauf einstellen. In

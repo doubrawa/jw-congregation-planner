@@ -31,6 +31,18 @@ function zusammenkunftDerWoche(state: AppState): MeetingKey {
   return naechste && naechste.wi === state.week ? naechste.tab : 'mid'
 }
 
+/**
+ * Woher die Seite der Wochen kam (`wochenVon`) nach einer Navigation: Start,
+ * wenn sie von dort aufgeht. Gemerkt bleibt es, solange man von ihr aus eine
+ * Woche plant und wieder zu ihr zurückkehrt; jeder andere Weg räumt es ab.
+ */
+function wochenHerkunft(state: AppState, screen: Screen, von: AppState['planenVon'] | undefined): AppState['wochenVon'] {
+  if (screen === 'wochen' && von === 'start') return 'start'
+  const vonDenWochenUndZurueck =
+    screen === 'wochen' ? state.screen === 'planen' && state.planenVon === 'wochen' : screen === 'planen' && von === 'wochen'
+  return vonDenWochenUndZurueck ? state.wochenVon : null
+}
+
 type AnsichtAktion = Extract<
   AppAction,
   {
@@ -126,8 +138,9 @@ export function ansicht(state: AppState, action: AnsichtAktion): AppState {
         // Ein Bereich zum Hinspringen gilt nur, wenn der Screen auch
         // erreicht wird; jede Navigation ohne einen räumt den alten ab.
         sprungZiel: action.abschnitt && screen === action.screen ? action.abschnitt : null,
-        // Woher das Planen kam; ohne Angabe von außen (Start, Mitteilung, Push).
+        // Woher das Planen kam; ohne Angabe von außen (Mitteilung, Push).
         planenVon: action.von ?? null,
+        wochenVon: wochenHerkunft(state, screen, action.von),
       }
       /*
        * **Eine bestimmte Woche** (Planungs-Karte des Start-Bildschirms).

@@ -94,6 +94,9 @@ export function zusageMitBescheid(
   return bescheid ? 'bestätigt' : zusage
 }
 
+/** Eine Besetzung ohne Plätze — der Anfang jeder Zählung und Summe. */
+export const keineBesetzung = (): Besetzung => ({ voll: 0, wartet: 0, problem: 0, offen: 0, du: false })
+
 /**
  * Die Besetzung einer Zusammenkunft: jeder Platz einmal, der des Lesers
  * (`meinKey`) gesondert. Beim Planen fragt sie dazu, wer an seinem Platz (dem
@@ -111,7 +114,7 @@ export function besetzung(
   meinKey: string | null,
   imKonflikt: (slot: SlotAssignment, platz: string) => boolean = () => false,
 ): Besetzung {
-  const b: Besetzung = { voll: 0, wartet: 0, problem: 0, offen: 0, du: false }
+  const b = keineBesetzung()
   for (const platz of allePlaetze(meeting, services)) {
     // Das Schlussgebet am Wochenende ist leer nicht offen (T133).
     if (leerVorOrt(meeting, platz)) continue
@@ -130,7 +133,9 @@ export function besetzung(
 /**
  * **Wie weit die Zusagen sind**: bestätigt von allen Plätzen, die etwas zu
  * bestätigen haben (`platzMitZusage`) — die Spur beim Planen. Der Haken
- * „weiß Bescheid" zählt mit (`zusageMitBescheid`).
+ * „weiß Bescheid" zählt mit (`zusageMitBescheid`). Ein Platz im Konflikt zählt
+ * nicht als zugesagt, auch wenn die Person bestätigt hat: Er ist zu klären,
+ * wie im Saal (`lageVon`) und in den Zusagen der Woche.
  */
 export function zusagenStand(
   meeting: Meeting,
@@ -139,14 +144,16 @@ export function zusagenStand(
   persoenlich: PersoenlichLog,
   woche: string,
   tab: MeetingKey,
+  imKonflikt: (slot: SlotAssignment, platz: string) => boolean = () => false,
 ): { bestaetigt: number; gesamt: number } {
   let bestaetigt = 0
   let gesamt = 0
   for (const platz of allePlaetze(meeting, services)) {
-    if (!platzMitZusage(platz)) continue
+    if (!platzMitZusage(platz) || !platz.slot) continue
     gesamt++
-    const zusage = zusageMitBescheid(confirmations, persoenlich, platzKey(platz, woche, tab), platz.slot?.name ?? '')
-    if (zusage === 'bestätigt') bestaetigt++
+    const key = platzKey(platz, woche, tab)
+    const zusage = zusageMitBescheid(confirmations, persoenlich, key, platz.slot.name)
+    if (zusage === 'bestätigt' && !imKonflikt(platz.slot, key)) bestaetigt++
   }
   return { bestaetigt, gesamt }
 }

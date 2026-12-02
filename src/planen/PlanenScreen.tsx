@@ -9,11 +9,10 @@ import { AusfallBanner } from '../components/WeekBadges'
 import { WochenWahl } from '../components/WochenWahl'
 import { hatAuxKlasse } from '../data/aux-class'
 import { mtab } from '../data/helpers'
-import { geplantesThema, rechteVon, treffpunktGruppe, type Rechte } from '../data/rechte'
-import type { MeetingTab } from '../data/types'
+import { geplantesThema, rechteVon, treffpunktGruppe } from '../data/rechte'
 import { useProgWeek, useT } from '../i18n/useT'
 import { PlanenAktionen } from './PlanenAktionen'
-import { planArt, zumPlanDerWoche } from './planen-raster'
+import { planArt, unteransichtDesPlans, zumPlanDerWoche } from './planen-raster'
 import { ZuteilenSpalte } from './AssignSheet'
 import { S89Bogen } from './S89Bogen'
 import { FsBereichTabs } from './FsBereichTabs'
@@ -120,11 +119,6 @@ export function PlanenScreen() {
   )
 }
 
-/** Steht eine Unteransicht des Plans offen — „Woche einrichten" oder die Zusagen, bei dem, der plant? */
-function unteransichtDesPlans(tab: MeetingTab, rechte: Rechte): boolean {
-  return (tab === 'edit' || tab === 'zusagen') && rechte.zuteilen
-}
-
 /** Planung EINER Woche; welche, sagt der Zustand (im Streifen überschrieben). */
 function PlanenBody() {
   const { state, dispatch } = useApp()
@@ -171,7 +165,7 @@ function PlanenBody() {
       {/* „Woche einrichten" ist eine Unteransicht des Plans (`GWochePlanen`):
           Zurück führt in den Plan der Woche, nicht aus dem Planen hinaus. */}
       {isEdit ? (
-        <UnteransichtKopf titel={t.wocheEinrichten} onZurueck={() => dispatch(zumPlanDerWoche)} />
+        <UnteransichtKopf titel={t.wocheEinrichten} onZurueck={() => dispatch(zumPlanDerWoche)} abTablet />
       ) : (
         <Bereichstitel thema={thema} />
       )}
@@ -231,7 +225,7 @@ function PlanenBody() {
 
           {/* Wie weit die Woche ist und was zu klären ist (T121, `GPlanen`) —
               an der Stelle der früheren Banner und ihrer Legende. */}
-          <PlanSpur tab={tab} />
+          <PlanSpur />
           <BesetzungKarte tab={tab} tpw={tpw} sprache={sprache} />
 
           {/* Schulungsaufgaben gibt es nur unter der Woche — der Bogen steht

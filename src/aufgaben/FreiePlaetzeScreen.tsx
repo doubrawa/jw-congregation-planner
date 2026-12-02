@@ -54,12 +54,15 @@ export function FreiePlaetzeScreen() {
           </h2>
           <div className="karte aufgaben-angebote">
             <p className="klein-text">{t.einspringenHint}</p>
+            {/* „Nein, danke" auch hier, nicht nur im Blatt beim Öffnen: Es legt
+                das Gesuch dort nicht mehr vor. Übernehmen bleibt möglich. */}
             {state.substituteReqs.map((req) => (
               <AngebotZeile
                 key={req.key}
                 punkt="problem"
                 text={(id) => <GesuchText req={req} id={id} />}
                 onUebernehmen={() => dispatch({ type: 'openUebernehmen', auswahl: { art: 'gesuch', key: req.key } })}
+                {...(req.abgelehnt ? {} : { onAblehnen: () => dispatch({ type: 'gesuchAblehnen', key: req.key }) })}
               />
             ))}
           </div>
@@ -97,25 +100,40 @@ export function FreiePlaetzeScreen() {
  * Eine Zeile zum Übernehmen — Ersatzgesuch wie freier Platz in derselben Form,
  * die Pille rechts. Der Knopf heißt, was er tut („Übernehmen"); was er
  * übernimmt, liest ein Vorleseprogramm aus der Zeile (`aria-describedby`).
+ * Ein Gesuch, das noch nicht abgelehnt ist, hat darunter „Nein, danke".
  */
 function AngebotZeile({
   punkt,
   text,
   onUebernehmen,
+  onAblehnen,
 }: {
   punkt: PunktArt
   text: (id: string) => ReactNode
   onUebernehmen: () => void
+  onAblehnen?: () => void
 }) {
   const { t } = useT()
   const id = useId()
+  const uebernehmen = (
+    <button type="button" className="knopf-pille" aria-describedby={id} onClick={onUebernehmen}>
+      {t.uebernehmen}
+    </button>
+  )
   return (
     <div className="aufgaben-zeile">
       <Punkt art={punkt} />
       {text(id)}
-      <button type="button" className="knopf-pille" aria-describedby={id} onClick={onUebernehmen}>
-        {t.uebernehmen}
-      </button>
+      {onAblehnen ? (
+        <div className="angebot-knoepfe">
+          {uebernehmen}
+          <button type="button" className="knopf-leise" aria-describedby={id} onClick={onAblehnen}>
+            {t.neinDanke}
+          </button>
+        </div>
+      ) : (
+        uebernehmen
+      )}
     </div>
   )
 }

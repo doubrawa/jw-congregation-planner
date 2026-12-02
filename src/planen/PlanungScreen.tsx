@@ -3,13 +3,14 @@ import { BEREICHS_ZEICHEN, bereichsTitel, planbareBereiche, zuDenWochen, zumPlan
 import { useApp } from '../app/context'
 import { Zeichen } from '../bausteine/Zeichen'
 import { Bereichstitel } from '../components/Bereichstitel'
+import { useBesuchsKonflikte } from '../components/useBesuchsLage'
 import { WOCHEN_SPALTE_BREITE, useMedia } from '../components/useMedia'
-import { Chip } from '../dashboard/PlanungsKarte'
+import { Chips } from '../dashboard/PlanungsKarte'
 import { problemeDerWoche } from '../data/planungsstand'
 import { rechteVon } from '../data/rechte'
 import type { Thema } from '../data/types'
 import type { Dict } from '../i18n/ui'
-import { fill, useT } from '../i18n/useT'
+import { useT } from '../i18n/useT'
 import { useWochenKarten } from './useWochenKarten'
 import { WochenListe } from './WochenUebersicht'
 import './planen.css'
@@ -22,16 +23,15 @@ const HINWEIS: Record<Thema, (t: Dict) => string> = {
 }
 
 /**
- * **Planung — erst nur die Wahl** (T144, Betreiber 25.10.2026: „wenn man
- * planung öffnet soll nur die auswahl kommen, was man plant und nicht
- * zusätzlich die zusammenkunftswochen … das ist verwirrend"). Je Bereich, den
- * man planen darf, eine Karte; „Zusammenkünfte" führt zu den Wochen
- * (`zuDenWochen`), die anderen in ihr Planen. Zurück führt von dort wieder
- * hierher (`zurueckInDerPlanung`).
+ * **Planung — erst nur die Wahl**, was man plant: Je Bereich, den man planen
+ * darf, eine Karte; „Zusammenkünfte" führt zu den Wochen (`zuDenWochen`), die
+ * anderen in ihr Planen. Zurück führt von dort wieder hierher
+ * (`zurueckInDerPlanung`).
  *
- * Bis zum 25.10.2026 stand die Wahl (T135) als Umschalter über den Wochen der
- * Zusammenkünfte — sie sah aus, als wechsle sie den Inhalt darunter, und
- * führte doch auf eine andere Seite.
+ * **Jede Karte zählt ihren Bereich** mit den Wörtern der Wochen: die
+ * Zusammenkünfte ihre Plätze, der Predigtdienst die Treffpunkte und die
+ * Gruppenbesuche. So steht unter „Zusammenkünfte" nichts, was man dort nicht
+ * findet.
  *
  * Ein Menüziel wie die anderen: am Handy mit dem Menüknopf, nicht mit Zurück.
  * Wer nur einen Bereich plant (der Gruppenaufseher), sieht diese Seite nicht —
@@ -42,18 +42,22 @@ export function PlanungScreen() {
   const { t } = useT()
   const mitSpalte = useMedia(WOCHEN_SPALTE_BREITE)
   const karten = useWochenKarten()
-  // Was bei den Zusammenkünften ansteht, über alle Wochen — mit den Wörtern der Wochen.
-  const stand = useMemo(
-    () =>
-      karten.reduce(
-        (summe, k) => ({
-          probleme: summe.probleme + problemeDerWoche(k.stand),
-          senden: summe.senden + k.stand.nichtGesendet,
-        }),
-        { probleme: 0, senden: 0 },
-      ),
-    [karten],
-  )
+  const besuchsKonflikte = useBesuchsKonflikte()
+  // Was je Bereich ansteht, über alle Wochen.
+  const stand = useMemo((): Record<Thema, { probleme: number; senden: number }> => {
+    const summe = {
+      zusammenkuenfte: { probleme: 0, senden: 0 },
+      predigtdienst: { probleme: besuchsKonflikte, senden: 0 },
+      weitere: { probleme: 0, senden: 0 },
+    }
+    for (const k of karten) {
+      summe.zusammenkuenfte.probleme += problemeDerWoche(k.stand)
+      summe.zusammenkuenfte.senden += k.stand.nichtGesendet
+      summe.predigtdienst.probleme += k.stand.treffpunkte.probleme
+      summe.predigtdienst.senden += k.stand.treffpunkte.nichtGesendet
+    }
+    return summe
+  }, [karten, besuchsKonflikte])
   const oeffnen = (thema: Thema): void =>
     dispatch(thema === 'zusammenkuenfte' ? zuDenWochen(mitSpalte) : zumPlanen(thema, 'planung'))
 
@@ -70,10 +74,9 @@ export function PlanungScreen() {
             <span className="planung-karte-text">
               <span className="planung-karte-titel">{bereichsTitel(t, thema)}</span>
               <span className="klein-text">{HINWEIS[thema](t)}</span>
-              {thema === 'zusammenkuenfte' && stand.probleme + stand.senden > 0 && (
+              {stand[thema].probleme + stand[thema].senden > 0 && (
                 <span className="planung-karte-stand">
-                  {stand.probleme > 0 && <Chip art="probleme" text={fill(t.lageProbleme, { n: stand.probleme })} />}
-                  {stand.senden > 0 && <Chip art="senden" text={fill(t.lageSenden, { n: stand.senden })} />}
+                  <Chips probleme={stand[thema].probleme} senden={stand[thema].senden} />
                 </span>
               )}
             </span>
@@ -88,9 +91,10 @@ export function PlanungScreen() {
 /**
  * **Die Wochen der Zusammenkünfte** (T144; Entwurf `GPlanungZusammenkuenfte`)
  * — bis dahin der untere Teil von „Planung". Je Woche eine Karte, darunter
- * „Holen" und der Vortragsplan (`WochenListe`). Zurück vor dem Titel führt zur
- * Wahl, wie aus dem Plan einer Woche hierher (`Bereichstitel`). Am breiten
- * Bildschirm gibt es diese Seite nicht, die Wochen stehen dort neben dem Plan
+ * „Holen" und der Vortragsplan (`WochenListe`). Zurück vor dem Titel führt
+ * dorthin, woher die Seite kam — zur Wahl oder nach Start (`wochenVon`) —, wie
+ * aus dem Plan einer Woche hierher (`Bereichstitel`). Am breiten Bildschirm
+ * gibt es diese Seite nicht, die Wochen stehen dort neben dem Plan
  * (`WochenSpalte`).
  */
 export function PlanungWochenScreen() {

@@ -114,6 +114,7 @@ function makeState(over: Partial<AppState> = {}): AppState {
     terminGewaehlt: true, // Tests wählen Woche/Reiter selbst — kein Springen (T82)
     sprungZiel: null,
     planenVon: null,
+    wochenVon: null,
     congLang: 'de',
     progLangs: [],
     langSearch: '',
@@ -206,6 +207,19 @@ describe('navigate (Rechteprüfung)', () => {
     expect(reducer(ausWahl, { type: 'navigate', screen: 'start' }).planenVon).toBeNull()
     // Innerhalb des Planens (Reiter, Woche) bleibt es.
     expect(reducer(ausWahl, { type: 'setTab', tab: 'mid' }).planenVon).toBe('planung')
+  })
+
+  it('die Seite der Wochen merkt sich Start, solange man von ihr aus plant und zu ihr zurückkehrt', () => {
+    const wochen = reducer(makeState({ admin: true }), { type: 'navigate', screen: 'wochen', von: 'start' })
+    expect(wochen.wochenVon).toBe('start')
+    const woche = reducer(wochen, { type: 'navigate', screen: 'planen', woche: { wi: 0, tab: 'mid' }, von: 'wochen' })
+    expect(woche.wochenVon).toBe('start')
+    // Zurück zu den Wochen: Sie wissen noch, dass sie von Start kamen.
+    expect(reducer(woche, { type: 'navigate', screen: 'wochen' }).wochenVon).toBe('start')
+    // Gegenprobe: Jeder andere Weg vergisst es — auch die Wochen von der Wahl.
+    expect(reducer(woche, { type: 'navigate', screen: 'start' }).wochenVon).toBeNull()
+    const vonDerWahl = reducer(makeState({ admin: true, screen: 'planung' }), { type: 'navigate', screen: 'wochen' })
+    expect(vonDerWahl.wochenVon).toBeNull()
   })
 
   it('setzt den fs-Tab beim Verlassen von Programm/Planen zurück', () => {

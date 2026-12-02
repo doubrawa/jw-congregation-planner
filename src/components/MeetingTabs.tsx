@@ -91,15 +91,14 @@ export function MeetingTabs({ tab, onChange, showEdit = false, week }: MeetingTa
           </button>
         )
       })}
+      {/* „Woche einrichten" ist kein Reiter neben den Tagen: Es führt auf eine
+          Unterseite mit eigenem Zurück — deshalb ein Knopf mit Pfeil, ohne die
+          Fläche der Tage und ohne „gedrückt". */}
       {showEdit && (
-        <button
-          type="button"
-          className={tab === 'edit' ? 'meeting-tab meeting-tab--icon is-active' : 'meeting-tab meeting-tab--icon'}
-          aria-pressed={tab === 'edit'}
-          onClick={() => onChange('edit')}
-        >
+        <button type="button" className="woche-einrichten-knopf" onClick={() => onChange('edit')}>
           <Zeichen name="einstellungen" />
-          <span className="meeting-tab-wort">{t.wocheEinrichten}</span>
+          <span className="woche-einrichten-wort">{t.wocheEinrichten}</span>
+          <Zeichen name="weiter" />
         </button>
       )}
     </div>

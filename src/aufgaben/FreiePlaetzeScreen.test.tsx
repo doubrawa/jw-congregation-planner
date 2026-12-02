@@ -109,7 +109,23 @@ describe('Einspringen', () => {
   it('Gesuch und freier Platz stehen in derselben Form: Pille rechts, kein schwarzer Vollbreite-Knopf (T189)', () => {
     const { container } = zeige({ substituteReqs: [gesuch()] })
     const knoepfe = [...bereich(container)!.querySelectorAll('button')]
-    expect(knoepfe.map((k) => k.className)).toEqual(['knopf-pille'])
+    expect(knoepfe.map((k) => k.className)).toEqual(['knopf-pille', 'knopf-leise'])
+  })
+
+  /*
+   * „Nein, danke" gab es nur im Blatt beim Öffnen — wer dort „Später" sagte und
+   * hierher kam, konnte ein Gesuch nicht mehr ablehnen.
+   */
+  it('„Nein, danke" auch hier — es lehnt genau dieses Gesuch ab; ein abgelehntes hat es nicht mehr', () => {
+    const { container, dispatch } = zeige({
+      substituteReqs: [gesuch({ key: 'k1' }), gesuch({ key: 'k2', abgelehnt: true })],
+    })
+    const zeilen = [...bereich(container)!.querySelectorAll('.aufgaben-zeile')]
+    fireEvent.click(knopf(zeilen[0]!, t.neinDanke)!)
+    expect(dispatch).toHaveBeenCalledWith({ type: 'gesuchAblehnen', key: 'k1' })
+    expect(knopf(zeilen[1]!, t.neinDanke)).toBeUndefined()
+    // Übernehmen bleibt beim abgelehnten möglich.
+    expect(knopf(zeilen[1]!, t.uebernehmen)).toBeDefined()
   })
 
   it('der Knopf heißt „Übernehmen", was er übernimmt, liest das Vorleseprogramm aus der Zeile', () => {

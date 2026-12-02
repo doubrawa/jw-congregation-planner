@@ -42,13 +42,12 @@ describe('Der Titel im Kopf am Handy steht ganz da (Review 25.10.2026)', () => {
     expect(w.get('white-space'), 'white-space').toBeUndefined()
   })
 
-  it('beim Planen rückt „Fertig" in die nächste Zeile, bevor der Titel neben dem Kreuz trennt', () => {
+  it('beim Planen rückt „Fertig" in die nächste Zeile, bevor der Titel trennt', () => {
     expect(werte('.planenkopf').get('flex-wrap')).toBe('wrap')
-    // Kreuz und Titel sind eine Gruppe; ihr Grundmaß ist ihr Inhalt. Mit 0
-    // passte „Fertig" immer daneben, und der Titel trennte in einer Lücke von
-    // 100 px in vier Zeilen.
-    expect(werte('.planenkopf-start').get('flex')).toBe('1 1 auto')
-    expect(werte('.planenkopf-start').get('min-width')).toBe('0')
+    // Das Grundmaß des Titels ist sein Inhalt. Mit 0 passte „Fertig" immer
+    // daneben, und der Titel trennte in einer Lücke von 100 px in vier Zeilen.
+    expect(werte('.planenkopf > .planenkopf-titel').get('flex')).toBe('1 1 auto')
+    expect(werte('.planenkopf-titel').get('min-width')).toBe('0')
     expect(werte('.planenkopf > .planen-knopf').get('margin-inline-start')).toBe('auto')
   })
 })

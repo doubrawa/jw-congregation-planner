@@ -83,7 +83,7 @@ describe('Die Zusagen der Woche', () => {
   it('drei Karten in der Reihenfolge der Arbeit: zu klären, warten, zugesagt — je mit ihrer Zahl', () => {
     const { container } = zeige()
     const titel = [...ansicht(container).querySelectorAll('.zusagen-karte .karte-titel')].map((h) => h.textContent)
-    expect(titel.map((h) => h?.replace(/ · \d+$/, ''))).toEqual([t.zuKlaeren, t.zusagenWarten, t.zusagenZugesagt])
+    expect(titel.map((h) => h?.replace(/ · \d+$/, ''))).toEqual([t.zuKlaeren, t.zusagenWarten, t.bestaetigt])
     expect(titel.every((h) => / · \d+$/.test(h ?? ''))).toBe(true)
   })
 
@@ -135,7 +135,7 @@ describe('Die Zusagen der Woche', () => {
 
   it('wer zugesagt hat, steht mit Namen in einem Satz — jeder einmal', () => {
     const { container } = zeige()
-    const satz = karte(container, t.zusagenZugesagt)!.querySelector('.zusagen-namen')?.textContent ?? ''
+    const satz = karte(container, t.bestaetigt)!.querySelector('.zusagen-namen')?.textContent ?? ''
     expect(satz).toMatch(/ und /)
     const namen = satz.split(/, | und /)
     expect(new Set(namen).size).toBe(namen.length)

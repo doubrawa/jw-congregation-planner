@@ -1,5 +1,6 @@
 import { useApp } from '../app/context'
 import { vorzulegendeGesuche } from '../app/vorlegen'
+import { Zeichen } from '../bausteine/Zeichen'
 import { Sheet } from '../components/Sheet'
 import { aufgabenTitelSprache, aufgabenZeilen, fill, useT, wortMitZahl } from '../i18n/useT'
 import { GesuchText } from './Angebot'
@@ -7,25 +8,27 @@ import { AufgabeWann } from './AufgabeText'
 import './aufgaben.css'
 
 /**
- * **Das Blatt beim Öffnen der App** (T121). Es legt zweierlei vor:
+ * **Das Blatt beim Öffnen der App.** Es legt zweierlei vor, aus derselben
+ * Ableitung — eine zweite Mechanik neben dem Bestätigen wäre ein zweiter Ort,
+ * an dem so etwas vergessen wird:
  *
  *  1. **Offene Zuteilungen** — je Aufgabe Bestätigen oder „Ich kann nicht"
  *     (das Absage-Blatt), unten „Alle bestätigen" für alles auf einmal.
- *  2. **Offene Ersatzgesuche** — freiwillig (T69). Sie erreichten bis dahin
- *     nur, wer von selbst unter „Aufgaben" nachsah oder über einen Push
- *     hereinkam; die übrigen erfuhren nie davon.
+ *  2. **Offene Ersatzgesuche** — freiwillig. Ohne das Blatt erreichten sie
+ *     nur, wer von selbst nachsah oder über einen Push hereinkam.
  *
- * Beides in **einem** Blatt und aus derselben Ableitung: eine zweite Mechanik
- * neben dem Bestätigen wäre ein zweiter Ort, an dem so etwas vergessen wird.
+ * **Eine Aufgabe je Blatt.** Stehen eigene Zuteilungen offen, geht es um sie:
+ * Die Gesuche stehen dann als eine Zeile darunter, die zu „Freie Plätze"
+ * führt — mit ihren Knöpfen standen bei fünf Aufgaben und vier Gesuchen 20
+ * Knöpfe im Blatt, und „Alle bestätigen" erst unter den Gesuchen. Sind keine
+ * offen, legt das Blatt die Gesuche selbst vor, mit Übernehmen und „Nein, danke".
  *
- * **„Später" legt es weg** — auch mit offenen Zuteilungen. Bis zum 12.10.2026
- * hielt das Blatt, bis alles bestätigt war; wer gerade nur nachsehen wollte,
- * kam an nichts anderes heran. Beim nächsten Öffnen liegt es wieder da
- * (`login`), und die Zahl am Menüpunkt erinnert dazwischen.
+ * **„Später" legt es weg** — auch mit offenen Zuteilungen; wer gerade nur
+ * nachsehen will, kommt an alles andere heran. Beim nächsten Öffnen liegt es
+ * wieder da (`login`), und die Zahl am Menüpunkt erinnert dazwischen.
  *
- * **„Nein, danke" beantwortet ein Gesuch** (1.11.2026): Danach fragt das Blatt
- * nicht mehr danach. Mit „Später" allein lag es bis zum Termin bei jedem
- * Öffnen wieder da. Übernehmen geht weiter unter „Freie Plätze".
+ * **„Nein, danke" beantwortet ein Gesuch**: Danach legt das Blatt es nicht mehr
+ * vor. Übernehmen geht weiter unter „Freie Plätze".
  */
 export function OeffnenBlatt() {
   const { state, dispatch } = useApp()
@@ -34,6 +37,10 @@ export function OeffnenBlatt() {
   const offen = state.myTasks.filter((task) => task.status === 'offen')
   const gesuche = vorzulegendeGesuche(state.substituteReqs)
   const spaeter = () => dispatch({ type: 'closeConfirm' })
+  const zumEinspringen = (): void => {
+    dispatch({ type: 'closeConfirm' })
+    dispatch({ type: 'navigate', screen: 'freie', abschnitt: 'einspringen' })
+  }
 
   return (
     <Sheet
@@ -69,14 +76,18 @@ export function OeffnenBlatt() {
           )
         })}
 
-        {gesuche.length > 0 && (
-          <section className={offen.length > 0 ? 'oeffnen-gesuche is-nach' : 'oeffnen-gesuche'}>
-            {offen.length > 0 && (
-              <>
-                <h3 className="abschnitt-titel">{t.einspringenTitle}</h3>
-                <p className="klein-text">{t.einspringenHint}</p>
-              </>
-            )}
+        {gesuche.length > 0 && offen.length > 0 && (
+          <button type="button" className="oeffnen-einspringen" onClick={zumEinspringen}>
+            <span className="oeffnen-text">
+              <span className="oeffnen-titel">{wortMitZahl(t.einspringenTitle, gesuche.length)}</span>
+              <span className="klein-text">{t.einspringenHint}</span>
+            </span>
+            <Zeichen name="weiter" />
+          </button>
+        )}
+
+        {gesuche.length > 0 && offen.length === 0 && (
+          <section className="oeffnen-gesuche">
             {gesuche.map((req) => (
               <div key={req.key} className="oeffnen-aufgabe">
                 <GesuchText req={req} />

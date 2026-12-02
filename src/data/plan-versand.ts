@@ -40,7 +40,11 @@
  * gehört zum Termin (siehe dort).
  */
 import { FS_LEITER } from '../../supabase/functions/_shared/zuteilungen.ts'
-import { schluesselTeile, wochenPraefixe } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
+import {
+  bereichsPraefix,
+  schluesselTeile,
+  type VersandBereich,
+} from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
 import { fsTag, fsTagVorbei, fsTaskKey, fsTerminText } from './fs'
 import { dieselbePerson, hatAuxKlasse, istAusgefallen, MEETING_TABS } from './helpers'
 import { istVorbei, kalendertagMs, meetingDateMs } from './meeting-dates'
@@ -409,21 +413,22 @@ function platzNochDa(nachher: Week | undefined, key: string, fsLeer: boolean): b
 }
 
 /**
- * Wann ging für diese Woche zuletzt etwas hinaus? (ISO-Zeitpunkt, sonst null.)
+ * Wann ging aus diesem Bereich der Woche zuletzt etwas hinaus? (ISO-Zeitpunkt,
+ * sonst null.) Nur der Bereich zählt — so sendet der Knopf auch.
  *
  * Gelesen wird aus demselben Tagebuch, gegen das oben gefiltert wird — der
- * jüngste Eintrag, der zu einem Platz dieser Woche gehört. Die Schlüssel
- * beginnen mit der Wochenkennung (`<montag>|…`) bzw. tragen sie an zweiter
- * Stelle (`fs|<montag>|…`), sodass sich die Woche am Schlüssel erkennen lässt,
- * ohne die Plätze noch einmal aufzuzählen.
+ * jüngste Eintrag, der zu einem Platz des Bereichs in dieser Woche gehört. Die
+ * Schlüssel beginnen mit der Wochenkennung (`<montag>|…`) bzw. tragen sie an
+ * zweiter Stelle (`fs|<montag>|…`, `bereichsPraefix`), sodass sich Woche und
+ * Bereich am Schlüssel erkennen lassen, ohne die Plätze noch einmal aufzuzählen.
  */
-export function zuletztGesendet(sentLog: SentLog, weekStart: string): string | null {
+export function zuletztGesendet(sentLog: SentLog, weekStart: string, bereich: VersandBereich): string | null {
   if (!weekStart) return null
   // Der Tagebuch-Schlüssel beginnt mit dem Aufgaben-Schlüssel; ein Präfix-
   // Vergleich genügt und kommt ohne Zerlegen aus (Namen dürfen Leerzeichen
   // enthalten, ein Aufgaben-Schlüssel theoretisch auch).
-  const praefixe = wochenPraefixe(weekStart)
-  return neuesterVersand(sentLog, (schluessel) => praefixe.some((p) => schluessel.startsWith(p)))
+  const praefix = bereichsPraefix(weekStart, bereich)
+  return neuesterVersand(sentLog, (schluessel) => schluessel.startsWith(praefix))
 }
 
 /**

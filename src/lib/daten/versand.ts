@@ -4,6 +4,7 @@
  * Bescheid gegeben".
  */
 
+import type { VersandBereich } from '../../../supabase/functions/_shared/aufgaben-schluessel.ts'
 import type { EntzogeneZuteilung } from '../../data/plan-versand'
 import { supabase } from '../supabase'
 import { mitverfolgen } from '../schreiben-unterwegs'
@@ -31,7 +32,8 @@ export interface PlanVersand {
 
 /**
  * „Plan senden": jede eingeteilte Person bekommt **eine** Nachricht mit allen
- * ihren Aufgaben dieser Woche.
+ * ihren Aufgaben dieser Woche — aus dem Bereich, den der Planer vor sich hat
+ * (`bereich`): die Zusammenkünfte oder die Treffpunkte.
  *
  * Läuft serverseitig, weil Web-Push den privaten VAPID-Schlüssel braucht und
  * weil das Versand-Tagebuch (`assignment_log`) nur die Service-Role schreiben
@@ -42,10 +44,10 @@ export interface PlanVersand {
  * bewusst gedrückt und muss erfahren, was daraus wurde — vor allem, wen er
  * mangels Konto selbst ansprechen muss.
  */
-export function sendPlan(weekStart: string, heute: string): Promise<PlanVersand | null> {
+export function sendPlan(weekStart: string, heute: string, bereich: VersandBereich): Promise<PlanVersand | null> {
   // `heute`: der Kalendertag, mit dem die Vorschau am Knopf gerechnet hat —
   // die Function lässt Vergangenes weg und soll denselben Tag meinen.
-  return planSenden({ action: 'plan', weekStart, heute })
+  return planSenden({ action: 'plan', weekStart, heute, bereich })
 }
 
 /**
@@ -56,6 +58,7 @@ async function sendPlanAntwort<T>(body: {
   action: 'plan' | 'erinnern'
   heute: string
   weekStart?: string
+  bereich?: VersandBereich
 }): Promise<Partial<T> | null> {
   if (!supabase) return null
   const { data, error } = await supabase.functions.invoke('send-plan', { body })
@@ -66,7 +69,12 @@ async function sendPlanAntwort<T>(body: {
   return (data ?? {}) as Partial<T>
 }
 
-async function planSenden(body: { action: 'plan'; heute: string; weekStart: string }): Promise<PlanVersand | null> {
+async function planSenden(body: {
+  action: 'plan'
+  heute: string
+  weekStart: string
+  bereich: VersandBereich
+}): Promise<PlanVersand | null> {
   const res = await sendPlanAntwort<PlanVersand>(body)
   return res && { personen: res.personen ?? 0, ohneKonto: res.ohneKonto ?? [] }
 }

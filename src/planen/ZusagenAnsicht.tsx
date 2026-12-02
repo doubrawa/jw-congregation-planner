@@ -8,10 +8,10 @@ import { GesperrterKnopf } from '../bausteine/GesperrterKnopf'
 import { Name, NamenSatz } from '../bausteine/Name'
 import { Punkt, type PunktArt } from '../bausteine/Punkt'
 import { Spur } from '../bausteine/Spur'
-import { datumsFormat } from '../components/datum-anzeige'
+import { wochentagDer } from '../components/datum-anzeige'
 import { UnteransichtKopf } from '../components/UnteransichtKopf'
 import { WochenWahl } from '../components/WochenWahl'
-import { fromIso, meetingDate, meetingDateMs } from '../data/meeting-dates'
+import { fromIso, meetingDateMs } from '../data/meeting-dates'
 import { platzAuswahl } from '../data/offene-plaetze'
 import { naechsteErinnerung, zusagenDerWoche, type ZusagePlatz } from '../data/zusagen'
 import type { Lang, MeetingKey, Week } from '../data/types'
@@ -23,7 +23,7 @@ import { relativeZeit } from '../i18n/zeit'
 import { spurDerWoche, zahlenDerWoche } from './plan-spur'
 import { zumPlanDerWoche } from './planen-raster'
 import { problemGrund } from './platz-anzeige'
-import { konflikteVon, type Konflikte } from './useKonflikte'
+import { konfliktJeZusammenkunft, konflikteVon, type Konflikte } from './useKonflikte'
 import { useErinnern } from './wochen-versand'
 
 /**
@@ -45,7 +45,6 @@ export function ZusagenAnsicht({ week, rawWeek, tpw, sprache }: { week: Week; ra
   // Die Plätze stehen in der Folge des Durchlaufs — die Hilfsdienste darin alphabetisch.
   const dienste = useDienste()
   const zeiten = state.congregation.times
-  const fsWeek = state.fsWeeks[state.week]
 
   // Gemerkt: Der Wochenstreifen zeichnet drei Wochen, und jeder Dispatch
   // rendert sie neu — die Konflikte laufen über alle Personen.
@@ -68,16 +67,20 @@ export function ZusagenAnsicht({ week, rawWeek, tpw, sprache }: { week: Week; ra
     })
   }, [rawWeek, weeks, state.week, persons, services, dienste, confirmations, sentLog, persoenlich, zeiten, abwesend, tag])
   const zahlen = useMemo(
-    () => zahlenDerWoche(rawWeek, fsWeek, { services, confirmations, persoenlich, sentLog, zeiten }, fromIso(tag)),
-    [rawWeek, fsWeek, services, confirmations, persoenlich, sentLog, zeiten, tag],
+    () =>
+      zahlenDerWoche(
+        rawWeek,
+        { services, confirmations, persoenlich, sentLog, zeiten },
+        fromIso(tag),
+        konfliktJeZusammenkunft(weeks, state.week, persons, services, abwesend),
+      ),
+    [rawWeek, weeks, state.week, persons, abwesend, services, confirmations, persoenlich, sentLog, zeiten, tag],
   )
   const zumPlan = (): void => dispatch(zumPlanDerWoche)
   // „Dienstag · Gespräche beginnen · Schüler": Die Woche steht oben, der Tag
   // genügt — der volle Termin machte jede Zeile am Handy vierzeilig. Eine
   // Woche ohne Datum (Vorlage) liegt in keinem Kalender: dann ohne Tag.
-  const wochentag = datumsFormat(state.lang, 'wochentag')
-  const tagDer = (tab: MeetingKey): string =>
-    meetingDateMs(rawWeek, tab, zeiten) === null ? '' : wochentag.format(meetingDate(rawWeek, tab, zeiten))
+  const tagDer = (tab: MeetingKey): string => wochentagDer(rawWeek, tab, zeiten, state.lang) ?? ''
   const tage: Record<MeetingKey, string> = { mid: tagDer('mid'), we: tagDer('we') }
   // Der Programmpunkt mit dem `lang` des Programms, Tag und Rolle in der Sprache des Lesers (`AufgabeText`).
   const aufgabeAmTag = (p: ZusagePlatz): ReactNode => (
@@ -95,7 +98,7 @@ export function ZusagenAnsicht({ week, rawWeek, tpw, sprache }: { week: Week; ra
 
   return (
     <section className="screen prog zusagen">
-      <UnteransichtKopf titel={t.spurZusagen} onZurueck={zumPlan} />
+      <UnteransichtKopf titel={t.spurZusagen} onZurueck={zumPlan} abTablet />
       <WochenWahl week={week} rawWeek={rawWeek} tpw={tpw} sprache={sprache} />
       <Spur schritte={spurDerWoche(zahlen, t, { zuteilen: zumPlan })} label={t.spurWoche} />
       {plaetze.length === 0 ? (
@@ -128,7 +131,7 @@ export function ZusagenAnsicht({ week, rawWeek, tpw, sprache }: { week: Week; ra
             </ZusagenKarte>
           )}
           {zugesagt.length > 0 && (
-            <ZusagenKarte punkt="voll" titel={t.zusagenZugesagt} anzahl={zugesagt.length}>
+            <ZusagenKarte punkt="voll" titel={t.bestaetigt} anzahl={zugesagt.length}>
               <p className="zusagen-namen">
                 <NamenSatz namen={namenDerZugesagten(zugesagt)} lang={state.lang} />
               </p>

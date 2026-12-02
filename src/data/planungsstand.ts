@@ -1,53 +1,48 @@
 /**
  * **Was hat der Planer in den kommenden Wochen noch zu tun?** — die Auskunft
- * hinter der Planungs-Karte des Start-Bildschirms (T95).
+ * hinter der Planungs-Karte auf Start, der Wahl unter „Planung" und den Wochen
+ * der Zusammenkünfte.
  *
- * Bis hierher stand dort eine einzige Zeile, ganz unten: „N offene Zuteilungen ·
- * M Konflikte" der **laufenden** Woche. Die ist in dem Moment, in dem man plant,
- * meist schon fertig. Gearbeitet wird an den nächsten, und zwei Zustände dort sah
- * der Start gar nicht:
- *
- *  - **Nicht besetzbar** (T96): Plätze, für die an dem Tag zu wenige Leute da
- *    sind. Stand bisher nur als Banner im Planen, je Reiter.
- *  - **Plan senden** (T99): eine fertig geplante Woche, von der die
- *    Eingeteilten nichts wissen. Stand bisher nur am Knopf selbst.
+ * **Jeder Bereich zählt sich.** Die Zusammenkünfte einer Woche und ihre
+ * Treffpunkte stehen getrennt da, so wie man sie getrennt plant und sendet
+ * (`imVersandBereich`): Ein Treffpunkt ohne Leiter ist keine offene Stelle der
+ * Zusammenkünfte.
  *
  * **Keine Zahl ist hier neu gerechnet.** Jede kommt aus der Funktion, die auch
- * das gleichnamige Banner in Planen speist (`weekConflicts`/`fsWeekConflicts`,
- * `engpaesse`, `countOpenSlots`, `offeneMeldungen`). Eine zweite Zählweise
- * liefe früher oder später auseinander, und dann stünde auf dem Start eine
- * Zahl, die man in Planen nicht wiederfindet.
+ * den Plan selbst speist: „Probleme" sind die Plätze, die der Saal rot zeigt
+ * und die Zusagen der Woche unter „Zu klären" nennen (`besetzung` mit den
+ * Konflikten, `machKonfliktVon`), dazu, was niemand besetzen kann
+ * (`engpaesse`); „Offen" ist, was der Balken offen zeigt; „Zu senden" zählt
+ * dieselbe Menge wie der Knopf (`offeneMeldungen`). Eine zweite Zählweise
+ * liefe auseinander, und dann stünde auf Start eine Zahl, die man im Plan
+ * nicht wiederfindet.
  *
- * **Zwei Dinge unterscheiden sich doch, mit Absicht:**
- *
- *  1. Gezählt wird je **Woche**, nicht je Reiter — die Karte hat eine Zeile je
- *     Woche. In Planen verteilt sich dieselbe Summe auf die Reiter.
- *  2. **Was vorbei ist, zählt nicht** (T77). Am Donnerstag ist der offene Platz
- *     vom Dienstag keine Aufgabe mehr, sondern eine Zahl, die niemand abarbeiten
- *     kann. Die Banner in Planen zeigen ihn weiter, weil man dort eine Woche als
- *     Ganzes ansieht. **„Plan senden" dagegen lässt Vergangenes selbst weg** —
- *     Knopf, Function und Karte zählen dieselbe Menge (`offeneMeldungen`).
+ * Gezählt wird je **Woche**, ohne was vorbei ist: Am Donnerstag ist der offene
+ * Platz vom Dienstag keine Aufgabe mehr, sondern eine Zahl, die niemand
+ * abarbeiten kann. Auch „Plan senden" lässt Vergangenes weg.
  */
 
+import { imVersandBereich } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
 import { engpaesse, offenTrotzAllem } from './bedarf'
 import type { AbsenceSet } from './absence'
 import { fsTagVorbei, fsWeekConflicts } from './fs'
 import { istAusgefallen, MEETING_TABS } from './helpers'
 import { istVorbei, kalendertagMs, meetingDateMs, weekEndMs } from './meeting-dates'
 import { offeneMeldungen, type OffeneMeldung } from './plan-versand'
-import { weekConflicts } from './planung/konflikte'
-import { countOpenSlots } from './planung/offen'
+import { machKonfliktVon, weekConflicts } from './planung/konflikte'
 import { taskKeyWeek } from './planung/schluessel'
+import { besetzung, keineBesetzung, PLATZ_LAGEN, type Besetzung } from './saal'
 import type {
   Absence,
   ConfirmationMap,
   FsInstance,
   MeetingKey,
   MeetingTimes,
-  MeetingTab,
+  PersoenlichLog,
   Person,
   SentLog,
   Service,
+  SlotAssignment,
   Week,
 } from './types'
 
@@ -72,41 +67,69 @@ export const WOCHEN_VORAUS = 4
  */
 export const VORRAT_TAGE = 21
 
-/** Stand einer Woche, in der etwas zu tun ist. */
-export interface Wochenstand {
-  /** Index in `weeks`. */
-  wi: number
-  /** Reiter, auf dem Planen öffnet — dort, wo das Erste zu tun ist (`zielReiter`). */
-  tab: MeetingTab
-  /** Mögliche Konflikte — Zusammenkünfte und Treffpunkte. */
-  konflikte: number
-  /**
-   * Plätze, die offen bleiben **müssen** (T96), weil an dem Tag zu wenige Leute
-   * da sind.
-   *
-   * **Kein Teil von `offen`.** Gerechnet wird gegen alle Plätze, besetzte
-   * eingeschlossen: Melden sich zwei Eingeteilte nachträglich abwesend, ist
-   * nichts offen, und trotzdem fehlen Leute. Dann steht der Wert neben den
-   * Konflikten, ohne offene Zuteilung — wie das Banner in Planen auch.
-   */
-  nichtBesetzbar: number
-  /** Offene Zuteilungen — Plätze der Zusammenkünfte und Treffpunkte ohne Leiter. */
+/** Stand der Treffpunkte einer Woche — beim Predigtdienst gezählt, nie bei den Zusammenkünften. */
+export interface TreffpunktStand {
+  /** Mögliche Konflikte an Treffpunkten, die noch anstehen. */
+  probleme: number
+  /** Anstehende Treffpunkte ohne Leiter. */
   offen: number
-  /** Zuteilungen, die noch niemandem mitgeteilt sind (T99) — ohne Vergangenes. */
+  /** Leitungen, die noch niemandem mitgeteilt sind. */
   nichtGesendet: number
 }
 
+/** Stand einer Woche: ihre Zusammenkünfte und, getrennt, ihre Treffpunkte. */
+export interface Wochenstand {
+  /** Index in `weeks`. */
+  wi: number
+  /** Die Zusammenkunft, bei der Planen öffnet — dort, wo das Erste zu tun ist (`zielReiter`). */
+  tab: MeetingKey
+  /** Die Lagen der Plätze aller anstehenden Zusammenkünfte — der Balken auf Start. */
+  besetzung: Besetzung
+  /**
+   * Plätze der Zusammenkünfte, die zu klären sind: im Konflikt oder abgesagt.
+   * Es sind dieselben, die der Saal rot zeigt und die Zusagen der Woche unter
+   * „Zu klären" nennen.
+   */
+  zuKlaeren: number
+  /**
+   * Plätze, die offen bleiben **müssen**, weil an dem Tag zu wenige Leute da
+   * sind.
+   *
+   * **Kein Teil von `offen`.** Gerechnet wird gegen alle Plätze, besetzte
+   * eingeschlossen: Melden sich zwei Eingeteilte nachträglich abwesend, ist
+   * nichts offen, und trotzdem fehlen Leute.
+   */
+  nichtBesetzbar: number
+  /** Offene Plätze der Zusammenkünfte — was der Balken offen zeigt. */
+  offen: number
+  /** Plätze der Zusammenkünfte, die noch niemandem mitgeteilt sind — ohne Vergangenes. */
+  nichtGesendet: number
+  /** Die Treffpunkte derselben Woche. */
+  treffpunkte: TreffpunktStand
+}
+
 /**
- * **Was als Problem zählt:** mögliche Konflikte und Plätze, die nicht besetzbar
- * sind. Eine Stelle für die Karte auf Start, die Wochen beim Planen und die
- * Wahl auf „Planung" (T144) — sie sagen dasselbe Wort.
+ * **Was bei den Zusammenkünften als Problem zählt:** die Plätze unter „Zu
+ * klären" und die, die niemand besetzen kann. Eine Stelle für die Karte auf
+ * Start, die Wochen und die Wahl unter „Planung" — sie sagen dasselbe Wort.
  */
-export const problemeDerWoche = (s: Pick<Wochenstand, 'konflikte' | 'nichtBesetzbar'>): number =>
-  s.konflikte + s.nichtBesetzbar
+export const problemeDerWoche = (s: Pick<Wochenstand, 'zuKlaeren' | 'nichtBesetzbar'>): number =>
+  s.zuKlaeren + s.nichtBesetzbar
+
+/** Ist bei den Zusammenkünften dieser Woche etwas zu tun? */
+export const zusammenkuenfteZuTun = (s: Wochenstand): boolean => problemeDerWoche(s) + s.offen + s.nichtGesendet > 0
+
+/** Und bei Treffpunkten? */
+export const treffpunkteZuTun = (s: TreffpunktStand): boolean => s.probleme + s.offen + s.nichtGesendet > 0
 
 export interface Planungsstand {
-  /** Nur Wochen, in denen etwas zu tun ist — in Kalenderfolge. */
+  /** Nur Wochen, in denen bei den Zusammenkünften etwas zu tun ist — in Kalenderfolge. */
   wochen: Wochenstand[]
+  /**
+   * Die Treffpunkte aller angesehenen Wochen zusammen — eine Zeile auf Start —
+   * und die erste Woche, in der dort etwas zu tun ist (`null`: nirgends).
+   */
+  treffpunkte: TreffpunktStand & { wi: number | null }
   /** Reichen die Programme nicht mehr weit genug? Auch, wenn gar keine da sind. */
   vorratKnapp: boolean
   /**
@@ -131,6 +154,8 @@ export interface PlanungsQuellen {
   /** Abwesenheiten je Zusammenkunft (`useAbwesend`). */
   abwesend: AbsenceSet
   confirmations: ConfirmationMap
+  /** Wem der Planer persönlich Bescheid gegeben hat — wie im Saal des Plans (`besetzung`). */
+  persoenlich: PersoenlichLog
   sentLog: SentLog
   /** Regeltermine der Versammlung (Wochentag + Uhrzeit je Zusammenkunft). */
   zeiten: MeetingTimes
@@ -147,14 +172,19 @@ export interface PlanungsQuellen {
 export function planungsstand(q: PlanungsQuellen, heute = new Date()): Planungsstand {
   const angesehen = horizont(q.weeks, heute)
   const wochen: Wochenstand[] = []
+  const treffpunkte: Planungsstand['treffpunkte'] = { probleme: 0, offen: 0, nichtGesendet: 0, wi: null }
   for (const wi of angesehen) {
     const stand = wochenstand(q, wi, heute)
-    if (stand.konflikte + stand.nichtBesetzbar + stand.offen + stand.nichtGesendet > 0) {
-      wochen.push(stand)
-    }
+    if (zusammenkuenfteZuTun(stand)) wochen.push(stand)
+    const fs = stand.treffpunkte
+    treffpunkte.probleme += fs.probleme
+    treffpunkte.offen += fs.offen
+    treffpunkte.nichtGesendet += fs.nichtGesendet
+    if (treffpunkte.wi === null && treffpunkteZuTun(fs)) treffpunkte.wi = wi
   }
   return {
     wochen,
+    treffpunkte,
     vorratKnapp: vorratKnapp(q.weeks, q.geladenBisMs, heute),
     zeitraum: zeitraum(q.weeks, angesehen),
   }
@@ -200,22 +230,41 @@ function horizont(weeks: readonly Week[], heute: Date): number[] {
  */
 export function wochenstand(q: Omit<PlanungsQuellen, 'geladenBisMs'>, wi: number, heute: Date): Wochenstand {
   const week = q.weeks[wi]
-  if (!week) return { wi, tab: 'mid', konflikte: 0, nichtBesetzbar: 0, offen: 0, nichtGesendet: 0 }
+  if (!week) {
+    return {
+      wi,
+      tab: 'mid',
+      besetzung: keineBesetzung(),
+      zuKlaeren: 0,
+      nichtBesetzbar: 0,
+      offen: 0,
+      nichtGesendet: 0,
+      treffpunkte: { probleme: 0, offen: 0, nichtGesendet: 0 },
+    }
+  }
   const kennung = week.start
 
-  // Zusammenkünfte, die noch anstehen: nicht entfallen (T30), nicht vorbei (T77).
+  // Zusammenkünfte, die noch anstehen: nicht entfallen, nicht vorbei.
   const tabs = MEETING_TABS.filter(
     (tab) => !istAusgefallen(week, tab) && !istVorbei(meetingDateMs(week, tab, q.zeiten), heute),
   )
   // Einmal je Woche gerechnet und nach Zusammenkunft verteilt — jeder Aufruf
   // baut die Personen-Tabellen neu auf.
   const alleKonflikte = weekConflicts(q.weeks, wi, q.persons, q.services, undefined, q.abwesend)
-  const jeTab = tabs.map((tab) => ({
-    tab,
-    konflikte: alleKonflikte.filter((c) => c.tab === tab).length,
-    nichtBesetzbar: offenTrotzAllem(engpaesse(week[tab], q.services, q.persons, q.abwesend, wi, tab)),
-    offen: countOpenSlots(week[tab], q.services),
-  }))
+  const jeTab = tabs.map((tab) => {
+    const von = machKonfliktVon(q.persons, alleKonflikte.filter((c) => c.tab === tab))
+    const imKonflikt = (slot: SlotAssignment, platz: string): boolean => von(slot, platz) !== undefined
+    const b = besetzung(week[tab], q.services, q.confirmations, q.persoenlich, kennung, tab, null, imKonflikt)
+    return {
+      tab,
+      besetzung: b,
+      zuKlaeren: b.problem,
+      nichtBesetzbar: offenTrotzAllem(engpaesse(week[tab], q.services, q.persons, q.abwesend, wi, tab)),
+      offen: b.offen,
+    }
+  })
+  const besetzungDerWoche = keineBesetzung()
+  for (const s of jeTab) for (const lage of PLATZ_LAGEN) besetzungDerWoche[lage] += s.besetzung[lage]
 
   // Treffpunkte haben ihren eigenen Wochentag — vorbei ist jeder für sich.
   const fsAnstehend = (wd: number): boolean => !fsTagVorbei(kennung, wd, heute)
@@ -224,48 +273,46 @@ export function wochenstand(q: Omit<PlanungsQuellen, 'geladenBisMs'>, wi: number
   ).length
   const fsOffen = (q.fsWeeks[wi] ?? []).filter((inst) => !inst.leader && fsAnstehend(inst.wd)).length
 
-  // Vergangenes lässt die Vorschau selbst weg — dieselbe Menge wie am Knopf.
+  // Vergangenes lässt die Vorschau selbst weg — dieselbe Menge wie am Knopf,
+  // nach Bereich getrennt wie der Knopf.
   const ungesendet = q.sendenMoeglich
     ? offeneMeldungen(week, q.fsWeeks[wi], q.services, q.confirmations, q.sentLog, q.zeiten, heute)
     : []
+  const ungesendetZusammenkuenfte = ungesendet.filter((m) => imVersandBereich(m.key, 'zusammenkuenfte'))
 
-  const summe = (feld: 'konflikte' | 'nichtBesetzbar' | 'offen'): number =>
+  const summe = (feld: 'zuKlaeren' | 'nichtBesetzbar' | 'offen'): number =>
     jeTab.reduce((n, s) => n + s[feld], 0)
 
   return {
     wi,
-    tab: zielReiter(jeTab, fsKonflikte + fsOffen > 0, ungesendet),
-    konflikte: summe('konflikte') + fsKonflikte,
+    tab: zielReiter(jeTab, ungesendetZusammenkuenfte),
+    besetzung: besetzungDerWoche,
+    zuKlaeren: summe('zuKlaeren'),
     nichtBesetzbar: summe('nichtBesetzbar'),
-    offen: summe('offen') + fsOffen,
-    nichtGesendet: ungesendet.length,
+    offen: summe('offen'),
+    nichtGesendet: ungesendetZusammenkuenfte.length,
+    treffpunkte: {
+      probleme: fsKonflikte,
+      offen: fsOffen,
+      nichtGesendet: ungesendet.length - ungesendetZusammenkuenfte.length,
+    },
   }
 }
 
 /**
- * **Wo Planen für diese Zeile öffnet** — dort, wo das Erste zu tun ist.
- *
- * In der Reihenfolge der Chips: erst eine anstehende Zusammenkunft mit
- * Konflikten, Engpass oder offenen Plätzen, dann die Treffpunkte mit denselben
- * Sorgen, zuletzt der Versand. Beim Versand zählt, **wessen** Plätze noch nicht
- * gemeldet sind: Ist es nur ein Treffpunkt-Leiter, öffnet der Reiter der
- * Treffpunkte — dort steht er, und das Senden-Panel gleich darunter. Die
- * Wochenmitte zeigte ihn gar nicht und das Panel erst am Ende einer langen
- * Seite.
+ * **Bei welcher Zusammenkunft Planen für diese Woche öffnet** — dort, wo das
+ * Erste zu tun ist: erst eine mit Problemen oder offenen Plätzen, dann eine
+ * mit Ungesendetem, sonst die erste anstehende. Nie bei den Treffpunkten: Die
+ * haben ihre eigene Zeile und ihren eigenen Bereich.
  */
 function zielReiter(
-  jeTab: ReadonlyArray<{ tab: MeetingKey; konflikte: number; nichtBesetzbar: number; offen: number }>,
-  treffpunkteZuTun: boolean,
+  jeTab: ReadonlyArray<{ tab: MeetingKey; zuKlaeren: number; nichtBesetzbar: number; offen: number }>,
   ungesendet: readonly OffeneMeldung[],
-): MeetingTab {
-  const mitSorgen = jeTab.find((s) => s.konflikte + s.nichtBesetzbar + s.offen > 0)
+): MeetingKey {
+  const mitSorgen = jeTab.find((s) => s.zuKlaeren + s.nichtBesetzbar + s.offen > 0)
   if (mitSorgen) return mitSorgen.tab
-  if (treffpunkteZuTun) return 'fs'
   const zuSenden = jeTab.find((s) => ungesendet.some((m) => taskKeyWeek(m.key)?.tab === s.tab))
-  if (zuSenden) return zuSenden.tab
-  // Übrig sind nur Treffpunkte — oder Wochen ohne Datum, deren Schlüssel keine
-  // Zusammenkunft erkennen lassen; dann die erste anstehende.
-  return ungesendet.some((m) => !m.key.startsWith('fs|')) ? (jeTab[0]?.tab ?? 'mid') : 'fs'
+  return zuSenden?.tab ?? jeTab[0]?.tab ?? 'mid'
 }
 
 /**

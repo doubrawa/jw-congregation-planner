@@ -129,12 +129,6 @@ describe('Auswahl', () => {
     expect(passtZurAuswahl('angemeldet', lage('link'))).toBe(false)
   })
 
-  it('„Noch nicht angemeldet" heißt mit Link oder ohne — nur nicht angemeldet', () => {
-    expect(passtZurAuswahl('nichtAngemeldet', lage('link'))).toBe(true)
-    expect(passtZurAuswahl('nichtAngemeldet', lage('ohne'))).toBe(true)
-    expect(passtZurAuswahl('nichtAngemeldet', lage('angemeldet'))).toBe(false)
-  })
-
   it('„Abwesend" fragt nur die Abwesenheit, nicht den Stand', () => {
     expect(passtZurAuswahl('abwesend', lage('angemeldet', true))).toBe(true)
     expect(passtZurAuswahl('abwesend', lage('angemeldet'))).toBe(false)

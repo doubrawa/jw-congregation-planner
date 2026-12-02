@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
+import { zumAnsehen } from '../app/bereich'
 import { useApp } from '../app/context'
 import { eigenePerson } from '../app/eigene-person'
 import { useKalendertag } from '../app/useKalendertag'
@@ -10,10 +11,12 @@ import { ZusageStand } from '../aufgaben/ZusageStand'
 import { zusammenkunftName } from '../components/anlass-name'
 import { datumsFormat } from '../components/datum-anzeige'
 import { treffpunktTitel } from '../components/treffpunkt-beschriftung'
+import { spannenText } from '../components/weitere-plaene-anzeige'
 import { eigeneGruppen } from '../data/fs'
 import { fromIso } from '../data/meeting-dates'
 import { rechteVon } from '../data/rechte'
 import { eigeneTermine } from '../data/trolleys'
+import { eigeneSpannen, type EigeneSpanne } from '../data/weitere-plaene'
 import type { MyTask, TaskStatus, TrolleyTermin } from '../data/types'
 import { AnwesenheitKarte } from '../anwesenheit/AnwesenheitKarte'
 import { TauschAnfragen } from '../tauschen/TauschAnfragen'
@@ -74,6 +77,7 @@ export function DashboardScreen() {
     [weeks, fsWeeks, state.congregation.times, persons, groups, personId, tag],
   )
   const trolley = eigeneTermine(state.trolleyTermine, me?.id, fromIso(tag))
+  const plaene = eigeneSpannen(state.plaene, state.planEintraege, me?.id, tag)
 
   return (
     <section className="screen start">
@@ -93,7 +97,9 @@ export function DashboardScreen() {
           ) : (
             <p className="karte karte--held start-leer">{t.dashKeineAufgabe}</p>
           )}
-          {(danach.length > 0 || trolley.length > 0) && <WeitereAufgaben aufgaben={danach} trolley={trolley} />}
+          {(danach.length > 0 || trolley.length > 0 || plaene.length > 0) && (
+            <WeitereAufgaben aufgaben={danach} trolley={trolley} plaene={plaene} />
+          )}
           {!zuteilen && termine.length > 0 && <DieseWoche termine={termine} />}
         </div>
         {/* Wer zuteilt — Admin oder Planer —, sieht seine Arbeit gleich daneben
@@ -113,7 +119,14 @@ export function DashboardScreen() {
 /** Eine Zeile unter der großen Karte: Tag, was — und wohin ein Tipp führt. */
 interface StartZeile {
   key: string
+  /** Der Tag, nach dem die Zeilen geordnet sind — und der vorn in der Spalte steht. */
   tag: string | null
+  /**
+   * Ohne Tag in der Spalte: Eine Woche oder ein Monat eines Weiteren Plans
+   * beginnt nicht an einem Termin — „Di., 1.12." vor „Dezember" läse sich wie
+   * einer. Die Zeile nennt ihre Spanne selbst.
+   */
+  ohneTagInSpalte?: true
   text: ReactNode
   /** Der Stand der Zusage bei einer eigenen Aufgabe. Ein Trolley-Termin hat keinen: Wer sich einträgt, hat sich verabredet. */
   status?: TaskStatus
@@ -122,15 +135,24 @@ interface StartZeile {
 
 /**
  * Was nach der nächsten Aufgabe kommt, nach dem Tag: die Aufgaben — ein Tipp
- * öffnet sie — und die eigenen Trolley-Termine, ein Tipp führt zu den Trolleys
- * (Entwurf `GStart`). Am selben Tag steht die Aufgabe vorn; ohne Tag steht sie
- * am Ende (Vorlagen).
+ * öffnet sie —, die eigenen Trolley-Termine, ein Tipp führt zu den Trolleys
+ * (Entwurf `GStart`), und die Wochen oder Monate, in denen man in einem
+ * Weiteren Plan selbst dran ist — ein Tipp führt zu den Plänen. Am selben Tag
+ * steht die Aufgabe vorn; ohne Tag steht sie am Ende (Vorlagen).
  *
  * Erst die nächsten drei; **„Alle zeigen"** klappt alle auf, die noch kommen.
- * Vergangenes steht nie darin: `myTasks` und `eigeneTermine` führen nur, was
- * noch kommt.
+ * Vergangenes steht nie darin: `myTasks`, `eigeneTermine` und `eigeneSpannen`
+ * führen nur, was noch kommt.
  */
-function WeitereAufgaben({ aufgaben, trolley }: { aufgaben: readonly MyTask[]; trolley: readonly TrolleyTermin[] }) {
+function WeitereAufgaben({
+  aufgaben,
+  trolley,
+  plaene,
+}: {
+  aufgaben: readonly MyTask[]
+  trolley: readonly TrolleyTermin[]
+  plaene: readonly EigeneSpanne[]
+}) {
   const { state, dispatch } = useApp()
   const i18n = useT()
   const [alle, setAlle] = useState(false)
@@ -153,6 +175,17 @@ function WeitereAufgaben({ aufgaben, trolley }: { aufgaben: readonly MyTask[]; t
       ),
       onTipp: () => zuDenTrolleys(dispatch),
     })),
+    ...plaene.map(({ plan, spanne }) => ({
+      key: `wp|${plan.id}|${spanne}`,
+      tag: spanne,
+      ohneTagInSpalte: true as const,
+      text: (
+        <>
+          <span dir="auto">{plan.name}</span> · {spannenText(plan, spanne, state.lang)}
+        </>
+      ),
+      onTipp: () => dispatch(zumAnsehen('weitere')),
+    })),
   ]
   const ohneTag = '9999-12-31'
   zeilen.sort((a, b) => (a.tag ?? ohneTag).localeCompare(b.tag ?? ohneTag))
@@ -162,7 +195,7 @@ function WeitereAufgaben({ aufgaben, trolley }: { aufgaben: readonly MyTask[]; t
       {gezeigt.map((zeile) => (
         <button key={zeile.key} type="button" className="start-zeile" onClick={zeile.onTipp}>
           <span className="start-zeile-inhalt">
-            <span className="start-zeile-tag">{zeile.tag ? kurz.format(fromIso(zeile.tag)) : ''}</span>
+            <span className="start-zeile-tag">{zeile.tag && !zeile.ohneTagInSpalte ? kurz.format(fromIso(zeile.tag)) : ''}</span>
             <span className="start-zeile-was">
               <span className="start-zeile-text">{zeile.text}</span>
               {zeile.status && <ZusageStand status={zeile.status} />}

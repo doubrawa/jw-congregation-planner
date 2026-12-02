@@ -1,8 +1,9 @@
 import { kalendertagMs, montagNach, weekEndMs } from '../data/meeting-dates'
 import { problemeDerWoche, wochenstand, type PlanungsQuellen, type Wochenstand } from '../data/planungsstand'
-import type { PersoenlichLog, Week } from '../data/types'
+import type { Week } from '../data/types'
 import { holenNach } from '../data/holen'
 import { zahlenDerWoche, type WochenZahlen } from './plan-spur'
+import { konfliktJeZusammenkunft } from './useKonflikte'
 
 /**
  * Was eine Woche der Übersicht oben rechts sagt (Entwurf `GWochen`): Probleme
@@ -22,11 +23,8 @@ export interface WochenKarte {
   lage: WochenLage
 }
 
-/**
- * Woraus die Übersicht rechnet: die Quellen der Planungs-Karte ohne den Vorrat
- * (den sagt die Karte „Holen") und dazu die Haken „weiß Bescheid".
- */
-export type UebersichtQuellen = Omit<PlanungsQuellen, 'geladenBisMs'> & { persoenlich: PersoenlichLog }
+/** Woraus die Übersicht rechnet: die Quellen der Planungs-Karte ohne den Vorrat (den sagt die Karte „Holen"). */
+export type UebersichtQuellen = Omit<PlanungsQuellen, 'geladenBisMs'>
 
 /**
  * **Die Wochen der Übersicht** — jede geladene ab der Kalenderwoche, deren
@@ -42,12 +40,13 @@ export function wochenKarten(q: UebersichtQuellen, heute: Date): WochenKarte[] {
     const sonntag = weekEndMs(week.start)
     if (sonntag === null || sonntag < heuteMs) return
     const stand = wochenstand(q, wi, heute)
-    karten.push({ wi, stand, zahlen: zahlenDerWoche(week, q.fsWeeks[wi], q, heute), lage: lageDerWoche(stand) })
+    const imKonflikt = konfliktJeZusammenkunft(q.weeks, wi, q.persons, q.services, q.abwesend)
+    karten.push({ wi, stand, zahlen: zahlenDerWoche(week, q, heute, imKonflikt), lage: lageDerWoche(stand) })
   })
   return karten
 }
 
-/** Probleme (Konflikte und Engpässe), sonst offene Plätze, sonst „bereit zum Senden". */
+/** Probleme (zu klären oder nicht besetzbar), sonst offene Plätze, sonst „bereit zum Senden" — nur die Zusammenkünfte. */
 export function lageDerWoche(stand: Wochenstand): WochenLage {
   const probleme = problemeDerWoche(stand)
   if (probleme > 0) return { art: 'probleme', n: probleme }

@@ -1,12 +1,15 @@
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
+import { zumAnsehen } from '../app/bereich'
 import { useApp, useAppDispatch } from '../app/context'
 import { eigenePerson } from '../app/eigene-person'
 import { useKalendertag } from '../app/useKalendertag'
-import { Punkt } from '../bausteine/Punkt'
+import { Punkt, type PunktArt } from '../bausteine/Punkt'
 import { Zeichen } from '../bausteine/Zeichen'
 import { fromIso } from '../data/meeting-dates'
 import { LAGE_DER_ZUSAGE } from '../data/saal'
+import { spannenText } from '../components/weitere-plaene-anzeige'
 import { eigeneTermine } from '../data/trolleys'
+import { eigeneSpannen } from '../data/weitere-plaene'
 import type { MyTask } from '../data/types'
 import { aufgabenLabel, fill, useT, wortMitZahl } from '../i18n/useT'
 import { MitWem } from '../trolleys/MitWem'
@@ -65,6 +68,37 @@ export function AufgabenScreen() {
       )}
 
       <TrolleyTermine />
+      <EigeneSpannenDerPlaene />
+    </section>
+  )
+}
+
+/**
+ * **Wo man in einem Weiteren Plan selbst dran ist** — eine Zeile je Woche oder
+ * Monat, ohne Bestätigen: Pläne sind Ankündigungen. Hier stehen sie, weil
+ * „Meine Aufgaben" alles nennen soll, was einen betrifft; ein Tipp führt zu
+ * den Plänen.
+ */
+function EigeneSpannenDerPlaene() {
+  const { state, dispatch } = useApp()
+  const { t } = useT()
+  const heute = useKalendertag()
+  const spannen = eigeneSpannen(state.plaene, state.planEintraege, eigenePerson(state)?.id, heute)
+  if (spannen.length === 0) return null
+  return (
+    <section className="aufgaben-abschnitt" data-bereich="plaene">
+      <h2 className="abschnitt-titel">{t.navWeiterePlaene}</h2>
+      <div className="karte aufgaben-liste">
+        {spannen.map(({ plan, spanne }) => (
+          <ZielZeile
+            key={`${plan.id}|${spanne}`}
+            punkt="voll"
+            titel={plan.name}
+            wann={spannenText(plan, spanne, state.lang)}
+            onTipp={() => dispatch(zumAnsehen('weitere'))}
+          />
+        ))}
+      </div>
     </section>
   )
 }
@@ -134,22 +168,54 @@ function TrolleyTermine() {
       <h2 className="abschnitt-titel">{t.privZeugnis}</h2>
       <div className="karte aufgaben-liste">
         {termine.map((termin) => (
-          <div key={termin.id} className="aufgaben-zeile">
-            <Punkt art={termin.partner ? 'voll' : 'offen'} />
-            <button type="button" className="aufgaben-zeile-text" onClick={() => zuDenTrolleys(dispatch)}>
-              <span className="aufgaben-zeile-titel" dir="auto">
+          <ZielZeile
+            key={termin.id}
+            punkt={termin.partner ? 'voll' : 'offen'}
+            titel={
+              <>
                 {trolleyNameVon(state.trolleys, termin.trolleyId)} · <MitWem termin={termin} ich={ich} />
-              </span>
-              <span className="wann-zeile">
+              </>
+            }
+            wann={
+              <>
                 {tagKurz(termin.datum, state.lang)} · <Zeitspanne termin={termin} />
-              </span>
-            </button>
-            <span className="aufgaben-zeile-pfeil">
-              <Zeichen name="weiter" />
-            </span>
-          </div>
+              </>
+            }
+            onTipp={() => zuDenTrolleys(dispatch)}
+          />
         ))}
       </div>
     </section>
+  )
+}
+
+/**
+ * Eine Zeile, die in einen anderen Bereich führt — ein Trolley-Termin, eine
+ * Woche in einem Weiteren Plan: der Punkt, was und wann, rechts der Pfeil.
+ */
+function ZielZeile({
+  punkt,
+  titel,
+  wann,
+  onTipp,
+}: {
+  punkt: PunktArt
+  titel: ReactNode
+  wann: ReactNode
+  onTipp: () => void
+}) {
+  return (
+    <div className="aufgaben-zeile">
+      <Punkt art={punkt} />
+      <button type="button" className="aufgaben-zeile-text" onClick={onTipp}>
+        <span className="aufgaben-zeile-titel" dir="auto">
+          {titel}
+        </span>
+        <span className="wann-zeile">{wann}</span>
+      </button>
+      <span className="aufgaben-zeile-pfeil">
+        <Zeichen name="weiter" />
+      </span>
+    </div>
   )
 }

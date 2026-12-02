@@ -273,6 +273,15 @@
   padding: 14px 10px 14px 18px;
 }
 
+/* Übernehmen und darunter „Nein, danke" — bei einem Gesuch, das noch nicht abgelehnt ist. */
+.angebot-knoepfe {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding-block: 8px;
+}
+
 /* Was man übernehmen kann (`AngebotText`): was, wann, was man schon hat. */
 .angebot-text {
   display: flex;
@@ -396,8 +405,20 @@
   gap: 10px;
 }
 
-.oeffnen-gesuche.is-nach {
-  padding-block-start: 8px;
+/* Die Gesuche als eine Zeile unter den eigenen Aufgaben: ein Weg zu „Freie
+   Plätze", kein zweiter Stapel Knöpfe im Blatt. */
+.oeffnen-einspringen {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 12px 16px;
+  border: 1.5px solid var(--linie);
+  border-radius: 20px;
+  color: var(--text);
+  text-align: start;
 }
 
 /* „Angefragt bei …" (T153): eine eigene Zeile unter den Knöpfen, solange eine

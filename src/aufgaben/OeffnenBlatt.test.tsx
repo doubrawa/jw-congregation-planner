@@ -118,12 +118,34 @@ describe('T69 — das Blatt beim Öffnen zeigt auch Ersatzgesuche', () => {
     expect(karten(container)[0]?.textContent).toContain('Jonas Berger')
   })
 
-  it('stehen beide da: die Zuteilung zuerst, die Bitte darunter', () => {
-    const { container } = zeige({ myTasks: [aufgabe('t1')], substituteReqs: [gesuch('k1')] })
+  /*
+   * **Eine Aufgabe je Blatt.** Mit fünf Aufgaben und vier Gesuchen standen 20
+   * Knöpfe im Blatt, und „Alle bestätigen" erst unter den Gesuchen.
+   */
+  it('stehen eigene Aufgaben offen, sind die Gesuche eine Zeile darunter — ohne eigene Knöpfe', () => {
+    const { container } = zeige({ myTasks: [aufgabe('t1'), aufgabe('t2')], substituteReqs: [gesuch('k1'), gesuch('k2', 'Ton')] })
     expect(karten(container)).toHaveLength(2)
-    const bitte = container.querySelector('.oeffnen-gesuche.is-nach')!
-    expect(bitte.querySelector('h3')?.textContent).toBe(t.einspringenTitle)
-    expect(bitte.textContent).toContain('Mikrofone')
+    expect(text(container, t.uebernehmen)).toHaveLength(0)
+    expect(text(container, t.neinDanke)).toHaveLength(0)
+    const zeile = container.querySelector<HTMLButtonElement>('.oeffnen-einspringen')!
+    expect(zeile.querySelector('.oeffnen-titel')?.textContent).toBe(zahlBinden(`${t.einspringenTitle}: 2`))
+    // Alle Knöpfe des Blatts: je Aufgabe zwei, die Zeile, „Alle 2 bestätigen", „Später".
+    expect(container.querySelectorAll('button')).toHaveLength(7)
+  })
+
+  it('die Zeile führt zu „Freie Plätze", gleich zum Einspringen — und legt das Blatt weg', () => {
+    const { container, dispatch } = zeige({ myTasks: [aufgabe('t1')], substituteReqs: [gesuch('k1')] })
+    fireEvent.click(container.querySelector('.oeffnen-einspringen')!)
+    expect(dispatch.mock.calls.map(([a]) => a)).toEqual([
+      { type: 'closeConfirm' },
+      { type: 'navigate', screen: 'freie', abschnitt: 'einspringen' },
+    ])
+  })
+
+  it('Gegenprobe: ohne eigene offene Aufgabe keine Zeile — das Blatt legt die Gesuche selbst vor', () => {
+    const { container } = zeige({ myTasks: [], substituteReqs: [gesuch('k1')] })
+    expect(container.querySelector('.oeffnen-einspringen')).toBeNull()
+    expect(text(container, t.uebernehmen)).toHaveLength(1)
   })
 
   it('„Übernehmen" legt das Gesuch erst im Blatt vor — eingetragen wird dort (T185)', () => {
@@ -143,16 +165,16 @@ describe('T69 — das Blatt beim Öffnen zeigt auch Ersatzgesuche', () => {
 
   it('ein abgelehntes Gesuch steht nicht mehr im Blatt — die übrigen schon', () => {
     const { container } = zeige({
-      myTasks: [aufgabe('t1')],
+      myTasks: [],
       substituteReqs: [{ ...gesuch('k1'), abgelehnt: true }, gesuch('k2', 'Ton')],
     })
-    expect(karten(container)).toHaveLength(2)
+    expect(karten(container)).toHaveLength(1)
     expect(container.textContent).not.toContain('Mikrofone')
     expect(container.textContent).toContain('Ton')
     cleanup()
-    // Alle abgelehnt: kein Abschnitt „Einspringen" unter den Zuteilungen.
+    // Alle abgelehnt: keine Zeile „Einspringen" unter den Zuteilungen.
     const nurAbgelehnt = zeige({ myTasks: [aufgabe('t1')], substituteReqs: [{ ...gesuch('k1'), abgelehnt: true }] })
-    expect(nurAbgelehnt.container.querySelector('.oeffnen-gesuche')).toBeNull()
+    expect(nurAbgelehnt.container.querySelector('.oeffnen-einspringen')).toBeNull()
   })
 
   it('was ich an dem Tag schon habe, steht vor dem Zusagen da', () => {

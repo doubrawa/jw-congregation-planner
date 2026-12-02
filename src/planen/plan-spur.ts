@@ -1,10 +1,9 @@
 import type { SpurLage, SpurSchritt } from '../bausteine/Spur'
 import { istAusgefallen, MEETING_TABS } from '../data/helpers'
 import { offeneMeldungen, vergangeneZusammenkuenfte } from '../data/plan-versand'
-import { besetztVon, besetzung, PLATZ_LAGEN, zusagenStand, type Besetzung } from '../data/saal'
+import { besetztVon, besetzung, zusagenStand } from '../data/saal'
 import type {
   ConfirmationMap,
-  FsInstance,
   MeetingKey,
   MeetingTimes,
   PersoenlichLog,
@@ -18,17 +17,28 @@ import type { PlanStand } from '../data/weitere-plaene'
 import type { Dict } from '../i18n/ui'
 import { anteilText, fill } from '../i18n/useT'
 
-/** Die Zahlen hinter der Spur einer Woche beim Planen. */
+/**
+ * Die Zahlen hinter der Spur einer Woche — beim Planen, in den Wochen und in
+ * den Zusagen dieselben: immer die anstehenden Zusammenkünfte der ganzen Woche,
+ * nie ein einzelner Tag und nie die Treffpunkte.
+ */
 export interface WochenZahlen {
-  /** Besetzte und alle Plätze der gezeigten Zusammenkunft — bei den Zusagen der Woche beider. */
+  /** Besetzte und alle Plätze — die Zahl am Balken auf Start. */
   besetzt: number
   gesamt: number
-  /** Zuteilungen der ganzen Woche, von denen noch niemand weiß — die Zahl am „Plan senden". */
-  neu: number
-  /** Bestätigt von allen Plätzen der Zusammenkunft, die etwas zu bestätigen haben. */
+  /** Plätze, von denen noch niemand weiß — die Zahl am „Plan senden" der Zusammenkünfte. */
+  zuSenden: number
+  /**
+   * Zugesagt — in der App oder vom Planer persönlich abgehakt —, ohne die
+   * Plätze, die zu klären sind: Die Zusagen der Woche führen sie dort, nicht
+   * unter „Zugesagt".
+   */
   bestaetigt: number
   zuBestaetigen: number
 }
+
+/** Steht diese Zuteilung der Zusammenkunft in einem Konflikt? (`konflikteVon(…).betrifft`) */
+export type KonfliktJeZusammenkunft = (tab: MeetingKey) => (slot: SlotAssignment, platz: string) => boolean
 
 /**
  * Was die Zahlen der Spur aus dem Zustand brauchen. `persoenlich`: wem der
@@ -43,35 +53,16 @@ type SpurQuellen = {
 }
 
 /** Besetzung und Zusagen **einer** Zusammenkunft — wie der Saal (`besetzung`) und `zusagenStand`. */
-function zahlenDerZusammenkunft(week: Week, tab: MeetingKey, q: SpurQuellen): Omit<WochenZahlen, 'neu'> {
-  const meeting = week[tab]
-  const { besetzt, gesamt } = besetztVon(besetzung(meeting, q.services, q.confirmations, q.persoenlich, week.start, tab, null))
-  const zusagen = zusagenStand(meeting, q.services, q.confirmations, q.persoenlich, week.start, tab)
-  return { besetzt, gesamt, bestaetigt: zusagen.bestaetigt, zuBestaetigen: zusagen.gesamt }
-}
-
-/**
- * Was noch hinaus muss (`offeneMeldungen`, wie der Knopf „Plan senden").
- * Gesendet wird die ganze Woche, deshalb zählt „neu" beide Zusammenkünfte und
- * die Treffpunkte — beim Plan einer Zusammenkunft wie bei den Zusagen.
- */
-function neuDerWoche(week: Week, fsWeek: FsInstance[] | undefined, q: SpurQuellen, heute: Date): number {
-  return offeneMeldungen(week, fsWeek, q.services, q.confirmations, q.sentLog, q.zeiten, heute).length
-}
-
-/**
- * Die Zahlen aus den Funktionen, die sie auch sonst liefern: die Besetzung
- * (`besetzung`, wie der Saal), die Zusagen (`zusagenStand`) und, was noch
- * hinaus muss (`neuDerWoche`).
- */
-export function wochenZahlen(
+function zahlenDerZusammenkunft(
   week: Week,
-  fsWeek: FsInstance[] | undefined,
   tab: MeetingKey,
   q: SpurQuellen,
-  heute: Date,
-): WochenZahlen {
-  return { ...zahlenDerZusammenkunft(week, tab, q), neu: neuDerWoche(week, fsWeek, q, heute) }
+  imKonflikt: (slot: SlotAssignment, platz: string) => boolean,
+): Omit<WochenZahlen, 'zuSenden'> {
+  const meeting = week[tab]
+  const { besetzt, gesamt } = besetztVon(besetzung(meeting, q.services, q.confirmations, q.persoenlich, week.start, tab, null))
+  const zusagen = zusagenStand(meeting, q.services, q.confirmations, q.persoenlich, week.start, tab, imKonflikt)
+  return { besetzt, gesamt, bestaetigt: zusagen.bestaetigt, zuBestaetigen: zusagen.gesamt }
 }
 
 /** Die Zusammenkünfte einer Woche, die noch zählen: weder ausgefallen noch vorbei. */
@@ -81,72 +72,43 @@ function anstehende(week: Week, zeiten: MeetingTimes, heute: Date): MeetingKey[]
 }
 
 /**
- * Dieselben Zahlen für die **Zusagen der Woche** (Phase 5g): beide
- * Zusammenkünfte zusammen, ohne die ausgefallenen und ohne die, die vorbei
- * sind — wie die Liste darunter (`zusagenDerWoche`).
+ * Die Zahlen einer Woche: beide Zusammenkünfte zusammen, ohne die
+ * ausgefallenen und ohne die, die vorbei sind — wie die Zusagen der Woche
+ * (`zusagenDerWoche`). Was noch hinaus muss, zählt wie der Knopf „Plan senden"
+ * der Zusammenkünfte (`offeneMeldungen` ohne Treffpunkte).
  */
-export function zahlenDerWoche(
-  week: Week,
-  fsWeek: FsInstance[] | undefined,
-  q: SpurQuellen,
-  heute: Date,
-): WochenZahlen {
+export function zahlenDerWoche(week: Week, q: SpurQuellen, heute: Date, imKonflikt: KonfliktJeZusammenkunft): WochenZahlen {
   const summe = { besetzt: 0, gesamt: 0, bestaetigt: 0, zuBestaetigen: 0 }
   for (const tab of anstehende(week, q.zeiten, heute)) {
-    const z = zahlenDerZusammenkunft(week, tab, q)
+    const z = zahlenDerZusammenkunft(week, tab, q, imKonflikt(tab))
     summe.besetzt += z.besetzt
     summe.gesamt += z.gesamt
     summe.bestaetigt += z.bestaetigt
     summe.zuBestaetigen += z.zuBestaetigen
   }
-  return { ...summe, neu: neuDerWoche(week, fsWeek, q, heute) }
-}
-
-/**
- * **Die Besetzung einer Woche** für den Balken der Planungs-Karte
- * (29.10.2026): die Lagen des Saals (`besetzung`) über dieselben
- * Zusammenkünfte wie `zahlenDerWoche` — so steht neben dem Balken dieselbe
- * Zahl wie an der Spur der Wochen („Zuteilen 31/37"). Rot ist, wie im Saal
- * beim Planen, auch ein Platz, dessen Person in einem Konflikt steht
- * (`imKonflikt` je Zusammenkunft); voll auch einer mit dem Haken „weiß
- * Bescheid" (`zusageMitBescheid`, 31.10.2026).
- */
-export function besetzungDerWoche(
-  week: Week,
-  q: Pick<SpurQuellen, 'services' | 'confirmations' | 'persoenlich' | 'zeiten'>,
-  heute: Date,
-  imKonflikt: (tab: MeetingKey) => (slot: SlotAssignment, platz: string) => boolean,
-): Besetzung {
-  const summe: Besetzung = { voll: 0, wartet: 0, problem: 0, offen: 0, du: false }
-  for (const tab of anstehende(week, q.zeiten, heute)) {
-    const b = besetzung(week[tab], q.services, q.confirmations, q.persoenlich, week.start, tab, null, imKonflikt(tab))
-    for (const lage of PLATZ_LAGEN) summe[lage] += b[lage]
-  }
-  return summe
+  const zuSenden = offeneMeldungen(week, undefined, q.services, q.confirmations, q.sentLog, q.zeiten, heute).length
+  return { ...summe, zuSenden }
 }
 
 /** Wohin ein Tipp auf einen Schritt der Spur führt — wo es einen Weg gibt. */
 export type SpurZiele = Partial<Record<'zuteilen' | 'zusagen', () => void>>
 
 /**
- * **Wie weit die Woche ist** (T121, Baustein `GSpur`): Zuteilen, Senden,
- * Zusagen. Der laufende Schritt ist der erste, der nicht fertig ist — erst
- * werden die Plätze besetzt, dann geht der Plan hinaus, dann kommen die
- * Zusagen. Zahlen stehen als „a/b" oder „Neu: n": So stimmt die Form in jeder
- * Sprache. `ziele` macht Schritte zu Wegen: vom Plan zu den Zusagen der Woche
- * und zurück.
+ * **Wie weit die Woche ist** (Baustein `GSpur`): Zuteilen, Senden, Zusagen.
+ * Der laufende Schritt ist der erste, der nicht fertig ist — erst werden die
+ * Plätze besetzt, dann geht der Plan hinaus, dann kommen die Zusagen. Zahlen
+ * stehen als „a/b" oder „Zu senden: n", mit demselben Wort wie die Chips auf
+ * Start: So stimmt die Form in jeder Sprache. `ziele` macht Schritte zu Wegen:
+ * vom Plan zu den Zusagen der Woche und zurück.
  */
 export function spurDerWoche(
   z: WochenZahlen,
-  t: Pick<Dict, 'spurZuteilen' | 'spurSenden' | 'spurZusagen' | 'neuN'>,
+  t: Pick<Dict, 'spurZuteilen' | 'spurSenden' | 'spurZusagen' | 'lageSenden'>,
   ziele: SpurZiele = {},
 ): SpurSchritt[] {
   const alleBesetzt = z.besetzt >= z.gesamt
   const zuteilen: SpurLage = alleBesetzt ? 'voll' : 'jetzt'
-  // Gesendet wird die ganze Woche: Was noch hinaus muss, zählt auch dann, wenn
-  // die gezeigte Zusammenkunft leer ist — sonst stünde „Neu: 3" an einem
-  // Schritt, der nach „nichts zu tun" aussieht.
-  const senden: SpurLage = z.neu > 0 ? (alleBesetzt ? 'jetzt' : 'teil') : z.besetzt > 0 ? 'voll' : 'leer'
+  const senden: SpurLage = z.zuSenden > 0 ? (alleBesetzt ? 'jetzt' : 'teil') : z.besetzt > 0 ? 'voll' : 'leer'
   const zusagenFertig = z.zuBestaetigen > 0 && z.bestaetigt >= z.zuBestaetigen
   const zusagen: SpurLage = zusagenFertig
     ? 'voll'
@@ -157,7 +119,7 @@ export function spurDerWoche(
         : 'leer'
   return [
     { name: t.spurZuteilen, wert: anteilText(z.besetzt, z.gesamt), lage: zuteilen, ziel: ziele.zuteilen },
-    { name: t.spurSenden, wert: z.neu > 0 ? fill(t.neuN, { n: z.neu }) : undefined, lage: senden },
+    { name: t.spurSenden, wert: z.zuSenden > 0 ? fill(t.lageSenden, { n: z.zuSenden }) : undefined, lage: senden },
     {
       name: t.spurZusagen,
       wert: z.zuBestaetigen > 0 ? anteilText(z.bestaetigt, z.zuBestaetigen) : undefined,

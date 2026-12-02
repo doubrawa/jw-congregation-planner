@@ -366,7 +366,7 @@ export const DE = {
     // Darstellung (T121): Dunkel, Hell, Automatisch.
     themeDunkel: 'Dunkel', themeHell: 'Hell', themeAuto: 'Automatisch',
     // Menü und Planen im neuen Design (T121).
-    navPlanenVerwalten: 'Planen und verwalten', fertig: 'Fertig', planenBeenden: 'Planen beenden',
+    navPlanenVerwalten: 'Planen und verwalten', fertig: 'Fertig',
     // „Für mich" (T121, Phase 3): der Saal auf dem Start, die Woche der
     // Versammlung, das Blatt beim Öffnen und das Absagen mit seiner Spur.
     saalBesetzung: 'Besetzung', saalDeinPlatz: 'dein Platz ist markiert',
@@ -777,7 +777,7 @@ export const DE = {
     s89ZettelN: 'Zettel: {n}', s89AuchPartner: 'Auch für Partner',
     s89Note: 'Hinweis: Quelle und Schulungspunkt für deine Aufgabe findest du im Arbeitsheft.',
     confirmTitle: 'Bitte bestätige deine Zuteilungen',
-    bestaetigen: 'Bestätigen', bestaetigt: 'Bestätigt', verhindert: 'Ich bin verhindert', verhindertChip: 'Verhindert',
+    bestaetigen: 'Bestätigen', bestaetigt: 'Bestätigt', verhindert: 'Ich bin verhindert', verhindertChip: 'Abgesagt',
     kannNicht: 'Ich kann nicht', absagen: 'Absagen', dochBestaetigen: 'Doch bestätigen',
     ersatzHint: 'Wenn du einen Hilfsdienst absagst, wird automatisch ein Ersatz aus dem Kreis der Qualifizierten gesucht.',
     einspringenTitle: 'Einspringen', einspringenHint: 'Für diese Hilfsdienste wird ein Ersatz gesucht — kannst du übernehmen?',
@@ -794,12 +794,12 @@ export const DE = {
     // Seit T134 eine eigene Seite: der Abschnitt der freien Plätze und die leere Seite.
     freiePlaetzeNochFrei: 'Noch niemand eingeteilt',
     freiePlaetzeLeer: 'Gerade sucht niemand Ersatz, und es ist nichts frei, was du übernehmen kannst.',
-    freiePlaetzeHint: 'Hier ist noch niemand eingeteilt, und du hast den Aufgabenbereich dafür. Wer zuerst übernimmt, ist eingetragen und hat damit zugesagt.',
+    freiePlaetzeHint: 'Hier ist noch niemand eingeteilt, und du hast den Aufgabenbereich dafür. Wer zuerst übernimmt, ist eingetragen, und die Aufgabe ist damit bestätigt.',
     toastPlatzUebernommen: 'Danke! Du bist eingetragen',
     // Die drei Stufen des Ampel-Punkts im Planen — Legende und Screenreader
-    // („Gebet: Jörg Roth wartet auf Bestätigung"). Aus Sicht des Planers,
-    // deshalb nicht `verhindertChip`: Der steht beim Eingeteilten selbst und
-    // heißt in manchen Sprachen „ich kann nicht".
+    // („Gebet: Jörg Roth wartet auf Bestätigung"). Dieselben Wörter wie beim
+    // Eingeteilten selbst (`bestaetigt`, `verhindertChip`), klein im Satz: Ein
+    // Stand heißt in jeder Rolle gleich.
     zusageBestaetigt: 'bestätigt',
     zusageWartet: 'wartet auf Bestätigung',
     zusageAbgesagt: 'abgesagt',
@@ -812,7 +812,7 @@ export const DE = {
     spurPlan: 'Stand des Plans', spurVeroeffentlicht: 'Veröffentlicht', spurAbgeschlossen: 'Abgeschlossen',
     // Die Zusagen der Woche (Phase 5g, Entwurf `GRueckmeldungen`); der Titel ist
     // `spurZusagen`, „Zu klären" `zuKlaeren`. `{zeit}` ist „vor 13 Stunden" (Intl).
-    zusagenWarten: 'Warten auf Zusage', zusagenZugesagt: 'Zugesagt',
+    zusagenWarten: 'Wartet auf Bestätigung',
     zusagenGesendet: 'gesendet {zeit}', zusagenNichtGesendet: 'noch nicht gesendet',
     zusagenLeer: 'In dieser Woche gibt es nichts zu bestätigen.',
     // Wer kein Konto hat, erreicht keine Nachricht (Phase 5g-2): Der Planer sagt
@@ -820,7 +820,7 @@ export const DE = {
     zusagenOhneKonto: 'Noch nicht angemeldet',
     zusagenOhneKontoHinweis: 'Bitte persönlich Bescheid geben und hier abhaken.',
     zusagenWeissBescheid: '{name} weiß Bescheid',
-    // Unter „Warten auf Zusage" (Phase 5g-3). `{wann}` kommt aus Intl: „heute",
+    // Unter „Wartet auf Bestätigung". `{wann}` kommt aus Intl: „heute",
     // „morgen", „in 5 Tagen" — ein Zeitadverb mitten im Satz.
     zusagenNaechsteErinnerung: 'Die nächste Erinnerung geht {wann} von selbst raus.',
     zusagenKeineErinnerung: 'Von selbst geht keine Erinnerung mehr raus.',
@@ -1003,7 +1003,7 @@ export const DE = {
     tauschUebernimmst: 'Du übernimmst', tauschAnfragen: 'Anfragen', tauschAngefragtBei: 'Angefragt bei {name}',
     tauschZurueckziehen: 'Zurückziehen', tauschSucht: 'Einen Moment …', tauschNiemand: 'Gerade kann niemand mit dir tauschen.',
     tauschHinweis: 'Hier steht nur, wer an deinem Tag kann und an dessen Tag du kannst — und wer für den Dienst freigegeben ist. Erst wenn dein Gegenüber zusagt, ändert sich der Plan, für beide auf einmal.', tauschFragtDich: '{name} fragt dich', neinDanke: 'Nein, danke',
-    tauschToastAngefragt: 'Anfrage geschickt', tauschToastGetauscht: 'Getauscht — beide Plätze sind zugesagt', tauschFehlerWeg: 'Diese Anfrage gibt es nicht mehr.',
+    tauschToastAngefragt: 'Anfrage geschickt', tauschToastGetauscht: 'Getauscht — beide Plätze sind bestätigt', tauschFehlerWeg: 'Diese Anfrage gibt es nicht mehr.',
     tauschFehlerGeaendert: 'Das geht so nicht mehr — inzwischen hat sich der Plan geändert.', tauschFehlerSchonGefragt: 'Für diese Aufgabe läuft schon eine Anfrage.', notifTauschAngefragt: 'Tausch angefragt',
     notifGetauscht: 'Getauscht', notifTauschAbgelehnt: 'Tausch abgelehnt',
     // Ein Gerät hat sich mit dem Link oder Code eines bestehenden Kontos

@@ -86,20 +86,16 @@
   overflow-wrap: break-word;
 }
 
-/* Neben ✕ und „Fertig" wird es bei großer Schrift eng: Dann rückt „Fertig" in
-   die nächste Zeile, ans Ende, bevor der Titel trennt — wie beim
-   Bereichstitel (T128). Kreuz und Titel bleiben als Gruppe beisammen; deren
-   Grundmaß ist ihr Inhalt, daran entscheidet sich, ob „Fertig" daneben passt. */
+/* Neben „Fertig" wird es bei großer Schrift eng: Dann rückt „Fertig" in die
+   nächste Zeile, ans Ende, bevor der Titel trennt — wie beim Bereichstitel
+   (T128). Das Grundmaß des Titels ist sein Inhalt; daran entscheidet sich, ob
+   „Fertig" daneben passt. */
 .planenkopf {
   flex-wrap: wrap;
 }
 
-.planenkopf-start {
-  display: flex;
+.planenkopf > .planenkopf-titel {
   flex: 1 1 auto;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
 }
 
 .planenkopf > .planen-knopf {

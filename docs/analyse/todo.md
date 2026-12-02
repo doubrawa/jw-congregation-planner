@@ -12594,6 +12594,106 @@ Höhe am Desktop; die Zuteilungen je Monat folgen nur der Zahl der
 Zusammenkünfte. Absagen werden erst seit dem 16. Oktober erfasst, und die
 Anwesenheit war noch leer.
 
+## Aufgenommen am 2. Dezember 2026 — Abläufe der Oberfläche (T227–T236)
+
+Betreiber: „visualisiere dir die abläufe in der UI. macht das alles sinn, ist
+was umständlich oder zu kompliziert oder widersprechen sind dinge." Durchgeklickt
+auf `/demo.html` als Verkündiger (p9, p12), Gruppenaufseher (p1), Planer (p6)
+und Admin, am Handy (375 px) und am Desktop (1280 px); jeder Befund im Code
+gegengelesen. Schriftgrößen, Trefferflächen und Umbrüche blieben außen vor
+(18. und 28. November). Die gemeinsame Wurzel der meisten Befunde: Die
+Oberfläche trennt Zusammenkünfte und Predigtdienst, Zahlen und Senden rechneten
+mit der ganzen Woche. Zehn Befunde, einzeln entschieden, jeweils der Vorschlag;
+dann: „Gleich alles umsetzen".
+
+| T | Befund | Entscheidung |
+| --- | --- | --- |
+| T227 | „Plan senden" verschickte in jedem Bereich die ganze Woche: In „Predigtdienst planen" (Woche 21.–27.9.) listete es die Bibellesung und einen Schülerteil, umgekehrt gingen die Treffpunkte mit. „Automatisch" daneben wirkt nur im Bereich. Wer die Treffpunkte fertig hatte, schickte einen halbfertigen Zusammenkunftsplan hinaus | Je Bereich senden: Predigtdienst nur Treffpunkte, Zusammenkünfte nur Programm und Hilfsdienste — wie der Gruppenaufseher schon heute nur seine Gruppe sendet. Die Function `send-plan` nimmt den Bereich mit |
+| T228 | Dieselbe Woche an fünf Stellen mit Zahlen, die nicht zusammenpassen (14.–20.9.): Start „30/36" neben „Offen: 8" (der Chip zählte Treffpunkte mit); der Knopf „Zusagen 16/18" (nur Dienstag) führte auf eine Seite mit „24/27"; „Probleme: 3" gegen „Zu klären · 5"; „Zu senden" hieß anderswo „Senden · Neu"; unter der Spur noch einmal „Besetzung: 19/22" | Eine Zählweise: Wo eine Woche zusammengefasst ist, zählt die ganze Woche mit denselben Wörtern; „Offen" ist, was der Balken zeigt; in der Ansicht eines Tages steht der Tag dabei; die doppelte Besetzungszahl fällt weg |
+| T229 | „Planung": Die Karte Zusammenkünfte zählte Probleme und „Zu senden" der Treffpunkte mit, die Karte Predigtdienst zeigte nie eine Zahl, auch nicht das Gruppenbesuch-Problem, das Start meldet; eine Woche unter „Zusammenkünfte · Wochen" konnte bei den Treffpunkten aufgehen (`zielReiter`) | Jeder Bereich zählt sich: Treffpunkt- und Gruppenbesuch-Zahlen beim Predigtdienst; eine Woche unter „Zusammenkünfte" öffnet immer bei den Zusammenkünften |
+| T230 | Von Start kein Weg zurück nach Start: Wochenzeile → „Fertig" landete bei „Zusammenkünfte" (die Zurück-Taste auf Start); „Alle Wochen" → Zurück landete bei „Planung", das man nie gesehen hatte | Start als Herkunft merken (wie seit T144 Wahl und Wochen): „Fertig" und Zurück führen wieder auf Start |
+| T231 | Das Blatt beim Öffnen hatte zwei Aufgaben: bestätigen und einspringen — bei Simon Krüger 20 Knöpfe, „Alle 5 bestätigen" erst unter der Einspringen-Liste; „Nein, danke" gab es nur dort | Die eigenen Aufgaben mit „Alle n bestätigen" gleich darunter; das Einspringen als eine Zeile zu „Freie Plätze", dort auch „Nein, danke". Ohne eigene offene Aufgaben bleibt das Blatt wie bisher (T69 trägt) |
+| T232 | Am Handy hatten „Zusagen" und „Woche einrichten" zwei Kopfzeilen übereinander — drei Ausgänge, zwei Titel; „Woche einrichten" stand als Reiter neben den Tagen, öffnete aber eine Unterseite | Ein Kopf je Unterseite („← Woche einrichten", „← Zusagen"); „Woche einrichten" ist ein Knopf mit Pfeil, kein Reiter |
+| T233 | Ein Stand, viele Wörter: nach „Absagen" der Toast „Abgesagt", die Karte „Verhindert", beim Planer „abgesagt"; am Platz „bestätigt"/„wartet auf Bestätigung", daneben „Zugesagt"/„Warten auf Zusage" | Überall „Bestätigt", „Wartet auf Bestätigung", „Abgesagt"; „Verhindert" und „Zugesagt" fallen weg. Der Name der Seite und des Schritts „Zusagen" bleibt. Zwölf Sprachen |
+| T234 | „Du bist dran" aus Weiteren Plänen (Person statt Gruppe, T162) stand weder auf Start noch unter „Meine Aufgaben"; Trolley-Termine, auch ohne Zusage, stehen dort | Eine Zeile wie beim Trolley: Datum und Planname, kein Bestätigen; ein Tipp öffnet den Plan |
+| T235 | Im Kopf beim Planen taten am Handy „✕" und „Fertig" dasselbe; „✕" klang nach Verwerfen | Nur „Fertig" |
+| T236 | „Personen": eine Auswahl auf zwei Reihen — Kacheln „Angemeldet · Link gesendet · Ohne Link" und Chips „Alle · Noch nicht angemeldet · Abwesend"; „Noch nicht angemeldet" war die Summe zweier Kacheln | Eine Reihe: Alle · Angemeldet · Link gesendet · Ohne Link · Abwesend, je mit Zahl |
+
+**Entscheidungen, die die Befunde berührten** (mitberichtet): Menü nach Themen
+(3. Oktober) und die Wahl unter „Planung" (T135) tragen, Zahlen und Senden
+folgen ihnen jetzt; T144 „Zurück dorthin, woher man kam" bekommt Start als
+Herkunft; T69 (Ersatzgesuche beim Öffnen vorlegen) trägt im Ziel, die Form
+ändert sich; T207 (Wörter statt Symbole) trägt, der Rest zieht nach; Weitere
+Pläne bleiben Ankündigungen ohne Zusage (T120), nur die Anzeige kommt dazu.
+Kein Befund: „Alle zeigen" auf Start (T203) neben „Meine Aufgaben"; „Tauschen"
+an einem abgesagten Hilfsdienst; „Planen" auf dem Trolley-Reiter.
+
+**Umgesetzt am 2. Dezember 2026** (noch nicht ausgerollt):
+
+- **T227:** `send-plan` nimmt `bereich` ('zusammenkuenfte' | 'predigtdienst',
+  `imVersandBereich` in `_shared/aufgaben-schluessel.ts`); ohne `bereich` geht
+  wie bisher die ganze Woche — so ruft ein Gerät, das die neue App noch nicht
+  geladen hat. Zahl am Knopf, Liste, „Zuletzt gesendet" und der Aufruf zählen
+  den Bereich (`versandBereichVon`); über dem Titel des Blatts steht er.
+  **Braucht den Deploy der Function** (macht die CI mit dem Push).
+- **T228, T229:** `wochenstand` zählt die Zusammenkünfte und, getrennt, die
+  Treffpunkte; „Probleme" = Plätze unter „Zu klären" (`besetzung` mit den
+  Konflikten, `machKonfliktVon` jetzt in `data/planung/konflikte.ts`) plus
+  nicht besetzbar; „Offen" = der Balken. Start: Wochenzeilen nur für die
+  Zusammenkünfte, eine Zeile „Treffpunkte"; „Planung": jede Karte ihr Bereich
+  (`useBesuchsKonflikte`). Die Spur zählt überall die ganze Woche
+  (`zahlenDerWoche`, „Zu senden: n", Zusagen ohne Plätze im Konflikt); die
+  Besetzung im Plan trägt den Tag („Dienstag · Besetzung: 19/22").
+  Woche 14.–20.9. der Entwicklerseite: Start, Wochen, Plan und Zusagen zeigen
+  30/36 · Probleme 5 · Zu senden 2 · Zusagen 20/27, „Zu klären · 5",
+  „Bestätigt · 20".
+- **T230:** `planenVon: 'start'` und `wochenVon` (die Seite der Wochen merkt
+  sich Start, solange man von ihr aus plant); `zuDenWochen(mitSpalte, 'start')`.
+- **T231:** Blatt beim Öffnen: Gesuche als Zeile „Einspringen: n" → „Freie
+  Plätze" (Sprungziel Einspringen), ohne eigene offene Aufgaben wie bisher;
+  „Nein, danke" auch unter „Freie Plätze". Bei Simon Krüger 13 statt 20 Knöpfe.
+- **T232, T235:** In „Woche einrichten" und den Zusagen trägt am Handy der
+  Kopf der App Titel und Zurück (`UnteransichtKopf` mit `abTablet`);
+  „Woche einrichten ›" ist ein Knopf mit Rand (`.woche-einrichten-knopf`); im
+  Kopf des Planens nur „Fertig" — der Schlüssel `planenBeenden` ist fort.
+- **T233:** „Abgesagt" überall gleich (Karte, Plan, Einblendung), „Wartet auf
+  Bestätigung", „Bestätigt" (die Seite nimmt `bestaetigt`, `zusagenZugesagt`
+  ist fort); in den Overlays angeglichen, wo Karte und Plan auseinanderlagen
+  (fr, it, pl, ro, ru, uk, ar, fa; es, tr nur die Einblendung). Die Probe
+  `stand-woerter.test.ts` hält es für jede App-Sprache fest — sie fand dabei
+  noch „bestätigt" in sechs Sprachen ungleich.
+- **T234:** `eigeneSpannen` (`data/weitere-plaene.ts`): Zeilen auf Start und
+  der Abschnitt „Weitere Pläne" unter „Meine Aufgaben".
+- **T236:** Eine Reihe Alle · Angemeldet · Link gesendet · Ohne Link · Abwesend
+  · Filter, jeder Stand mit seinem Punkt; die Karte „Stand der Anmeldung" und
+  die Auswahl `nichtAngemeldet` sind fort.
+
+Geprüft: Suite 427 Dateien / 8939 Tests grün, `tsc -b`, oxlint (nur
+Spur.tsx:112), jede neue Probe ohne ihren Fix rot; Laufzeit-Messung voll mit
+axe 756 Läufe ohne Befund; im Pane am Handy nachgefahren (Start → Woche →
+Zusagen → Woche einrichten → Plan senden → zurück nach Start, „Alle Wochen",
+Treffpunkte-Zeile und ihr Senden, Blatt beim Öffnen, Personen). Handbücher
+nachgezogen, sieben Bilder neu.
+
+**Danach /simplify und /code-review max** (sequenziell, Betreiber: „ja und
+dann push"). Vereinfacht: je eine Stelle für die Konfliktprüfung einer Woche
+(`konfliktJeZusammenkunft`), den Wochentag einer Zusammenkunft
+(`wochentagDer`), die leere Besetzung (`keineBesetzung`), die Chips, die
+Zeilen unter „Meine Aufgaben" (`ZielZeile`) und die Herkunft der Wochen
+(`wochenHerkunft`); die Bereiche als eine Liste mit Typprüfung
+(`VERSAND_BEREICHE`, `istVersandBereich`); `zuletztGesendet` fragt immer
+einen Bereich; im Kopf des Planens fällt die Hülle um den Titel weg. Review,
+behoben: Die Zeile eines Weiteren Plans auf Start zeigte vorn den Anfang
+ihrer Spanne wie einen Termin („Di., 1.12." vor „Dezember") — jetzt ohne Tag
+in der Spalte; die Regel „Unteransicht des Plans" stand in AppShell und
+PlanenScreen doppelt (jetzt `unteransichtDesPlans` in `planen-raster.ts`);
+ein veralteter Kommentar. **Offen, zu entscheiden:** Die Treffpunkte-Zeile
+auf Start zählt vier Wochen, die Karte Predigtdienst unter „Planung" alle
+geladenen (bei den Zusammenkünften schon vorher so); offline blendet Start
+„Zu senden" aus, die Spur nennt die Zahl weiter. Danach wieder grün: Suite
+427 Dateien / 8939 Tests, `tsc -b`, oxlint, Laufzeit-Messung voll mit axe
+756 Läufe ohne Befund.
+
 ## Was bewusst offen bleibt
 
 | Punkt | Warum |
@@ -12621,7 +12721,7 @@ Anwesenheit war noch leer.
 
 ## Fortschritt
 
-Stand 1. Dezember 2026 · ☑ erledigt · ⛔ geprüft, kein Mangel · ⚠ teilweise · ⏸ zurückgestellt · ☐ offen
+Stand 2. Dezember 2026 · ☑ erledigt · ⛔ geprüft, kein Mangel · ⚠ teilweise · ⏸ zurückgestellt · ☐ offen
 
 Phase 0 ☑☑☑☑ · Phase 1 ☑☑☑ · Phase 2 ☑☑☑⛔ · Phase 3 ☑☑☑☑ ·
 Phase 4 ☑☑☑☑☑☑☑☑ · Phase 5 ☑☑☑☑⛔ · Phase 6 ☑☑☑☑☑☑☑☑☑☑ · Phase 7 ☑☑☑☑☑☑☑☑☑ ·
@@ -12635,9 +12735,9 @@ Phase 8 ☑☑☑☑☑☑☑☑☑☑ · Phase 9 ☑☑☑☑ · Nachgetragen �
 29. Oktober ☑☑☑☑☑☑☑☑☑ · 30. Oktober ☑ · 31. Oktober ☑☑☑☑☑☑☑☑ ·
 1. November ☑ · 6. November ☑☑ · 7. November ☑☑☑☑☑☑☑ · 8. November ☑ ·
 13. November ☑☑☑☑☑☑☑☑☑☑ · 18. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 22. November ☑☑☑ · 25. November ☑ ·
-28. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 30. November ☑ · 1. Dezember ☑
+28. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 30. November ☑ · 1. Dezember ☑ · 2. Dezember ☑☑☑☑☑☑☑☑☑☑
 
-**Alle 226 Aufgaben sind abgearbeitet** — erledigt, entschieden oder mit
+**Alle 236 Aufgaben sind abgearbeitet** — erledigt, entschieden oder mit
 Begründung als „kein Mangel" zurückgewiesen: die 184 mit eigenem Kopf,
 T185–T201 aus dem Impeccable-Audit vom 18. November, die nur als Tabelle
 stehen (alle vier Pakete umgesetzt und ausgerollt), T202–T203 vom
@@ -12652,6 +12752,11 @@ ausgerollt (`a939f352`); offen ist nur „Rückgängig" gegen die Datenbank des
 Betriebs und der Blick am echten Gerät. Danach **T225** vom 30. November:
 Namen in eigener Farbe und der Pfeil am Platz beim Planen — am 1. Dezember
 ausgerollt (`f1ceb896`); offen ist nur der Blick am echten Gerät. Zuletzt
+**T227–T236** vom 2. Dezember: die Abläufe der Oberfläche — Senden je Bereich,
+eine Zählweise für die Woche, jeder Bereich zählt sich, Zurück nach Start, das
+Blatt beim Öffnen, ein Kopf je Unterseite, die Statuswörter in zwölf Sprachen,
+„Du bist dran" in „Meine Aufgaben", nur „Fertig", die Personen in einer Reihe;
+umgesetzt, noch nicht ausgerollt.
 **T226** vom 1. Dezember: die Auswertung neu gedacht, sieben Fragen statt
 Kennzahlen — am selben Tag ausgerollt (`1af351c0`), die Mitgliedsrechte-Probe
 ist live grün; nach dem ersten Blick auf die echten Daten stehen „Noch nie dran"

@@ -154,6 +154,13 @@
   min-width: 0;
 }
 
+/* Am Handy trägt der Kopf der App Titel und Zurück (`UnteransichtKopf` mit `abTablet`). */
+@media (max-width: 767.98px) {
+  .unteransicht-kopf--ab-tablet {
+    display: none;
+  }
+}
+
 /* Der Titel einer Seite, die man aus dem Menü öffnet und die kein Bereich ist
    (Start, Meine Aufgaben, Profil). */
 .seitentitel--gross {

@@ -123,7 +123,8 @@ function PersonList({
   const sichtbar = basis.filter((e) => passtZurAuswahl(filter.auswahl, e.lage))
   const blattfilter = gesetzteBlattfilter(filter)
 
-  const auswahlKnopf = (auswahl: Auswahl, text: string) => (
+  // Ein Stand trägt seinen Punkt — so erklärt die Reihe die Punkte der Liste.
+  const auswahlKnopf = (auswahl: Auswahl, text: string, punkt?: PunktArt) => (
     <button
       key={auswahl}
       type="button"
@@ -131,6 +132,7 @@ function PersonList({
       aria-pressed={filter.auswahl === auswahl}
       onClick={() => waehle(auswahl)}
     >
+      {punkt && <Punkt art={punkt} />}
       {text}
       <span className="personen-auswahl-zahl">{inAnzeigeZiffern(zahl(auswahl))}</span>
     </button>
@@ -196,35 +198,12 @@ function PersonList({
       {/* Konten ohne Person — sonst leicht zu übersehen (rendert nur, wenn es welche gibt). */}
       <OrphanAccounts />
 
-      {/* Am Handy gezählt als Spur, am Desktop als Knöpfe in der Reihe darunter. */}
-      {angemeldet && !desktop && (
-        <div className="karte personen-stand" role="group" aria-label={t.standDerAnmeldung}>
-          {STAENDE.map((stand) => (
-            <button
-              key={stand}
-              type="button"
-              className="personen-stand-knopf"
-              aria-pressed={filter.auswahl === stand}
-              onClick={() => waehle(stand)}
-            >
-              <span className="personen-stand-bahn" aria-hidden="true">
-                <Punkt art={PUNKT_DES_STANDS[stand]} />
-                <span className="personen-stand-linie" />
-              </span>
-              <span className="personen-stand-zahl">{inAnzeigeZiffern(zahl(stand))}</span>
-              <span className="klein-text">{t[STAND_KEY[stand]]}</span>
-            </button>
-          ))}
-        </div>
-      )}
-
+      {/* Eine Auswahl, eine Reihe — am Handy wie am Desktop. Die Stände
+          standen am Handy als eigene Karte darüber, und daneben „Noch nicht
+          angemeldet", die Summe zweier Stände: zwei Reihen für eine Wahl. */}
       <div className="personen-auswahlen" role="group" aria-label={t.filterWeitere}>
         {auswahlKnopf('', t.filterAlle)}
-        {angemeldet &&
-          (desktop
-            ? STAENDE.map((stand) => auswahlKnopf(stand, t[STAND_KEY[stand]]))
-            : // Dasselbe Wort wie bei den Zusagen der Woche: „Noch nicht angemeldet".
-              auswahlKnopf('nichtAngemeldet', t.zusagenOhneKonto))}
+        {angemeldet && STAENDE.map((stand) => auswahlKnopf(stand, t[STAND_KEY[stand]], PUNKT_DES_STANDS[stand]))}
         {auswahlKnopf('abwesend', t.abwesendChip)}
         <button
           type="button"

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { imVersandBereich, type VersandBereich } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
 import { useApp, type AppState } from '../app/context'
 import { loadAndHydrate } from '../app/hydrate'
 import { ausstehendesSchreiben } from '../app/persist'
@@ -102,11 +103,12 @@ function useVersandGemeldet(): (res: { personen: number } | null) => void {
 }
 
 /**
- * Eine Woche senden — der Wochen-Knopf wie der der Gruppe. Der Kalendertag
- * geht mit: Die Function soll denselben Tag meinen wie die Zahl am Knopf.
+ * Einen Bereich der Woche senden — der Knopf des Planers wie der der Gruppe.
+ * Der Kalendertag geht mit: Die Function soll denselben Tag meinen wie die Zahl
+ * am Knopf.
  */
-export function useWocheSenden(week: Week | undefined, tag: string): VersandStand {
-  return useSenden(week?.start ?? null, (start) => sendPlan(start, tag))
+export function useWocheSenden(week: Week | undefined, tag: string, bereich: VersandBereich): VersandStand {
+  return useSenden(week?.start ?? null, (start) => sendPlan(start, tag, bereich))
 }
 
 /**
@@ -141,6 +143,9 @@ function erinnertMeldung(res: Erinnert | null, t: Dict): string {
  * Meldungen und wann zuletzt gesendet wurde — für die Zahl an der
  * Aktionsleiste und das Blatt „Plan senden" derselbe Stand.
  *
+ * `bereich`: Gezählt wird, was der Knopf sendet — die Zusammenkünfte oder die
+ * Treffpunkte (`imVersandBereich`), nie beide.
+ *
  * `gruppe`: Der Gruppenaufseher, der nicht zuteilt, sendet nur die Treffpunkte
  * seiner Gruppe — gezählt wird dieselbe Auswahl, die der Server trifft, und
  * „zuletzt gesendet" meint den jüngsten Versand an sie: Das Tagebuch führt
@@ -159,6 +164,7 @@ function erinnertMeldung(res: Erinnert | null, t: Dict): string {
  */
 export function useOffeneMeldungen(
   tag: string,
+  bereich: VersandBereich,
   gruppe: string | null = null,
 ): {
   week: Week | undefined
@@ -189,12 +195,12 @@ export function useOffeneMeldungen(
       state.congregation.times,
       fromIso(tag),
     )
-    return eigene ? alle.filter((o) => eigene.has(o.key)) : alle
-  }, [week, fsWeek, eigene, dienste, state.confirmations, state.sentLog, state.congregation.times, tag])
+    return alle.filter((o) => imVersandBereich(o.key, bereich) && (!eigene || eigene.has(o.key)))
+  }, [week, fsWeek, eigene, bereich, dienste, state.confirmations, state.sentLog, state.congregation.times, tag])
   const zuletzt = useMemo(() => {
     if (!week) return null
-    return eigene ? zuletztGesendetFuer(state.sentLog, eigene) : zuletztGesendet(state.sentLog, week.start)
-  }, [state.sentLog, week, eigene])
+    return eigene ? zuletztGesendetFuer(state.sentLog, eigene) : zuletztGesendet(state.sentLog, week.start, bereich)
+  }, [state.sentLog, week, eigene, bereich])
   return { week, offen, zuletzt }
 }
 

@@ -7,6 +7,7 @@ import { helferKey, punktKey } from '../../supabase/functions/_shared/aufgaben-s
 import { fsTaskKey } from './fs'
 import {
   planungsstand,
+  problemeDerWoche,
   VORRAT_TAGE,
   WOCHEN_VORAUS,
   type PlanungsQuellen,
@@ -36,8 +37,9 @@ import type {
  *  2. **Was vorbei ist, zählt nicht** (T77). Am Donnerstag ist der offene Platz
  *     vom Dienstag keine Aufgabe mehr. Stünde er da, hätte die Karte bis Sonntag
  *     eine Zahl, die niemand abarbeiten kann — und würde danach übersehen.
- *  3. **Jede Zahl ist die des gleichnamigen Banners in Planen** — Konflikte,
- *     nicht besetzbar, offene Zuteilungen, Plan senden. Eine eigene Zählweise
+ *  3. **Jede Zahl ist die des Plans, und jeder Bereich zählt sich** — „Zu
+ *     klären" wie in den Zusagen, nicht besetzbar, offen wie der Balken, Plan
+ *     senden wie der Knopf; die Treffpunkte für sich. Eine eigene Zählweise
  *     liefe auseinander, und dann fände der Planer die Zahl dort nicht wieder.
  *
  * Dazu der Import-Hinweis: Die Programme holt niemand von selbst. Wer ihn
@@ -137,6 +139,7 @@ function quellen(over: Partial<PlanungsQuellen> & { weeks: Week[] }): PlanungsQu
     persons: GENUG,
     services: DIENSTE,
     confirmations: {},
+    persoenlich: {},
     sentLog: {},
     zeiten: MEETINGS,
     geladenBisMs: loadedUntilMs(over.weeks),
@@ -242,14 +245,14 @@ describe('Was in der Woche schon vorbei ist, zählt nicht mehr (T77)', () => {
     expect(a?.tab).toBe('mid')
   })
 
-  it('ein Treffpunkt ohne Leiter zählt, solange sein Tag nicht vorbei ist', () => {
+  it('ein Treffpunkt ohne Leiter zählt, solange sein Tag nicht vorbei ist — in der Zeile der Treffpunkte', () => {
     const weeks = [fertigeWoche(A)]
     // Montag 7.9. und Samstag 12.9., beide ohne Leiter — gesehen am Mittwoch.
     const fsWeeks = [[treffpunkt('mo', 1), treffpunkt('sa', 6)]]
-    const [a] = planungsstand(quellen({ weeks, fsWeeks, sentLog: gesendet(weeks[0]!) }), am(9)).wochen
-    expect(a?.offen).toBe(1)
-    // Nichts in den Zusammenkünften offen: Planen öffnet bei den Treffpunkten.
-    expect(a?.tab).toBe('fs')
+    const stand = planungsstand(quellen({ weeks, fsWeeks, sentLog: gesendet(weeks[0]!) }), am(9))
+    expect(stand.treffpunkte).toMatchObject({ offen: 1, wi: 0 })
+    // Die Zusammenkünfte sind fertig: keine Zeile für die Woche.
+    expect(stand.wochen).toEqual([])
   })
 
   it('„Plan senden" zählt keine Zuteilung, deren Zusammenkunft vorbei ist', () => {
@@ -270,12 +273,33 @@ describe('Was in der Woche schon vorbei ist, zählt nicht mehr (T77)', () => {
 
 /* ---- 3. Die Zahlen der Banner --------------------------------------------- */
 
-describe('Jede Zahl ist die des gleichnamigen Banners in Planen', () => {
-  it('offene Zuteilungen: alle Plätze beider Zusammenkünfte und die Treffpunkte ohne Leiter', () => {
+describe('Jede Zahl ist die des Plans — und jeder Bereich zählt sich', () => {
+  it('offen: die Plätze beider Zusammenkünfte, wie der Balken; die Treffpunkte ohne Leiter für sich', () => {
     const weeks = [woche(A)]
     const fsWeeks = [[treffpunkt('sa', 6), treffpunkt('sa2', 6, { leader: 'p1 Test', lpid: 'p1' })]]
-    const [a] = planungsstand(quellen({ weeks, fsWeeks }), am(7)).wochen
-    expect(a?.offen).toBe(6) // 1 Bibellesung + 4 Mikrofone + 1 Treffpunkt
+    const stand = planungsstand(quellen({ weeks, fsWeeks }), am(7))
+    const [a] = stand.wochen
+    expect(a?.offen).toBe(5) // 1 Bibellesung + 4 Mikrofone
+    expect(a?.besetzung.offen).toBe(5)
+    expect(stand.treffpunkte.offen).toBe(1)
+  })
+
+  it('Probleme sind die Plätze unter „Zu klären": abgesagt oder im Konflikt — jeder Platz einzeln', () => {
+    const w = fertigeWoche(A)
+    // p2 sagt das Mikrofon am Sonntag ab; p1 (Bibellesung am Dienstag) ist an dem Tag weg.
+    const confirmations: ConfirmationMap = { [helferKey(A, 'we', 'mik', 0)]: 'verhindert' }
+    const absences: Absence[] = [{ id: 'a', personId: 'p1', userId: null, from: '2026-09-08', to: '2026-09-08', reason: '' }]
+    const [a] = planungsstand(quellen({ weeks: [w], confirmations, absences, sentLog: gesendet(w) }), am(7)).wochen
+    expect(a?.zuKlaeren).toBe(2)
+    expect(a?.besetzung.problem).toBe(2)
+    expect(problemeDerWoche(a!)).toBe(2)
+  })
+
+  it('Gegenprobe: zugesagt und ohne Konflikt ist kein Problem', () => {
+    const w = fertigeWoche(A)
+    const confirmations: ConfirmationMap = { [helferKey(A, 'we', 'mik', 0)]: 'bestätigt' }
+    const stand = planungsstand(quellen({ weeks: [w], confirmations, sentLog: gesendet(w) }), am(7))
+    expect(stand.wochen).toEqual([])
   })
 
   it('nicht besetzbar: an einem Tag weniger Leute da als Plätze (T96)', () => {
@@ -308,7 +332,7 @@ describe('Jede Zahl ist die des gleichnamigen Banners in Planen', () => {
     const [a] = planungsstand(quellen({ weeks: [w], persons, absences, sentLog: gesendet(w) }), am(7)).wochen
     expect(a?.offen).toBe(0)
     expect(a?.nichtBesetzbar).toBeGreaterThan(0)
-    expect(a?.konflikte).toBe(2)
+    expect(a?.zuKlaeren).toBe(2)
   })
 
   it('Gegenprobe: mit genug Leuten ist nichts „nicht besetzbar"', () => {
@@ -329,7 +353,7 @@ describe('Jede Zahl ist die des gleichnamigen Banners in Planen', () => {
     expect(a?.nichtBesetzbar).toBe(1)
   })
 
-  it('Konflikte: ein Abwesender, der eingeteilt ist — auch als Treffpunkt-Leiter', () => {
+  it('Konflikte: ein Abwesender, der eingeteilt ist — der Platz bei den Zusammenkünften, die Leitung bei den Treffpunkten', () => {
     const w = fertigeWoche(B)
     const absences: Absence[] = [
       // p1 hält am Dienstag die Bibellesung und leitet am Montag einen Treffpunkt.
@@ -337,9 +361,11 @@ describe('Jede Zahl ist die des gleichnamigen Banners in Planen', () => {
     ]
     const fsWeeks = [[], [treffpunkt('mo', 1, { leader: 'p1 Test', lpid: 'p1' })]]
     const weeks = [woche(A), w]
-    const stand = planungsstand(quellen({ weeks, fsWeeks, absences, sentLog: gesendet(w) }), am(14, 8))
+    const sentLog = { ...gesendet(w), [sentKey(fsTaskKey(B, 'mo'), 'p1 Test')]: '2026-09-02T08:00:00Z' }
+    const stand = planungsstand(quellen({ weeks, fsWeeks, absences, sentLog }), am(14, 8))
     const b = stand.wochen.find((x) => x.wi === 1)
-    expect(b?.konflikte).toBe(2)
+    expect(b?.zuKlaeren).toBe(1)
+    expect(stand.treffpunkte).toMatchObject({ probleme: 1, wi: 1 })
   })
 
   it('Plan senden: nur, wer weder bestätigt hat noch schon benachrichtigt ist', () => {
@@ -354,14 +380,15 @@ describe('Jede Zahl ist die des gleichnamigen Banners in Planen', () => {
     expect(a?.nichtGesendet).toBe(1)
   })
 
-  it('Plan senden zählt die Treffpunkt-Leiter mit — der Knopf gilt für die ganze Woche', () => {
+  it('Plan senden zählt die Treffpunkt-Leiter beim Predigtdienst — wie sein Knopf, nicht bei den Zusammenkünften', () => {
     const w = fertigeWoche(A)
     const fsWeeks = [[treffpunkt('sa', 6, { leader: 'p3 Test', lpid: 'p3' })]]
-    const [a] = planungsstand(quellen({ weeks: [w], fsWeeks, sentLog: gesendet(w) }), am(7)).wochen
-    expect(a?.nichtGesendet).toBe(1)
-    // Gesendet, und die Woche verschwindet von der Karte.
+    const stand = planungsstand(quellen({ weeks: [w], fsWeeks, sentLog: gesendet(w) }), am(7))
+    expect(stand.wochen).toEqual([])
+    expect(stand.treffpunkte).toMatchObject({ nichtGesendet: 1, wi: 0 })
+    // Gesendet, und die Zeile der Treffpunkte verschwindet.
     const log = { ...gesendet(w), [sentKey(fsTaskKey(A, 'sa'), 'p3 Test')]: '2026-09-02T08:00:00Z' }
-    expect(planungsstand(quellen({ weeks: [w], fsWeeks, sentLog: log }), am(7)).wochen).toEqual([])
+    expect(planungsstand(quellen({ weeks: [w], fsWeeks, sentLog: log }), am(7)).treffpunkte.wi).toBeNull()
   })
 
   it('offline kein „Plan senden" — Planen zeigt den Knopf dann auch nicht', () => {
@@ -377,7 +404,7 @@ describe('Jede Zahl ist die des gleichnamigen Banners in Planen', () => {
       { id: 'a', personId: 'p2', userId: null, from: '2026-09-08', to: '2026-09-13', reason: '' },
     ]
     const [a] = planungsstand(quellen({ weeks: [w], absences, sentLog: gesendet(w) }), am(10)).wochen
-    expect(a?.konflikte).toBe(1)
+    expect(a?.zuKlaeren).toBe(1)
     expect(a?.tab).toBe('we')
   })
 })
@@ -385,7 +412,7 @@ describe('Jede Zahl ist die des gleichnamigen Banners in Planen', () => {
 /* ---- 3b. Die Kongresswoche und der Reiter --------------------------------- */
 
 describe('Eine Woche ohne Zusammenkunft bleibt sichtbar, wenn ihre Treffpunkte etwas brauchen', () => {
-  it('Kongresswoche: der offene Treffpunkt am Mittwoch steht da — Planen öffnet bei den Treffpunkten', () => {
+  it('Kongresswoche: der offene Treffpunkt am Mittwoch steht in der Zeile der Treffpunkte', () => {
     /*
      * In einer Kongresswoche entfallen alle Zusammenkünfte (T30), die Treffpunkte
      * nicht. Wer die Karte bei der nächsten **Zusammenkunft** beginnen ließ,
@@ -396,21 +423,17 @@ describe('Eine Woche ohne Zusammenkunft bleibt sichtbar, wenn ihre Treffpunkte e
     const weeks = [kongress, fertigeWoche(B), fertigeWoche(C), fertigeWoche(D)]
     const log = { ...gesendet(weeks[1]!), ...gesendet(weeks[2]!), ...gesendet(weeks[3]!) }
     const fsWeeks = [[treffpunkt('mi', 3)], [], [], []]
-    const { wochen } = planungsstand(quellen({ weeks, fsWeeks, sentLog: log }), am(7))
-    expect(montage(weeks, wochen)).toEqual([A])
-    expect(wochen[0]).toMatchObject({ offen: 1, tab: 'fs' })
+    const { wochen, treffpunkte } = planungsstand(quellen({ weeks, fsWeeks, sentLog: log }), am(7))
+    expect(montage(weeks, wochen)).toEqual([])
+    expect(treffpunkte).toMatchObject({ offen: 1, wi: 0 })
   })
 
-  it('ist nur ein Treffpunkt-Leiter noch nicht benachrichtigt, öffnet Planen bei den Treffpunkten', () => {
-    /*
-     * Die Wochenmitte zeigte ihn gar nicht, und das Senden-Panel stand erst am
-     * Ende einer langen Seite. Bei den Treffpunkten steht er, und das Panel
-     * gleich darunter.
-     */
-    const w = fertigeWoche(A)
-    const fsWeeks = [[treffpunkt('sa', 6, { leader: 'p3 Test', lpid: 'p3' })]]
-    const [a] = planungsstand(quellen({ weeks: [w], fsWeeks, sentLog: gesendet(w) }), am(7)).wochen
-    expect(a).toMatchObject({ nichtGesendet: 1, tab: 'fs' })
+  it('die Zeile der Treffpunkte führt zur ersten Woche, in der dort etwas zu tun ist', () => {
+    const weeks = [fertigeWoche(A), fertigeWoche(B)]
+    const log = { ...gesendet(weeks[0]!), ...gesendet(weeks[1]!) }
+    const fsWeeks = [[], [treffpunkt('sa', 6)]]
+    const { treffpunkte } = planungsstand(quellen({ weeks, fsWeeks, sentLog: log }), am(7))
+    expect(treffpunkte).toMatchObject({ offen: 1, wi: 1 })
   })
 
   it('Gegenprobe: ist ein Platz der Zusammenkunft ungesendet, öffnet Planen dort', () => {

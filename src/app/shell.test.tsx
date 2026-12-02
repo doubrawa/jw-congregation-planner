@@ -656,14 +656,14 @@ describe('Die Kopfzeile auf dem Handy nennt Tag und Versammlung', () => {
 })
 
 describe('Beim Planen trägt am Handy der Kopf des Planens Titel und „Fertig"', () => {
-  it('Kreuz und „Fertig" führen zurück zum Ansehen desselben Bereichs', () => {
+  it('„Fertig" führt zurück zum Ansehen desselben Bereichs — und ist der einzige Knopf im Kopf', () => {
+    // Ein Kreuz daneben tat dasselbe und klang nach Verwerfen.
     const { container, dispatch } = zeige({ screen: 'planen', tab: 'fs' })
     const kopf = container.querySelector('.planenkopf')!
     expect(kopf.querySelector('.planenkopf-titel')?.textContent).toBe(planenTitel(t, 'predigtdienst'))
-    fireEvent.click(kopf.querySelector(`[aria-label="${t.planenBeenden}"]`)!)
+    expect([...kopf.querySelectorAll('button')].map((b) => b.textContent)).toEqual([t.fertig])
+    fireEvent.click(kopf.querySelector('button')!)
     expect(dispatch).toHaveBeenLastCalledWith({ type: 'navigate', screen: 'programm', thema: 'predigtdienst' })
-    fireEvent.click([...kopf.querySelectorAll('button')].find((b) => b.textContent === t.fertig)!)
-    expect(dispatch).toHaveBeenCalledTimes(2)
   })
 
   it('beim Gruppenaufseher nennt er den Predigtdienst — auch mit einem Reiter von früher', () => {
@@ -680,6 +680,29 @@ describe('Beim Planen trägt am Handy der Kopf des Planens Titel und „Fertig"'
     const { container } = zeige({ screen: 'programm', tab: 'mid' })
     expect(container.querySelector('.planenkopf')).toBeNull()
     expect(container.querySelector('.kopfzeile')?.classList.contains('kopfzeile--ersetzt')).toBe(false)
+  })
+})
+
+describe('In einer Unteransicht des Plans ein Kopf — mit ihrem Titel und Zurück in den Plan', () => {
+  /*
+   * Am Handy standen zwei Köpfe übereinander: oben „✕ Zusammenkünfte planen
+   * Fertig", darunter „← Woche einrichten" — zwei Titel und drei Ausgänge.
+   */
+  it.each([
+    ['edit', t.wocheEinrichten],
+    ['zusagen', t.spurZusagen],
+  ] as const)('%s: der Kopf der App trägt den Titel der Unteransicht', (tab, titel) => {
+    // Dass der Kopf darunter erst ab Tablet steht, prüft `PlanenScreen.test.tsx`.
+    const { container } = zeige({ screen: 'planen', tab })
+    expect(container.querySelector('.planenkopf')).toBeNull()
+    expect(container.querySelector('.unterseitenkopf .unterseitenkopf-titel')?.textContent).toBe(titel)
+    expect(container.querySelector('.kopfzeile')?.classList.contains('kopfzeile--ersetzt')).toBe(true)
+  })
+
+  it('Gegenprobe: im Plan selbst wieder der Kopf des Planens', () => {
+    const { container } = zeige({ screen: 'planen', tab: 'mid' })
+    expect(container.querySelector('.planenkopf')).not.toBeNull()
+    expect(container.querySelector('.unterseitenkopf')).toBeNull()
   })
 })
 

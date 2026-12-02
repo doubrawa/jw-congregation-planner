@@ -44,7 +44,7 @@ const sendPlan = vi.fn()
 const wocheGeschrieben = vi.fn((_woche: string) => Promise.resolve())
 const ausstehendesSchreiben = vi.fn()
 vi.mock('../lib/daten/versand', () => ({
-  sendPlan: (w: string, heute: string) => sendPlan(w, heute),
+  sendPlan: (w: string, heute: string, bereich: string) => sendPlan(w, heute, bereich),
 }))
 vi.mock('../lib/daten/wochen', () => ({
   wocheGeschrieben: (w: string) => wocheGeschrieben(w),
@@ -146,7 +146,7 @@ afterEach(() => {
 })
 
 describe('Wer den Knopf bekommt', () => {
-  it('der Admin und der Planer — sie senden die ganze Woche', () => {
+  it('der Admin und der Planer — sie senden jeden Bereich', () => {
     expect(leiste().container.querySelector('.aktion-haupt')).not.toBeNull()
     cleanup()
     expect(leiste({ admin: false, zuteiler: true }).container.querySelector('.aktion-haupt')).not.toBeNull()
@@ -213,6 +213,51 @@ describe('Der Gruppenaufseher sendet die Treffpunkte seiner Gruppe (4.10.2026)',
   })
 })
 
+describe('Jeder Bereich sendet nur sich', () => {
+  /*
+   * Wer die Treffpunkte fertig hatte und sendete, schickte den halbfertigen
+   * Plan der Zusammenkünfte mit — und umgekehrt. Danach löst jedes Umteilen
+   * dort einen Entzug aus.
+   */
+  const leiterAmSamstag: FsInstance = { id: 'r1', ruleId: 'r1', grp: null, wd: 6, time: '09:30', place: 'Saal', leader: 'C. Dorn' }
+  const BEIDE: Partial<AppState> = { weeks: [woche(['A. Berg'])], fsWeeks: [[leiterAmSamstag]] }
+
+  it('die Zusammenkünfte zählen, nennen und senden nur Programm und Hilfsdienste', async () => {
+    const { container } = zeige(BEIDE)
+    expect(container.querySelector('.aktion-haupt .zahl-marke')?.textContent).toBe('1')
+    expect(namen()).toEqual(['A. Berg'])
+    fireEvent.click(senden())
+    await waitFor(() => expect(sendPlan).toHaveBeenCalledWith(MONTAG, '2026-09-07', 'zusammenkuenfte'))
+  })
+
+  it('die Treffpunkte nur die Leiter', async () => {
+    const { container } = zeige(BEIDE, 'treffpunkte')
+    expect(container.querySelector('.aktion-haupt .zahl-marke')?.textContent).toBe('1')
+    expect(namen()).toEqual(['C. Dorn'])
+    fireEvent.click(senden())
+    await waitFor(() => expect(sendPlan).toHaveBeenCalledWith(MONTAG, '2026-09-07', 'predigtdienst'))
+  })
+
+  it('über dem Titel steht, was gesendet wird', () => {
+    zeige(BEIDE)
+    expect(blatt().querySelector('.sheet-marke')?.textContent).toBe(t.navZusammenkuenfte)
+    cleanup()
+    zeige(BEIDE, 'treffpunkte')
+    expect(blatt().querySelector('.sheet-marke')?.textContent).toBe(t.fsTreffpunkteTab)
+  })
+
+  it('„Zuletzt gesendet" zählt nur den eigenen Bereich', () => {
+    const ZULETZT = t.planSendenZuletzt.split('{zeit}')[0]!
+    const nurTreffpunkte = { [sentKey(fsTaskKey(MONTAG, 'r1'), 'C. Dorn')]: '2026-09-05T10:00:00Z' }
+    zeige({ ...BEIDE, sentLog: nurTreffpunkte })
+    expect(blatt().textContent).not.toContain(ZULETZT)
+    cleanup()
+    zeige({ ...BEIDE, sentLog: nurTreffpunkte }, 'treffpunkte')
+    expect(blatt().querySelector('.senden-satz')?.textContent).toBe(t.planSendenAlle)
+    expect(blatt().textContent).toContain(ZULETZT)
+  })
+})
+
 describe('Wer noch nichts weiß', () => {
   it('steht mit Namen, Tag und Aufgabe da — die Zahl am Knopf', () => {
     zeige({ weeks: [woche(['A. Berg', 'B. Cohn'])] })
@@ -235,7 +280,7 @@ describe('Wer noch nichts weiß', () => {
 
   it('ein Treffpunkt-Leiter steht als solcher da, mit dem Ort im Termin', () => {
     const treffpunkt: FsInstance = { id: 'r1', ruleId: 'r1', grp: null, wd: 4, time: '09:30', place: 'Saal', leader: 'C. Dorn' }
-    zeige({ weeks: [woche([])], fsWeeks: [[treffpunkt]] })
+    zeige({ weeks: [woche([])], fsWeeks: [[treffpunkt]] }, 'treffpunkte')
     expect(zeilen().map((z) => z.textContent)).toEqual([expect.stringContaining('C. Dorn')])
     expect(zeilen()[0]!.querySelector('.klein-text')?.textContent).toMatch(/Saal.* · Treffpunkt-Leiter$/)
   })
@@ -286,7 +331,7 @@ describe('Was vorbei ist, zählt nicht mehr', () => {
     donnerstag()
     zeige({ weeks: [mitSonntag()] })
     fireEvent.click(senden())
-    await waitFor(() => expect(sendPlan).toHaveBeenCalledWith(MONTAG, '2026-09-10'))
+    await waitFor(() => expect(sendPlan).toHaveBeenCalledWith(MONTAG, '2026-09-10', 'zusammenkuenfte'))
   })
 
   it('ist nur Vergangenes ungesendet, gibt es nichts mehr freizugeben', () => {
@@ -298,11 +343,11 @@ describe('Was vorbei ist, zählt nicht mehr', () => {
 })
 
 describe('Senden', () => {
-  it('gibt die ganze Woche hinaus — über ihre Kennung, mit dem Kalendertag, an dem gezählt wurde', async () => {
+  it('gibt den Bereich der Woche hinaus — über ihre Kennung, mit dem Kalendertag, an dem gezählt wurde', async () => {
     // Der Index ordnet seit T66 nur noch; die Kennung ist der Montag.
     zeige()
     fireEvent.click(senden())
-    await waitFor(() => expect(sendPlan).toHaveBeenCalledWith(MONTAG, '2026-09-07'))
+    await waitFor(() => expect(sendPlan).toHaveBeenCalledWith(MONTAG, '2026-09-07', 'zusammenkuenfte'))
   })
 
   /*
@@ -321,7 +366,7 @@ describe('Senden', () => {
     expect(ausstehendesSchreiben).toHaveBeenCalledTimes(1)
     expect(sendPlan).not.toHaveBeenCalled()
     fertig()
-    await waitFor(() => expect(sendPlan).toHaveBeenCalledWith(MONTAG, '2026-09-07'))
+    await waitFor(() => expect(sendPlan).toHaveBeenCalledWith(MONTAG, '2026-09-07', 'zusammenkuenfte'))
   })
 
   it('danach sagt ein Toast, wie viele benachrichtigt wurden', async () => {

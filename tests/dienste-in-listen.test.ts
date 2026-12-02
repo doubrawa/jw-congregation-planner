@@ -27,7 +27,7 @@ const ERLAUBT: Readonly<Record<string, { n: number; warum: string }>> = {
   'src/app/useKuenftigePlaetze.ts': { n: 1, warum: 'Bestand für die künftigen Plätze einer Person (`nichtMehrPassend`, T181/T182) — die Plätze stehen nach Termin' },
   'src/aufgaben/useSaal.ts': { n: 2, warum: 'zählt die Besetzung' },
   'src/auswertung/AuswertungScreen.tsx': { n: 1, warum: 'rechnet die Auswertung und schlägt Namen nach; die Tabelle bekommt useDienste' },
-  'src/dashboard/PlanungsKarte.tsx': { n: 5, warum: 'zählt für die Planungs-Karte' },
+  'src/dashboard/PlanungsKarte.tsx': { n: 2, warum: 'zählt für die Planungs-Karte' },
   'src/einstellungen/EinstellungenScreen.tsx': { n: 2, warum: 'die Anzahl der Dienste' },
   'src/einstellungen/HilfsdienstBlatt.tsx': { n: 2, warum: 'schlägt einen Dienst nach; prüft einen neuen Namen gegen die übrigen (`doppelterName`)' },
   'src/personen/BereicheBlatt.tsx': { n: 1, warum: 'bereichsGruppen sortiert selbst' },

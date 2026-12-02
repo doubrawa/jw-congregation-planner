@@ -6,7 +6,7 @@ import { Zeichen } from '../bausteine/Zeichen'
 import { inAnzeigeZiffern } from '../i18n/anzeige-ziffern'
 import { useT } from '../i18n/useT'
 import { AutomatischBlatt } from './AutomatischBlatt'
-import type { PlanArt } from './planen-raster'
+import { type PlanArt, versandBereichVon } from './planen-raster'
 import { PlanSendenBlatt } from './PlanSendenBlatt'
 import { TreffpunkteAutomatikBlatt } from './TreffpunkteAutomatikBlatt'
 import { sendeUmfang, useOffeneMeldungen, useWocheSenden } from './wochen-versand'
@@ -21,9 +21,9 @@ type Offen = 'automatisch' | 'senden' | null
  * (`leiste`), ab dem Tablet zwei Knöpfe rechts neben der Woche.
  *
  * Dieselbe Leiste für die Zusammenkünfte und die Treffpunkte der Woche
- * (`art`): „Automatisch" öffnet jeweils sein Blatt, „Plan senden" gibt die
- * ganze Woche frei — beim Gruppenaufseher, der nicht zuteilt, die Treffpunkte
- * seiner Gruppe (`sendeUmfang`).
+ * (`art`), und beide Knöpfe wirken nur dort: „Automatisch" öffnet das Blatt
+ * des Bereichs, „Plan senden" gibt seine Plätze frei — beim Gruppenaufseher,
+ * der nicht zuteilt, die Treffpunkte seiner Gruppe (`sendeUmfang`).
  *
  * Hier steht auch der Stand des Versands — die Leiste bleibt beim Planen
  * stehen, das Blatt nicht. Gezählt **und** gesendet wird mit demselben
@@ -40,8 +40,9 @@ export function PlanenAktionen({ art, leiste = false }: { art: PlanArt; leiste?:
   const tag = useKalendertag()
   const umfang = sendeUmfang(state)
   const gruppe = umfang?.gruppe ?? null
-  const { week, offen: meldungen, zuletzt } = useOffeneMeldungen(tag, gruppe)
-  const versand = useWocheSenden(week, tag)
+  const bereich = versandBereichVon(art)
+  const { week, offen: meldungen, zuletzt } = useOffeneMeldungen(tag, bereich, gruppe)
+  const versand = useWocheSenden(week, tag, bereich)
   const schliessen = (): void => setOffen(null)
 
   return (

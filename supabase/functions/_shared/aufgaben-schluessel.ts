@@ -105,15 +105,40 @@ export function fsKey(woche: string, instId: string): string {
 }
 
 /**
+ * Die Bereiche, die „Plan senden" getrennt verschickt: beim Predigtdienst die
+ * Treffpunkte (`fs|…`), bei den Zusammenkünften Programm und Hilfsdienste. Wer
+ * die Treffpunkte fertig hat, soll mit ihnen nicht den halbfertigen Plan der
+ * Zusammenkünfte hinausschicken — „Automatisch" daneben wirkt auch nur im
+ * Bereich.
+ */
+export const VERSAND_BEREICHE = ['zusammenkuenfte', 'predigtdienst'] as const
+export type VersandBereich = (typeof VERSAND_BEREICHE)[number]
+
+/** Ist der Wert ein Bereich — etwa der aus dem Rumpf eines Aufrufs? */
+export function istVersandBereich(wert: unknown): wert is VersandBereich {
+  return (VERSAND_BEREICHE as readonly unknown[]).includes(wert)
+}
+
+/** Gehört der Aufgaben-Schlüssel zum Bereich? Treffpunkte beginnen mit `fs|`. */
+export function imVersandBereich(key: string, bereich: VersandBereich): boolean {
+  return key.startsWith('fs|') === (bereich === 'predigtdienst')
+}
+
+/** Das Präfix, mit dem jeder Schlüssel des Bereichs in dieser Woche beginnt. */
+export function bereichsPraefix(woche: string, bereich: VersandBereich): string {
+  return bereich === 'predigtdienst' ? `fs|${woche}|` : `${woche}|`
+}
+
+/**
  * Die beiden Präfixe, mit denen **jeder** Schlüssel einer Woche beginnt:
  * `<montag>|` für die Zusammenkünfte, `fs|<montag>|` für die Treffpunkte.
  *
  * Damit lässt sich das Versand-Tagebuch nach einer Woche durchsuchen, ohne ihre
  * Plätze noch einmal aufzuzählen — `send-plan` macht daraus zwei
- * `like`-Abfragen, `zuletztGesendet` im Client einen Präfix-Vergleich.
+ * `like`-Abfragen.
  */
 export function wochenPraefixe(woche: string): [string, string] {
-  return [`${woche}|`, `fs|${woche}|`]
+  return [bereichsPraefix(woche, 'zusammenkuenfte'), bereichsPraefix(woche, 'predigtdienst')]
 }
 
 /** Eine Platznummer, wie `punktKey` und `helferKey` sie schreiben: eine Zahl ohne führende Null. */

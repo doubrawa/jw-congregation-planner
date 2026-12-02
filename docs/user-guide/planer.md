@@ -61,10 +61,9 @@ Blatt einer Aufgabe, wenn du sie antippst.
 
 ![Planer‑Dashboard](screenshots/planer-start.png)
 
-- **Eine Zeile je Woche, in der etwas zu tun ist** – ab der laufenden Woche,
-  höchstens vier Wochen voraus. Fertig geplante und gesendete Wochen erscheinen
-  nicht. Auch eine Kongresswoche erscheint, wenn dort ein Treffpunkt noch einen
-  Leiter braucht.
+- **Eine Zeile je Woche, in der bei den Zusammenkünften etwas zu tun ist** – ab
+  der laufenden Woche, höchstens vier Wochen voraus. Fertig geplante und
+  gesendete Wochen erscheinen nicht.
 - Unter dem Datum zeigt ein **Balken** in den Farben des Saals, wie weit die
   Zusammenkünfte der Woche sind: **voll** zugesagt oder als **weiß Bescheid**
   abgehakt, **blass** wartet auf Zusage,
@@ -75,15 +74,23 @@ Blatt einer Aufgabe, wenn du sie antippst.
 - Die Zeile nennt, was ansteht – mit denselben Wörtern wie die Wochen unter
   **Planung** (Abschnitt 8); was dahintersteht, zeigt beim **Planen** die Karte
   **Besetzung** unter ihrer Legende (Abschnitt 4):
-  - **Probleme** – mögliche Konflikte, z. B. jemand ist eingeteilt, aber
-    abwesend, und Bereiche, für die an dem Tag zu wenige Leute da sind,
-  - **Offen** – noch unbesetzte Plätze, auch Treffpunkte ohne Leiter,
+  - **Probleme** – die Plätze, die zu klären sind: abgesagt oder in einem
+    Konflikt (z. B. eingeteilt, aber abwesend) – dieselben, die die Zusagen der
+    Woche unter **Zu klären** nennen –, dazu Bereiche, für die an dem Tag zu
+    wenige Leute da sind,
+  - **Offen** – noch unbesetzte Plätze, genau das, was der Balken offen zeigt
+    (bei „30/36" also 6),
   - **Zu senden** – Zuteilungen, von denen die Eingeteilten noch nichts wissen.
 
-  Die Zahlen gelten für die **ganze Woche**; beim Planen verteilen sie sich auf
-  die Reiter. Ein Tipp auf die Zeile öffnet das **Planen** genau dieser Woche –
-  auf dem Reiter, in dem etwas zu tun ist (ist nur noch ein Treffpunkt-Leiter
-  zu benachrichtigen, im Predigtdienst).
+  Die Zahlen gelten für die **ganze Woche**, beide Zusammenkünfte zusammen –
+  dieselben stehen bei den Wochen und beim Planen in der Spur. Ein Tipp auf die
+  Zeile öffnet das **Planen** genau dieser Woche, bei der Zusammenkunft, in der
+  etwas zu tun ist.
+- **Die Treffpunkte haben ihre eigene Zeile**: was dort in den vier Wochen
+  offen ist, ein Problem hat oder zu senden ist. Ein Tipp öffnet die
+  Treffpunkte der ersten Woche, in der etwas zu tun ist. Auch in einer
+  Kongresswoche erscheint ein Treffpunkt hier, wenn er noch einen Leiter
+  braucht.
 - **Was vorbei ist, zählt nicht mehr.** Am Donnerstag nennt die Karte nur noch,
   was am Wochenende offen ist; den Dienstag kann niemand mehr besetzen. Die
   Karte merkt den Tageswechsel auch, wenn die App über Nacht offen war.
@@ -93,6 +100,11 @@ Blatt einer Aufgabe, wenn du sie antippst.
   reicht.
 - **Alle Wochen** über der Karte führt zu allen Wochen, auch den fertigen
   (Abschnitt 8).
+- **Zurück führt wieder hierher.** Was du von der Karte aus öffnest – eine
+  Woche, die Treffpunkte, die Gruppenbesuche oder **Alle Wochen** –, trägt
+  statt **Fertig** einen Pfeil **Zurück** vor dem Titel (am Handy oben links).
+  Er führt zur Startseite zurück, von einer Woche aus **Alle Wochen** erst zu
+  den Wochen. Die Zurück‑Taste des Handys geht denselben Weg.
 - **Gruppenbesuche des Dienstaufsehers** mit möglichen Konflikten stehen als
   eigene Zeile darunter, auch wenn der Besuch Monate voraus liegt; ein Tipp
   führt zu den Gruppenbesuchen (Abschnitt 5).
@@ -107,12 +119,14 @@ Blatt einer Aufgabe, wenn du sie antippst.
   **Einstellungen**. Dein **Profil** erreichst du über deinen Namen ganz unten.
 - **Ansehen oder Planen.** Die Bereiche im Menü öffnen immer zum Ansehen: so,
   wie es alle sehen. Neben dem Titel steht **Planen** – damit kommst du zu den
-  Zuteilungen. Beim Planen steht dort **Fertig**, am Handy oben dazu ein Kreuz;
-  beides führt zurück zum Ansehen, ebenso die Zurück‑Taste des Handys.
+  Zuteilungen. Beim Planen steht dort **Fertig** (am Handy oben rechts); es
+  führt zurück zum Ansehen, ebenso die Zurück‑Taste des Handys. Gespeichert ist
+  jede Änderung schon, sobald du sie machst – „Fertig" verwirft nichts.
 - **Planung** im Menü fragt zuerst, was du planen willst: **Zusammenkünfte**,
-  **Predigtdienst** oder **Weitere Pläne** – je eine Karte, bei den
-  Zusammenkünften mit den Problemen und dem, was zu senden ist, über alle
-  Wochen. **Zusammenkünfte** führt am Handy und am Tablet zu allen Wochen, am
+  **Predigtdienst** oder **Weitere Pläne** – je eine Karte, mit den Problemen
+  und dem, was zu senden ist, über alle Wochen. Jede Karte zählt nur ihren
+  Bereich: die Zusammenkünfte ihre Plätze, der Predigtdienst die Treffpunkte
+  und die Gruppenbesuche. **Zusammenkünfte** führt am Handy und am Tablet zu allen Wochen, am
   breiten Bildschirm gleich in den Plan, mit den Wochen links daneben
   (Abschnitt 8). So geplant, steht statt **Fertig** ein Pfeil **Zurück** vor
   dem Titel (am Handy oben links); er führt eine Ebene hinauf – aus einer Woche
@@ -197,7 +211,9 @@ Aufgaben und Hilfsdienste einer Woche zu; die Seite heißt dann
 **Zusammenkünfte planen**. Die Karten der beiden Tage (mit
 Datum und Uhrzeit) wechseln zwischen der **Zusammenkunft unter der Woche** und
 **am Wochenende**; daneben – am Handy darunter, über die ganze Breite – steht
-die Karte **Woche einrichten** (Abschnitt 3). Die Zusammenkünfte für den Predigtdienst sind ein eigenes
+der Knopf **Woche einrichten ›** (Abschnitt 3). Er ist kein Reiter wie die
+beiden Tage: Er öffnet eine eigene Seite, aus der **Zurück** wieder in den Plan
+führt. Die Zusammenkünfte für den Predigtdienst sind ein eigenes
 Thema im Menü (Abschnitt 5). Mit ‹ › wählst du die Woche – auf Handy und
 Tablet geht auch seitwärts wischen.
 
@@ -217,16 +233,19 @@ sie damit, bis du fertig bist.
 
 ![Planen‑Ansicht](screenshots/planer-planen-woche.png)
 
-Oben steht der **Stand der Woche**: drei Schritte auf einer Linie –
-**Zuteilen** (besetzte von allen Plätzen der Zusammenkunft, etwa „11/14"),
-**Senden** (wie viele Zuteilungen der ganzen Woche noch niemand kennt,
-„Neu: 5") und **Zusagen** (bestätigt von allen, die etwas zu bestätigen haben).
-Hervorgehoben ist der Schritt, der gerade dran ist: erst wird besetzt, dann
-gesendet, dann kommen die Zusagen. Ein Tipp auf **Zusagen** öffnet die
-[Zusagen der Woche](#die-zusagen-der-woche). Darunter die Karte **Besetzung**: der Saal,
-dessen Plätze die Lage der Zuteilungen zeigen, die Zahl „Besetzung: 11/14", die
-Legende und darunter, was **zu klären** ist (Abschnitt 4). Fällt die
-Zusammenkunft aus, stehen beide nicht da – es gibt nichts zu besetzen.
+Oben steht der **Stand der Woche**: drei Schritte auf einer Linie, für die
+**ganze Woche** – beide Zusammenkünfte, ohne was schon vorbei ist –, mit
+denselben Zahlen wie auf der Startseite und bei den Wochen: **Zuteilen**
+(besetzte von allen Plätzen, etwa „30/36"), **Senden** (wie viele Zuteilungen
+der Zusammenkünfte noch niemand kennt, „Zu senden: 2") und **Zusagen**
+(bestätigt von allen, die etwas zu bestätigen haben; ein Platz, der zu klären
+ist, zählt nicht mit). Hervorgehoben ist der Schritt, der gerade dran ist:
+erst wird besetzt, dann gesendet, dann kommen die Zusagen. Ein Tipp auf
+**Zusagen** öffnet die [Zusagen der Woche](#die-zusagen-der-woche). Darunter
+die Karte **Besetzung** für den gewählten Tag: der Saal, dessen Plätze die
+Lage der Zuteilungen zeigen, die Zahl mit dem Tag („Dienstag · Besetzung:
+19/22"), die Legende und darunter, was **zu klären** ist (Abschnitt 4). Fällt
+die Zusammenkunft aus, steht die Karte nicht da – es gibt nichts zu besetzen.
 
 Unter der Karte **Besetzung** steht **S‑89 Drucken**: ein Tipp auf **Drucken**
 legt alle Schülerzettel der offenen Woche als DIN‑A4‑Bogen an, **sechs je
@@ -370,9 +389,10 @@ es eine Zuteilung mit Zusage und Erinnerung.
 ### Woche einrichten
 
 Was der ganzen Woche gehört, stellst du unter **Woche einrichten** ein:
-beim Planen der Zusammenkünfte die Karte **Woche einrichten** neben „Dienstag"
+beim Planen der Zusammenkünfte der Knopf **Woche einrichten ›** neben „Dienstag"
 und „Sonntag" (am Handy darunter). Die Seite ist eine Ebene unter dem Plan – oben führt
-der Pfeil zurück, ebenso die Zurück-Taste. Untereinander stehen vier Karten:
+der Pfeil zurück, ebenso die Zurück-Taste; am Handy steht dann nur ihr eigener
+Kopf da. Untereinander stehen vier Karten:
 
 | Karte | Was du dort einstellst |
 | --- | --- |
@@ -684,8 +704,10 @@ Zumutung. Wann die Woche steht, entscheidest du.
 ![Plan senden](screenshots/planer-plan-senden.png)
 
 Dafür steht **Plan senden** in der Leiste (am Handy unten, sonst neben der
-Woche); die Zahl daran nennt, wie viele Zuteilungen dieser Woche noch niemandem
-mitgeteilt sind. Ein Tipp öffnet das Blatt: oben der Stand der Woche, darunter —
+Woche); die Zahl daran nennt, wie viele Zuteilungen dieses Bereichs in dieser
+Woche noch niemandem mitgeteilt sind. Ein Tipp öffnet das Blatt: über dem Titel
+der Bereich, den es sendet (**Zusammenkünfte** oder **Treffpunkte**), oben der
+Stand der Woche, darunter —
 sind es nur noch wenige — wer was noch nicht weiß, mit Tag und Aufgabe. Ein
 Tipp auf **Plan senden** im Blatt, und jede eingeteilte Person bekommt **eine**
 Nachricht mit allen ihren Aufgaben dieser Woche — in der App und, wo aktiviert,
@@ -700,8 +722,12 @@ Vier Dinge, auf die du dich verlassen kannst:
 - **Wer kein App-Konto hat, bleibt danach sichtbar stehen.** Diese Namen musst
   du persönlich ansprechen — das Blatt nennt sie dir, auch wenn du es
   zwischendurch schließt, bis du die Woche wechselst.
-- **Der Knopf gilt für die ganze Woche**, beide Zusammenkünfte und die
-  Treffpunkte. Du musst ihn nicht in jedem Reiter drücken.
+- **Der Knopf sendet den Bereich, den du vor dir hast** – wie **Automatisch**
+  daneben. Beim Planen der Zusammenkünfte gehen beide Zusammenkünfte der Woche
+  hinaus (Programm und Hilfsdienste), beim Planen des Predigtdienstes die
+  Treffpunkte. So schickst du mit den fertigen Treffpunkten keinen halbfertigen
+  Plan der Zusammenkünfte hinaus – und umgekehrt. Zwischen Dienstag und Sonntag
+  musst du nicht wechseln.
 - **Was vorbei ist, geht nicht mehr hinaus.** Am Donnerstag zählt der Knopf die
   Plätze vom Dienstag nicht mehr mit, und niemand bekommt eine Nachricht über
   eine Zusammenkunft, die gewesen ist. Am Tag der Zusammenkunft selbst zählt
@@ -715,7 +741,7 @@ Welche Hilfsdienste der Woche noch unbesetzt sind, sehen sie im Menü unter
 nicht abwesend ist und im selben Dienst noch keinen Platz hat. **Programmpunkte
 bietet die App dort nicht an:** Die teilst du zu. Die Reinigung auch nicht. Ein
 Tipp auf **Übernehmen** öffnet erst ein kurzes Blatt mit Dienst und Termin; wer
-darin zuerst **Übernehmen** tippt, ist eingetragen und hat damit zugesagt. Eine
+darin zuerst **Übernehmen** tippt, ist eingetragen, und die Aufgabe ist damit bestätigt. Eine
 Mitteilung bekommst du dafür nicht, im Plan steht sein Name mit vollem Punkt.
 Hat er an dem Tag schon eine Aufgabe, sagt ihm das Blatt es vorher; übernimmt er trotzdem, steht
 es bei dir als Konflikt „Hilfsdienst und Aufgabe am selben Tag". Willst du
@@ -742,13 +768,15 @@ einen Platz selbst besetzen, tu es vor dem Senden.
 
 Nach dem Senden willst du wissen, wo die Woche steht. Ein Tipp auf den Schritt
 **Zusagen** der Spur öffnet die **Zusagen** der Woche — beide Zusammenkünfte
-zusammen, ohne was schon vorbei ist:
+zusammen, ohne was schon vorbei ist, mit denselben Zahlen wie die Spur. Am
+Handy trägt der Kopf oben ihren Titel und **Zurück**:
 
 - **Zu klären**: wer abgesagt hat, abwesend ist oder an dem Tag schon etwas
-  anderes hat — mit dem Grund. **Zuteilen** daneben öffnet den Platz gleich zum
+  anderes hat — mit dem Grund. Ihre Zahl ist die der **Probleme** auf der
+  Startseite und bei den Wochen. **Zuteilen** daneben öffnet den Platz gleich zum
   Neubesetzen. Bei einem Hilfsdienst steht nach einer Absage „Ersatz gesucht":
   Dort fragt die App selbst nach einem Ersatz.
-- **Warten auf Zusage**: wer noch nicht zugesagt hat, mit Tag und Aufgabe und
+- **Wartet auf Bestätigung**: wer noch nicht bestätigt hat, mit Tag und Aufgabe und
   seit wann die Nachricht draußen ist — oder „noch nicht gesendet". Darunter
   steht, wann die nächste Erinnerung von selbst hinausgeht (so, wie die
   [Erinnerungen](#7-einstellungen) eingestellt sind). **Jetzt erinnern**
@@ -759,12 +787,13 @@ zusammen, ohne was schon vorbei ist:
 - **Noch nicht angemeldet**: wer beim Senden kein Konto hatte. Ihn hat keine
   Nachricht erreicht — sag es ihm persönlich und setz dann den Haken neben
   seiner Aufgabe. Der Haken bleibt gespeichert, auch für die anderen Planer;
-  ein zweiter Tipp nimmt ihn wieder weg. **Der Haken zählt wie eine Zusage**:
+  ein zweiter Tipp nimmt ihn wieder weg. **Der Haken zählt wie eine Bestätigung**:
   Im Schritt **Zusagen** der Spur ist der Platz damit erledigt, und am Tag der
   letzten Erinnerung steht er nicht mehr in der Meldung „nicht erreichbar".
   Hier unter **Noch nicht angemeldet** bleibt er trotzdem stehen — so siehst
-  du, wer in der App zugesagt hat und wem du es selbst gesagt hast.
-- **Zugesagt**: die Namen derer, die schon zugesagt haben.
+  du, wer in der App bestätigt hat und wem du es selbst gesagt hast.
+- **Bestätigt**: die Namen derer, die schon bestätigt haben — ihre Zahl steht im
+  Schritt **Zusagen** der Spur, dazu die persönlich abgehakten.
 
 Am Desktop stehen die Karten als Spalten nebeneinander. Zurück — oder der
 Schritt **Zuteilen** der Spur — führt wieder in den Plan.
@@ -1197,11 +1226,10 @@ Unter **Personen** pflegst du alle Mitglieder der Versammlung.
   wie keiner. Wer nicht angemeldet ist, steht statt mit der Rolle mit seinem
   Stand da: Er erfährt nichts von selbst, weder „Plan senden" noch die
   Erinnerungen erreichen ihn.
-- Oben zählt die Karte **Stand der Anmeldung** alle drei. Ein Tipp auf eine
-  Zahl zeigt nur diese Personen, ein zweiter wieder alle. Darunter stehen
-  **Alle**, **Noch nicht angemeldet** (mit Link oder ohne) und
-  **Abwesend** (wer heute fehlt), jeweils mit ihrer Zahl. Am Desktop stehen die
-  drei Stände gleich in dieser Reihe.
+- Über der Liste steht die Auswahl in **einer Reihe**: **Alle**,
+  **Angemeldet**, **Link gesendet**, **Ohne Link** – jeder Stand mit seinem
+  Punkt – und **Abwesend** (wer heute fehlt), jeweils mit ihrer Zahl, dazu
+  **Filter**. Ein Tipp zeigt nur diese Personen, ein zweiter wieder alle.
 - In der Auswahl **Ohne Link** steht **Links senden**. Das Blatt listet die
   Personen, die die Liste gerade zeigt, **Per Nachricht** untereinander: Je
   Person stellt **Kopieren** ihren Link aus und legt den Text mit Link und Code
@@ -1947,13 +1975,16 @@ dürfen Planer und Admin.
 **Die Wochen** erreichst du über **Planung** im Menü und dort
 **Zusammenkünfte** (oder **Alle Wochen** auf der Startseite). Am Handy und am
 Tablet ist das eine eigene Seite mit allen Wochen ab der laufenden; Zurück
-führt von dort zur Auswahl auf **Planung**. Am breiten Bildschirm stehen die
+führt von dort dorthin, woher du kamst – zur Auswahl auf **Planung** oder zur
+Startseite. Am breiten Bildschirm stehen die
 Wochen links neben dem Plan, die gezeigte Woche umrandet. Jede Woche nennt
-rechts, was zu tun ist – **Probleme**, **Offen** oder **Bereit zum Senden** –,
-darunter, wann sie ist oder was sie besonders macht, und unten, wie weit sie
-ist: **Zuteilen**, **Senden**, **Zusagen** – am breiten Bildschirm als Punkte,
-darunter der Schritt, an dem die Woche steht. Ein Tipp öffnet ihren Plan; am
-breiten Bildschirm wechselt er nur die Woche. Unter den Wochen steht
+rechts, was bei den Zusammenkünften zu tun ist – **Probleme**, **Offen** oder
+**Bereit zum Senden** –, darunter, wann sie ist oder was sie besonders macht,
+und unten, wie weit sie ist: **Zuteilen**, **Senden**, **Zusagen**, mit
+denselben Zahlen wie auf der Startseite und im Plan – am breiten Bildschirm als
+Punkte, darunter der Schritt, an dem die Woche steht. Ein Tipp öffnet ihren
+Plan bei den Zusammenkünften; am breiten Bildschirm wechselt er nur die Woche.
+Die Treffpunkte plant der **Predigtdienst** (Abschnitt 5). Unter den Wochen steht
 gestrichelt die nächste, deren Programm noch fehlt, mit **Holen**, darunter der
 **Vortragsplan** mit **XML-Datei wählen** für die Datei aus eurem
 Planungsprogramm ([Vortragsplan übernehmen](#vortragsplan-übernehmen)).

@@ -5,8 +5,7 @@ import { SaalBalken } from '../bausteine/Saal'
 import { Zeichen } from '../bausteine/Zeichen'
 import { useAbwesend } from '../app/useAbwesend'
 import { useKalendertag } from '../app/useKalendertag'
-import { besuchHatKonflikt, besuchStand } from '../data/gruppenbesuche'
-import { useBesuchsLage } from '../components/useBesuchsLage'
+import { useBesuchsKonflikte } from '../components/useBesuchsLage'
 import { WOCHEN_SPALTE_BREITE, useMedia } from '../components/useMedia'
 import { tageSpanne } from '../components/datum-anzeige'
 import { fromIso, isoVonKalendertag } from '../data/meeting-dates'
@@ -14,31 +13,32 @@ import { planungsstand, problemeDerWoche, type Wochenstand } from '../data/planu
 import { besetztVon, type Besetzung } from '../data/saal'
 import type { FsBereich } from '../data/types'
 import { anteilText, besetzungText, fill, programmSpanne, useProgWeeks, useT } from '../i18n/useT'
-import { besetzungDerWoche } from '../planen/plan-spur'
 import { HolenKnopf } from '../planen/ProgrammHolen'
-import { konflikteVon } from '../planen/useKonflikte'
 import { useWochenImport } from '../planen/useWochenImport'
 
 /**
  * **Die Planungs-Karte** — was der Planer in den kommenden Wochen noch zu tun
- * hat (T95). Nur für Planer; der Start-Bildschirm stellt sie ihm neben die
- * eigenen Aufgaben, am Handy darunter.
+ * hat. Nur für Planer; der Start-Bildschirm stellt sie ihm neben die eigenen
+ * Aufgaben, am Handy darunter.
  *
- * **Eine Zeile je Woche, und nur, wo etwas zu tun ist.** Ein Tipp öffnet Planen
- * auf genau dieser Woche. Die Chips darin sagen es mit den Wörtern der Wochen
- * beim Planen — „Probleme: 2", „Offen: 3", „Zu senden: 2" (`lageDerWoche`) —,
- * damit der Planer denselben Stand an beiden Stellen wiedererkennt. Bis Phase
- * 10 von T121 trugen sie die Titel der alten Banner in Versalien; die Banner
- * sind seit Phase 5 „Zu klären" beim Planen. Die Zahlen gelten für die ganze
- * Woche und nur für das, was noch ansteht (siehe `planungsstand.ts`). Die Form
- * „Wort: Zahl" hat dabei kein Pluralproblem: „1 Konflikte" stand bis T95 auf
- * der alten Kachel, und in Sprachen mit drei Pluralformen wäre jede feste
- * Wendung irgendwo falsch (siehe T96).
+ * **Eine Zeile je Woche der Zusammenkünfte, und nur, wo etwas zu tun ist.** Ein
+ * Tipp öffnet Planen auf genau dieser Woche. Die Chips darin sagen es mit den
+ * Wörtern der Wochen beim Planen — „Probleme: 2", „Offen: 3", „Zu senden: 2"
+ * (`lageDerWoche`) —, damit der Planer denselben Stand an jeder Stelle
+ * wiedererkennt. Die Zahlen gelten für die ganze Woche und nur für das, was
+ * noch ansteht (siehe `planungsstand.ts`). Die Form „Wort: Zahl" hat dabei kein
+ * Pluralproblem: In Sprachen mit drei Pluralformen wäre jede feste Wendung
+ * irgendwo falsch.
  *
- * **Darüber der Saal als Balken** (29.10.2026): wie weit die Zusammenkünfte der
- * Woche besetzt und zugesagt sind, daneben die Zahl der Spur bei den Wochen
- * („31/37", `besetzungDerWoche`). Die Chips bleiben: Sie sagen, was zu tun ist —
- * den Versand zeigt der Balken gar nicht, ein Engpass hat keinen Platz darin.
+ * **Darüber der Saal als Balken**: wie weit die Zusammenkünfte der Woche besetzt
+ * und zugesagt sind, daneben dieselbe Zahl wie an der Spur der Wochen
+ * („31/37"); „Offen" ist, was er offen zeigt. Die Chips bleiben: Sie sagen, was
+ * zu tun ist — den Versand zeigt der Balken gar nicht, ein Engpass hat keinen
+ * Platz darin.
+ *
+ * **Die Treffpunkte haben ihre eigene Zeile**, für alle angesehenen Wochen
+ * zusammen, wie die Gruppenbesuche: Sie gehören zum Predigtdienst, und ein Tipp
+ * öffnet dort.
  *
  * **Reichen die Programme nicht mehr weit genug**, steht „Holen" gleich hier.
  * Der Hinweis verschwindet, sobald der Vorrat wieder reicht — der Knopf ist
@@ -78,6 +78,7 @@ export function PlanungsKarte() {
           absences: state.absences,
           abwesend,
           confirmations: state.confirmations,
+          persoenlich: state.persoenlich,
           sentLog: state.sentLog,
           zeiten: state.congregation.times,
           geladenBisMs,
@@ -93,6 +94,7 @@ export function PlanungsKarte() {
       state.absences,
       abwesend,
       state.confirmations,
+      state.persoenlich,
       state.sentLog,
       state.congregation.times,
       geladenBisMs,
@@ -104,42 +106,16 @@ export function PlanungsKarte() {
   /*
    * Die Wochenspanne in der Programm-Anzeigesprache — dieselbe Regel wie der Kopf
    * in Planen (`useProgWeek`), sonst stünde dieselbe Woche vor und nach dem
-   * Tippen in zwei Sprachen da. Dazu die Besetzung für den Balken, mit den
-   * Konflikten, die auch der Saal beim Planen rot zeigt (`konflikteVon`, einmal
-   * je Zustand gerechnet).
+   * Tippen in zwei Sprachen da.
    */
   const zeilen = useMemo(
     () =>
       stand.wochen.map((w) => {
         const week = state.weeks[w.wi]
         const p = week ? progWeek(week) : null
-        const besetzung = week
-          ? besetzungDerWoche(
-              week,
-              {
-                services: state.services,
-                confirmations: state.confirmations,
-                persoenlich: state.persoenlich,
-                zeiten: state.congregation.times,
-              },
-              fromIso(tag),
-              (tab) => konflikteVon(state.weeks, w.wi, state.persons, state.services, tab, abwesend).betrifft,
-            )
-          : null
-        return { ...w, spanne: p ? programmSpanne(p) : '', sprache: p?.sprache, besetzung }
+        return { ...w, spanne: p ? programmSpanne(p) : '', sprache: p?.sprache }
       }),
-    [
-      stand.wochen,
-      state.weeks,
-      progWeek,
-      state.services,
-      state.confirmations,
-      state.persoenlich,
-      state.congregation.times,
-      state.persons,
-      abwesend,
-      tag,
-    ],
+    [stand.wochen, state.weeks, progWeek],
   )
 
   /*
@@ -158,24 +134,28 @@ export function PlanungsKarte() {
   )
 
   /*
-   * **Pläne** (T120): Konflikte der Gruppenbesuche — unabhängig vom
-   * Vier-Wochen-Fenster der Zeilen darüber, denn ein Besuch liegt oft Monate
-   * voraus, und gerade dann lässt sich noch etwas tun (anderer Besucher, andere
-   * Woche).
+   * Konflikte der Gruppenbesuche — unabhängig vom Vier-Wochen-Fenster der Zeilen
+   * darüber, denn ein Besuch liegt oft Monate voraus, und gerade dann lässt sich
+   * noch etwas tun (anderer Besucher, andere Woche).
    */
-  const lage = useBesuchsLage()
-  const besuchsKonflikte = useMemo(
-    () => state.gruppenbesuche.filter((b) => besuchHatKonflikt(b, besuchStand(b, lage, fromIso(tag)))).length,
-    [lage, state.gruppenbesuche, tag],
-  )
+  const besuchsKonflikte = useBesuchsKonflikte()
+  // Die Treffpunkte aller Wochen in einer Zeile — sie öffnet die erste Woche, in der dort etwas zu tun ist.
+  const { wi: treffpunkteWoche, ...treffpunkte } = stand.treffpunkte
 
+  /*
+   * Jeder Weg hinein merkt sich Start als Herkunft: Zurück führt wieder
+   * hierher, nicht in die Ansicht oder zur Wahl, die man nie gesehen hat.
+   */
   /** In den Predigtdienst beim Planen, gleich in diesen Bereich. */
   const zumBereich = (bereich: FsBereich): void => {
     dispatch({ type: 'setFsBereich', bereich })
-    dispatch({ type: 'navigate', screen: 'planen', thema: 'predigtdienst' })
+    dispatch({ type: 'navigate', screen: 'planen', thema: 'predigtdienst', von: 'start' })
   }
+  /** Zu den Treffpunkten der ersten Woche, in der dort etwas zu tun ist. */
+  const zuDenTreffpunkten = (wi: number): void =>
+    dispatch({ type: 'navigate', screen: 'planen', woche: { wi, tab: 'fs' }, von: 'start' })
 
-  if (stand.wochen.length === 0 && !stand.vorratKnapp && besuchsKonflikte === 0) {
+  if (stand.wochen.length === 0 && treffpunkteWoche === null && !stand.vorratKnapp && besuchsKonflikte === 0) {
     return (
       <section className="dash-plan">
         <PlanungKopf />
@@ -185,7 +165,7 @@ export function PlanungsKarte() {
             className="dash-plan-woche"
             // Die Karte zählt die Zusammenkünfte — sie öffnet auch dort, nicht im
             // Predigtdienst, falls man zuletzt den angesehen hat (T120).
-            onClick={() => dispatch({ type: 'navigate', screen: 'planen', thema: 'zusammenkuenfte' })}
+            onClick={() => dispatch({ type: 'navigate', screen: 'planen', thema: 'zusammenkuenfte', von: 'start' })}
           >
             <span className="dash-plan-kopf">
               <span className="dash-plan-text">{t.dashAllesZugeteilt}</span>
@@ -199,7 +179,7 @@ export function PlanungsKarte() {
   }
 
   const oeffnen = (w: Wochenstand): void =>
-    dispatch({ type: 'navigate', screen: 'planen', woche: { wi: w.wi, tab: w.tab } })
+    dispatch({ type: 'navigate', screen: 'planen', woche: { wi: w.wi, tab: w.tab }, von: 'start' })
 
   return (
     <section className="dash-planung">
@@ -211,21 +191,22 @@ export function PlanungsKarte() {
               <span className="dash-plan-range" lang={w.sprache}>
                 {w.spanne}
               </span>
-              {w.besetzung && <WochenBalken besetzung={w.besetzung} />}
+              <WochenBalken besetzung={w.besetzung} />
               {/* Mit den Wörtern der Wochen beim Planen (`lageDerWoche`): erst
-                  die Probleme — Konflikte und was nicht besetzbar ist —, dann
-                  die offenen Plätze, zuletzt der Versand. */}
+                  die Probleme — zu klären oder nicht besetzbar —, dann die
+                  offenen Plätze, zuletzt der Versand. */}
               <span className="dash-plan-chips">
-                {problemeDerWoche(w) > 0 && (
-                  <Chip art="probleme" text={fill(t.lageProbleme, { n: problemeDerWoche(w) })} />
-                )}
-                {w.offen > 0 && <Chip art="offen" text={fill(t.lageOffen, { n: w.offen })} />}
-                {w.nichtGesendet > 0 && <Chip art="senden" text={fill(t.lageSenden, { n: w.nichtGesendet })} />}
+                <Chips probleme={problemeDerWoche(w)} offen={w.offen} senden={w.nichtGesendet} />
               </span>
             </span>
             <Zeichen name="weiter" />
           </button>
         ))}
+        {treffpunkteWoche !== null && (
+          <BereichZeile titel={t.fsTreffpunkteTab} onClick={() => zuDenTreffpunkten(treffpunkteWoche)}>
+            <Chips probleme={treffpunkte.probleme} offen={treffpunkte.offen} senden={treffpunkte.nichtGesendet} />
+          </BereichZeile>
+        )}
         {besuchsKonflikte > 0 && (
           <BereichZeile titel={t.gbTitel} onClick={() => zumBereich('gruppenbesuche')}>
             <Chip art="probleme" text={fill(t.lageProbleme, { n: besuchsKonflikte })} />
@@ -255,7 +236,7 @@ function PlanungKopf() {
   return (
     <div className="dash-plan-titel">
       <h2 className="abschnitt-titel">{t.dashPlanung}</h2>
-      <button type="button" className="dash-plan-alle" onClick={() => dispatch(zuDenWochen(mitSpalte))}>
+      <button type="button" className="dash-plan-alle" onClick={() => dispatch(zuDenWochen(mitSpalte, 'start'))}>
         {t.alleWochen}
       </button>
     </div>
@@ -263,9 +244,9 @@ function PlanungKopf() {
 }
 
 /**
- * Eine Zeile für einen Plan ohne Woche (Gruppenbesuche): sein Titel und
- * darunter, was ansteht (`Chip`). Gebaut wie die Zeile einer Woche darüber;
- * ein Tipp führt in den Plan.
+ * Eine Zeile für einen Bereich des Predigtdienstes (Treffpunkte,
+ * Gruppenbesuche): sein Titel und darunter, was ansteht (`Chip`). Gebaut wie
+ * die Zeile einer Woche darüber; ein Tipp führt in den Plan.
  */
 function BereichZeile({ titel, onClick, children }: { titel: string; onClick: () => void; children: ReactNode }) {
   return (
@@ -296,6 +277,21 @@ function WochenBalken({ besetzung }: { besetzung: Besetzung }) {
         {anteilText(besetzt, gesamt)}
       </span>
     </span>
+  )
+}
+
+/**
+ * Die Chips einer Zeile in fester Folge: erst die Probleme, dann das Offene,
+ * zuletzt der Versand — auf Start und auf den Karten unter „Planung".
+ */
+export function Chips({ probleme, offen = 0, senden }: { probleme: number; offen?: number; senden: number }) {
+  const { t } = useT()
+  return (
+    <>
+      {probleme > 0 && <Chip art="probleme" text={fill(t.lageProbleme, { n: probleme })} />}
+      {offen > 0 && <Chip art="offen" text={fill(t.lageOffen, { n: offen })} />}
+      {senden > 0 && <Chip art="senden" text={fill(t.lageSenden, { n: senden })} />}
+    </>
   )
 }
 

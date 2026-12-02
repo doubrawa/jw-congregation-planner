@@ -8,8 +8,8 @@
  * Tastenanschlag. Bis dahin baute jeder Helfer seinen Formatierer je Aufruf.
  */
 
-import { fromIso, tagNach } from '../data/meeting-dates'
-import type { Lang } from '../data/types'
+import { fromIso, meetingDate, meetingDateMs, tagNach } from '../data/meeting-dates'
+import type { Lang, MeetingKey, MeetingTimes, Week } from '../data/types'
 import { LOCALES } from '../i18n/langs'
 import { spanneOhneNull } from '../i18n/translate'
 import { NBSP, zahlBinden } from '../i18n/zahl-binden'
@@ -71,6 +71,15 @@ export function datumsFormat(lang: string, format: DatumsFormat): Intl.DateTimeF
     gemerkt.set(schluessel, formatierer)
   }
   return formatierer
+}
+
+/**
+ * Der Wochentag einer Zusammenkunft in Worten („Dienstag") — `null` bei einer
+ * Woche ohne Datum (Vorlage): Die liegt in keinem Kalender.
+ */
+export function wochentagDer(week: Week, tab: MeetingKey, zeiten: MeetingTimes, lang: string): string | null {
+  if (meetingDateMs(week, tab, zeiten) === null) return null
+  return datumsFormat(lang, 'wochentag').format(meetingDate(week, tab, zeiten))
 }
 
 /**

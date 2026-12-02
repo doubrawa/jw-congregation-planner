@@ -6,17 +6,18 @@ import type { FsInstance, MeetingTimes, Service, Week } from '../data/types'
 import type { PlanStand } from '../data/weitere-plaene'
 import { dict } from '../i18n/ui'
 import { zahlBinden } from '../i18n/zahl-binden'
-import { besetzungDerWoche, spurDerWoche, spurDesPlans, wochenZahlen, zahlenDerWoche, type WochenZahlen } from './plan-spur'
+import { KEINE_ABWESENHEIT } from '../data/absence'
+import { wochenstand } from '../data/planungsstand'
+import { spurDerWoche, spurDesPlans, zahlenDerWoche, type WochenZahlen } from './plan-spur'
 
 /**
- * **Die Spur beim Planen** (T121, `GPlanen`): Zuteilen, Senden, Zusagen —
- * welcher Schritt gerade dran ist und welche Zahl darunter steht.
+ * **Die Spur beim Planen** (`GPlanen`): Zuteilen, Senden, Zusagen — welcher
+ * Schritt gerade dran ist und welche Zahl darunter steht.
  *
  * Die Zahlen kommen aus den Funktionen, die sie auch sonst liefern (Saal,
- * „Plan senden"). Geprüft wird hier, dass `wochenZahlen` jeweils das Richtige
- * fragt — die gezeigte Zusammenkunft oder die ganze Woche — und dass die Lagen
- * der Reihenfolge der Arbeit folgen: erst besetzen, dann senden, dann kommen
- * die Zusagen.
+ * „Plan senden"). Geprüft wird hier, dass `zahlenDerWoche` die ganze Woche
+ * fragt, und dass die Lagen der Reihenfolge der Arbeit folgen: erst besetzen,
+ * dann senden, dann kommen die Zusagen.
  */
 
 const t = dict('de')
@@ -63,97 +64,65 @@ function keyVon(w: Week, name: string): string {
   return platzKey(platz, WOCHE, 'mid')
 }
 
-describe('wochenZahlen: die Zusammenkunft für Besetzung und Zusagen, die Woche fürs Senden', () => {
-  it('unter der Woche: 2 von 4 besetzt, Anna hat zugesagt, Bert und der Treffpunkt sind neu', () => {
-    const w = woche()
-    const zahlen = wochenZahlen(
-      w,
-      [TREFFPUNKT],
-      'mid',
-      { services: SERVICES, confirmations: { [keyVon(w, 'Anna Alt')]: 'bestätigt' }, persoenlich: {}, sentLog: {}, zeiten: ZEITEN },
-      HEUTE,
-    )
-    expect(zahlen).toEqual({ besetzt: 2, gesamt: 4, neu: 2, bestaetigt: 1, zuBestaetigen: 2 })
-  })
+const keinKonflikt = () => () => false
 
-  it('am Wochenende zählt „neu" dieselbe Woche — der Gastredner aber nirgends mit', () => {
-    const w = woche()
-    const zahlen = wochenZahlen(w, [TREFFPUNKT], 'we', { services: SERVICES, confirmations: {}, persoenlich: {}, sentLog: {}, zeiten: ZEITEN }, HEUTE)
-    // Besetzt ist nur der Vortrag; dazu zwei leere Mikrofone. Neu sind Anna,
-    // Bert und der Treffpunkt — gesendet wird die ganze Woche.
-    expect(zahlen).toEqual({ besetzt: 1, gesamt: 3, neu: 3, bestaetigt: 0, zuBestaetigen: 0 })
-  })
-})
-
-/** **Die Zusagen der Woche** (Phase 5g) zählen beide Zusammenkünfte zusammen — wie ihre Liste. */
+/**
+ * **Die Zahlen einer Woche** zählen beide Zusammenkünfte zusammen — beim Planen,
+ * in den Wochen und in den Zusagen dieselben. Vorher zählte die Spur im Plan
+ * nur den gezeigten Tag und führte auf die Zusagen der Woche, die die ganze
+ * Woche zählen: „Zusagen 16/18" am Knopf, „24/27" auf der Seite dahinter.
+ */
 describe('zahlenDerWoche: beide Zusammenkünfte, ohne was vorbei ist', () => {
   const q = (w: Week) => ({ services: SERVICES, confirmations: { [keyVon(w, 'Anna Alt')]: 'bestätigt' as const }, persoenlich: {}, sentLog: {}, zeiten: ZEITEN })
 
-  it('Dienstag und Sonntag zusammen; „neu" ist dieselbe Zahl wie am Knopf', () => {
+  it('Dienstag und Sonntag zusammen; „Zu senden" ist dieselbe Zahl wie am Knopf der Zusammenkünfte', () => {
     const w = woche()
-    expect(zahlenDerWoche(w, [TREFFPUNKT], q(w), HEUTE)).toEqual({ besetzt: 3, gesamt: 7, neu: 2, bestaetigt: 1, zuBestaetigen: 2 })
+    // Neu ist nur Bert: Anna hat zugesagt, der Gastredner kommt von außen.
+    expect(zahlenDerWoche(w, q(w), HEUTE, keinKonflikt)).toEqual({ besetzt: 3, gesamt: 7, zuSenden: 1, bestaetigt: 1, zuBestaetigen: 2 })
   })
 
   it('am Mittwoch ist der Dienstag vorbei — es bleibt der Sonntag', () => {
     const w = woche()
     const mittwoch = new Date(2026, 8, 9, 12, 0)
-    expect(zahlenDerWoche(w, [TREFFPUNKT], q(w), mittwoch)).toMatchObject({ besetzt: 1, gesamt: 3, bestaetigt: 0, zuBestaetigen: 0 })
+    expect(zahlenDerWoche(w, q(w), mittwoch, keinKonflikt)).toMatchObject({ besetzt: 1, gesamt: 3, bestaetigt: 0, zuBestaetigen: 0 })
+  })
+
+  it('eine zugesagte Zuteilung im Konflikt zählt nicht als zugesagt — sie steht unter „Zu klären"', () => {
+    const w = woche()
+    const annaWeg = (tab: string) => (slot: { name?: string }) => tab === 'mid' && slot.name === 'Anna Alt'
+    expect(zahlenDerWoche(w, q(w), HEUTE, annaWeg)).toMatchObject({ bestaetigt: 0, zuBestaetigen: 2 })
+  })
+
+  it('wem der Planer ohne Konto Bescheid gegeben hat, zählt wie eine Zusage', () => {
+    const w = woche()
+    const bert = keyVon(w, 'Bert Bau')
+    const quellen = { ...q(w), persoenlich: { [sentKey(bert, 'Bert Bau')]: '2026-09-07T10:00:00Z' } }
+    expect(zahlenDerWoche(w, quellen, HEUTE, keinKonflikt)).toMatchObject({ bestaetigt: 2, zuBestaetigen: 2 })
   })
 })
 
 /**
- * **Der Balken der Planungs-Karte** (29.10.2026) zeigt die Lagen des Saals über
- * dieselben Zusammenkünfte wie die Spur der Wochen. Sonst stünde auf dem Start
- * „30/37" und bei den Wochen „31/37" — der Planer sucht dann den Platz, den es
- * nicht gibt (wie bei T136: Zahl und Kreise passten nicht zusammen).
+ * **Der Balken auf Start** zeigt dieselben Zahlen wie die Spur: Sonst stünde auf
+ * dem Start „30/37" und bei den Wochen „31/37" — der Planer sucht dann den
+ * Platz, den es nicht gibt.
  */
-describe('besetzungDerWoche: der Saal als Balken, über die Zusammenkünfte der Spur', () => {
-  const q = (w: Week) => ({ services: SERVICES, confirmations: { [keyVon(w, 'Anna Alt')]: 'bestätigt' as const }, persoenlich: {}, zeiten: ZEITEN })
-  const keinKonflikt = () => () => false
-
-  it('Dienstag und Sonntag: Anna zugesagt, Bert wartet, der Gastredner hat nichts zu bestätigen — vier offen', () => {
+describe('Der Balken auf Start und die Spur zählen dieselben Plätze', () => {
+  it('besetzt und gesamt sind gleich — auch, wenn der Dienstag vorbei ist', () => {
     const w = woche()
-    expect(besetzungDerWoche(w, q(w), HEUTE, keinKonflikt)).toEqual({ voll: 2, wartet: 1, problem: 0, offen: 4, du: false })
-  })
-
-  /*
-   * Betreiber 31.10.2026: Der Haken „weiß Bescheid" zählt im Balken wie eine
-   * Zusage, wie in der Spur. Bei 111 von 112 Personen ohne Konto bliebe der
-   * Balken sonst jede Woche blass, obwohl alle Bescheid wissen.
-   */
-  it('wem der Planer ohne Konto Bescheid gegeben hat, füllt den Balken wie eine Zusage', () => {
-    const w = woche()
-    const bert = keyVon(w, 'Bert Bau')
-    const b = besetzungDerWoche(w, { ...q(w), persoenlich: { [sentKey(bert, 'Bert Bau')]: '2026-09-07T10:00:00Z' } }, HEUTE, keinKonflikt)
-    expect(b).toEqual({ voll: 3, wartet: 0, problem: 0, offen: 4, du: false })
-  })
-
-  it('besetzt und gesamt sind die Zahlen der Spur — auch, wenn der Dienstag vorbei ist', () => {
-    const w = woche()
-    const quellen = { ...q(w), sentLog: {} }
-    for (const tag of [HEUTE, new Date(2026, 8, 9, 12, 0)]) {
-      const spur = zahlenDerWoche(w, [TREFFPUNKT], quellen, tag)
-      expect(besetztVon(besetzungDerWoche(w, q(w), tag, keinKonflikt))).toEqual({ besetzt: spur.besetzt, gesamt: spur.gesamt })
+    const quellen = {
+      weeks: [w], fsWeeks: [[TREFFPUNKT]], persons: [], services: SERVICES, absences: [], abwesend: KEINE_ABWESENHEIT,
+      confirmations: {}, persoenlich: {}, sentLog: {}, zeiten: ZEITEN, sendenMoeglich: true,
     }
-  })
-
-  it('eine ausgefallene Zusammenkunft hat nichts zu besetzen (T30)', () => {
-    const w: Week = { ...woche(), dev: { we: { cancelled: true } } }
-    const b = besetzungDerWoche(w, q(w), HEUTE, keinKonflikt)
-    expect(b).toEqual({ voll: 1, wartet: 1, problem: 0, offen: 2, du: false })
-  })
-
-  it('wer in einem Konflikt steht, ist rot — wie im Saal beim Planen; der Platz bleibt besetzt', () => {
-    const w = woche()
-    const bertAbwesend = (tab: string) => (slot: { name?: string }) => tab === 'mid' && slot.name === 'Bert Bau'
-    const b = besetzungDerWoche(w, q(w), HEUTE, bertAbwesend)
-    expect(b).toEqual({ voll: 2, wartet: 0, problem: 1, offen: 4, du: false })
-    expect(besetztVon(b)).toEqual({ besetzt: 3, gesamt: 7 })
+    for (const tag of [HEUTE, new Date(2026, 8, 9, 12, 0)]) {
+      const spur = zahlenDerWoche(w, quellen, tag, keinKonflikt)
+      expect(besetztVon(wochenstand(quellen, 0, tag).besetzung)).toEqual({ besetzt: spur.besetzt, gesamt: spur.gesamt })
+    }
   })
 })
 
+
 describe('Wege in der Spur (Entwurf: `ziele`)', () => {
-  const zahlen: WochenZahlen = { besetzt: 4, gesamt: 4, neu: 0, bestaetigt: 1, zuBestaetigen: 4 }
+  const zahlen: WochenZahlen = { besetzt: 4, gesamt: 4, zuSenden: 0, bestaetigt: 1, zuBestaetigen: 4 }
 
   it('ohne Ziele ist kein Schritt ein Weg', () => {
     expect(spurDerWoche(zahlen, t).some((s) => s.ziel)).toBe(false)
@@ -171,28 +140,25 @@ describe('Wege in der Spur (Entwurf: `ziele`)', () => {
 
 describe('spurDerWoche: der laufende Schritt ist der erste, der nicht fertig ist', () => {
   const z = (over: Partial<WochenZahlen>): WochenZahlen => ({
-    besetzt: 0, gesamt: 4, neu: 0, bestaetigt: 0, zuBestaetigen: 0, ...over,
+    besetzt: 0, gesamt: 4, zuSenden: 0, bestaetigt: 0, zuBestaetigen: 0, ...over,
   })
   const lagen = (zahlen: WochenZahlen) => spurDerWoche(zahlen, t).map((s) => s.lage)
 
   it.each([
     ['nichts besetzt: Zuteilen ist dran, der Rest wartet', z({}), ['jetzt', 'leer', 'leer']],
-    ['halb besetzt, noch nicht gesendet', z({ besetzt: 2, neu: 2, zuBestaetigen: 2 }), ['jetzt', 'teil', 'leer']],
-    ['alles besetzt, noch nicht gesendet: Senden ist dran', z({ besetzt: 4, neu: 4, zuBestaetigen: 4 }), ['voll', 'jetzt', 'leer']],
+    ['halb besetzt, noch nicht gesendet', z({ besetzt: 2, zuSenden: 2, zuBestaetigen: 2 }), ['jetzt', 'teil', 'leer']],
+    ['alles besetzt, noch nicht gesendet: Senden ist dran', z({ besetzt: 4, zuSenden: 4, zuBestaetigen: 4 }), ['voll', 'jetzt', 'leer']],
     ['gesendet: jetzt die Zusagen', z({ besetzt: 4, zuBestaetigen: 4, bestaetigt: 1 }), ['voll', 'voll', 'jetzt']],
     ['alle zugesagt', z({ besetzt: 4, zuBestaetigen: 4, bestaetigt: 4 }), ['voll', 'voll', 'voll']],
     ['halb besetzt, das Besetzte gesendet und zum Teil zugesagt', z({ besetzt: 2, zuBestaetigen: 2, bestaetigt: 1 }), ['jetzt', 'voll', 'teil']],
-    // Die gezeigte Zusammenkunft ist leer, die andere aber nicht: Was noch
-    // hinaus muss, steht trotzdem an — gesendet wird die ganze Woche.
-    ['leer, aber die Woche hat Neues', z({ neu: 3 }), ['jetzt', 'teil', 'leer']],
   ] as const)('%s', (_fall, zahlen, erwartet) => {
     expect(lagen(zahlen)).toEqual(erwartet)
   })
 
-  it('die Zahlen stehen als „a/b" und „Neu: n" — so stimmt die Form in jeder Sprache', () => {
-    const [zuteilen, senden, zusagen] = spurDerWoche(z({ besetzt: 3, neu: 2, zuBestaetigen: 3, bestaetigt: 1 }), t)
+  it('die Zahlen stehen als „a/b" und „Zu senden: n" — dasselbe Wort wie die Chips auf Start', () => {
+    const [zuteilen, senden, zusagen] = spurDerWoche(z({ besetzt: 3, zuSenden: 2, zuBestaetigen: 3, bestaetigt: 1 }), t)
     expect(zuteilen).toEqual({ name: t.spurZuteilen, wert: '3/4', lage: 'jetzt' })
-    expect(senden!.wert).toBe(zahlBinden(t.neuN.replace('{n}', '2')))
+    expect(senden!.wert).toBe(zahlBinden(t.lageSenden.replace('{n}', '2')))
     expect(zusagen!.wert).toBe('1/3')
   })
 

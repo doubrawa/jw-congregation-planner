@@ -207,26 +207,33 @@ describe('Zurück am Handy', () => {
   })
 
   it('die Zusagen der Woche schließen zuerst — Zurück führt in den Plan, in die Ansicht, dann zu Start (Phase 5g, T144)', async () => {
-    const { container } = zeige()
-    // In den Plan über „Planen" am Titel — „Planung" führt erst zur Wahl.
-    klickMenue(container, t.navZusammenkuenfte)
-    fireEvent.click(container.querySelector('.bereichstitel .planen-knopf')!)
-    await ausklingen()
-    fireEvent.click([...container.querySelectorAll('.spur-ziel')].find((b) => b.textContent?.startsWith(t.spurZusagen))!)
-    await ausklingen()
-    expect(container.querySelector('.screen.zusagen')).not.toBeNull()
+    // Die Spur zählt, was noch ansteht — der Tag muss vor der Testwoche liegen.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 7, 9, 0))
+    try {
+      const { container } = zeige()
+      // In den Plan über „Planen" am Titel — „Planung" führt erst zur Wahl.
+      klickMenue(container, t.navZusammenkuenfte)
+      fireEvent.click(container.querySelector('.bereichstitel .planen-knopf')!)
+      await ausklingen()
+      fireEvent.click([...container.querySelectorAll('.spur-ziel')].find((b) => b.textContent?.startsWith(t.spurZusagen))!)
+      await ausklingen()
+      expect(container.querySelector('.screen.zusagen')).not.toBeNull()
 
-    await zurueck()
-    expect(container.querySelector('.screen.zusagen'), 'die Zusagen blieben offen').toBeNull()
-    expect(container.querySelector('.spur-ziel'), 'nicht zurück im Plan').not.toBeNull()
+      await zurueck()
+      expect(container.querySelector('.screen.zusagen'), 'die Zusagen blieben offen').toBeNull()
+      expect(container.querySelector('.spur-ziel'), 'nicht zurück im Plan').not.toBeNull()
 
-    await zurueck()
-    expect(aktiv(container)).toBe(t.navZusammenkuenfte)
-    expect(container.querySelector('.spur-ziel'), 'noch im Plan').toBeNull()
+      await zurueck()
+      expect(aktiv(container)).toBe(t.navZusammenkuenfte)
+      expect(container.querySelector('.spur-ziel'), 'noch im Plan').toBeNull()
 
-    await zurueck()
-    expect(aktiv(container)).toBe(t.navStart)
-    expect(amGrund()).toBe(true)
+      await zurueck()
+      expect(aktiv(container)).toBe(t.navStart)
+      expect(amGrund()).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('„Planung" zeigt nur die Wahl — ein Druck führt zu Start (T144)', async () => {
@@ -265,6 +272,49 @@ describe('Zurück am Handy', () => {
       expect(container.querySelectorAll('.planung-karte').length, 'nicht zurück bei der Wahl').toBe(3)
       expect(aktiv(container)).toBe(t.dashPlanung)
       await zurueck()
+      expect(aktiv(container)).toBe(t.navStart)
+      expect(amGrund(), 'ein Eintrag zu viel oder zu wenig').toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('Start → „Alle Wochen" → Woche: Zurück geht über die Wochen wieder nach Start — nicht zur Wahl', async () => {
+    // Bisher landete Zurück von den Wochen bei „Planung", das man nie gesehen hatte.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 7, 9, 0))
+    try {
+      const { container } = zeige()
+      fireEvent.click([...container.querySelectorAll('button')].find((b) => b.textContent === t.alleWochen)!)
+      await ausklingen()
+      expect(container.querySelector('.wochen-karte'), 'die Wochen sind nicht offen').not.toBeNull()
+      fireEvent.click(container.querySelector('.wochen-karte-knopf')!)
+      await ausklingen()
+      expect(container.querySelector('.spur-ziel'), 'der Plan ist nicht offen').not.toBeNull()
+
+      await zurueck()
+      expect(container.querySelector('.wochen-karte'), 'nicht zurück bei den Wochen').not.toBeNull()
+      await zurueck()
+      expect(container.querySelector('.planung-karte'), 'bei der Wahl gelandet').toBeNull()
+      expect(aktiv(container)).toBe(t.navStart)
+      expect(amGrund(), 'ein Eintrag zu viel oder zu wenig').toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('Start → Woche der Planungs-Karte: Zurück führt nach Start, und der Pfeil im Titel auch', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 7, 9, 0))
+    try {
+      const { container } = zeige()
+      fireEvent.click(container.querySelector('.dash-planung .dash-plan-woche')!)
+      await ausklingen()
+      expect(container.querySelector('.spur-ziel'), 'der Plan ist nicht offen').not.toBeNull()
+      // Kein „Fertig", das in die Ansicht führte — ein Pfeil zurück.
+      expect(container.querySelector('.bereichstitel .planen-knopf')).toBeNull()
+      fireEvent.click(container.querySelector<HTMLElement>('.bereichstitel--zurueck .rund-knopf')!)
+      await ausklingen()
       expect(aktiv(container)).toBe(t.navStart)
       expect(amGrund(), 'ein Eintrag zu viel oder zu wenig').toBe(true)
     } finally {

@@ -107,6 +107,7 @@ export function leererZustand({ theme, fontScale, lang }: Vorlieben): AppState {
     terminGewaehlt: false,
     sprungZiel: null,
     planenVon: null,
+    wochenVon: null,
     auxClass: false,
     congLang: 'de',
     progLangs: [],

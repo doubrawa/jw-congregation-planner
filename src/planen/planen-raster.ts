@@ -1,6 +1,7 @@
+import type { VersandBereich } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
 import type { AppAction, AppState } from '../app/context'
-import { darfPlanen, geplantesThema, rechteVon } from '../data/rechte'
-import type { SlotSelection } from '../data/types'
+import { darfPlanen, geplantesThema, rechteVon, type Rechte } from '../data/rechte'
+import type { MeetingTab, SlotSelection } from '../data/types'
 import { aktiverFsBereich } from './fs-bereiche'
 
 /**
@@ -9,11 +10,26 @@ import { aktiverFsBereich } from './fs-bereiche'
  */
 export type PlanArt = 'zusammenkuenfte' | 'treffpunkte'
 
+/** Was „Plan senden" bei dieser Art Plan verschickt: nur ihre eigenen Plätze. */
+export function versandBereichVon(art: PlanArt): VersandBereich {
+  return art === 'treffpunkte' ? 'predigtdienst' : 'zusammenkuenfte'
+}
+
 /**
  * Aus einer Unteransicht des Plans — „Woche einrichten", die Zusagen der Woche
  * — zurück in den Plan, zur Zusammenkunft unter der Woche.
  */
 export const zumPlanDerWoche: AppAction = { type: 'setTab', tab: 'mid' }
+
+/**
+ * **Steht eine Unteransicht des Plans offen** — „Woche einrichten" oder die
+ * Zusagen, bei dem, der plant? Eine Regel für die Zurück-Taste (`PlanenScreen`)
+ * und den Kopf am Handy (`AppShell`), der dann ihren Titel trägt: Sagten beide
+ * etwas anderes, führte der Pfeil im Kopf woandershin als die Taste.
+ */
+export function unteransichtDesPlans(tab: MeetingTab, rechte: Rechte): boolean {
+  return (tab === 'edit' || tab === 'zusagen') && rechte.zuteilen
+}
 
 /**
  * **Gehört zum Plan die Aktionsleiste — und welche?** Sobald es eine Woche

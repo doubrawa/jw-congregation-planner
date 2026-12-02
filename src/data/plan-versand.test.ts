@@ -245,17 +245,18 @@ describe('Wann ging für diese Woche zuletzt etwas hinaus', () => {
     [sentKey('2026-09-14|mid|part|i-x|0', 'D')]: '2026-09-01T10:00:00Z',
   }
 
-  it('nennt den jüngsten Eintrag dieser Woche', () => {
-    expect(zuletztGesendet(log, MONTAG)).toBe('2026-08-29T09:00:00Z')
+  it('nennt den jüngsten Eintrag der Zusammenkünfte dieser Woche', () => {
+    expect(zuletztGesendet(log, MONTAG, 'zusammenkuenfte')).toBe('2026-08-29T09:00:00Z')
   })
 
-  it('Treffpunkte zählen mit — ihr Schlüssel führt die Woche an zweiter Stelle', () => {
+  it('die Treffpunkte zählen für sich — ihr Schlüssel führt die Woche an zweiter Stelle', () => {
+    expect(zuletztGesendet(log, MONTAG, 'predigtdienst')).toBe('2026-08-27T07:00:00Z')
     const nurFs = { [sentKey(`fs|${MONTAG}|r1`, 'C')]: '2026-08-27T07:00:00Z' }
-    expect(zuletztGesendet(nurFs, MONTAG)).toBe('2026-08-27T07:00:00Z')
+    expect(zuletztGesendet(nurFs, MONTAG, 'zusammenkuenfte')).toBeNull()
   })
 
   it('eine Woche ohne Eintrag hat nichts vorzuweisen', () => {
-    expect(zuletztGesendet(log, '2026-09-21')).toBeNull()
+    expect(zuletztGesendet(log, '2026-09-21', 'zusammenkuenfte')).toBeNull()
   })
 })
 

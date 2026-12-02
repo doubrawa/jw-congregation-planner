@@ -30,7 +30,7 @@
  */
 
 import { reinigungsGruppen } from './helpers'
-import { isoDay, monatNach, montagNach, montagVon, tagNach, tagVorbei } from './meeting-dates'
+import { fromIso, isoDay, monatNach, montagNach, montagVon, tagNach, tagVorbei } from './meeting-dates'
 import type { Group, PlanEintrag, PlanTakt, WeitererPlan } from './types'
 
 /** Ein neuer Plan läuft zunächst ein Vierteljahr (13 Wochen). */
@@ -369,4 +369,34 @@ export function spannenDerPerson(eintraege: readonly PlanEintrag[], planId: stri
   return eintraegeVon(eintraege, planId)
     .filter((e) => e.pid === pid)
     .map((e) => e.datum)
+}
+
+/** Eine Woche oder ein Monat, in dem jemand selbst dran ist — mit ihrem Plan. */
+export interface EigeneSpanne {
+  plan: WeitererPlan
+  /** Montag der Woche oder Erster des Monats (ISO), je nach Takt des Plans. */
+  spanne: string
+}
+
+/**
+ * **Wo man selbst dran ist** — über alle Pläne, die man ansehen kann, ab der
+ * laufenden Woche oder dem laufenden Monat, nach Datum. Für Start und „Meine
+ * Aufgaben": Dort stehen alle Zuteilungen, die einen betreffen — auch die
+ * ohne Bestätigen, wie ein Trolley-Termin. `tag`: der Kalendertag (ISO).
+ */
+export function eigeneSpannen(
+  plaene: readonly WeitererPlan[],
+  eintraege: readonly PlanEintrag[],
+  pid: string | null | undefined,
+  tag: string,
+): EigeneSpanne[] {
+  if (!pid) return []
+  return plaeneZumAnsehen(plaene, fromIso(tag))
+    .flatMap((plan) => {
+      const jetzt = spanneVon(taktVon(plan), tag)
+      return spannenDerPerson(eintraege, plan.id, pid)
+        .filter((spanne) => spanne >= jetzt)
+        .map((spanne): EigeneSpanne => ({ plan, spanne }))
+    })
+    .sort((a, b) => a.spanne.localeCompare(b.spanne) || a.plan.name.localeCompare(b.plan.name))
 }

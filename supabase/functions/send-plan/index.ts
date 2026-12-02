@@ -3,8 +3,12 @@
 // =============================================================================
 // Drei Aktionen (Aufruf mit Nutzer-JWT, supabase.functions.invoke):
 //
-//   { action: 'plan', weekStart, heute? }
-//     Der Planer hat eine Woche fertig und gibt sie frei. Jede eingeteilte
+//   { action: 'plan', weekStart, bereich?, heute? }
+//     Der Planer hat einen Bereich der Woche fertig und gibt ihn frei:
+//     `bereich` 'zusammenkuenfte' (Programm und Hilfsdienste) oder
+//     'predigtdienst' (Treffpunkte), wie `imVersandBereich` sie trennt. Ohne
+//     `bereich` geht die ganze Woche — so ruft ein Gerät, das die neue App
+//     noch nicht geladen hat. Jede eingeteilte
 //     Person bekommt **eine** Nachricht mit allen ihren Aufgaben dieser Woche
 //     (Glocke + Web-Push). Verschickt wird nur, was noch nicht verschickt war —
 //     das Versand-Tagebuch `assignment_log` merkt sich das —,
@@ -66,7 +70,7 @@
 // =============================================================================
 
 import { CORS, json, restKlient, wert, zeilenJePraefix } from '../_shared/rest.ts'
-import { schluesselTeile, wochenPraefixe } from '../_shared/aufgaben-schluessel.ts'
+import { imVersandBereich, istVersandBereich, schluesselTeile, wochenPraefixe } from '../_shared/aufgaben-schluessel.ts'
 import { appZahlenLaden } from '../_shared/app-zahl.ts'
 import { abbestellerFuer, vapidSetzen, type Zustellung, zustellen } from '../_shared/push.ts'
 import { heuteUtc, type MeetingTimes, personDisplayName, ZEITEN_SPALTEN, zeitenAus, type ZeitenRow } from '../_shared/planung.ts'
@@ -555,6 +559,7 @@ Deno.serve(async (req: Request) => {
       | ({
           action?: string
           weekStart?: string
+          bereich?: string
           heute?: string
           entzuege?: EntzugRumpf[]
         } & EntzugRumpf)
@@ -563,6 +568,8 @@ Deno.serve(async (req: Request) => {
     if (!payload?.action || !aktionen.includes(payload.action)) {
       return json({ error: 'bad-request' }, 400)
     }
+    const { bereich } = payload
+    if (bereich !== undefined && !istVersandBereich(bereich)) return json({ error: 'bad-request' }, 400)
 
     // Die Versammlung stammt aus der Mitgliedszeile des Aufrufers, nie aus dem
     // Rumpf — sonst schickte ein beliebiges Konto Nachrichten in fremde
@@ -691,12 +698,14 @@ Deno.serve(async (req: Request) => {
     const eigeneTreffpunkte = aufseherVon
       ? new Set(fsInsts.filter((i) => i.grp != null && aufseherVon.has(i.grp)).map((i) => i.id))
       : null
-    const zuSenden = eigeneTreffpunkte
+    const erlaubt = eigeneTreffpunkte
       ? offen.filter((p) => {
           const teile = schluesselTeile(p.key)
           return teile?.art === 'fs' && eigeneTreffpunkte.has(teile.instId)
         })
       : offen
+    // Gesendet wird der Bereich, den der Planer vor sich hat (`imVersandBereich`).
+    const zuSenden = bereich ? erlaubt.filter((p) => imVersandBereich(p.key, bereich)) : erlaubt
 
     // Was schon gemeldet wurde, bleibt liegen. Sonst schickte ein zweiter Druck
     // nach einer kleinen Nachbesserung allen dieselbe Nachricht erneut.

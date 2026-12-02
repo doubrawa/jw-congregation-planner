@@ -38,57 +38,7 @@
   padding-inline-start: 48px;
 }
 
-/* Der Stand der Anmeldung als Spur: je Stand ein Knopf mit Punkt, Zahl und Wort.
-   Die Linie läuft vom Punkt bis zum nächsten; beim letzten bleibt sie weg. */
-.personen-stand {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  padding: 14px 18px;
-}
-
-.personen-stand-knopf {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-height: 60px;
-  text-align: start;
-}
-
-.personen-stand-bahn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 14px;
-}
-
-.personen-stand-bahn > .punkt {
-  width: 10px;
-  height: 10px;
-}
-
-.personen-stand-linie {
-  flex: 1;
-  margin-inline-end: 6px;
-  border-block-start: 1.5px dashed var(--umriss);
-}
-
-.personen-stand-knopf:last-child .personen-stand-linie {
-  visibility: hidden;
-}
-
-.personen-stand-zahl {
-  font-size: calc(19px * var(--fs));
-  font-weight: 600;
-}
-
-/* Gewählt: Zahl und Wort im Akzent. */
-.personen-stand-knopf[aria-pressed='true'] .personen-stand-zahl,
-.personen-stand-knopf[aria-pressed='true'] .klein-text {
-  color: var(--akzent-text);
-  font-weight: 700;
-}
-
-/* Die Auswahl darunter — eine gedrückt, wie die Darstellung im Profil. */
+/* Die Auswahl über der Liste — eine gedrückt, wie die Darstellung im Profil. */
 .personen-auswahlen {
   display: flex;
   flex-wrap: wrap;

@@ -396,14 +396,20 @@ export interface AppState {
    */
   sprungZiel: Abschnitt | null
   /**
-   * Woher das Planen kam (T144): von der Wahl auf „Planung" oder von der Seite
-   * der Wochen — dann führt Zurück eine Ebene hinauf, dorthin zurück
+   * Woher das Planen kam: von der Wahl auf „Planung", von der Seite der Wochen
+   * oder von der Planungs-Karte auf Start — dann führt Zurück dorthin zurück
    * (`zurueckInDerPlanung`) —, aus der Ansicht („Planen" neben dem Titel) —
    * dann führt auch die Zurück-Taste in die Ansicht —, oder von außen (`null`:
-   * Start, Mitteilung, Push). In beiden letzten Fällen beenden ✕ und „Fertig"
-   * das Planen wie bisher.
+   * Mitteilung, Push). In beiden letzten Fällen beendet „Fertig" das Planen und
+   * führt in die Ansicht.
    */
-  planenVon: 'ansicht' | 'planung' | 'wochen' | null
+  planenVon: 'ansicht' | 'planung' | 'wochen' | 'start' | null
+  /**
+   * Woher die Seite der Wochen kam: von Start („Alle Wochen") oder von der Wahl
+   * auf „Planung" (`null`). Bleibt stehen, solange man von ihr aus eine Woche
+   * plant — Zurück führt erst zu den Wochen und von dort dorthin, woher sie kamen.
+   */
+  wochenVon: 'start' | null
   toast: Toast | null
   /**
    * Es wurde sich gerade angemeldet und die Begrüßung steht noch aus.

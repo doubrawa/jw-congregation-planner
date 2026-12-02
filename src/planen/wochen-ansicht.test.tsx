@@ -12,7 +12,7 @@ import {
 import { demoZustand } from '../../tests/testdaten/demo-start'
 import { emptyQualifications, privSetzen, serviceQualKey } from '../data/helpers'
 import { dict } from '../i18n/ui'
-import type { Group, Person, Service, Week } from '../data/types'
+import type { FsInstance, Group, Person, Service, Week } from '../data/types'
 import { PlanenScreen } from './PlanenScreen'
 import { PlanungScreen, PlanungWochenScreen } from './PlanungScreen'
 import { fill } from '../i18n/useT'
@@ -155,6 +155,16 @@ describe('Die Wahl auf „Planung" (T144, `GPlanungWahl`)', () => {
     expect(chips.map((c) => [c.getAttribute('data-art'), c.textContent])).toEqual([
       ['probleme', fill(t.lageProbleme, { n: 8 })],
     ])
+  })
+
+  it('jede Karte zählt ihren Bereich: ein ungesendeter Treffpunkt-Leiter steht beim Predigtdienst, nicht bei den Zusammenkünften', () => {
+    // Die Zusammenkünfte zählten die Treffpunkte mit, die Karte Predigtdienst nie etwas.
+    const leiter: FsInstance = { id: 'f1', ruleId: null, grp: null, wd: 6, time: '09:30', place: 'Saal', leader: 'Olaf Overseer', lpid: 'p-ov' }
+    const { container } = zeige(<PlanungScreen />, { screen: 'planung', fsWeeks: [[], [leiter], [], []] })
+    const chipsVon = (text: string) =>
+      [...karte(container, text).querySelectorAll('.dash-chip')].map((c) => [c.getAttribute('data-art'), c.textContent])
+    expect(chipsVon(t.tabFs)).toEqual([['senden', fill(t.lageSenden, { n: 1 })]])
+    expect(chipsVon(t.navZusammenkuenfte)).toEqual([])
   })
 })
 

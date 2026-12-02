@@ -16,10 +16,10 @@ import '../bausteine/bausteine.css'
  * der Kopf des Planens Titel und „Fertig" (`PlanenKopf`); ab Tablet-Breite
  * steht beides hier.
  *
- * **Unter „Planung"** (T144) — die Seite der Wochen und das Planen, das von
- * dort kam — gibt es nichts zu beenden: Dann steht vor dem Titel Zurück, eine
- * Ebene hinauf (`zurueckInDerPlanung`) — ab Tablet-Breite hier, am Handy
- * beides im Kopf darüber (`UnterseiteKopf`).
+ * **Unter „Planung" und von Start** — die Seite der Wochen und das Planen, das
+ * von dort oder von der Planungs-Karte kam — gibt es nichts zu beenden: Dann
+ * steht vor dem Titel Zurück, dorthin, woher man kam (`zurueckInDerPlanung`) —
+ * ab Tablet-Breite hier, am Handy beides im Kopf darüber (`UnterseiteKopf`).
  *
  * `thema` gibt der Bildschirm mit, wenn er es selbst entscheidet: Den
  * Gruppenaufseher führt `PlanenScreen` auch mit einem Reiter von früher zu den
@@ -33,7 +33,7 @@ export function Bereichstitel({ thema: vorgegeben }: { thema?: Thema }) {
   const rechte = rechteVon(state)
   const planen = state.screen === 'planen'
   const titel = planen ? planenTitel(t, thema) : bereichsTitel(t, thema)
-  const zurueck = zurueckInDerPlanung(state.screen, state.planenVon, rechte, mitSpalte)
+  const zurueck = zurueckInDerPlanung(state.screen, state.planenVon, state.wochenVon, rechte, mitSpalte)
   if (zurueck) {
     return (
       <div className="bereichstitel bereichstitel--zurueck">
