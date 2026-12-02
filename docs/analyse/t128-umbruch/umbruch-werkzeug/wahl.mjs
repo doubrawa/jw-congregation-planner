@@ -140,7 +140,7 @@ const inDerWoche = (sel, i = 0) =>
 const WEITER = inDerWoche('.week-arrow', 1)
 
 /**
- * „Woche einrichten" öffnet das Zahnrad neben den Reitern (der Hash kennt den
+ * „Woche einrichten" öffnet der Knopf neben den Reitern (der Hash kennt den
  * Reiter nicht). Ein Datumsfeld hat nur die Woche mit dem Gedächtnismahl — in
  * den Testdaten die vierte: dreimal weiterblättern, mit dem Pfeil der
  * angezeigten Woche (die Nachbarwochen im Streifen tragen eigene).
@@ -149,7 +149,7 @@ const WOCHE_EINRICHTEN = [
   ['.week-arrow', WEITER],
   ['.week-arrow', WEITER],
   ['.week-arrow', WEITER],
-  ['.meeting-tab--icon', inDerWoche('.meeting-tab--icon')],
+  ['.woche-einrichten-knopf', inDerWoche('.woche-einrichten-knopf')],
 ]
 
 /**
