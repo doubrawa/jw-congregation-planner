@@ -12628,7 +12628,9 @@ Pläne bleiben Ankündigungen ohne Zusage (T120), nur die Anzeige kommt dazu.
 Kein Befund: „Alle zeigen" auf Start (T203) neben „Meine Aufgaben"; „Tauschen"
 an einem abgesagten Hilfsdienst; „Planen" auf dem Trolley-Reiter.
 
-**Umgesetzt am 2. Dezember 2026** (noch nicht ausgerollt):
+**Umgesetzt am 2. Dezember 2026**, am selben Tag ausgerollt (`afd8266d`; alle
+Functions neu, keine Migration) und live geprüft — `ausrollen-pruefen` grün,
+`sw.js` meldet `shell-afd8266`, die Laufzeit-Messung der CI grün:
 
 - **T227:** `send-plan` nimmt `bereich` ('zusammenkuenfte' | 'predigtdienst',
   `imVersandBereich` in `_shared/aufgaben-schluessel.ts`); ohne `bereich` geht
@@ -12687,10 +12689,12 @@ behoben: Die Zeile eines Weiteren Plans auf Start zeigte vorn den Anfang
 ihrer Spanne wie einen Termin („Di., 1.12." vor „Dezember") — jetzt ohne Tag
 in der Spalte; die Regel „Unteransicht des Plans" stand in AppShell und
 PlanenScreen doppelt (jetzt `unteransichtDesPlans` in `planen-raster.ts`);
-ein veralteter Kommentar. **Offen, zu entscheiden:** Die Treffpunkte-Zeile
-auf Start zählt vier Wochen, die Karte Predigtdienst unter „Planung" alle
-geladenen (bei den Zusammenkünften schon vorher so); offline blendet Start
-„Zu senden" aus, die Spur nennt die Zahl weiter. Danach wieder grün: Suite
+ein veralteter Kommentar. **Entschieden: so lassen** (Betreiber, 2.12.): Die
+Treffpunkte-Zeile auf Start zählt vier Wochen, die Karte Predigtdienst unter
+„Planung" alle geladenen — jede Fläche zählt, wohin sie führt, wie bei den
+Zusammenkünften schon vorher; offline blendet Start „Zu senden" aus, die Spur
+nennt die Zahl weiter — sie beschreibt den Stand der Woche, der Chip, was
+gerade geht. Danach wieder grün: Suite
 427 Dateien / 8939 Tests, `tsc -b`, oxlint, Laufzeit-Messung voll mit axe
 756 Läufe ohne Befund.
 
@@ -12756,7 +12760,8 @@ ausgerollt (`f1ceb896`); offen ist nur der Blick am echten Gerät. Zuletzt
 eine Zählweise für die Woche, jeder Bereich zählt sich, Zurück nach Start, das
 Blatt beim Öffnen, ein Kopf je Unterseite, die Statuswörter in zwölf Sprachen,
 „Du bist dran" in „Meine Aufgaben", nur „Fertig", die Personen in einer Reihe;
-umgesetzt, noch nicht ausgerollt.
+am selben Tag ausgerollt (`afd8266d`) und live geprüft; offen ist nur der
+Blick am echten Gerät.
 **T226** vom 1. Dezember: die Auswertung neu gedacht, sieben Fragen statt
 Kennzahlen — am selben Tag ausgerollt (`1af351c0`), die Mitgliedsrechte-Probe
 ist live grün; nach dem ersten Blick auf die echten Daten stehen „Noch nie dran"
