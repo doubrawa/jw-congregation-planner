@@ -29,12 +29,13 @@
  *    Netz war, dem nützt ein Stand von damals ohnehin nichts — er sieht dann
  *    den Fehlerbildschirm mit „Neu laden" statt eines Programms, das nicht mehr
  *    gilt.
- *  - **Der Abwesenheitsgrund bleibt draußen.** Er ist der einzige Freitext im
- *    ganzen Bestand, der Gesundheitsangaben enthalten kann („Reha",
- *    „Krankenhaus") — also das, was am wenigsten hier liegen sollte, und
- *    zugleich das, was offline niemand braucht. (Hier standen bis zum
- *    25.10.2026 auch die Telefonnummer und bis zum 31.10.2026 die
- *    E-Mail-Adresse — beide sind mit ihren Feldern entfallen.)
+ *  - **Der Abwesenheitsgrund und die Planer-Notizen bleiben draußen.** Es
+ *    sind die beiden Freitexte im Bestand, die Persönliches über jemanden
+ *    enthalten können („Reha", „Schichtdienst") — also das, was am wenigsten
+ *    hier liegen sollte, und zugleich das, was offline niemand braucht: Planen
+ *    geht offline nicht. (Hier standen bis zum 25.10.2026 auch die
+ *    Telefonnummer und bis zum 31.10.2026 die E-Mail-Adresse — beide sind mit
+ *    ihren Feldern entfallen.)
  *
  * Verschlüsselung löst das ausdrücklich **nicht** — der Schlüssel müsste auf
  * demselben Gerät liegen und wäre genauso lesbar.
@@ -75,20 +76,21 @@ interface Envelope {
 }
 
 /**
- * Die Aufnahme ohne die Abwesenheitsgründe (S6).
+ * Die Aufnahme ohne die Abwesenheitsgründe und ohne die Planer-Notizen (S6).
  *
  * Kopiert, statt zu ändern: Dieselbe Nutzlast geht gleich danach in den
- * Zustand (`hydrate` in hydrate.ts) — dort **mit** Grund, denn dort ist sie
- * frisch aus der Datenbank und die Ansicht zeigt ihn. Nur was liegen bleibt,
+ * Zustand (`hydrate` in hydrate.ts) — dort **mit** beidem, denn dort ist sie
+ * frisch aus der Datenbank und die Ansicht zeigt es. Nur was liegen bleibt,
  * wird beschnitten.
  *
- * Beide Anzeigestellen kommen ohne aus: die Abwesenheitskarte schreibt
- * „ohne Angabe", die Zeitleiste nur „abwesend".
+ * Alle Anzeigestellen kommen ohne aus: die Abwesenheitskarte schreibt
+ * „ohne Angabe", die Zeitleiste nur „abwesend", und ohne Notiz steht keine da.
  */
-function ohneGruende(payload: HydratePayload): HydratePayload {
-  if (!payload.absences.some((a) => a.reason)) return payload
+function ohneVertrauliches(payload: HydratePayload): HydratePayload {
+  const { planerNotizen: _notizen, ...rest } = payload
+  if (!payload.absences.some((a) => a.reason)) return rest
   const absences: Absence[] = payload.absences.map((a) => (a.reason ? { ...a, reason: '' } : a))
-  return { ...payload, absences }
+  return { ...rest, absences }
 }
 
 /** Momentaufnahme sichern. Fehler (privater Modus, Speicher voll) sind egal. */
@@ -97,7 +99,7 @@ export function saveSnapshot(payload: HydratePayload): void {
     v: VERSION,
     at: Date.now(),
     userId: payload.userId,
-    payload: ohneGruende(payload),
+    payload: ohneVertrauliches(payload),
   }
   try {
     localStorage.setItem(KEY, JSON.stringify(envelope))

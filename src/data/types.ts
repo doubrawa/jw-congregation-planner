@@ -474,6 +474,20 @@ export interface Person {
 }
 
 /**
+ * **Die Planer-Notizen**: Person-Id → ein freier Hinweis, den das Zuteilen
+ * unter ihrem Namen zeigt („Schichtdienst, nur in geraden Wochen").
+ *
+ * Nicht an der `Person`, weil die ganze Versammlung die Personen liest; die
+ * Notizen lesen nur Admin und Planer (`planer_notizen`, RLS) — bei allen
+ * anderen bleibt die Liste leer. Eine Person ohne Notiz hat keinen Eintrag,
+ * nie einen leeren.
+ */
+export type PlanerNotizen = Readonly<Record<string, string>>
+
+/** So lang darf eine Planer-Notiz sein — dieselbe Grenze prüft die Datenbank. */
+export const PLANER_NOTIZ_MAX = 500
+
+/**
  * Predigtdienstgruppe. Jeder Verkündiger gehört zu höchstens einer Gruppe mit
  * einem Aufseher (`ov`) und einem Gehilfen (`as`) — beides Person-IDs oder null.
  * Die Reinigung rotiert über die Gruppen (Wochenindex mod Anzahl); die Wochen
@@ -984,11 +998,12 @@ export interface Absage {
 /* ---- Mitglieder & Anmelde-Links (Produktionsmodus) ---- */
 
 /**
- * Ein Konto der Versammlung (Konto ↔ Person); die Liste aller sieht nur der
- * Admin (`members_select`).
+ * Ein Konto der Versammlung (Konto ↔ Person); die Liste aller sehen Admin und
+ * Planer (`members_select`), jeder andere nur das eigene.
  *
  * **Zwei Rechte:** `admin` — der Admin, er darf alles; `zuteiler` — der
- * Planer, er plant alles wie der Admin, nur Personen und Einstellungen nicht.
+ * Planer, er plant alles und pflegt die Personen wie der Admin, nur
+ * Einstellungen, Rechte und Konten nicht.
  * Der Admin hat das Planer-Recht ohnehin (`rechteVon(…).zuteilen`).
  */
 export interface Member {

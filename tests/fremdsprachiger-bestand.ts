@@ -167,6 +167,8 @@ export async function fremdsprachigerBestand(): Promise<FremdBestand> {
     trolleys: z.trolleys.map((t) => ({ ...t, name: ersetze(t.name), ort: ersetze(t.ort), hinweis: t.hinweis ? ersetze(t.hinweis) : '' })),
     plaene: z.plaene.map((p) => ({ ...p, name: ersetze(p.name) })),
     absences: z.absences.map((a) => ({ ...a, reason: a.reason ? ersetze(a.reason) : '' })),
+    // Die Planer-Notizen sind freier Text wie die Gründe — die App übersetzt sie nicht.
+    planerNotizen: Object.fromEntries(Object.entries(z.planerNotizen).map(([id, notiz]) => [id, ersetze(notiz)])),
     weeks: z.weeks.map((w) => ({ ...w, range: neutral(w.range), book: neutral(w.book), mid: sitzung(w.mid), we: sitzung(w.we) })),
     myTasks: z.myTasks.map(aufgabe),
     substituteReqs: z.substituteReqs.map(gesuch),

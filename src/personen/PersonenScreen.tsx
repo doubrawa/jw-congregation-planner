@@ -8,6 +8,7 @@ import { abwesendText } from '../components/abwesenheit-anzeige'
 import { useBackDismiss } from '../components/useBackDismiss'
 import { DESKTOP_BREITE, useMedia } from '../components/useMedia'
 import { displayName, doppelteFesteRollen, listName, ohneGruppe, personCompare } from '../data/helpers'
+import { rechteVon } from '../data/rechte'
 import { ROLE_KEY, type Dict } from '../i18n/ui'
 import { inAnzeigeZiffern } from '../i18n/anzeige-ziffern'
 import { fill, useT } from '../i18n/useT'
@@ -45,11 +46,12 @@ const STAND_KEY = {
 const STAENDE: readonly AnmeldeStand[] = ['angemeldet', 'link', 'ohne']
 
 /**
- * **Personen** (T121, Entwurf `GPersonen`, nur Admins): die Liste mit Suche,
- * oben der Stand der Anmeldung zum Antippen, jede Person mit ihrem Punkt — oder
- * eine Person. Am Desktop (`GDesktopPersonen`) steht die gewählte rechts neben
- * der Liste, statt sie zu ersetzen. Konten ohne verknüpfte Person verwaltet
- * `OrphanAccounts`.
+ * **Personen** (T121, Entwurf `GPersonen`, für Admin und Planer): die Liste mit
+ * Suche, oben der Stand der Anmeldung zum Antippen, jede Person mit ihrem Punkt
+ * — oder eine Person. Am Desktop (`GDesktopPersonen`) steht die gewählte rechts
+ * neben der Liste, statt sie zu ersetzen. Konten ohne verknüpfte Person
+ * verwaltet `OrphanAccounts`. Anmeldestand, Links und Konten sieht nur der
+ * Admin.
  */
 export function PersonenScreen() {
   const { state, dispatch } = useApp()
@@ -94,8 +96,11 @@ function PersonList({
   const setz = (patch: Partial<PersonFilter>) => setFilter((f) => ({ ...f, ...patch }))
   // Ein Tipp auf die gewählte Auswahl hebt sie wieder auf; „Alle" bleibt dabei „Alle".
   const waehle = (auswahl: Auswahl) => setz({ auswahl: filter.auswahl === auswahl ? '' : auswahl })
-  // Ohne Konto (Entwicklerseite) gibt es nichts anzumelden und niemanden, der einlädt.
-  const angemeldet = istAngemeldet(state)
+  // Anmeldestand, Links und Konten verwaltet der Admin. Ohne Konto
+  // (Entwicklerseite) gibt es nichts anzumelden und niemanden, der einlädt; der
+  // Planer pflegt die Personen ohne sie — die Links liest er nicht, ihr Stand
+  // stünde bei ihm falsch.
+  const konten = istAngemeldet(state) && rechteVon(state).admin
 
   /*
    * **Einmal je Bestand, nicht einmal je Tastendruck.**
@@ -196,14 +201,14 @@ function PersonList({
       )}
 
       {/* Konten ohne Person — sonst leicht zu übersehen (rendert nur, wenn es welche gibt). */}
-      <OrphanAccounts />
+      {konten && <OrphanAccounts />}
 
       {/* Eine Auswahl, eine Reihe — am Handy wie am Desktop. Die Stände
           standen am Handy als eigene Karte darüber, und daneben „Noch nicht
           angemeldet", die Summe zweier Stände: zwei Reihen für eine Wahl. */}
       <div className="personen-auswahlen" role="group" aria-label={t.filterWeitere}>
         {auswahlKnopf('', t.filterAlle)}
-        {angemeldet && STAENDE.map((stand) => auswahlKnopf(stand, t[STAND_KEY[stand]], PUNKT_DES_STANDS[stand]))}
+        {konten && STAENDE.map((stand) => auswahlKnopf(stand, t[STAND_KEY[stand]], PUNKT_DES_STANDS[stand]))}
         {auswahlKnopf('abwesend', t.abwesendChip)}
         <button
           type="button"
@@ -219,7 +224,7 @@ function PersonList({
 
       {/* Wer noch keinen Link hat, bekommt hier seinen — alle, die die Liste
           gerade zeigt, auf einmal. */}
-      {angemeldet && filter.auswahl === 'ohne' && sichtbar.length > 0 && (
+      {konten && filter.auswahl === 'ohne' && sichtbar.length > 0 && (
         <button type="button" className="knopf-umriss personen-links-senden" onClick={() => setBlatt('links')}>
           {t.linksSenden}
         </button>
@@ -236,7 +241,7 @@ function PersonList({
             <PersonZeile
               key={e.person.id}
               eintrag={e}
-              punkt={angemeldet}
+              punkt={konten}
               breit={desktop}
               gewaehlt={desktop && e.person.id === state.selectedPersonId}
             />

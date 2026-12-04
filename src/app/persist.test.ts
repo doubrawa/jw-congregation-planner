@@ -57,6 +57,7 @@ vi.mock('../lib/daten/personen', async (importActual) => ({
   saveFamily: vi.fn(),
   savePerson: vi.fn(),
   savePersonGroup: vi.fn(),
+  savePlanerNotiz: vi.fn(),
 }))
 vi.mock('../lib/daten/plaene', async (importActual) => ({
   ...(await importActual<typeof import('../lib/daten/plaene')>()),
@@ -118,6 +119,7 @@ import {
   saveFamily,
   savePerson,
   savePersonGroup,
+  savePlanerNotiz,
 } from '../lib/daten/personen'
 import { savePlaene, savePlanEintraege } from '../lib/daten/plaene'
 import { saveFsRules, saveGruppenbesuche, saveTrolleys } from '../lib/daten/predigtdienst'
@@ -1288,12 +1290,41 @@ describe('Personen (inkl. Debounce)', () => {
     wieder da und plante eine Gruppe, der er nicht mehr angehört
     (`eigene_gruppen()`). Demo: Manfred Albrecht (p1) ist Aufseher von Gruppe 1.
   */
-  it('ein Gruppenwechsel schreibt die Gruppe mit, deren Amt endet — nur sie, an ihrer Stelle', () => {
+  it('die Planer-Notiz geht sofort hinaus — so, wie der Reducer sie bereinigt hat', () => {
+    const vorher = st({ planerNotizen: {} })
+    const aktion = { type: 'planerNotizSetzen', personId: 'p1', notiz: '  nur in geraden Wochen ' } as const
+    persist(vorher, reducer(vorher, aktion), aktion)
+    expect(savePlanerNotiz).toHaveBeenCalledExactlyOnceWith('c1', 'p1', 'nur in geraden Wochen')
+    // Keine Person wird dafür geschrieben: Die Notiz steht in ihrer eigenen Tabelle.
+    expect(savePerson).not.toHaveBeenCalled()
+  })
+
+  it('eine geleerte Notiz geht als leere hinaus — die Schreibschicht löscht die Zeile', () => {
+    const vorher = st({ planerNotizen: { p1: 'alt' } })
+    const aktion = { type: 'planerNotizSetzen', personId: 'p1', notiz: '   ' } as const
+    persist(vorher, reducer(vorher, aktion), aktion)
+    expect(savePlanerNotiz).toHaveBeenCalledExactlyOnceWith('c1', 'p1', '')
+  })
+
+  it('unverändert geht nichts hinaus', () => {
+    const vorher = st({ planerNotizen: { p1: 'alt' } })
+    const aktion = { type: 'planerNotizSetzen', personId: 'p1', notiz: 'alt ' } as const
+    persist(vorher, reducer(vorher, aktion), aktion)
+    expect(savePlanerNotiz).not.toHaveBeenCalled()
+  })
+
+  it('ein Gruppenwechsel schreibt nur die Person — das Amt in der alten Gruppe beendet die Datenbank', () => {
+    // Die Gruppen ändert nur der Admin, die Person auch der Planer: Schriebe
+    // die App die Gruppe, prallte das beim Planer still ab (RLS trifft keine
+    // Zeile). Der Trigger `aemter_beenden` tut es für beide — gemessen in
+    // `supabase/planer-personen-rechte.test.ts`.
     const vorher = st({ groups: [...DEMO_GROUPS] })
     const aktion = { type: 'updatePerson', id: 'p1', patch: { grp: 'g2' } } as const
-    persist(vorher, reducer(vorher, aktion), aktion)
-    expect(saveGroupRow).toHaveBeenCalledTimes(1)
-    expect(saveGroupRow).toHaveBeenCalledWith('c1', { ...DEMO_GROUPS[0]!, overseerId: null }, 0, { eintrag: DEMO_GROUPS[0], position: 0 })
+    const nachher = reducer(vorher, aktion)
+    // Die Anzeige rechnet das Ende des Amts trotzdem gleich mit.
+    expect(nachher.groups[0]?.overseerId).toBeNull()
+    persist(vorher, nachher, aktion)
+    expect(saveGroupRow).not.toHaveBeenCalled()
   })
 
   it('jede andere Änderung an der Person schreibt keine Gruppe', () => {

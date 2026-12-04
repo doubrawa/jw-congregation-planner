@@ -1,0 +1,363 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { alsKonto, fehlercode, leerePostgres } from '../scripts/pglite-postgres.mjs'
+
+/**
+ * **Der Planer pflegt die Personen — Rechte und Konten bleiben beim Admin**,
+ * und **die Planer-Notiz lesen nur Admin und Planer**. Gegen eine echte
+ * Postgres gemessen, als Rolle `authenticated` mit dem Konto im Anspruch, wie
+ * PostgREST die App ausführt.
+ *
+ * Was ohne die Grenzen schiefginge:
+ *  - Ein Planer, der ein Recht vormerkt, macht jemanden — oder über eine neu
+ *    angelegte Person sich selbst — bei der ersten Anmeldung zum Admin.
+ *  - Ein Planer, der eine Person mit Konto entfernt, ließe das Konto ohne
+ *    Person in der Versammlung zurück (er kann Konten nicht entfernen) — beim
+ *    Konto des Admins hätte der seine Person verloren.
+ *  - Läse die Versammlung die Notizen, stünde für jeden, was die Planer über
+ *    ihn notieren („nur in geraden Wochen", „nicht mit X einteilen").
+ *  - Wechselt jemand die Gruppe, ohne dass sein Amt in der alten endet, leitet
+ *    er eine Gruppe, der er nicht angehört — und plant deren Treffpunkte.
+ */
+
+const hier = import.meta.dirname
+const SCHEMA = fs.readFileSync(path.join(hier, 'schema.sql'), 'utf8')
+
+const A = '00000000-0000-4000-8000-0000000000a1' // die Versammlung
+const B = '00000000-0000-4000-8000-0000000000b1' // eine andere
+
+// Konten
+const ADMIN = '00000000-0000-4000-8000-00000000a001'
+const PLANER = '00000000-0000-4000-8000-00000000a002'
+const AUFSEHER = '00000000-0000-4000-8000-00000000a003'
+const VERKUENDIGER = '00000000-0000-4000-8000-00000000a004'
+const ADMIN_B = '00000000-0000-4000-8000-00000000b001'
+
+// Personen in A — die ersten vier mit Konto, die übrigen ohne
+const P_ADMIN = '00000000-0000-4000-8000-0000000001a1'
+const P_PLANER = '00000000-0000-4000-8000-0000000001a2'
+const P_AUFSEHER = '00000000-0000-4000-8000-0000000001a3'
+const P_VERK = '00000000-0000-4000-8000-0000000001a4'
+const P_OHNE = '00000000-0000-4000-8000-0000000001a5'
+const P_VORGEMERKT = '00000000-0000-4000-8000-0000000001a6'
+const P_GEHILFE = '00000000-0000-4000-8000-0000000001a7'
+const P_NEU = '00000000-0000-4000-8000-0000000001a8'
+// …und eine in B
+const P_B = '00000000-0000-4000-8000-0000000001b1'
+
+const G1 = '00000000-0000-4000-8000-0000000000c1'
+const G2 = '00000000-0000-4000-8000-0000000000c2'
+
+type DB = {
+  query: (sql: string, werte?: unknown[]) => Promise<{ rows: Record<string, unknown>[]; affectedRows?: number }>
+  exec: (sql: string) => Promise<unknown>
+  close: () => Promise<void>
+}
+let db: DB
+
+/** Als dieses Konto ausführen — der Fehlercode, oder null, wenn es durchging. */
+const versuch = (konto: string | null, sql: string, werte: unknown[] = []): Promise<string | null> =>
+  alsKonto(db, konto, () => fehlercode(() => db.query(sql, werte)))
+
+/** Als dieses Konto lesen. */
+const lesen = (konto: string | null, sql: string, werte: unknown[] = []): Promise<Record<string, unknown>[]> =>
+  alsKonto(db, konto, async () => (await db.query(sql, werte)).rows)
+
+/** Wie die Datenbank es sieht — ohne Rolle, an jeder Richtlinie vorbei. */
+const stand = async (sql: string, werte: unknown[] = []): Promise<Record<string, unknown>[]> => {
+  await db.exec('set role postgres')
+  return (await db.query(sql, werte)).rows
+}
+
+const notizenVon = async (person: string): Promise<string[]> =>
+  (await stand(`select notiz from public.planer_notizen where person_id = $1`, [person])).map((r) => String(r.notiz))
+
+beforeAll(async () => {
+  db = (await leerePostgres([SCHEMA])) as unknown as DB
+  const konten = [ADMIN, PLANER, AUFSEHER, VERKUENDIGER, ADMIN_B]
+  for (const [i, id] of konten.entries()) await db.query(`insert into auth.users (id, email) values ($1, $2)`, [id, `k${i}@konten.invalid`])
+  await db.query(`insert into public.congregations (id, name) values ($1, 'A'), ($2, 'B')`, [A, B])
+}, 300_000)
+
+/**
+ * Jeder Fall beginnt beim selben Bestand — ein Fall, der eine Person entfernt
+ * oder ein Amt beendet, verdirbt dem nächsten sonst die Ausgangslage.
+ */
+beforeEach(async () => {
+  await db.exec('set role postgres')
+  await db.exec(`set request.jwt.claim.sub = ''`)
+  await db.exec('delete from public.members')
+  // `members_konto_loeschen` nimmt mit der Mitgliedschaft das Konto — wieder anlegen.
+  for (const [i, id] of [ADMIN, PLANER, AUFSEHER, VERKUENDIGER, ADMIN_B].entries()) {
+    await db.query(`insert into auth.users (id, email) values ($1, $2) on conflict (id) do nothing`, [id, `k${i}@konten.invalid`])
+  }
+  await db.exec('delete from public.planer_notizen')
+  await db.exec('delete from public.absences')
+  await db.exec('delete from public.groups')
+  await db.exec('delete from public.persons')
+  await db.exec('delete from public.households')
+  await db.query(
+    `insert into public.persons (id, congregation_id, fn, ln, admin_vorgemerkt) values
+       ($1, $9, 'Anna', 'Admin', false), ($2, $9, 'Paul', 'Planer', false), ($3, $9, 'Arno', 'Aufseher', false),
+       ($4, $9, 'Vera', 'Verkündiger', false), ($5, $9, 'Otto', 'Ohne', false), ($6, $9, 'Viktor', 'Vorgemerkt', true),
+       ($7, $9, 'Gerd', 'Gehilfe', false), ($8, $10, 'Bert', 'Fremd', false)`,
+    [P_ADMIN, P_PLANER, P_AUFSEHER, P_VERK, P_OHNE, P_VORGEMERKT, P_GEHILFE, P_B, A, B],
+  )
+  await db.query(
+    `insert into public.groups (id, congregation_id, name, overseer_id, assistant_id) values
+       ($1, $3, 'Gruppe 1', $4, $5), ($2, $3, 'Gruppe 2', null, null)`,
+    [G1, G2, A, P_AUFSEHER, P_GEHILFE],
+  )
+  await db.query(`update public.persons set grp = $1 where id in ($2, $3)`, [G1, P_AUFSEHER, P_GEHILFE])
+  await db.query(
+    `insert into public.members (user_id, congregation_id, person_id, admin, zuteiler) values
+       ($1, $6, $7, true, false), ($2, $6, $8, false, true), ($3, $6, $9, false, false), ($4, $6, $10, false, false),
+       ($5, $11, null, true, false)`,
+    [ADMIN, PLANER, AUFSEHER, VERKUENDIGER, ADMIN_B, A, P_ADMIN, P_PLANER, P_AUFSEHER, P_VERK, B],
+  )
+  await db.query(
+    `insert into public.planer_notizen (person_id, congregation_id, notiz) values ($1, $3, 'Schichtdienst, nur in geraden Wochen'), ($2, $3, 'Über sich selbst')`,
+    [P_OHNE, P_VERK, A],
+  )
+})
+
+afterAll(async () => {
+  await db?.close()
+})
+
+describe('Planer-Notizen: lesen und schreiben nur Admin und Planer', () => {
+  it.each([
+    ['der Planer', PLANER],
+    ['der Admin', ADMIN],
+  ])('%s liest alle Notizen seiner Versammlung', async (_wer, konto) => {
+    const zeilen = await lesen(konto, `select person_id, notiz from public.planer_notizen order by notiz`)
+    expect(zeilen.map((z) => z.notiz)).toEqual(['Schichtdienst, nur in geraden Wochen', 'Über sich selbst'])
+  })
+
+  it.each([
+    ['der Planer', PLANER],
+    ['der Admin', ADMIN],
+  ])('%s legt eine Notiz an, ändert und entfernt sie — wie die App (Upsert, dann Löschen)', async (_wer, konto) => {
+    const upsert = `insert into public.planer_notizen (person_id, congregation_id, notiz) values ($1, $2, $3)
+                    on conflict (person_id) do update set notiz = excluded.notiz`
+    expect(await versuch(konto, upsert, [P_GEHILFE, A, 'Fährt nur mit dem Bus'])).toBeNull()
+    expect(await notizenVon(P_GEHILFE)).toEqual(['Fährt nur mit dem Bus'])
+    expect(await versuch(konto, upsert, [P_GEHILFE, A, 'Fährt wieder selbst'])).toBeNull()
+    expect(await notizenVon(P_GEHILFE)).toEqual(['Fährt wieder selbst'])
+    expect(await versuch(konto, `delete from public.planer_notizen where person_id = $1`, [P_GEHILFE])).toBeNull()
+    expect(await notizenVon(P_GEHILFE)).toEqual([])
+  })
+
+  it('der Verkündiger sieht keine Notiz — auch nicht die über sich selbst', async () => {
+    expect(await lesen(VERKUENDIGER, `select notiz from public.planer_notizen`)).toEqual([])
+  })
+
+  it('der Gruppenaufseher plant die Treffpunkte seiner Gruppe, sieht aber keine Notiz', async () => {
+    expect(await lesen(AUFSEHER, `select notiz from public.planer_notizen`)).toEqual([])
+  })
+
+  it('der Verkündiger schreibt, ändert und löscht keine Notiz', async () => {
+    expect(await versuch(VERKUENDIGER, `insert into public.planer_notizen (person_id, congregation_id, notiz) values ($1, $2, 'x')`, [P_GEHILFE, A])).toBe('42501')
+    // Ändern und Löschen treffen keine Zeile, die er sehen dürfte — der Bestand bleibt.
+    expect(await versuch(VERKUENDIGER, `update public.planer_notizen set notiz = 'geändert'`)).toBeNull()
+    expect(await versuch(VERKUENDIGER, `delete from public.planer_notizen`)).toBeNull()
+    expect(await notizenVon(P_OHNE)).toEqual(['Schichtdienst, nur in geraden Wochen'])
+    expect(await notizenVon(P_VERK)).toEqual(['Über sich selbst'])
+  })
+
+  it('der Admin einer anderen Versammlung sieht keine Notiz von A und schreibt keine hinein', async () => {
+    expect(await lesen(ADMIN_B, `select notiz from public.planer_notizen`)).toEqual([])
+    expect(await versuch(ADMIN_B, `insert into public.planer_notizen (person_id, congregation_id, notiz) values ($1, $2, 'x')`, [P_GEHILFE, A])).toBe('42501')
+    // Auch nicht, indem er eine Person von A unter seiner Versammlung nennt: Der
+    // Fremdschlüssel trägt die Versammlung mit.
+    expect(await versuch(ADMIN_B, `insert into public.planer_notizen (person_id, congregation_id, notiz) values ($1, $2, 'x')`, [P_GEHILFE, B])).toBe('23503')
+  })
+
+  it('ohne Anmeldung gibt es nicht einmal das Recht zu lesen', async () => {
+    expect(await versuch(null, `select notiz from public.planer_notizen`)).toBe('42501')
+  })
+
+  it('eine leere oder überlange Notiz ist keine — die Datenbank weist sie ab', async () => {
+    const neu = `insert into public.planer_notizen (person_id, congregation_id, notiz) values ($1, $2, $3)`
+    expect(await versuch(PLANER, neu, [P_GEHILFE, A, ''])).toBe('23514')
+    expect(await versuch(PLANER, neu, [P_GEHILFE, A, '   '])).toBe('23514')
+    expect(await versuch(PLANER, neu, [P_GEHILFE, A, 'x'.repeat(501)])).toBe('23514')
+    // Genau an der Grenze geht sie.
+    expect(await versuch(PLANER, neu, [P_GEHILFE, A, 'x'.repeat(500)])).toBeNull()
+  })
+
+  it('mit der Person geht ihre Notiz', async () => {
+    expect(await versuch(PLANER, `delete from public.persons where id = $1`, [P_OHNE])).toBeNull()
+    expect(await notizenVon(P_OHNE)).toEqual([])
+  })
+})
+
+describe('Der Planer pflegt die Personen', () => {
+  it('legt eine Person an, ändert ihre Bereiche, ihre Familie und ihre Abwesenheiten', async () => {
+    expect(await versuch(PLANER, `insert into public.persons (id, congregation_id, fn, ln) values ($1, $2, 'Nina', 'Neu')`, [P_NEU, A])).toBeNull()
+    expect(await versuch(PLANER, `update public.persons set priv = '{"gebet": true}'::jsonb where id = $1`, [P_NEU])).toBeNull()
+    const haushalt = '00000000-0000-4000-8000-0000000000d1'
+    expect(await versuch(PLANER, `insert into public.households (id, congregation_id) values ($1, $2)`, [haushalt, A])).toBeNull()
+    expect(await versuch(PLANER, `update public.persons set fam = $1 where id in ($2, $3)`, [haushalt, P_NEU, P_OHNE])).toBeNull()
+    // Für eine andere Person eintragen — und wieder entfernen.
+    expect(
+      await versuch(PLANER, `insert into public.absences (congregation_id, user_id, person_id, from_date, to_date) values ($1, $2, $3, '2026-12-07', '2026-12-13')`, [A, PLANER, P_OHNE]),
+    ).toBeNull()
+    expect(await versuch(PLANER, `delete from public.absences where person_id = $1`, [P_OHNE])).toBeNull()
+    const [person] = await stand(`select priv, fam from public.persons where id = $1`, [P_NEU])
+    expect(person).toEqual({ priv: { gebet: true }, fam: haushalt })
+    expect(await stand(`select id from public.absences`)).toEqual([])
+  })
+
+  it('Gegenprobe: Der Verkündiger legt keine Person an und trägt für niemand anderen eine Abwesenheit ein', async () => {
+    expect(await versuch(VERKUENDIGER, `insert into public.persons (id, congregation_id, fn, ln) values ($1, $2, 'Nina', 'Neu')`, [P_NEU, A])).toBe('42501')
+    expect(
+      await versuch(VERKUENDIGER, `insert into public.absences (congregation_id, user_id, person_id, from_date, to_date) values ($1, $2, $3, '2026-12-07', '2026-12-13')`, [A, VERKUENDIGER, P_OHNE]),
+    ).toBe('42501')
+    // Ändern trifft keine Zeile — die Bereiche bleiben.
+    expect(await versuch(VERKUENDIGER, `update public.persons set priv = '{"gebet": true}'::jsonb where id = $1`, [P_OHNE])).toBeNull()
+    expect((await stand(`select priv from public.persons where id = $1`, [P_OHNE]))[0]?.priv).toEqual({})
+  })
+
+  it('entfernt eine Person ohne Konto', async () => {
+    expect(await versuch(PLANER, `delete from public.persons where id = $1`, [P_OHNE])).toBeNull()
+    expect(await stand(`select id from public.persons where id = $1`, [P_OHNE])).toEqual([])
+  })
+
+  it('sieht alle Mitglieder seiner Versammlung — daran erkennt die App, wer ein Konto hat', async () => {
+    const zeilen = await lesen(PLANER, `select person_id from public.members order by person_id`)
+    expect(zeilen.map((z) => z.person_id)).toEqual([P_ADMIN, P_PLANER, P_AUFSEHER, P_VERK])
+    // Gegenprobe: Der Verkündiger sieht nur sich selbst.
+    expect((await lesen(VERKUENDIGER, `select person_id from public.members`)).map((z) => z.person_id)).toEqual([P_VERK])
+  })
+})
+
+describe('Rechte und Konten bleiben beim Admin', () => {
+  it.each([
+    ['das Admin-Recht', 'admin_vorgemerkt'],
+    ['das Planer-Recht', 'zuteiler_vorgemerkt'],
+  ])('der Planer merkt %s an keiner Person vor — auch nicht an sich selbst', async (_was, spalte) => {
+    for (const person of [P_OHNE, P_PLANER]) {
+      expect(await versuch(PLANER, `update public.persons set ${spalte} = true where id = $1`, [person])).toBe('42501')
+    }
+    expect(await stand(`select id from public.persons where ${spalte}`)).toEqual(spalte === 'admin_vorgemerkt' ? [{ id: P_VORGEMERKT }] : [])
+  })
+
+  it('…und nimmt keine Vormerkung zurück', async () => {
+    expect(await versuch(PLANER, `update public.persons set admin_vorgemerkt = false where id = $1`, [P_VORGEMERKT])).toBe('42501')
+    expect((await stand(`select admin_vorgemerkt from public.persons where id = $1`, [P_VORGEMERKT]))[0]?.admin_vorgemerkt).toBe(true)
+  })
+
+  it('…und legt keine Person mit vorgemerktem Recht an', async () => {
+    expect(
+      await versuch(PLANER, `insert into public.persons (id, congregation_id, fn, ln, admin_vorgemerkt) values ($1, $2, 'Nina', 'Neu', true)`, [P_NEU, A]),
+    ).toBe('42501')
+    expect(
+      await versuch(PLANER, `insert into public.persons (id, congregation_id, fn, ln, zuteiler_vorgemerkt) values ($1, $2, 'Nina', 'Neu', true)`, [P_NEU, A]),
+    ).toBe('42501')
+    expect(await stand(`select id from public.persons where id = $1`, [P_NEU])).toEqual([])
+  })
+
+  it('ein Upsert, der ein bestehendes Recht unverändert mitschickt, geht durch — und ändert sonst, was er soll', async () => {
+    // So kommt ein ganzer Datensatz über PostgREST an: als INSERT … ON CONFLICT.
+    const upsert = `insert into public.persons (id, congregation_id, fn, ln, admin_vorgemerkt) values ($1, $2, 'Viktor', 'Vorgemerkt', true)
+                    on conflict (id) do update set fn = excluded.fn, ln = excluded.ln, admin_vorgemerkt = excluded.admin_vorgemerkt, priv = '{"gebet": true}'::jsonb`
+    expect(await versuch(PLANER, upsert, [P_VORGEMERKT, A])).toBeNull()
+    expect((await stand(`select admin_vorgemerkt, priv from public.persons where id = $1`, [P_VORGEMERKT]))[0]).toEqual({ admin_vorgemerkt: true, priv: { gebet: true } })
+  })
+
+  it('Gegenprobe: Der Admin merkt Rechte vor und nimmt sie zurück', async () => {
+    expect(await versuch(ADMIN, `update public.persons set admin_vorgemerkt = true, zuteiler_vorgemerkt = true where id = $1`, [P_OHNE])).toBeNull()
+    expect(await versuch(ADMIN, `update public.persons set admin_vorgemerkt = false where id = $1`, [P_VORGEMERKT])).toBeNull()
+    expect(await stand(`select id from public.persons where admin_vorgemerkt order by id`)).toEqual([{ id: P_OHNE }])
+  })
+
+  it.each([
+    ['eines Verkündigers', P_VERK],
+    ['des Admins', P_ADMIN],
+    ['seine eigene', P_PLANER],
+  ])('der Planer entfernt keine Person mit Konto — nicht die %s', async (_wer, person) => {
+    expect(await versuch(PLANER, `delete from public.persons where id = $1`, [person])).toBe('42501')
+    expect(await stand(`select id from public.persons where id = $1`, [person])).toEqual([{ id: person }])
+    expect(await stand(`select user_id from public.members where person_id = $1`, [person])).toHaveLength(1)
+  })
+
+  it('Gegenprobe: Der Admin entfernt eine Person mit Konto', async () => {
+    expect(await versuch(ADMIN, `delete from public.persons where id = $1`, [P_VERK])).toBeNull()
+    expect(await stand(`select id from public.persons where id = $1`, [P_VERK])).toEqual([])
+  })
+
+  it('der Planer ändert kein Konto — weder Rechte noch Verknüpfung', async () => {
+    // Die Zeile sieht er, ändern trifft sie nicht (`members_update`).
+    expect(await versuch(PLANER, `update public.members set admin = true, person_id = null where user_id = $1`, [VERKUENDIGER])).toBeNull()
+    expect(await versuch(PLANER, `delete from public.members where user_id = $1`, [VERKUENDIGER])).toBeNull()
+    expect(await stand(`select admin, person_id from public.members where user_id = $1`, [VERKUENDIGER])).toEqual([{ admin: false, person_id: P_VERK }])
+  })
+
+  it('Gruppen, Dienste und die Versammlung ändert weiter nur der Admin', async () => {
+    expect(await versuch(PLANER, `update public.groups set name = 'umbenannt' where id = $1`, [G1])).toBeNull()
+    expect(await versuch(PLANER, `update public.congregations set name = 'umbenannt' where id = $1`, [A])).toBeNull()
+    expect(await versuch(PLANER, `insert into public.services (congregation_id, key, name) values ($1, 'ton', 'Ton')`, [A])).toBe('42501')
+    expect((await stand(`select name from public.groups where id = $1`, [G1]))[0]?.name).toBe('Gruppe 1')
+    expect((await stand(`select name from public.congregations where id = $1`, [A]))[0]?.name).toBe('A')
+  })
+
+  it('ohne Anmeldung (Wartungsskripte mit dem Dienstschlüssel) prüft der Trigger nichts', async () => {
+    // Der Personen-Neuaufbau aus New World Scheduler setzt Vormerkungen.
+    await db.exec('set role postgres')
+    await db.query(`update public.persons set admin_vorgemerkt = true where id = $1`, [P_OHNE])
+    await db.query(`delete from public.persons where id = $1`, [P_VERK])
+    expect(await stand(`select id from public.persons where id in ($1, $2) order by id`, [P_OHNE, P_VERK])).toEqual([{ id: P_OHNE }])
+  })
+})
+
+describe('Wer die Gruppe wechselt, verliert sein Amt in der alten', () => {
+  const aemter = async () =>
+    (await stand(`select name, overseer_id, assistant_id from public.groups order by name`)).map((g) => [g.name, g.overseer_id, g.assistant_id])
+
+  it('der Aufseher wechselt — die alte Gruppe steht ohne Aufseher da, ihr Gehilfe bleibt', async () => {
+    expect(await versuch(PLANER, `update public.persons set grp = $1 where id = $2`, [G2, P_AUFSEHER])).toBeNull()
+    expect(await aemter()).toEqual([
+      ['Gruppe 1', null, P_GEHILFE],
+      ['Gruppe 2', null, null],
+    ])
+  })
+
+  it('der Gehilfe verlässt jede Gruppe — sein Amt endet, das des Aufsehers bleibt', async () => {
+    expect(await versuch(PLANER, `update public.persons set grp = null where id = $1`, [P_GEHILFE])).toBeNull()
+    expect(await aemter()).toEqual([
+      ['Gruppe 1', P_AUFSEHER, null],
+      ['Gruppe 2', null, null],
+    ])
+  })
+
+  it('Gegenprobe: Ändert sich an der Person anderes als die Gruppe, bleiben die Ämter', async () => {
+    expect(await versuch(PLANER, `update public.persons set priv = '{"gebet": true}'::jsonb, grp = $1 where id = $2`, [G1, P_AUFSEHER])).toBeNull()
+    expect(await aemter()).toEqual([
+      ['Gruppe 1', P_AUFSEHER, P_GEHILFE],
+      ['Gruppe 2', null, null],
+    ])
+  })
+
+  it('wer eine fremde Gruppe leitet und in genau sie wechselt, behält das Amt dort', async () => {
+    // Ein Bestand gegen die Regel (der Aufseher von Gruppe 2 steht in Gruppe 1)
+    // repariert sich damit — wie `aemterBeenden` in der App. Erst die Gruppe der
+    // Person, dann das Amt: Andersherum beendete der Trigger es schon hier.
+    await stand(`update public.persons set grp = $1 where id = $2`, [G1, P_OHNE])
+    await stand(`update public.groups set overseer_id = $1 where id = $2`, [P_OHNE, G2])
+    expect(await versuch(PLANER, `update public.persons set grp = $1 where id = $2`, [G2, P_OHNE])).toBeNull()
+    expect(await aemter()).toEqual([
+      ['Gruppe 1', P_AUFSEHER, P_GEHILFE],
+      ['Gruppe 2', P_OHNE, null],
+    ])
+  })
+
+  it('ebenso beim Admin — und in einer anderen Versammlung ändert sich nichts', async () => {
+    expect(await versuch(ADMIN, `update public.persons set grp = $1 where id = $2`, [G2, P_GEHILFE])).toBeNull()
+    expect(await aemter()).toEqual([
+      ['Gruppe 1', P_AUFSEHER, null],
+      ['Gruppe 2', null, null],
+    ])
+  })
+})

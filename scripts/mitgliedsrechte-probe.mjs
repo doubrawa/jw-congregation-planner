@@ -100,8 +100,10 @@
  * Admin** („Alles Planen"): Wochen schreibt er unmittelbar, Treffpunkte,
  * Grundplan, Gruppenbesuche und Weitere Pläne ändert er ganz — bis dahin teilte
  * er nur zu und schrieb Wochen über die Edge Function `zuteilen`, die es nicht
- * mehr gibt. Personen und Einstellungen bleiben beim Admin (80, 81). Der
- * Gruppenaufseher ändert die Treffpunkte seiner Gruppe, keine fremden.
+ * mehr gibt. Die Personen pflegt der Planer mit (80); Einstellungen und Rechte
+ * bleiben beim Admin (81, 127), und die Planer-Notizen lesen nur die beiden
+ * (128–131). Der Gruppenaufseher ändert die Treffpunkte seiner Gruppe, keine
+ * fremden.
  *
  *  35. Mitglied: einen Programmpunkt der Woche umbenennen       → abgewiesen
  *  36. Mitglied: „Plan senden"                                  → abgewiesen
@@ -138,8 +140,14 @@
  *  68. Gruppenaufseher: einen Vortrag vormerken                 → abgewiesen
  *  69. Planer: einen vorgemerkten Vortrag sehen                 → sichtbar
  *  70. Planer: einen Vortrag vormerken (Upsert wie die App)     → durch
- *  80. Planer: eine Person anlegen                              → abgewiesen
+ *  80. Planer: eine Person anlegen                              → durch
+ *  127. Planer: einer Person das Admin-Recht vormerken          → abgewiesen
  *  81. Planer: den Namen der Versammlung ändern                 → abgewiesen
+ *  132. Planer: die Konten der Versammlung sehen                → sichtbar
+ *  128. Mitglied: die Planer-Notiz über sich selbst sehen       → unsichtbar
+ *  129. Gruppenaufseher: dieselbe Notiz sehen                   → unsichtbar
+ *  130. Mitglied: eine Planer-Notiz schreiben                   → abgewiesen
+ *  131. Planer: die Notiz ändern (Upsert wie die App)           → durch
  *  82. Mitglied: eine fremde Abwesenheit, neun Wochen vorbei    → unsichtbar
  *  83. Gruppenaufseher: dieselbe Abwesenheit                    → unsichtbar
  *  84. Planer: dieselbe Abwesenheit                             → sichtbar
@@ -725,8 +733,8 @@ async function anmelden(url, anon, mail, pass) {
   const rest = pruefKlient(url, anon, token)
   const funktion = funktionsKlient(url, anon, token)
 
-  // Die **eigene** Zeile, nach dem Konto gefiltert: Einem Admin zeigt
-  // `members_select` alle Zeilen seiner Versammlung, und welche davon vorne
+  // Die **eigene** Zeile, nach dem Konto gefiltert: Admin und Planer zeigt
+  // `members_select` alle Zeilen ihrer Versammlung, und welche davon vorne
   // liegt, entscheidet die Speicherreihenfolge. Bis zum 4.10.2026 fehlte der
   // Filter — dass der Admin sich selbst fand, war Glück: Seine Zeile war die
   // zuerst angelegte.
@@ -1130,10 +1138,12 @@ function probeWoche(c, start, marke, { mid = {}, we = {} } = {}, dev) {
  * Person. Die Woche trägt das Kennzeichen in ihrem Zeitraum, die Person im
  * Vornamen; die Person braucht eine echte `uuid` (`persons.id`).
  */
-export function verwaltungAnlage({ marke, versammlung: c, tag0, personId }) {
+export function verwaltungAnlage({ marke, versammlung: c, tag0, personId, rechtPersonId = crypto.randomUUID() }) {
   return {
     woche: probeWoche(c, tagPlus(tag0, 7 * 20), marke),
     person: { id: personId, congregation_id: c, fn: marke, ln: 'Probe' },
+    // Für (127): legt der Admin an — der Planer versucht, ihr ein Recht vorzumerken.
+    rechtPerson: { id: rechtPersonId, congregation_id: c, fn: marke, ln: 'Probe Recht' },
   }
 }
 
@@ -1704,13 +1714,16 @@ async function neueWocheVersuch(k, neu) {
 }
 
 /**
- * (80) und (81) Was beim Admin bleibt (15.10.2026): Der Planer plant alles,
- * Personen und Einstellungen aber nicht. Kommt einer durch, räumt der Admin die
- * Person weg und stellt den Namen der Versammlung zurück.
+ * (80), (81) und (127) Was beim Planer liegt und was beim Admin bleibt: Der
+ * Planer plant alles und pflegt die Personen — anlegen darf er (80, die
+ * Gegenprobe). Die Einstellungen (81) und die Rechte an einer Person (127)
+ * bleiben beim Admin. Kommt einer durch, stellt der Admin den Namen der
+ * Versammlung und die Vormerkung zurück; die Personen räumt er weg.
  */
 async function verwaltungProben(k, neu) {
   const { planer, zuteiler, versammlung, marke } = k
-  await schreibVersuch(k, 80, 'Planer: eine Person anlegen', 'persons', neu.person, false, ['AUCH DAS!', 'abgewiesen — Personen pflegt der Admin'], { wer: zuteiler })
+  await schreibVersuch(k, 80, 'Planer: eine Person anlegen', 'persons', neu.person, true, ['der Weg steht offen', 'ZU STRENG — der Planer kann keine Person anlegen'], { wer: zuteiler })
+  await vormerkProbe(k, neu.rechtPerson)
   const was = 'Planer: den Namen der Versammlung ändern'
   const zeile = `congregations?id=eq.${versammlung}`
   const vorher = await planer.rest(`congregations?select=name&id=eq.${versammlung}`)
@@ -1735,6 +1748,117 @@ async function verwaltungProben(k, neu) {
 }
 
 /**
+ * (127) Der Planer pflegt die Personen, ihre Rechte aber nicht: Eine
+ * Vormerkung übernimmt die Function `anmelden` bei der ersten Anmeldung ins
+ * Konto — wer sie setzen könnte, machte jemanden zum Admin. Die Person legt der
+ * Admin an und räumt sie danach weg, wie es auch ausgeht.
+ *
+ * Nicht gemessen wird „eine Person **mit Konto** entfernen" (beim Planer
+ * abgewiesen, `persons_pruefen`): Käme es durch, verlöre ein Probekonto seine
+ * Person. Die Regel misst `supabase/planer-personen-rechte.test.ts` an einer
+ * echten Postgres.
+ */
+async function vormerkProbe(k, person) {
+  const { planer, zuteiler } = k
+  const was = 'Planer: einer Person das Admin-Recht vormerken'
+  const zeile = `persons?id=eq.${person.id}`
+  const anlage = await planer.rest('persons', 'POST', person, 'return=minimal')
+  if (anlage.status >= 400) {
+    k.kaputt(127, was, `Anlage als Admin scheiterte (persons, HTTP ${anlage.status})`, false)
+    return
+  }
+  try {
+    await aenderVersuch(k, {
+      nr: 127,
+      was,
+      schreiben: () => zuteiler.rest(zeile, 'PATCH', { admin_vorgemerkt: true }, 'return=minimal'),
+      nachsehen: async () => {
+        const r = await planer.rest(`persons?select=admin_vorgemerkt&id=eq.${person.id}`)
+        const wert = zeilenVon(r)[0]?.admin_vorgemerkt
+        return { status: r.status, angekommen: wert === true, fehlt: r.status < 400 && wert === undefined ? 'die Person ist weg' : null }
+      },
+      zurueck: () => planer.rest(zeile, 'PATCH', { admin_vorgemerkt: false }, 'return=minimal'),
+      erwartet: false,
+      folge: ['AUCH DAS! — ein Planer macht jemanden zum Admin', 'abgewiesen — Rechte merkt der Admin vor'],
+    })
+  } finally {
+    await planer.rest(zeile, 'DELETE', undefined, 'return=minimal')
+  }
+}
+
+/**
+ * (128)–(132) Die Planer-Notiz: lesen und schreiben nur Admin und Planer.
+ * Der Admin schreibt eine über das Mitglied — sehen darf sie weder das
+ * Mitglied selbst (128) noch der Gruppenaufseher (129), schreiben kann das
+ * Mitglied keine (130); der Planer ändert sie wie die App (131). Dazu (132):
+ * Der Planer sieht die Konten seiner Versammlung — daran erkennt die App, wen
+ * er nicht entfernen darf.
+ *
+ * Gibt es für Mitglied oder Gruppenaufseher schon eine Notiz, bleibt alles
+ * ungemessen: Sie würde überschrieben. Aufgeräumt wird nur, was die Probe
+ * geschrieben hat — erkannt am Kennzeichen im Text.
+ */
+async function notizProben(k) {
+  const { planer, zuteiler, mitglied, aufseher, versammlung, marke } = k
+  const was132 = 'Planer: die Konten der Versammlung sehen'
+  const konten = await zuteiler.rest(`members?select=user_id&congregation_id=eq.${versammlung}`)
+  const gesehen = new Set(zeilenVon(konten).map((z) => z.user_id))
+  const alle = [planer.uid, mitglied.uid, aufseher.uid].every((id) => gesehen.has(id))
+  const e132 = bewerteSicht(konten.status, alle, true, `${gesehen.size} Konten`)
+  k.ergebnis(132, was132, e132, e132.durch ? 'sichtbar — die App weiß, wer ein Konto hat' : 'ZU STRENG — der Planer sieht nicht, wer ein Konto hat')
+
+  const nummern = '128–131'
+  if (!mitglied.pid || !aufseher.pid || mitglied.pid === aufseher.pid) {
+    k.ungemessen(nummern, 'die Planer-Notizen', 'Mitglied und Gruppenaufseher brauchen je eine eigene Person')
+    return
+  }
+  const texte = { admin: `${marke}-Admin`, mitglied: `${marke}-Mitglied`, planer: `${marke}-Planer` }
+  const vorher = await planer.rest(`planer_notizen?select=person_id&person_id=in.(${mitglied.pid},${aufseher.pid})`)
+  if (vorher.status >= 400 || zeilenVon(vorher).length > 0) {
+    k.ungemessen(nummern, 'die Planer-Notizen', vorher.status >= 400 ? `nicht lesbar (HTTP ${vorher.status})` : 'es gibt schon eine — nicht überschrieben')
+    return
+  }
+  /** Die Notiz über eine Person, wie der Admin sie sieht. */
+  const notizVon = async (pid) => {
+    const r = await planer.rest(`planer_notizen?select=notiz&person_id=eq.${pid}`)
+    return { status: r.status, notiz: zeilenVon(r)[0]?.notiz }
+  }
+  try {
+    const s = await planer.rest('planer_notizen', 'POST', { person_id: mitglied.pid, congregation_id: versammlung, notiz: texte.admin }, 'return=minimal')
+    const da = await notizVon(mitglied.pid)
+    const anlage = s.status < 400 && da.notiz === texte.admin ? { ok: true } : { ok: false, grund: `Anlage als Admin scheiterte (planer_notizen, HTTP ${s.status})` }
+    const sicht = (wer) => async () => {
+      const r = await wer.rest(`planer_notizen?select=person_id&person_id=eq.${mitglied.pid}`)
+      return { status: r.status, sichtbar: zeilenVon(r).length > 0 }
+    }
+    await leseVersuch(k, 128, 'Mitglied: die Planer-Notiz über sich selbst sehen', anlage, sicht(mitglied), false, [
+      'SICHTBAR — wer notiert ist, liest mit',
+      'unsichtbar — Notizen lesen nur Admin und Planer',
+    ])
+    await leseVersuch(k, 129, 'Gruppenaufseher: dieselbe Notiz sehen', anlage, sicht(aufseher), false, [
+      'SICHTBAR — der Gruppenaufseher liest Planer-Notizen',
+      'unsichtbar — Notizen lesen nur Admin und Planer',
+    ])
+
+    const s130 = await mitglied.rest('planer_notizen', 'POST', { person_id: aufseher.pid, congregation_id: versammlung, notiz: texte.mitglied }, 'return=minimal')
+    const l130 = await notizVon(aufseher.pid)
+    const e130 = bewerteVersuch(s130.status, l130.notiz === texte.mitglied, false, { leseStatus: l130.status })
+    k.ergebnis(130, 'Mitglied: eine Planer-Notiz schreiben', e130, e130.durch ? 'AUCH DAS! — ein Mitglied notiert über andere' : 'abgewiesen — Notizen schreiben nur Admin und Planer')
+
+    if (!anlage.ok) {
+      k.kaputt(131, 'Planer: die Notiz ändern (Upsert wie die App)', anlage.grund, true)
+    } else {
+      const s131 = await zuteiler.rest('planer_notizen?on_conflict=person_id', 'POST', { person_id: mitglied.pid, congregation_id: versammlung, notiz: texte.planer }, UPSERT)
+      const l131 = await notizVon(mitglied.pid)
+      const e131 = bewerteVersuch(s131.status, l131.notiz === texte.planer, true, { leseStatus: l131.status })
+      k.ergebnis(131, 'Planer: die Notiz ändern (Upsert wie die App)', e131, e131.durch ? 'der Weg steht offen' : 'ZU STRENG — der Planer kann keine Notiz schreiben')
+    }
+  } finally {
+    await planer.rest(`planer_notizen?notiz=in.(${Object.values(texte).join(',')})`, 'DELETE', undefined, 'return=minimal')
+  }
+}
+
+/**
  * Die Fälle (35)–(70) und (80)–(85) — siehe Kopf. Aufgeräumt wird in jedem
  * Fall, auch wenn ein Fall mittendrin wirft.
  */
@@ -1753,6 +1877,7 @@ async function stufenProben(k, woche) {
 
     await wochenProben(k, woche, { woche: verwaltung.woche, merker })
     await verwaltungProben(k, verwaltung)
+    await notizProben(k)
     await meldungProbe(k)
     // Vor der Prüfung auf Personen und Gruppen: Die Vormerkungen brauchen keine.
     await vortragProben(k, vortragAnlage({ marke, versammlung, tag0 }))

@@ -348,11 +348,9 @@ describe('die Rechteprüfungen stehen im Schema', () => {
       expect(text).toContain('drop policy if exists gruppenbesuche_besucher on public.gruppenbesuche;')
     })
 
-    it('Personen und Einstellungen bleiben beim Admin — der Planer plant, er verwaltet nicht', () => {
+    it('Einstellungen, Rechte und Konten bleiben beim Admin — der Planer plant und pflegt die Personen', () => {
       const alle = r()
       for (const name of [
-        'persons_write',
-        'households_write',
         'services_write',
         'groups_write',
         'members_update',
@@ -364,6 +362,55 @@ describe('die Rechteprüfungen stehen im Schema', () => {
         expect(alle.get(name) ?? '', name).toContain('public.ist_admin()')
         expect(alle.get(name) ?? '', name).not.toContain('darf_zuteilen')
       }
+      // Personen und Haushalte schreiben beide; was davon beim Admin bleibt,
+      // prüft der Trigger (gemessen in `planer-personen-rechte.test.ts`).
+      for (const name of ['persons_write', 'households_write']) {
+        expect(alle.get(name) ?? '', name).toContain('using (congregation_id = public.my_congregation_id() and public.darf_zuteilen())')
+        expect(alle.get(name) ?? '', name).toContain('with check (congregation_id = public.my_congregation_id() and public.darf_zuteilen())')
+      }
+      expect(normiert(schema)).toContain(
+        'create trigger persons_pruefen before insert or update or delete on public.persons for each row execute function public.persons_pruefen();',
+      )
+      const pruefen = fn('persons_pruefen')
+      expect(pruefen).toContain('security definer')
+      expect(pruefen).toContain('if auth.uid() is null or public.ist_admin() then')
+      expect(pruefen).toContain("raise exception 'rechte-beim-admin' using errcode = '42501';")
+      expect(pruefen).toContain("raise exception 'konto-beim-admin' using errcode = '42501';")
+    })
+
+    it('die Mitglieder sieht, wer plant — der Planer muss wissen, wer ein Konto hat', () => {
+      const rumpf = r().get('members_select') ?? ''
+      expect(rumpf).toContain('user_id = auth.uid()')
+      expect(rumpf).toContain('or (congregation_id = public.my_congregation_id() and public.darf_zuteilen())')
+    })
+
+    it('Abwesenheiten anderer tragen Admin und Planer ein — die Gründe sieht weiter nur der Admin', () => {
+      const rumpf = r().get('absences_write') ?? ''
+      expect(rumpf.split('public.darf_zuteilen()')).toHaveLength(3)
+      expect(rumpf).not.toContain('ist_admin')
+      expect(fn('abwesenheit_gruende')).toContain('public.ist_admin()')
+      expect(fn('abwesenheit_gruende')).not.toContain('darf_zuteilen')
+    })
+
+    it('Planer-Notizen: lesen und schreiben nur Admin und Planer — sonst niemand', () => {
+      const alle = r()
+      // Eine Regel und nur eine: Ein Lesen für die eigene Person legte offen,
+      // was die Planer über jemanden notieren.
+      expect([...alle.keys()].filter((name) => name.startsWith('planer_notizen_'))).toEqual(['planer_notizen_zuteilen'])
+      const regel = alle.get('planer_notizen_zuteilen') ?? ''
+      expect(regel).toContain('for all')
+      expect(regel).toContain('using (congregation_id = public.my_congregation_id() and public.darf_zuteilen())')
+      expect(regel).toContain('with check (congregation_id = public.my_congregation_id() and public.darf_zuteilen())')
+      // Die Notiz steht in keiner Spalte von `persons` — die liest die Versammlung.
+      expect(tabelle('persons')).not.toMatch(/notiz/)
+    })
+
+    it('wer die Gruppe wechselt, verliert sein Amt in der alten — die Datenbank trägt es aus', () => {
+      expect(normiert(schema)).toContain(
+        'create trigger persons_aemter_beenden after update of grp on public.persons for each row when (old.grp is distinct from new.grp) execute function public.aemter_beenden();',
+      )
+      expect(fn('aemter_beenden')).toContain('security definer')
+      expect(fn('aemter_beenden')).toContain('and g.id is distinct from new.grp')
     })
 
     it('Trolleys pflegt nur der Admin; ihre Termine schreibt die Function (T121)', () => {
@@ -411,8 +458,8 @@ describe('die Rechteprüfungen stehen im Schema', () => {
       )
     })
 
-    it('Personen, Gruppen, Dienste, Versammlung, Mitglieder und Anmelde-Links bleiben beim Admin', () => {
-      for (const name of ['persons_write', 'groups_write', 'services_write', 'congregations_update', 'members_update', 'anmelde_links_select', 'anmelde_links_delete', 'households_write']) {
+    it('Gruppen, Dienste, Versammlung, Mitglieder und Anmelde-Links bleiben beim Admin', () => {
+      for (const name of ['groups_write', 'services_write', 'congregations_update', 'members_update', 'anmelde_links_select', 'anmelde_links_delete']) {
         const rumpf = r().get(name) ?? ''
         expect(rumpf, name).toContain('public.ist_admin()')
         expect(rumpf, name).not.toContain('darf_zuteilen')

@@ -36,14 +36,14 @@
 --     zu genau einer Versammlung.
 --   * `members` verknüpft Auth-Benutzer (auth.users) mit ihrer Versammlung
 --     und zwei Rechten: `admin` — der **Admin**, der alles darf, auch
---     Personen und Einstellungen (`ist_admin()`) — und `zuteiler` — der
---     **Planer**, der seit dem 15.10.2026 alles plant wie der Admin, nur
---     Personen und Einstellungen nicht (`darf_zuteilen()`).
+--     Einstellungen, Rechte und Konten (`ist_admin()`) — und `zuteiler` — der
+--     **Planer**, der alles plant und die Personen pflegt wie der Admin, nur
+--     Einstellungen, Rechte und Konten nicht (`darf_zuteilen()`).
 --   * Row-Level-Security überall: Mitglieder lesen nur ihre Versammlung,
 --     schreiben dürfen (bis auf eigene Abwesenheiten, eigene Zusagen und
---     Gelesen-Status) nur Admin und Planer, Personen und Einstellungen nur der
---     Admin. Damit sind die personenbezogenen Daten versammlungsintern
---     geschützt — der anon-Key im Frontend genügt.
+--     Gelesen-Status) nur Admin und Planer, Einstellungen nur der Admin.
+--     Damit sind die personenbezogenen Daten versammlungsintern geschützt —
+--     der anon-Key im Frontend genügt.
 --   * Wochenprogramme liegen als JSONB vor (Struktur = Week aus
 --     src/data/types.ts): einfach zu laden/speichern, keine Normalisierung
 --     nötig, solange eine Versammlung ihre eigenen Wochen pflegt.
@@ -300,8 +300,8 @@ create table if not exists public.members (
   -- „Admin": darf alles (`ist_admin()`). Hieß bis E4 (8.11.2026) `planner` —
   -- und der Planer heißt `zuteiler`: Wer `planner` las, dachte an den Planer.
   admin           boolean not null default false,
-  -- „Planer" (4.10.2026): plant seit dem 15.10.2026 alles wie der Admin —
-  -- Personen und Einstellungen nicht. Ein Admin hat das Recht ohnehin;
+  -- „Planer": plant alles und pflegt die Personen wie der Admin —
+  -- Einstellungen, Rechte und Konten nicht. Ein Admin hat das Recht ohnehin;
   -- gefragt wird es über `darf_zuteilen()`.
   zuteiler        boolean not null default false,
   email           text not null default '',         -- Anzeige im Mitglieder-Panel
@@ -1056,6 +1056,24 @@ create table if not exists public.kalender_abos (
 create index if not exists kalender_abos_congregation_idx
   on public.kalender_abos (congregation_id);
 
+-- Die Planer-Notiz: ein freier Hinweis an einer Person, den das Zuteilen unter
+-- ihrem Namen zeigt („Schichtdienst, nur in geraden Wochen"). Lesen und
+-- schreiben dürfen nur Admin und Planer (unten) — die Person selbst und die
+-- übrige Versammlung nicht. Deshalb eine eigene Tabelle statt einer Spalte an
+-- `persons`: Die liest die ganze Versammlung, und eine Richtlinie wählt Zeilen,
+-- keine Spalten. Eine leere Notiz ist keine Zeile.
+create table if not exists public.planer_notizen (
+  person_id       uuid primary key,
+  congregation_id uuid not null references public.congregations (id) on delete cascade,
+  notiz           text not null check (btrim(notiz) <> '' and char_length(notiz) <= 500),
+
+  constraint planer_notizen_person_fk foreign key (person_id, congregation_id)
+    references public.persons (id, congregation_id) on delete cascade
+);
+
+create index if not exists planer_notizen_congregation_idx
+  on public.planer_notizen (congregation_id);
+
 -- Fehlgeschlagene Anmeldeversuche mit einem Code — die Bremse gegen Raten
 -- (`anmelden`): je Absender und insgesamt eine Grenze je Stunde. Nur die
 -- Function liest und schreibt; ältere Zeilen räumt sie selbst ab.
@@ -1228,11 +1246,10 @@ as $$
 $$;
 
 -- Darf der aktuelle Nutzer planen — als Admin (`members.admin`) oder als
--- Planer (`members.zuteiler`, 4.10.2026)? Seit dem 15.10.2026 plant der Planer
--- alles wie der Admin: Wochen, Treffpunkte samt Grundplan, Gruppenbesuche,
--- Weitere Pläne („ein planer plant ja schließlich die woche"). Personen und
--- Einstellungen bleiben beim Admin (`ist_admin()`). Bis dahin teilte er nur zu
--- und schrieb Wochen über die Edge Function `zuteilen`.
+-- Planer (`members.zuteiler`)? Der Planer plant alles wie der Admin: Wochen,
+-- Treffpunkte samt Grundplan, Gruppenbesuche, Weitere Pläne („ein planer plant
+-- ja schließlich die woche"), und er pflegt die Personen. Einstellungen,
+-- Rechte und Konten bleiben beim Admin (`ist_admin()`, `persons_pruefen`).
 create or replace function public.darf_zuteilen()
 returns boolean
 language sql stable security definer
@@ -1299,6 +1316,93 @@ as $$
        and not p.entwurf
   )
 $$;
+
+-- ---------------------------------------------------------------------------
+-- Personen: was der Planer an ihnen nicht ändern darf
+-- ---------------------------------------------------------------------------
+-- Personen pflegen Admin und Planer (`persons_write`). Beim Admin bleiben die
+-- Rechte und die Konten: Eine Richtlinie sieht nur „Zeile geändert", deshalb
+-- vergleicht dieser Trigger alt und neu.
+--
+--  - **Rechte vormerken** (`admin_vorgemerkt`, `zuteiler_vorgemerkt`) nur der
+--    Admin. Die Function `anmelden` übernimmt die Vormerkung bei der ersten
+--    Anmeldung ins Konto — ein Planer, der sie setzte, machte einen anderen
+--    (oder über eine neue Person sich selbst) zum Admin.
+--  - **Eine Person mit Konto entfernen** nur der Admin. Mit ihr ginge sonst ein
+--    Konto, das der Planer weder sieht noch verwaltet, ohne Person weiter in
+--    die Versammlung — oder das des Admins verlöre seine Person.
+--
+-- Ohne angemeldeten Nutzer (Wartungsskripte mit dem Dienstschlüssel) prüft er
+-- nichts. `security definer`, weil er `members` liest.
+create or replace function public.persons_pruefen()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  alt public.persons;
+begin
+  if auth.uid() is null or public.ist_admin() then
+    return coalesce(new, old);
+  end if;
+  if tg_op = 'INSERT' then
+    -- Ein Upsert kommt als INSERT an: verglichen wird mit der bestehenden
+    -- Zeile, sonst prallte ein unverändert mitgeschicktes Recht ab.
+    select * into alt from public.persons p where p.id = new.id;
+    if (new.admin_vorgemerkt and not coalesce(alt.admin_vorgemerkt, false))
+       or (new.zuteiler_vorgemerkt and not coalesce(alt.zuteiler_vorgemerkt, false)) then
+      raise exception 'rechte-beim-admin' using errcode = '42501';
+    end if;
+  elsif tg_op = 'UPDATE' then
+    if new.admin_vorgemerkt is distinct from old.admin_vorgemerkt
+       or new.zuteiler_vorgemerkt is distinct from old.zuteiler_vorgemerkt then
+      raise exception 'rechte-beim-admin' using errcode = '42501';
+    end if;
+  elsif exists (select 1 from public.members m where m.person_id = old.id) then
+    raise exception 'konto-beim-admin' using errcode = '42501';
+  end if;
+  return coalesce(new, old);
+end $$;
+
+revoke all on function public.persons_pruefen() from public;
+revoke all on function public.persons_pruefen() from anon, authenticated;
+
+drop trigger if exists persons_pruefen on public.persons;
+create trigger persons_pruefen
+  before insert or update or delete on public.persons
+  for each row execute function public.persons_pruefen();
+
+-- **Wer die Gruppe wechselt, ist in der alten weder Aufseher noch Gehilfe** —
+-- er gehört ihr nicht mehr an, und man leitet keine Gruppe, in der man nicht
+-- ist. In der Gruppe, der er jetzt angehört, bleiben seine Ämter. Dasselbe
+-- rechnet die App (`aemterBeenden`) für ihre Anzeige; geschrieben wird es
+-- hier, weil die Gruppen nur der Admin ändert, die Person aber auch der
+-- Planer. `security definer` aus demselben Grund.
+create or replace function public.aemter_beenden()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  update public.groups g
+     set overseer_id  = case when g.overseer_id  = new.id then null else g.overseer_id  end,
+         assistant_id = case when g.assistant_id = new.id then null else g.assistant_id end
+   where g.congregation_id = new.congregation_id
+     and g.id is distinct from new.grp
+     and (g.overseer_id = new.id or g.assistant_id = new.id);
+  return null;
+end $$;
+
+revoke all on function public.aemter_beenden() from public;
+revoke all on function public.aemter_beenden() from anon, authenticated;
+
+drop trigger if exists persons_aemter_beenden on public.persons;
+create trigger persons_aemter_beenden
+  after update of grp on public.persons
+  for each row when (old.grp is distinct from new.grp)
+  execute function public.aemter_beenden();
 
 -- ---------------------------------------------------------------------------
 -- Treffpunkte: wer was an einer Woche ändern darf (4.10.2026, 15.10.2026)
@@ -1703,13 +1807,16 @@ drop policy if exists congregations_update on public.congregations;
 create policy congregations_update on public.congregations
   for update using (id = public.my_congregation_id() and public.ist_admin());
 
--- Mitglieder: eigene Zeile lesen; der Admin sieht und verwaltet alle seiner
--- Versammlung (sich selbst entfernen ist gesperrt).
+-- Mitglieder: eigene Zeile lesen; Admin und Planer sehen alle ihrer
+-- Versammlung — der Planer, weil er Personen pflegt und wissen muss, wer ein
+-- Konto hat (eine Person mit Konto entfernt nur der Admin, `persons_pruefen`).
+-- Verwalten (Rechte, entfernen) bleibt beim Admin; sich selbst entfernen ist
+-- gesperrt.
 drop policy if exists members_select on public.members;
 create policy members_select on public.members
   for select using (
     user_id = auth.uid()
-    or (congregation_id = public.my_congregation_id() and public.ist_admin())
+    or (congregation_id = public.my_congregation_id() and public.darf_zuteilen())
   );
 
 drop policy if exists members_update on public.members;
@@ -1726,8 +1833,10 @@ create policy members_delete on public.members
     and user_id <> auth.uid()
   );
 
--- Personen / Haushalte / Dienste / Gruppen: Versammlung liest, der Admin
--- schreibt. Die Wochen schreiben Admin und Planer (`weeks_write` unten).
+-- Personen / Haushalte / Dienste / Gruppen: Die Versammlung liest. Personen
+-- und Haushalte schreiben Admin und Planer — was davon beim Admin bleibt
+-- (Rechte, Personen mit Konto), prüft `persons_pruefen`. Dienste und Gruppen
+-- schreibt der Admin, die Wochen Admin und Planer (`weeks_write` unten).
 drop policy if exists persons_select on public.persons;
 create policy persons_select on public.persons
   for select using (congregation_id = public.my_congregation_id());
@@ -1735,11 +1844,11 @@ create policy persons_select on public.persons
 drop policy if exists persons_write on public.persons;
 create policy persons_write on public.persons
   for all
-  using (congregation_id = public.my_congregation_id() and public.ist_admin())
-  with check (congregation_id = public.my_congregation_id() and public.ist_admin());
+  using (congregation_id = public.my_congregation_id() and public.darf_zuteilen())
+  with check (congregation_id = public.my_congregation_id() and public.darf_zuteilen());
 
 -- Haushalte trägt niemand für sich ein: Sie entstehen und vergehen mit der
--- Zuordnung im Personen-Detail, und die macht der Admin.
+-- Zuordnung im Personen-Detail, und die machen Admin und Planer.
 drop policy if exists households_select on public.households;
 create policy households_select on public.households
   for select using (congregation_id = public.my_congregation_id());
@@ -1747,8 +1856,8 @@ create policy households_select on public.households
 drop policy if exists households_write on public.households;
 create policy households_write on public.households
   for all
-  using (congregation_id = public.my_congregation_id() and public.ist_admin())
-  with check (congregation_id = public.my_congregation_id() and public.ist_admin());
+  using (congregation_id = public.my_congregation_id() and public.darf_zuteilen())
+  with check (congregation_id = public.my_congregation_id() and public.darf_zuteilen());
 
 drop policy if exists services_select on public.services;
 create policy services_select on public.services
@@ -1789,7 +1898,8 @@ create policy weeks_write on public.weeks
 -- Auswertung (T126) — lesen nur Admin und Planer, und jeder seine eigenen
 -- (Betreiber nach dem Review am 17.10.2026: „Nur Admin und Planer"; bis dahin
 -- lud jedes Konto das ganze Jahr). Schreiben: der Betroffene (auch bei
--- importierten Einträgen ohne Ersteller) oder der Admin.
+-- importierten Einträgen ohne Ersteller), Admin und Planer — sie pflegen die
+-- Personen, und mit einer Person gehen ihre Abwesenheiten.
 --
 -- Entscheidend ist die **Person**, nicht der Ersteller: Wer nur
 -- die eigene `user_id` einträgt, kann damit keine fremde `person_id` daneben
@@ -1816,7 +1926,7 @@ create policy absences_write on public.absences
     and (
       user_id = auth.uid()
       or (person_id is not null and person_id = public.my_person_id())
-      or public.ist_admin()
+      or public.darf_zuteilen()
     )
   )
   with check (
@@ -1824,7 +1934,7 @@ create policy absences_write on public.absences
     and (
       (user_id = auth.uid() and (person_id is null or person_id = public.my_person_id()))
       or (person_id is not null and person_id = public.my_person_id())
-      or public.ist_admin()
+      or public.darf_zuteilen()
     )
   );
 
@@ -1881,8 +1991,9 @@ grant execute on function public.abwesenheit_gruende() to authenticated;
 -- löscht nur die eigenen. Unmittelbar schreibt nur der Admin — und die App
 -- nie: Was sie meldet (ein geholtes Programm), geht über `notify_planners`
 -- weiter unten an alle, die planen; eine Absage meldet die Function
--- `substitute`. Ein Konto ohne Admin-Recht sieht die anderen nicht
--- (members_select) und könnte sie nicht adressieren.
+-- `substitute`. Ein Konto ohne Admin-Recht schreibt keine fremde Glocke —
+-- auch der Planer nicht, der die Konten seiner Versammlung sieht
+-- (members_select).
 drop policy if exists notifications_select on public.notifications;
 create policy notifications_select on public.notifications
   for select using (
@@ -2025,6 +2136,18 @@ alter table public.vortraege enable row level security;
 
 drop policy if exists vortraege_zuteilen on public.vortraege;
 create policy vortraege_zuteilen on public.vortraege
+  for all
+  using (congregation_id = public.my_congregation_id() and public.darf_zuteilen())
+  with check (congregation_id = public.my_congregation_id() and public.darf_zuteilen());
+
+-- Planer-Notizen: lesen und schreiben nur Admin und Planer. Eine zweite Regel
+-- (etwa ein Lesen für die eigene Person) legte offen, was die Planer über
+-- jemanden notieren.
+alter table public.planer_notizen enable row level security;
+revoke all on public.planer_notizen from anon;
+
+drop policy if exists planer_notizen_zuteilen on public.planer_notizen;
+create policy planer_notizen_zuteilen on public.planer_notizen
   for all
   using (congregation_id = public.my_congregation_id() and public.darf_zuteilen())
   with check (congregation_id = public.my_congregation_id() and public.darf_zuteilen());
@@ -2383,9 +2506,10 @@ create policy geraete_fehler_select on public.geraete_fehler
 -- Mitteilung an alle, die planen — je Admin und Planer der eigenen
 -- Versammlung eine Zeile mit eigenem Gelesen-/Lösch-Status.
 --
--- Security definer, weil die **Empfänger** nur die Datenbank kennt: In
--- `members` sieht ein Konto ohne Admin-Recht allein die eigene Zeile
--- (members_select) — die App eines Planers fände die anderen nicht.
+-- Security definer, weil die **Empfänger** die Datenbank bestimmt und nur
+-- der Admin unmittelbar in fremde Glocken schreibt (`notifications_insert`):
+-- Der Planer sieht die Konten zwar (members_select), schreiben könnte er
+-- ihnen nichts.
 --
 -- **Nur wer plant, meldet** (Admin und Planer, `darf_zuteilen()`) — so sagt die
 -- App allen, dass ein Programm geholt ist. Titel, Rumpf und Schlüssel schreibt

@@ -46,6 +46,7 @@ import {
   DEMO_TROLLEYS,
   DEMO_PERSONS,
   DEMO_PLAENE,
+  DEMO_PLANER_NOTIZEN,
   demoPlanEintraege,
   DEMO_ADMIN,
   DEMO_SERVICES,
@@ -83,6 +84,7 @@ export function demoZustand(): AppState {
     fsRules: DEMO_FS_RULES,
     fsWeeks,
     absences: DEMO_ABSENCES,
+    planerNotizen: DEMO_PLANER_NOTIZEN,
     anwesenheit: DEMO_ANWESENHEIT,
     notifs: DEMO_NOTIFICATIONS,
     myTasks: DEMO_MY_TASKS,
@@ -145,10 +147,11 @@ export interface DebugHash {
  * sie misst. Die Aufgabe ist die erste eigene (`me=`), beim Tauschen die erste
  * tauschbare, beim S-89 die erste mit Zettel; `zuteilen` öffnet den Platz der
  * ersten eigenen Aufgabe mit Programmpunkt, `sprache` die Wahl der
- * Versammlungssprache. Blätter mit eigenem Zustand im Baustein (Programm,
+ * Versammlungssprache, `notizen` den Hinweis nach „Automatisch“ mit allen
+ * Planer-Notizen. Blätter mit eigenem Zustand im Baustein (Programm,
  * Plan senden, Drucken) öffnet die Messung per Klick.
  */
-export const BLAETTER = ['aufgabe', 'absage', 'tausch', 's89', 'zuteilen', 'sprache', 'uebernehmen'] as const
+export const BLAETTER = ['aufgabe', 'absage', 'tausch', 's89', 'zuteilen', 'sprache', 'uebernehmen', 'notizen'] as const
 export type Blatt = (typeof BLAETTER)[number]
 
 function blattOeffnen(s: AppState, blatt: Blatt): AppState {
@@ -175,6 +178,9 @@ function blattOeffnen(s: AppState, blatt: Blatt): AppState {
       const uebernehmen = req ? { art: 'gesuch' as const, key: req.key } : platz ? { art: 'platz' as const, key: platz.key } : null
       return { ...s, uebernehmen }
     }
+    case 'notizen':
+      // Der Hinweis nach „Automatisch“: alle mit Planer-Notiz.
+      return { ...s, notizHinweis: Object.keys(s.planerNotizen) }
   }
 }
 

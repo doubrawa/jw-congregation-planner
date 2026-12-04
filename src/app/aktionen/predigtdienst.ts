@@ -7,6 +7,7 @@ import { wirktAb } from '../../data/meeting-dates'
 import { fsAddInst, fsAutoAssign, fsRegelAussetzen, fsRemoveInst, fsUpdateInst, regenFsWeeks } from '../../data/fs'
 import { besuchAustragen, besuchEintragen, besuchsLage, besuchStand, nachWoche } from '../../data/gruppenbesuche'
 import { neuBesetzteTreffpunkte } from '../../data/planung/auto-zurueck'
+import { eingeteiltMitNotiz, sichtbareNotizen } from '../../data/planer-notizen'
 import { termineSortiert } from '../../data/trolleys'
 import type { Dict } from '../../i18n/ui'
 import type { FsInstance, FsRule } from '../../data/types'
@@ -67,6 +68,8 @@ export function predigtdienst(state: AppState, action: PredigtdienstAktion): App
         ...state,
         fsWeeks,
         toast: mitRueckgaengig(state, toastKey(state, 'toastAutoN', { n: count }), { type: 'autoZurueck', gesetzt }),
+        // Wie bei den Zusammenkünften: Wer eine Planer-Notiz trägt, kommt vor den Planer.
+        notizHinweis: eingeteiltMitNotiz(gesetzt, sichtbareNotizen(state)),
       }
     }
     case 'fsInstUpdate':

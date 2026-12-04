@@ -4,6 +4,7 @@ import { useAbwesend } from '../app/useAbwesend'
 import { ZuteilungenText } from '../aufgaben/AufgabeText'
 import { Name } from '../bausteine/Name'
 import { Punkt } from '../bausteine/Punkt'
+import { Zeichen } from '../bausteine/Zeichen'
 import { abwesendText } from '../components/abwesenheit-anzeige'
 import { datumsFormat, gebundenesDatum } from '../components/datum-anzeige'
 import { EntfernenKnopf } from '../components/EntfernenKnopf'
@@ -14,8 +15,9 @@ import { dauerAbtrennen, herkunftVon, isSong, ROLE_GUEST_SPEAKER, ROLE_OWN_SPEAK
 import { meetingDate } from '../data/meeting-dates'
 import { platzDerAuswahl } from '../data/plaetze'
 import { buildS89ForSlot } from '../data/planung/s89'
+import { sichtbareNotizen } from '../data/planer-notizen'
 import { rechteVon } from '../data/rechte'
-import type { S89Payload, SlotAssignment, SlotSelection, Week } from '../data/types'
+import type { PlanerNotizen, S89Payload, SlotAssignment, SlotSelection, Week } from '../data/types'
 import { inAnzeigeZiffern } from '../i18n/anzeige-ziffern'
 import { versammlungsSprache } from '../i18n/langs'
 import { wochenHer } from '../i18n/relative-time'
@@ -35,8 +37,9 @@ import './planen.css'
  * Zuerst steht der **Vorschlag**: die Person, die „Automatisch" hier nähme
  * (`rangfolgeFuer`), die übrigen in derselben Ordnung. Jede Zeile sagt, was
  * für oder gegen die Person spricht — abwesend, an diesem Tag schon dran,
- * sonst wann zuletzt in diesem Bereich —, rechts die Punkte der Auslastung.
- * Abwesende stehen am Ende und lassen sich nicht wählen.
+ * sonst wann zuletzt in diesem Bereich —, darunter ihre Planer-Notiz, rechts
+ * die Punkte der Auslastung. Abwesende stehen am Ende und lassen sich nicht
+ * wählen.
  */
 export function AssignSheet({ sel }: { sel: SlotSelection }) {
   const { dispatch } = useApp()
@@ -291,6 +294,8 @@ function ZuteilenInhalt({
   )
   const gefiltert = suche.trim() ? candidates.filter((c) => nameTrifft(c.name, suche.trim())) : candidates
   const personen = !sel.groups && candidates.length > 0
+  // Die Planer-Notizen neben den Namen — eine Gruppe (Reinigung) trägt keine.
+  const notizen = sel.groups ? KEINE_NOTIZEN : sichtbareNotizen(state)
   // Gezählt wird, wer den Bereich hat — am Redner-Platz stehen statt dessen
   // die Ältesten und Dienstamtgehilfen (`kandidaten`), dort fehlt die Zahl.
   const mitBereich = personen && !guest
@@ -342,6 +347,7 @@ function ZuteilenInhalt({
         <AktuellKarte
           aktuell={aktuell}
           gruppe={sel.groups}
+          notiz={aktuell.pid ? notizen[aktuell.pid] : undefined}
           s89={s89}
           onS89={(payload) => dispatch({ type: 'openS89', payload })}
           onEntfernen={freimachen}
@@ -404,7 +410,14 @@ function ZuteilenInhalt({
       <div className="zuteilen-liste">
         {sel.groups && candidates.length === 0 && <KeineGruppeZurWahl sel={sel} onClose={onClose} />}
         {gefiltert.map((cand) => (
-          <KandidatZeile key={cand.key} cand={cand} week={state.weeks[sel.wi]} i18n={i18n} onClick={() => pick(cand)} />
+          <KandidatZeile
+            key={cand.key}
+            cand={cand}
+            week={state.weeks[sel.wi]}
+            notiz={notizen[cand.key]}
+            i18n={i18n}
+            onClick={() => pick(cand)}
+          />
         ))}
       </div>
 
@@ -491,6 +504,7 @@ function KeineGruppeZurWahl({ sel, onClose }: { sel: SlotSelection; onClose: () 
 function AktuellKarte({
   aktuell,
   gruppe,
+  notiz,
   s89,
   onS89,
   onEntfernen,
@@ -498,6 +512,8 @@ function AktuellKarte({
   aktuell: AktuellerPlatz
   /** Der Platz rotiert unter den Gruppen (Reinigung) — dann steht dort ein Gruppenname. */
   gruppe: boolean
+  /** Die Planer-Notiz dessen, der den Platz hat. */
+  notiz: string | undefined
   s89: S89Payload | null
   onS89: (payload: S89Payload) => void
   onEntfernen: () => void
@@ -517,6 +533,7 @@ function AktuellKarte({
           <Name>{platzName(aktuell.name, gruppe, i18n)}</Name>
         </span>
         {zeile && <span className={problem ? 'zuteilen-info is-problem' : 'zuteilen-info'}>{zeile}</span>}
+        <NotizZeile notiz={notiz} />
         {s89 && (
           <button type="button" className="verweis-leise zuteilen-s89" onClick={() => onS89(s89)}>
             {t.s89Open}
@@ -597,11 +614,14 @@ function kandidatInfo(
 function KandidatZeile({
   cand,
   week,
+  notiz,
   i18n,
   onClick,
 }: {
   cand: Candidate
   week: Week | undefined
+  /** Die Planer-Notiz der Person — die Automatik liest sie nicht, hier steht sie vor dem Tipp. */
+  notiz: string | undefined
   i18n: I18n
   onClick: () => void
 }) {
@@ -616,9 +636,32 @@ function KandidatZeile({
           {cand.vorschlag && <span className="zuteilen-vorschlag"> · {t.vorschlag}</span>}
         </span>
         <span className={INFO_KLASSE[info.ton]}>{info.text}</span>
+        <NotizZeile notiz={notiz} />
       </span>
       {cand.last !== undefined && <LastPunkte n={cand.last} />}
     </button>
+  )
+}
+
+/** Keine Notizen — für Plätze, die eine Gruppe besetzt (Reinigung). */
+const KEINE_NOTIZEN: PlanerNotizen = {}
+
+/**
+ * **Die Planer-Notiz unter einem Namen**, mit ihrem Zeichen. Höchstens zwei
+ * Zeilen (`planen.css`); ganz steht sie bei der Person. Ein Vorleseprogramm
+ * sagt dazu, was es ist.
+ */
+function NotizZeile({ notiz }: { notiz: string | undefined }) {
+  const { t } = useT()
+  if (!notiz) return null
+  return (
+    <span className="zuteilen-notiz">
+      <Zeichen name="notiz" />
+      <span className="zuteilen-notiz-text" dir="auto">
+        <span className="sr-only">{t.planerNotiz}: </span>
+        {notiz}
+      </span>
+    </span>
   )
 }
 

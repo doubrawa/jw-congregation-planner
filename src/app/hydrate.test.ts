@@ -42,6 +42,7 @@ const emptyData: CongregationData = {
   plaene: [],
   planEintraege: [],
   absences: [],
+  planerNotizen: {},
   absagen: [],
   anwesenheit: [],
   tauschAnfragen: [],

@@ -1,6 +1,7 @@
 /**
- * Personen und ihre Familien, Abwesenheiten, die Konten der Versammlung und
- * ihre Anmelde-Links — und alles, was mit einer gelöschten Person geht.
+ * Personen und ihre Familien, Abwesenheiten und Planer-Notizen, die Konten der
+ * Versammlung und ihre Anmelde-Links — und alles, was mit einer gelöschten
+ * Person geht.
  */
 
 import { kontoGehtMit } from '../eigene-person'
@@ -9,7 +10,7 @@ import { aemterBeenden, bereicheSeit, bereicheWegMerken, displayName, linkFamily
 import { isoDay } from '../../data/meeting-dates'
 import { dropPersonPid, renameInWeeks } from '../../data/namensbindung'
 import { tagebuchUmbenannt } from '../../data/planung/schluessel'
-import type { Person } from '../../data/types'
+import { PLANER_NOTIZ_MAX, type Person, type PlanerNotizen } from '../../data/types'
 import type { AppAction, AppState } from '../context'
 import { mitFreienPlaetzen, toastKey } from './gemeinsam'
 
@@ -104,7 +105,25 @@ function ohnePerson(state: AppState, id: string): AppState {
       .map((m) => (m.personId === id ? { ...m, personId: null } : m)),
     // Ihr Anmelde-Link geht mit ihr (`on delete cascade`).
     anmeldeLinks: state.anmeldeLinks.filter((l) => l.personId !== id),
+    // Ebenso ihre Planer-Notiz.
+    planerNotizen: ohneSchluessel(state.planerNotizen, id),
   }
+}
+
+/** Die Notizen ohne die von `id` — dieselbe Referenz, wenn es keine gab. */
+function ohneSchluessel(notizen: PlanerNotizen, id: string): PlanerNotizen {
+  if (!(id in notizen)) return notizen
+  const { [id]: _weg, ...rest } = notizen
+  return rest
+}
+
+/**
+ * Die Notiz, wie sie gilt: ohne Rand, höchstens `PLANER_NOTIZ_MAX` Zeichen —
+ * leer heißt keine. Dieselbe Grenze prüft die Datenbank; ein längerer Text
+ * prallte dort ab, und lokal stünde er weiter da.
+ */
+export function notizText(roh: string): string {
+  return roh.trim().slice(0, PLANER_NOTIZ_MAX).trim()
 }
 
 type PersonenAktion = Extract<
@@ -120,11 +139,22 @@ type PersonenAktion = Extract<
       | 'removeMember'
       | 'linksAusgestellt'
       | 'setFamily'
+      | 'planerNotizSetzen'
   }
 >
 
 export function personen(state: AppState, action: PersonenAktion): AppState {
   switch (action.type) {
+    case 'planerNotizSetzen': {
+      const notiz = notizText(action.notiz)
+      if ((state.planerNotizen[action.personId] ?? '') === notiz) return state
+      return {
+        ...state,
+        planerNotizen: notiz
+          ? { ...state.planerNotizen, [action.personId]: notiz }
+          : ohneSchluessel(state.planerNotizen, action.personId),
+      }
+    }
     case 'addAbsence':
       return {
         ...state,
@@ -200,9 +230,9 @@ export function personen(state: AppState, action: PersonenAktion): AppState {
           m.personId === action.id && m.userId !== state.userId ? { ...m, admin: on } : m,
         )
       }
-      // Ebenso das Planer-Recht. Vom eigenen Konto aus nimmt es
-      // sich niemand: Wer es hat, sieht die Personen gar nicht — und dem Admin
-      // nimmt es nichts.
+      // Ebenso das Planer-Recht. Vom eigenen Konto aus nimmt es sich
+      // niemand: Die Schalter zeigt nur der Admin, am eigenen Konto gesperrt —
+      // und dem Admin nimmt es nichts.
       if ('zuteilerVorgemerkt' in action.patch) {
         const on = Boolean(action.patch.zuteilerVorgemerkt)
         next.members = next.members.map((m) =>

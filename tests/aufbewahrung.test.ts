@@ -77,6 +77,7 @@ const OHNE_FRIST: Record<string, string> = {
   fs_rules: 'der Grundplan der Treffpunkte',
   trolleys: 'die Trolleys selbst — ihre Termine haben eine Frist',
   kalender_abos: 'das Kalender-Abo einer Person — höchstens eines je Person; es geht mit ihr oder mit „Abo beenden"',
+  planer_notizen: 'die Planer-Notiz einer Person — höchstens eine je Person; sie geht mit ihr oder wenn ein Planer sie leert',
 }
 
 describe('Aufräumen in der Datenbank', () => {

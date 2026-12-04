@@ -86,6 +86,8 @@ export const RLS_TABELLEN = [
   // Vorgemerkte Vorträge (T122): nur Admin und Planer lesen — ein Mitglied
   // ohne Zuteilungsrecht sieht auch in der eigenen Versammlung keine Zeile.
   { name: 'vortraege', spalte: 'congregation_id' },
+  // Planer-Notizen: ebenso nur Admin und Planer.
+  { name: 'planer_notizen', spalte: 'congregation_id' },
   // Trolleys (T121): Termine liest die Versammlung; geschrieben werden sie nur
   // über die Edge Function `trolley`.
   { name: 'trolleys', spalte: 'congregation_id' },

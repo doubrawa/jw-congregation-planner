@@ -395,6 +395,17 @@ describe('Verwaltung (Admins, am Handy)', () => {
   it('ein Verkündiger sieht sie nicht', () => {
     expect(zeige({ admin: false }).container.querySelector('.profil-verwaltung')).toBeNull()
   })
+
+  it('der Planer sieht die Personen — die Einstellungen nicht, die bleiben beim Admin', () => {
+    const { container, dispatch } = zeige({ admin: false, zuteiler: true })
+    const karte = container.querySelector('.profil-verwaltung')!
+    expect(karte.textContent).toContain(t.navPersonen)
+    expect(karte.textContent).not.toContain(t.navEinstellungen)
+    // Der Knopf trägt neben dem Wort die Zahl der Personen.
+    expect(karte.querySelectorAll('button')).toHaveLength(1)
+    fireEvent.click(karte.querySelector('button')!)
+    expect(dispatch).toHaveBeenCalledWith({ type: 'navigate', screen: 'personen' })
+  })
 })
 
 describe('Die versteckte Gesten-Diagnose', () => {

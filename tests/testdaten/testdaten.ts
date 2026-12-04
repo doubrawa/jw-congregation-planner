@@ -39,6 +39,7 @@ import type {
   Notification,
   PartItem,
   Person,
+  PlanerNotizen,
   QualificationKey,
   Reminders,
   Role,
@@ -351,6 +352,17 @@ export const DEMO_ABSENCES: Absence[] = [
   // sollen von einer Anzeige nicht abhängen.
   { id: 'a6', personId: 'p1', userId: '', from: '2026-11-02', to: '2026-11-06', reason: 'Besuch' },
 ]
+
+/**
+ * Planer-Notizen der Entwicklerseite: an Manfred (Personen-Detail im Handbuch)
+ * und an Karin Lehmann (`p50`), die beim Zuteilen von Simons erster
+ * Schulungsaufgabe als Vorschlag oben in der Liste steht — so zeigt das Bild im
+ * Handbuch die Notiz ohne Blättern. Ausgedacht wie die Personen selbst.
+ */
+export const DEMO_PLANER_NOTIZEN: PlanerNotizen = {
+  p1: 'Schichtdienst, nur in geraden Wochen',
+  p50: 'Kommt mit dem Bus, unter der Woche erst kurz nach Beginn',
+}
 
 /**
  * Die Anwesenden der Demo-Wochen (T152) — runde, erkennbar ausgedachte Zahlen.

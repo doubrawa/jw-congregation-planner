@@ -638,8 +638,8 @@ löschen?", erst der zweite entfernt den Eintrag; ein Tipp daneben bricht ab.
 Was vorbei ist, steht nicht mehr da. Acht Wochen nach seinem Ende löscht die
 App einen Zeitraum samt Grund von selbst; danach braucht ihn niemand mehr.
 
-Dort stehen auch Zeiträume, die **nicht du** eingetragen hast: Ein Admin kann
-sie für dich erfassen (etwa wenn du angerufen hast), und beim Umstieg von einem
+Dort stehen auch Zeiträume, die **nicht du** eingetragen hast: Ein Admin oder
+Planer kann sie für dich erfassen (etwa wenn du angerufen hast), und beim Umstieg von einem
 anderen Programm sind sie mit übernommen worden. Es ist dieselbe Liste – du
 kannst sie genauso entfernen. Umgekehrt siehst du hier **nur deine eigenen**;
 die Abwesenheiten anderer gehen dich nichts an.
@@ -944,8 +944,8 @@ nicht** — rechts daneben steht, was: abgesagt, abwesend oder an diesem Tag
 schon eingeteilt. Teilst du einen Treffpunkt neu zu, steht er wieder blass da —
 die Zusage gehört dem, der sie gegeben hat.
 
-Die **Personen** bleiben dem Admin vorbehalten, die Zuteilungen der
-Zusammenkünfte den Planern — daran änderst du nichts. Alles Übrige siehst du wie jeder
+Die **Personen** und die Zuteilungen der Zusammenkünfte bleiben Admin und
+Planern vorbehalten — daran änderst du nichts. Alles Übrige siehst du wie jeder
 andere Verkündiger: eigene Aufgaben, Zusammenkünfte, Abwesenheiten, Profil.
 
 > **Wer sieht eure Gruppentreffpunkte?** Nur die Verkündiger deiner Gruppe — und

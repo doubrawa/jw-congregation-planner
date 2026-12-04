@@ -170,6 +170,8 @@ export function sitzung(state: AppState, action: SitzungAktion): AppState {
         plaene: p.plaene ?? [],
         planEintraege: p.planEintraege ?? [],
         absences: p.absences,
+        // Die Momentaufnahme trägt keine Planer-Notizen (`lib/snapshot.ts`).
+        planerNotizen: p.planerNotizen ?? {},
         // Ältere Momentaufnahmen kennen die Absagen nicht.
         absagen: p.absagen ?? [],
         // Ebenso die Anwesenden und die Tausch-Anfragen.

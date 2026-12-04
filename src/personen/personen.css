@@ -383,12 +383,35 @@
   overflow-wrap: anywhere;
 }
 
+/* ---- Planer-Notiz ------------------------------------------------------------------ */
+
+/* Wie getippt: Zeilenumbrüche bleiben, lange Wörter brechen statt hinauszuragen. */
+.person-notiz-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Ein mehrzeiliges `.feld`: Luft oben und unten, die Rundung einer Karte statt
+   der einer Pille, und in der Höhe ziehbar. */
+.person-notiz-feld {
+  padding: 12px 18px;
+  border-radius: 20px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
 /* ---- Person entfernen ------------------------------------------------------------ */
 
 /* Geschärft trägt der Knopf die ganze Rückfrage — sie bricht um, statt hinauszuragen. */
 .person-entfernen.entfernen.is-armed {
   white-space: normal;
   text-align: start;
+}
+
+/* Statt des Knopfs beim Planer, wenn die Person ein Konto hat. */
+.person-entfernen-hinweis {
+  padding-inline: 4px;
 }
 
 /* ---- Konto: die Spur und was als Nächstes geht --------------------------------- */

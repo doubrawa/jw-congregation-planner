@@ -1,9 +1,9 @@
 /**
- * Personen, Haushalte und Abwesenheiten schreiben — und welche Spalten von
- * `persons` und `absences` die App lesen darf.
+ * Personen, Haushalte, Abwesenheiten und Planer-Notizen schreiben — und welche
+ * Spalten von `persons` und `absences` die App lesen darf.
  */
 
-import type { Absence, Person } from '../../data/types'
+import type { Absence, Person, PlanerNotizen } from '../../data/types'
 import { supabase } from '../supabase'
 import { personToRow } from '../zeilen'
 import { run, zeileSchreiben } from './schreibweg'
@@ -116,4 +116,28 @@ export function saveAbsence(congregationId: string, absence: Absence): void {
 export function deleteAbsenceRow(id: string): void {
   if (!supabase) return
   void run(supabase.from('absences').delete().eq('id', id))
+}
+
+/** Eine Zeile aus `planer_notizen`, wie sie geladen wird. */
+export interface PlanerNotizRow {
+  person_id: string
+  notiz: string
+}
+
+/** Die geladenen Zeilen als Person-Id → Notiz. */
+export function planerNotizenAus(zeilen: readonly PlanerNotizRow[]): PlanerNotizen {
+  return Object.fromEntries(zeilen.map((z) => [z.person_id, z.notiz]))
+}
+
+/**
+ * Die Planer-Notiz einer Person schreiben — eine leere entfernt die Zeile:
+ * Die Datenbank kennt keine leere Notiz, und „keine" ist keine Zeile.
+ */
+export function savePlanerNotiz(congregationId: string, personId: string, notiz: string): void {
+  if (!supabase) return
+  void run(
+    notiz
+      ? supabase.from('planer_notizen').upsert({ person_id: personId, congregation_id: congregationId, notiz }, { onConflict: 'person_id' })
+      : supabase.from('planer_notizen').delete().eq('person_id', personId),
+  )
 }

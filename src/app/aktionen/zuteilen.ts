@@ -13,6 +13,7 @@ import { diensteDerSprache } from '../useDienste'
 import { vortragsplanAnwenden, vortragsplanVorschau } from '../../data/vortragsplan'
 import { autoAssignMeeting, tabsImUmfang, type Umfang } from '../../data/planung/automatik'
 import { autoZuruecknehmen, neuBesetztePlaetze } from '../../data/planung/auto-zurueck'
+import { eingeteiltMitNotiz, sichtbareNotizen } from '../../data/planer-notizen'
 import { assignSlot, changedSlotKeys } from '../../data/planung/zuteilen'
 import type { MeetingKey, Week } from '../../data/types'
 import type { AppAction, AppState } from '../context'
@@ -54,6 +55,7 @@ type ZuteilenAktion = Extract<
       | 'assign'
       | 'autoAssign'
       | 'autoZurueck'
+      | 'notizHinweisWeg'
       | 'vortragsplanUebernehmen'
       | 'plaetzeFreigeben'
   }
@@ -144,6 +146,8 @@ export function zuteilen(state: AppState, action: ZuteilenAktion): AppState {
         weeks,
         confirmations: dropConfirmations(state.confirmations, geaenderteSlotsIm(state, weeks, action.umfang)),
         toast: mitRueckgaengig(state, toastKey(state, 'toastAutoN', { n: count }), { type: 'autoZurueck', gesetzt }),
+        // Die Automatik liest keine Notizen — wer eine trägt, kommt vor den Planer.
+        notizHinweis: eingeteiltMitNotiz(gesetzt, sichtbareNotizen(state)),
       }
     }
     case 'autoZurueck': {
@@ -157,8 +161,12 @@ export function zuteilen(state: AppState, action: ZuteilenAktion): AppState {
         fsWeeks,
         confirmations: dropConfirmations(state.confirmations, frei),
         toast: toastKey(state, 'toastAutoZurueck', { n: frei.length }),
+        // Zurückgenommen ist, worauf die Notizen hinwiesen.
+        notizHinweis: null,
       }
     }
+    case 'notizHinweisWeg':
+      return state.notizHinweis === null ? state : { ...state, notizHinweis: null }
     case 'vortragsplanUebernehmen': {
       // Neu gerechnet mit dem Stand von jetzt — die Vorschau kann ein anderer
       // Planer inzwischen überholt haben (`data/vortragsplan.ts`).

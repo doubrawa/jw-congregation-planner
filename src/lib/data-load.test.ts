@@ -575,6 +575,16 @@ describe('Laden ohne Tagebuch, Vormerkungen oder Anwesende (31.10.2026)', () => 
     expect(fehler).toHaveBeenCalledWith('[vortraege]', 'relation "public.vortraege" does not exist')
   })
 
+  it('die Planer-Notizen kommen als Person-Id → Notiz — ohne sie fehlen nur sie', async () => {
+    // Nur Admin und Planer bekommen Zeilen (RLS); gefiltert wird hier nur nach der Versammlung.
+    const { mit, ohne } = await mitUndOhne('planer_notizen', [{ person_id: 'p1', notiz: 'Schichtdienst, nur in geraden Wochen' }])
+    expect(mit.planerNotizen).toEqual({ p1: 'Schichtdienst, nur in geraden Wochen' })
+    expect(store.filter).toContainEqual(['planer_notizen', 'select', 'person_id, notiz', ''])
+    expect(store.filter).toContainEqual(['planer_notizen', 'eq', 'congregation_id', 'c1'])
+    expect(ohne.planerNotizen).toEqual({})
+    expect(fehler).toHaveBeenCalledWith('[planer_notizen]', 'relation "public.planer_notizen" does not exist')
+  })
+
   it('ohne die Anwesenden fehlen nur sie', async () => {
     const zeile = { woche: '2026-09-07', zusammenkunft: 'mid', saal: 42, video: 7, person_id: 'p1' }
     const { mit, ohne } = await mitUndOhne('anwesenheit', [zeile])

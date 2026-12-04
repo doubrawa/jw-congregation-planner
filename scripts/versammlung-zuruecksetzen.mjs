@@ -191,6 +191,9 @@ export const LEEREN = [
   // Ids kommen. Wer abonniert hatte, holt sich im Profil einen neuen Link;
   // der alte bekommt bis dahin 404.
   'kalender_abos',
+  // Und die Planer-Notizen — sie hängen an den Personen, die hier gehen
+  // (eine Kaskade nähme sie ohnehin mit), und gelten dem alten Bestand.
+  'planer_notizen',
   // Fehlermeldungen von den Geräten (T171): Sie zeigen auf einen Bildschirm in
   // einem Bestand, den dieses Skript gerade wegräumt. Ein Fehler von vorher
   // sagt über den neuen Stand nichts.

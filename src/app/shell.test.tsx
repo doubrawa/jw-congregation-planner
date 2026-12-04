@@ -143,15 +143,17 @@ describe('Die Navigationsliste ist die zweite Hälfte der Rechteprüfung', () =>
     expect(abschnittTitel(container)).toEqual([t.versammlungLbl, t.navPlanenVerwalten])
   })
 
-  it('der Planer sieht die Auswertung wie der Admin — Personen und Einstellungen nicht (T126)', () => {
+  it('der Planer sieht die Auswertung und die Personen wie der Admin — die Einstellungen nicht', () => {
     const { container, dispatch } = zeige({ admin: false, zuteiler: true })
     expect(navPunkte(container)).toEqual([
       t.navStart, t.navAufgabenLong, t.freiePlaetzeTitle, t.mitteilungen,
       t.navZusammenkuenfte, t.tabFs, t.navWeiterePlaene,
-      t.dashPlanung, t.navAuswertung,
+      t.dashPlanung, t.navAuswertung, t.navPersonen,
     ])
     tippe(container, t.navAuswertung)
     expect(dispatch).toHaveBeenCalledWith({ type: 'navigate', screen: 'auswertung' })
+    tippe(container, t.navPersonen)
+    expect(dispatch).toHaveBeenCalledWith({ type: 'navigate', screen: 'personen' })
   })
 
   it('der Verkündiger sieht dieselben Bereiche — ohne Planen und Verwalten, ohne leere Weitere Pläne', () => {

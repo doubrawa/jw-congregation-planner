@@ -15,6 +15,8 @@ import { useZusage } from './useZusage'
 export interface AktuellerPlatz {
   /** Wer dort steht, wie gespeichert. */
   name: string
+  /** Seine Person, wenn es eine ist — nicht bei Gast, Freitext und Gruppe. */
+  pid?: string
   anzeige: PlatzAnzeige
   /** Fehlt die Person an diesem Termin: die Abwesenheit dazu — das Blatt nennt ihren Zeitraum. */
   abwesenheit?: Absence
@@ -52,6 +54,7 @@ export function useAktuellerPlatz(sel: SlotSelection): AktuellerPlatz | undefine
     const konflikt = fsKonfliktVon(konflikte)(inst)
     return {
       name: inst.leader,
+      pid: inst.lpid,
       anzeige: leiterAnzeige(inst, zusage.treffpunkt, konflikt, t),
       abwesenheit:
         konflikt?.kind === 'fsAbsent' ? abwesenheitVon(fsLeiterZuteilung(inst), fsTag(week.start, inst.wd)) : undefined,
@@ -67,6 +70,7 @@ export function useAktuellerPlatz(sel: SlotSelection): AktuellerPlatz | undefine
   const stand = platzMitZusage(platz) && zusage.moeglich(sel.tab) ? zusage.platz(sel.tab, platz) : null
   return {
     name: slot.name,
+    pid: slot.pid,
     anzeige: platzAnzeige(slot, stand, konflikt, t, platz.art === 'helper' ? t.spurErsatzGesucht : undefined),
     abwesenheit:
       konflikt?.kind === 'absent'

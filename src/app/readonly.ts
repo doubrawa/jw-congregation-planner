@@ -87,6 +87,9 @@ const VIEW_ACTIONS: ReadonlySet<AppAction['type']> = new Set([
   // Ebenso das Blatt „Übernehmen?" (T185): Erst der Knopf darin schreibt.
   'openUebernehmen',
   'closeUebernehmen',
+  // Das Blatt mit den Planer-Notizen nach „Automatisch" schließen — gelesen,
+  // nicht geschrieben. Gesperrt, bliebe es offline liegen.
+  'notizHinweisWeg',
   // Das Banner eines fehlgeschlagenen Schreibvorgangs (T187) — rein lokal.
   'speicherFehler',
   'speicherFehlerWeg',

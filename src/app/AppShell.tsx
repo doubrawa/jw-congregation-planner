@@ -34,6 +34,7 @@ import { AlleGelesen } from '../mitteilungen/AlleGelesen'
 import { MitteilungenScreen } from '../mitteilungen/MitteilungenScreen'
 import { PersonenScreen } from '../personen/PersonenScreen'
 import { AssignSheet } from '../planen/AssignSheet'
+import { NotizHinweisBlatt } from '../planen/NotizHinweisBlatt'
 import { PlanenScreen } from '../planen/PlanenScreen'
 import { PlanungScreen, PlanungWochenScreen } from '../planen/PlanungScreen'
 import { unteransichtDesPlans, zuteilenInSpalte } from '../planen/planen-raster'
@@ -431,6 +432,7 @@ export function AppShell() {
             Taste ein zweites Mal verarbeitete und es gleich mit schloss.
           */}
           {zuteilenBlatt && blatt(<AssignSheet sel={zuteilenBlatt} />)}
+          {state.notizHinweis && blatt(<NotizHinweisBlatt personen={state.notizHinweis} />)}
           {state.langSheetOpen && blatt(<LanguageSheet />)}
           {state.svcSheet && blatt(<HilfsdienstBlatt svcKey={state.svcSheet} />)}
           {state.s89 && blatt(<S89Sheet payload={state.s89} />)}

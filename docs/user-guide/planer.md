@@ -31,6 +31,7 @@ Versammlungseinstellungen pflegen.
 5. [Treffpunkte planen](#5-treffpunkte-planen)
    – [Weitere Pläne](#5a-weitere-pläne)
 6. [Personen verwalten](#6-personen-verwalten)
+   – [Planer-Notiz](#planer-notiz)
 7. [Einstellungen](#7-einstellungen)
    – [Zusätzliche Klasse](#7a-zusätzliche-klasse)
 8. [Programm holen](#8-programm-holen)
@@ -144,9 +145,12 @@ Blatt einer Aufgabe, wenn du sie antippst.
 Es gibt zwei Rechte, die du bei einer Person in der Karte **Rechte** vergibst:
 **Darf planen** (der Planer) und **Admin**. Der Planer plant alles: Er holt
 das Programm, richtet die Wochen ein, teilt zu und sendet, und er pflegt
-Treffpunkte, Gruppenbesuche und Weitere Pläne. Der Admin verwaltet zusätzlich
-Personen und Einstellungen. Ein Admin hat das Planer-Recht ohnehin – bei ihm
-steht der Schalter **Darf planen** an und lässt sich nicht umlegen.
+Treffpunkte, Gruppenbesuche und Weitere Pläne. Dazu pflegt er die
+**Personen**: anlegen, ändern, ihre Aufgabenbereiche, Abwesenheiten und
+[Planer-Notizen](#planer-notiz). Der Admin verwaltet zusätzlich Rechte,
+Konten, Anmelde-Links und Einstellungen. Ein Admin hat das Planer-Recht
+ohnehin – bei ihm steht der Schalter **Darf planen** an und lässt sich nicht
+umlegen.
 
 | | Verkündiger | Gruppenaufseher und Gehilfe | Planer | Admin |
 | --- | --- | --- | --- | --- |
@@ -164,7 +168,9 @@ steht der Schalter **Darf planen** an und lässt sich nicht umlegen.
 | Programm holen, **Woche einrichten** (Anlass, Sonderwoche, Termine), Punkte unter „Unser Leben als Christ" anlegen, umbenennen, verschieben, Minuten | – | – | ✓ | ✓ |
 | **Auswertung** der Zuteilungen ansehen | – | – | ✓ | ✓ |
 | Die App mit anderen Rechten ansehen (im Profil) | – | – | – | ✓ |
-| Personen, Abwesenheiten anderer, Einstellungen mit Trolleys, Mitglieder, Anmelde-Links | – | – | – | ✓ |
+| Personen anlegen und ändern, Aufgabenbereiche, Abwesenheiten anderer, **Planer-Notizen** | – | – | ✓ | ✓ |
+| Eine Person entfernen | – | – | ohne Konto | ✓ |
+| Rechte vergeben, Konten, Anmelde-Links, Einstellungen mit Trolleys | – | – | – | ✓ |
 
 **Gruppenaufseher und Gehilfe** ist, wen du im Blatt seiner
 Predigtdienstgruppe einträgst; dort stehen nur ihre Mitglieder zur Wahl (siehe
@@ -174,8 +180,8 @@ angehört.
 
 Die Meldungen an die Planer – eine **Verhinderung**, **Ersatz gefunden**,
 **Getauscht**, **unbestätigte Zuteilungen** – bekommen Admins und Planer: Wer
-zuteilt, sucht auch den Ersatz. Personen und Einstellungen zeigt die App einem Planer gar
-nicht erst an; die Datenbank weist sie zusätzlich ab.
+zuteilt, sucht auch den Ersatz. Einstellungen, Rechte, Konten und Links zeigt
+die App einem Planer gar nicht erst an; die Datenbank weist sie zusätzlich ab.
 
 Für den Trolley trägt sich jeder selbst ein, auf Wunsch gleich mit einem
 Partner; zuteilen kann dort niemand (siehe [Trolleys](#trolleys)).
@@ -275,6 +281,13 @@ ihren Raum.
   Woche schon ansteht („So Saalordner"). Rechts
   zeigen **fünf Punkte** die Auslastung: so viele voll, wie die Person in den
   fünf Wochen um diese herum Aufgaben hat. Abwesende stehen am Ende.
+- Hat jemand eine [Planer-Notiz](#planer-notiz), steht sie mit einem
+  Zettel-Zeichen unter seiner Zeile, höchstens zwei Zeilen lang – etwa
+  „Schichtdienst, nur in geraden Wochen". Ist der Platz besetzt, steht die
+  Notiz dessen, der ihn hat, auch oben. Sie ist ein Hinweis, keine Sperre:
+  Zuteilen kannst du trotzdem.
+
+![Zuteilen mit Planer-Notiz](screenshots/planer-zuteilen-notiz.png)
 - **Am Computer** (breites Fenster) öffnet sich kein Blatt: Das Zuteilen steht
   als **Spalte rechts neben dem Programm**, das sichtbar bleibt. Ein Klick auf
   einen Platz zeigt ihn dort und hebt ihn im Plan hervor; der Cursor steht
@@ -366,6 +379,14 @@ ist **Plan senden** gleich da. **Automatisch** öffnet ein Blatt:
   inzwischen von Hand anders besetzt hast. Einzelne Plätze nimmst du im
   Zuteilen-Blatt mit **Entfernen** heraus; ein Leeren ganzer Wochen gibt es
   nicht.
+- **[Planer-Notizen](#planer-notiz) kann die Automatik nicht lesen.** Hat sie
+  jemanden eingeteilt, der eine trägt, öffnet sich danach das Blatt
+  **Planer-Notizen beachten**: je Person ihr Name und ihre ganze Notiz. Prüfe,
+  ob es passt – einen Platz änderst du im Plan, alles nimmt **Rückgängig** in
+  der Meldung darunter zurück. **Fertig** schließt das Blatt. Dasselbe gilt
+  für **Automatisch** bei den Treffpunkten.
+
+![Planer-Notizen nach Automatisch](screenshots/planer-notiz-hinweis.png)
 
 Die Automatik wählt bevorzugt Personen mit der **geringsten Auslastung**, lässt
 Abwesende aus und vergibt niemanden doppelt am selben Tag. Ausnahmen: Der
@@ -1209,7 +1230,13 @@ sie etwas zu sehen gibt.
 
 ## 6. Personen verwalten
 
-Unter **Personen** pflegst du alle Mitglieder der Versammlung.
+Unter **Personen** pflegst du alle Mitglieder der Versammlung. Admin und
+Planer sehen diesen Bereich. Der Planer pflegt die Personen wie der Admin,
+nur ohne Konten und Rechte: Ihm fehlen der Punkt mit dem Stand der Anmeldung,
+die Auswahl nach diesem Stand, **Links senden**, die **Konten ohne Person** und
+bei der Person die Karten **Konto** und **Rechte**. Eine Person, die ein Konto
+hat, entfernt nur der Admin – beim Planer steht statt **Person entfernen**,
+warum.
 
 ![Personenliste](screenshots/planer-personen.png)
 
@@ -1306,6 +1333,8 @@ Oben stehen Name, Gruppe und Rolle, daneben der **Stift** für
 - **Meldet sich ein Gerät bei einem schon bestehenden Konto an**, erfährt das
   Konto davon: als Mitteilung **Neue Anmeldung** und per Push auf seinen
   anderen Geräten. So bleibt auch ein neu ausgestellter Link nicht unbemerkt.
+- **Planer-Notiz** – ein freier Hinweis fürs Zuteilen (siehe
+  [Planer-Notiz](#planer-notiz)).
 - **Aufgabenbereiche** – als Chips, was die Person übernehmen darf, nach
   Gruppen geordnet. **Ändern** öffnet die Schalter (siehe
   [Aufgabenbereiche](#aufgabenbereiche)).
@@ -1326,6 +1355,22 @@ bietet **Plätze freigeben** – sie werden offen und neu verplant – oder **St
 lassen** – ihr Name bleibt dort als Text stehen, wie bisher. Beides entfernt
 die Person; **Abbrechen** lässt alles, wie es ist. Eine Nachricht bekommt sie
 dabei nicht mehr.
+
+### Planer-Notiz
+
+Oben bei der Person – beim Admin unter der Konto-Karte – steht die
+**Planer-Notiz**: ein freier Hinweis fürs Zuteilen, etwa „Schichtdienst, nur in
+geraden Wochen" oder „Kommt mit dem Bus, unter der Woche erst kurz nach
+Beginn". **Hinzufügen** (oder **Ändern**, wenn schon eine dasteht) öffnet ein
+Blatt mit einem Textfeld für bis zu 500 Zeichen. Die Notiz gilt, wenn du das
+Blatt schließt (**Fertig**) – beim Tippen steht so kein halber Satz beim
+Zuteilen. Leerst du das Feld, ist die Notiz fort.
+
+Die Notiz sehen **nur Admin und Planer** – die Person selbst nicht, auch kein
+Gruppenaufseher und kein anderer Verkündiger, und auf dem Gerät bleibt sie für
+den Fall ohne Internet nicht liegen. Erscheinen tut sie dort, wo geplant wird:
+im Blatt **Zuteilen** unter dem Namen (siehe Abschnitt 2) und nach
+**Automatisch**, wenn die Automatik die Person eingeteilt hat (Abschnitt 3).
 
 ### Zeitleiste und Abwesenheiten
 
@@ -1357,9 +1402,10 @@ Die Karte **Abwesenheiten** darunter nennt, was ansteht oder gerade läuft; was
 vorbei ist, fällt heraus. Eingetragen wird dort mit **Abwesenheit eintragen**:
 ein Kalender, in dem du den ersten und den letzten Tag antippst, optional ein
 Grund. Entfernt wird mit dem ✕ an der Zeile – der erste Tipp fragt nach, erst
-der zweite entfernt. Als Admin trägst du hier für andere ein (nach einem Anruf
-„wir sind im Oktober weg"); die meisten Verkündiger haben kein Konto und können
-es nicht selbst. Wer eines hat, sieht dieselben Einträge in seinem **Profil**
+der zweite entfernt. Als Admin oder Planer trägst du hier für andere ein (nach
+einem Anruf „wir sind im Oktober weg"); die meisten Verkündiger haben kein
+Konto und können es nicht selbst. Den Grund einer Abwesenheit, die jemand
+anderes eingetragen hat, sieht nur der Admin. Wer eines hat, sieht dieselben Einträge in seinem **Profil**
 und kann sie dort ebenfalls pflegen – es ist dieselbe Angabe, nicht zwei.
 Trägst du für jemand anderen ein, nennt das Blatt die Person unter der
 Überschrift, damit klar ist, für wen es gilt.
@@ -1388,8 +1434,8 @@ Der **Stift** öffnet das Blatt **Person bearbeiten**:
   an. Ist die Person **Aufseher** oder **Gehilfe** ihrer Gruppe, steht darunter
   etwa „Aufseher dieser Gruppe – bei einem Wechsel endet das Amt." Wechselst
   du ihre Gruppe (oder stellst „—" ein), ist sie es in der alten Gruppe nicht
-  mehr; die hat dann keinen Aufseher bzw. Gehilfen, bis du unter
-  [Gruppen und Trolleys](#gruppen-und-trolleys) jemand Neues wählst.
+  mehr; die hat dann keinen Aufseher bzw. Gehilfen, bis der Admin unter
+  [Gruppen und Trolleys](#gruppen-und-trolleys) jemand Neues wählt.
 - **Rolle** – Ältester, Dienstamtgehilfe, Verkündiger oder **Keine** (für
   Schüler ohne Verkündiger‑Status).
 - **Familie** – wer zur selben Familie gehört. Familienangehörige dürfen bei
@@ -1482,11 +1528,13 @@ dazubekommt, verliert nichts – dann kommt keine Frage.
 
 Die Karte **Rechte** hat zwei Schalter:
 
-- **Darf planen** – holt das Programm, richtet die Pläne ein, teilt zu und
-  sendet.
-- **Admin** – verwaltet auch Personen und Einstellungen: alles, was dieses
-  Handbuch beschreibt. Das Planer-Recht hat er ohnehin; bei ihm steht **Darf
-  planen** an und lässt sich nicht umlegen.
+- **Darf planen** – holt das Programm, richtet die Pläne ein, teilt zu,
+  sendet und pflegt die Personen.
+- **Admin** – verwaltet auch Rechte, Konten und Einstellungen: alles, was
+  dieses Handbuch beschreibt. Das Planer-Recht hat er ohnehin; bei ihm steht
+  **Darf planen** an und lässt sich nicht umlegen.
+
+Die Karte sieht nur der Admin.
 
 Was Planer und Admin im Einzelnen dürfen, steht unter „Wer darf was" in
 Abschnitt 1. Hat die Person noch kein Konto, merkt die App die Rechte vor; sie
@@ -2199,8 +2247,9 @@ nur die eigenen. Den **Grund** einer Abwesenheit sieht nur, wem sie gehört,
 und der Admin; Planer brauchen für die Planung nur den Zeitraum. E‑Mail‑Adressen
 speichert die App gar nicht.
 
-Personen, Gruppen, Dienste, der Grundplan der Treffpunkte, die Trolleys und die
-Konten haben kein Alter. Sie bleiben, bis du sie änderst oder entfernst.
+Personen und ihre Planer-Notizen, Gruppen, Dienste, der Grundplan der
+Treffpunkte, die Trolleys und die Konten haben kein Alter. Sie bleiben, bis du
+sie änderst oder entfernst.
 
 Beim Blättern reicht die App deshalb höchstens ein Jahr zurück. Auch ein Import
 aus New World Scheduler übernimmt nichts, was älter ist.

@@ -24,6 +24,7 @@ import {
   saveFamily,
   savePerson,
   savePersonGroup,
+  savePlanerNotiz,
 } from '../lib/daten/personen'
 import { savePlaene, savePlanEintraege } from '../lib/daten/plaene'
 import { saveFsRules, saveGruppenbesuche, saveTrolleys } from '../lib/daten/predigtdienst'
@@ -993,10 +994,11 @@ export function persist(prev: AppState, next: AppState, action: AppAction): void
       // Einen doppelten oder leeren Namen nimmt „Person bearbeiten" gar nicht
       // erst an (T110, seit T121 Phase 6b) — was hier ankommt, darf hinaus.
       if (p) personSaves.schedule(p.id, { congId, person: p, vorher: prev.persons.find((x) => x.id === action.id) })
-      // Ein Gruppenwechsel beendet das Amt in der alten Gruppe (`aemterBeenden`)
-      // — die Gruppe ist eine eigene Zeile. Ohne sie stünde er nach dem
-      // nächsten Laden wieder als ihr Aufseher da und plante sie weiter.
-      geaenderteSchreiben(prev.groups, next.groups, (g) => g.id, (grp, pos, alt) => saveGroupRow(congId, grp, pos, alt))
+      // Ein Gruppenwechsel beendet das Amt in der alten Gruppe — das schreibt
+      // die Datenbank mit der Person (`aemter_beenden`): Die Gruppen ändert nur
+      // der Admin, die Person auch der Planer. Der Reducer rechnet dasselbe
+      // nur für die Anzeige (`aemterBeenden`).
+      //
       // Die Namensänderung in den Wochen (renameInWeeks) und in den
       // Treffpunkten (fsRenameLeader) schreibt der Block unter dem Switch,
       // **gebündelt** (`GEBUENDELT`, `FS_GEBUENDELT`). Ein Nachname mit zwölf
@@ -1054,6 +1056,13 @@ export function persist(prev: AppState, next: AppState, action: AppAction): void
       }
       break
     }
+    case 'planerNotizSetzen':
+      // Nur, wenn der Reducer sie wirklich geändert hat — so, wie er sie
+      // bereinigt hat (ohne Rand, gekürzt).
+      if (next.planerNotizen !== prev.planerNotizen) {
+        savePlanerNotiz(congId, action.personId, next.planerNotizen[action.personId] ?? '')
+      }
+      break
     case 'addAbsence':
       // Person und Ersteller stehen im Datensatz — der Planer trägt hier auch
       // für andere ein, und `next.personId` wäre dann seine eigene Person.

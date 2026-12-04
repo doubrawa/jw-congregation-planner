@@ -25,6 +25,8 @@ const PFADE = {
   haken: <path d="m6.5 12.5 3.7 3.7L17.5 8.5" />,
   /** Bearbeiten: der Stift bei der Person (`werk.mjs`, dort 20 × 20). */
   stift: <path d="M4.8 19.2l.96-4.08L16.32 4.56a1.68 1.68 0 0 1 2.4 0l.72.72a1.68 1.68 0 0 1 0 2.4L8.88 18.24z" />,
+  /** Die Planer-Notiz: ein Zettel mit Eselsohr und zwei Zeilen. */
+  notiz: <path d="M6.5 4.5h7.8l3.7 3.7v11.3H6.5zM14.3 4.5v3.7H18M9.3 12.3h5.4M9.3 15.6h3.6" />,
   /** Die Lupe im Suchfeld (`werk.mjs`, dort 20 × 20). */
   suche: (
     <>

@@ -7,6 +7,7 @@ import { AbwesenheitenKarte } from '../components/AbwesenheitenKarte'
 import { EntfernenKnopf } from '../components/EntfernenKnopf'
 import { UnteransichtKopf } from '../components/UnteransichtKopf'
 import { initials, personLabel } from '../data/helpers'
+import { darfPersonEntfernen, rechteVon } from '../data/rechte'
 import type { Person } from '../data/types'
 import { LOCALES } from '../i18n/langs'
 import { ROLE_KEY } from '../i18n/ui'
@@ -17,14 +18,16 @@ import { FreiwerdenBlatt } from './FreiwerdenBlatt'
 import { KontoCard } from './KontoCard'
 import { PersonBearbeitenBlatt } from './PersonBearbeitenBlatt'
 import { PersonTimeline } from './PersonTimeline'
+import { PlanerNotizBlatt, PlanerNotizKarte } from './PlanerNotiz'
 import { RechteKarte } from './PrivToggle'
 
 /**
  * **Eine Person** (T121, Entwurf `GPerson`): oben Name, Gruppe und Rolle, der
  * Stift öffnet „Person bearbeiten". Darunter das Konto als Spur, die
- * Aufgabenbereiche als Chips („Ändern" öffnet die Schalter), die Zeitleiste
- * (mit der Zahl der letzten Wochen, seit T136 statt der Karte „Auslastung"),
- * die Abwesenheiten und die Rechte — zuletzt „Person entfernen".
+ * Planer-Notiz, die Aufgabenbereiche als Chips („Ändern" öffnet die Schalter),
+ * die Zeitleiste (mit der Zahl der letzten Wochen, seit T136 statt der Karte
+ * „Auslastung"), die Abwesenheiten und die Rechte — zuletzt „Person entfernen".
+ * Konto und Rechte zeigt sie nur dem Admin; der Planer pflegt alles andere.
  *
  * Am Handy eine Unteransicht der Liste mit Zurück; am Desktop steht sie rechts
  * neben der Liste (`spalte`), dann ohne Zurück.
@@ -32,8 +35,11 @@ import { RechteKarte } from './PrivToggle'
 export function PersonDetail({ person, spalte = false }: { person: Person; spalte?: boolean }) {
   const { state, dispatch } = useApp()
   const { t, tu } = useT()
-  const [blatt, setBlatt] = useState<'bearbeiten' | 'bereiche' | 'entfernen' | null>(null)
+  const [blatt, setBlatt] = useState<'bearbeiten' | 'bereiche' | 'entfernen' | 'notiz' | null>(null)
   const update = (patch: Partial<Person>) => dispatch({ type: 'updatePerson', id: person.id, patch })
+  // Konto, Anmelde-Link und Rechte verwaltet der Admin; der Planer pflegt die
+  // Person ohne sie.
+  const admin = rechteVon(state).admin
   // Wo sie künftig noch eingeteilt ist — danach fragt das Entfernen (T182).
   const kuenftig = useKuenftigePlaetze(person)
   const kontoGeht = state.members.some((m) => kontoGehtMit(m, person.id, state.userId))
@@ -68,17 +74,21 @@ export function PersonDetail({ person, spalte = false }: { person: Person; spalt
         {spalte && stift}
       </div>
 
-      {istAngemeldet(state) && <KontoCard person={person} />}
+      {admin && istAngemeldet(state) && <KontoCard person={person} />}
+      <PlanerNotizKarte person={person} onAendern={() => setBlatt('notiz')} />
       <BereicheKarte person={person} onAendern={() => setBlatt('bereiche')} />
       <PersonTimeline person={person} />
       <AbwesenheitenKarte person={person} />
-      <RechteKarte person={person} update={update} />
+      {admin && <RechteKarte person={person} update={update} />}
 
       {/* Zwei Tipps: Der erste nennt die Folge, erst der zweite entfernt. Hat
           die Person ein Konto, geht es mit (21.10.2026) — das eigene nicht.
           Steht sie noch an künftigen Plätzen, fragt statt dessen ein Blatt,
-          was mit ihnen geschieht (T182) — dort steht auch das Konto. */}
-      {kuenftig.length === 0 ? (
+          was mit ihnen geschieht (T182) — dort steht auch das Konto. Eine
+          Person mit Konto entfernt nur der Admin (`darfPersonEntfernen`). */}
+      {!darfPersonEntfernen(state, person.id) ? (
+        <p className="klein-text person-entfernen-hinweis">{t.personMitKontoEntfernen}</p>
+      ) : kuenftig.length === 0 ? (
         <EntfernenKnopf
           className="knopf-leise knopf-entfernen person-entfernen"
           text={t.persLoeschen}
@@ -93,6 +103,7 @@ export function PersonDetail({ person, spalte = false }: { person: Person; spalt
 
       {blatt === 'bearbeiten' && <PersonBearbeitenBlatt person={person} onClose={() => setBlatt(null)} />}
       {blatt === 'bereiche' && <BereicheBlatt person={person} onClose={() => setBlatt(null)} />}
+      {blatt === 'notiz' && <PlanerNotizBlatt person={person} onClose={() => setBlatt(null)} />}
       {blatt === 'entfernen' && (
         <FreiwerdenBlatt
           art="entfernen"

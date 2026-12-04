@@ -84,6 +84,8 @@ function makeState(over: Partial<AppState> = {}): AppState {
     plaene: [],
     planEintraege: [],
     absences: [...DEMO_ABSENCES],
+    planerNotizen: {},
+    notizHinweis: null,
     absagen: [],
     anwesenheit: [],
     tauschAnfragen: [],
@@ -280,11 +282,12 @@ describe('navigate (Rechteprüfung)', () => {
     expect(aufseher.tab).not.toBe('edit')
   })
 
-  it('der Planer kommt ins Planen aller Themen — Personen und Einstellungen bleiben zu (4.10.2026)', () => {
+  it('der Planer kommt ins Planen aller Themen und zu den Personen — die Einstellungen bleiben zu', () => {
     const s = makeState({ admin: false, zuteiler: true })
     expect(reducer(s, { type: 'navigate', screen: 'planen', thema: 'zusammenkuenfte' }).screen).toBe('planen')
     expect(reducer(s, { type: 'navigate', screen: 'planen', thema: 'weitere' })).toMatchObject({ screen: 'planen', tab: 'wp' })
-    expect(reducer(s, { type: 'navigate', screen: 'personen' }).screen).toBe('programm')
+    // „sie müssen ja auch einstellen können, was eine Person an Aufgaben machen darf"
+    expect(reducer(s, { type: 'navigate', screen: 'personen' }).screen).toBe('personen')
     expect(reducer(s, { type: 'navigate', screen: 'einstellungen' }).screen).toBe('programm')
   })
 })
@@ -313,7 +316,9 @@ describe('setAnsicht (T124)', () => {
   })
 
   it('fällt der Bildschirm weg, geht es zum Start', () => {
-    expect(reducer(makeState({ admin: true, screen: 'personen' }), { type: 'setAnsicht', ansicht: PLANER }).screen).toBe('start')
+    expect(reducer(makeState({ admin: true, screen: 'einstellungen' }), { type: 'setAnsicht', ansicht: PLANER }).screen).toBe('start')
+    // Die Personen pflegt der Planer mit — sie bleiben stehen.
+    expect(reducer(makeState({ admin: true, screen: 'personen' }), { type: 'setAnsicht', ansicht: PLANER }).screen).toBe('personen')
     expect(reducer(makeState({ admin: true, screen: 'planung' }), { type: 'setAnsicht', ansicht: VERKUENDIGER }).screen).toBe('start')
     // Planen bleibt dem Planer — auch beim Bearbeiten des Programms.
     expect(reducer(makeState({ admin: true, screen: 'planen', tab: 'edit' }), { type: 'setAnsicht', ansicht: PLANER }).screen).toBe('planen')
@@ -328,7 +333,7 @@ describe('setAnsicht (T124)', () => {
     const s = aufgabenAbgeleitet(
       makeState({
         admin: true,
-        screen: 'personen',
+        screen: 'einstellungen',
         personId: DEMO_PERSONS[0]!.id,
         slotSel: firstPartSlot(buildDemoWeeks()[0]!, 'mid'),
         selectedPersonId: DEMO_PERSONS[1]!.id,

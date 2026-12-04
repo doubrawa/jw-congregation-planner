@@ -822,3 +822,61 @@ describe('Die Zusätzliche Klasse ist ein eigener Platz, kein zweiter Hauptsaal'
     expect(info(zeile(container, 'Anton Alt')).className).toContain('is-doppelt')
   })
 })
+
+/*
+  **Die Planer-Notiz beim Zuteilen**: unter dem Namen in der Auswahl und beim
+  aktuell Eingeteilten oben. Die Automatik liest sie nicht — hier steht sie vor
+  dem Tipp. Sehen darf sie nur, wer plant; die Ansicht als Gruppenaufseher
+  zeigt keine, auch wenn der Admin sie geladen hat.
+*/
+describe('Planer-Notiz beim Zuteilen', () => {
+  const NOTIZEN = { 'p-b': 'Schichtdienst, nur in geraden Wochen' }
+  const notizVon = (r: Element) => r.querySelector('.zuteilen-notiz')?.textContent ?? null
+  const mitBernd = () => {
+    const w = woche('2026-09-07')
+    schuelerPlatz(w).name = 'Bernd Brand'
+    schuelerPlatz(w).pid = 'p-b'
+    return w
+  }
+
+  it('steht unter dem Namen der Person, die eine hat — mit ihrer Bezeichnung fürs Vorleseprogramm', () => {
+    const { container } = zeige(SEL_SCHUELER, { planerNotizen: NOTIZEN })
+    expect(notizVon(zeile(container, 'Bernd Brand'))).toBe(`${t.planerNotiz}: Schichtdienst, nur in geraden Wochen`)
+    // Gegenprobe: Wer keine hat, bekommt keine Zeile — auch keine leere.
+    expect(notizVon(zeile(container, 'Anton Alt'))).toBeNull()
+    expect(container.querySelectorAll('.zuteilen-notiz')).toHaveLength(1)
+  })
+
+  it('steht auch beim Eingeteilten oben — dort, wo man nach der Automatik nachsieht', () => {
+    const { container } = zeige(SEL_SCHUELER, { planerNotizen: NOTIZEN, weeks: [mitBernd()] })
+    expect(notizVon(container.querySelector('.zuteilen-aktuell')!)).toBe(`${t.planerNotiz}: Schichtdienst, nur in geraden Wochen`)
+  })
+
+  it('ein Tipp auf die Zeile teilt trotzdem zu — die Notiz ist ein Hinweis, keine Sperre', () => {
+    const { container, dispatch } = zeige(SEL_SCHUELER, { planerNotizen: NOTIZEN })
+    fireEvent.click(zeile(container, 'Bernd Brand'))
+    expect(dispatch).toHaveBeenCalledWith({ type: 'assign', name: 'Bernd Brand', pid: 'p-b' })
+  })
+
+  it('die Ansicht als Gruppenaufseher zeigt keine Notiz — er liest sie nicht', () => {
+    const groups: Group[] = [{ id: 'g1', name: 'Gruppe 1', overseerId: 'p-a', assistantId: null }]
+    const { container } = zeige(SEL_SCHUELER, {
+      planerNotizen: NOTIZEN,
+      weeks: [mitBernd()],
+      groups,
+      ansicht: { stufe: 'gruppenaufseher', gruppe: 'g1' },
+    })
+    expect(container.querySelectorAll('.zuteilen-notiz')).toHaveLength(0)
+    // Gegenprobe: Ohne Ansicht sieht derselbe Admin sie.
+    cleanup()
+    const admin = zeige(SEL_SCHUELER, { planerNotizen: NOTIZEN, weeks: [mitBernd()], groups })
+    expect(admin.container.querySelectorAll('.zuteilen-notiz')).toHaveLength(2)
+  })
+
+  it('ein Platz, den eine Gruppe besetzt (Reinigung), trägt keine Notiz — auch nicht bei gleicher Kennung', () => {
+    const groups: Group[] = [{ id: 'g1', name: 'Gruppe 1', overseerId: null, assistantId: null }]
+    const { container } = zeige(SEL_GRUPPE, { groups, planerNotizen: { g1: 'gehört keiner Person' } })
+    expect(zeilen(container).length).toBeGreaterThan(0)
+    expect(container.querySelectorAll('.zuteilen-notiz')).toHaveLength(0)
+  })
+})

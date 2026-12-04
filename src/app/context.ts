@@ -51,6 +51,7 @@ import type {
   MyTask,
   Notification,
   Person,
+  PlanerNotizen,
   Reminders,
   S89Payload,
   Screen,
@@ -125,6 +126,8 @@ export interface HydratePayload {
   plaene: WeitererPlan[]
   planEintraege: PlanEintrag[]
   absences: Absence[]
+  /** Planer-Notizen — nur Admin und Planer bekommen Zeilen. Fehlt in der Momentaufnahme (`lib/snapshot.ts`). */
+  planerNotizen?: PlanerNotizen
   /** Absagen (T126) — nur Admin und Planer bekommen Zeilen. Fehlt in einer Momentaufnahme von davor. */
   absagen?: Absage[]
   /** Anwesende je Zusammenkunft (T152). Fehlt in einer Momentaufnahme von davor. */
@@ -193,8 +196,8 @@ export interface AppState {
   sitzungPruefen: boolean
   admin: boolean // „Admin": darf alles — Planen, Personen, Einstellungen
   /**
-   * „Planer" (4.10.2026): plant seit dem 15.10.2026 alles wie der Admin, nur
-   * Personen und Einstellungen nicht. Gefragt wird fast nie danach allein,
+   * „Planer": plant alles und pflegt die Personen wie der Admin, nur
+   * Einstellungen, Rechte und Konten nicht. Gefragt wird fast nie danach allein,
    * sondern über `rechteVon(…).zuteilen` (der Admin darf es ohnehin) in
    * `data/rechte.ts`.
    */
@@ -272,6 +275,19 @@ export interface AppState {
   plaene: WeitererPlan[]
   planEintraege: PlanEintrag[]
   absences: Absence[]
+  /**
+   * Die Planer-Notizen (`PlanerNotizen`): ein freier Hinweis je Person, den
+   * das Zuteilen unter ihrem Namen zeigt. Nur Admin und Planer bekommen
+   * Zeilen (RLS), sonst bleibt die Liste leer.
+   */
+  planerNotizen: PlanerNotizen
+  /**
+   * Nach „Automatisch": die eben eingeteilten Personen mit Planer-Notiz, in
+   * der Folge ihrer ersten Plätze. Die Automatik kann freien Text nicht
+   * auswerten — das Blatt `NotizHinweisBlatt` legt sie dem Planer vor, bis er
+   * es schließt. `null`: nichts vorzulegen.
+   */
+  notizHinweis: readonly string[] | null
   /**
    * Absagen des letzten Jahres (T126): wer welchen Platz abgesagt hat, auch
    * wenn er längst neu besetzt ist. Nur für die Auswertung; ein Mitglied ohne
@@ -559,6 +575,8 @@ export type AppAction =
   | { type: 'selectPerson'; id: string | null }
   | { type: 'addPerson'; person: Person } // öffnet direkt das Detail
   | { type: 'updatePerson'; id: string; patch: Partial<Person> } // speichert automatisch (debounced)
+  // Die Planer-Notiz einer Person setzen; leer entfernt sie.
+  | { type: 'planerNotizSetzen'; personId: string; notiz: string }
   /**
    * Löst Gruppen-, Konto- und Code-Referenzen. `freigeben`: diese künftigen
    * Plätze der Person werden offen (T182) — sonst bleibt ihr Name dort stehen.
@@ -604,6 +622,8 @@ export type AppAction =
   // Treffpunkte): die eben besetzten Plätze wieder offen, wo noch dieselbe
   // Zuteilung steht.
   | { type: 'autoZurueck'; gesetzt: readonly AutoGesetzt[] }
+  // Das Blatt mit den Planer-Notizen nach „Automatisch" schließen.
+  | { type: 'notizHinweisWeg' }
   // Treffpunkte (Wochen-Bearbeitung im Planen-Tab)
   | { type: 'fsAutoAssign'; onlyGroup: string | null } // Treffpunkt-Leiter der aktuellen Woche automatisch besetzen
   | { type: 'fsInstUpdate'; wi: number; id: string; patch: Partial<Pick<FsInstance, 'time' | 'place'>> }

@@ -119,6 +119,11 @@ SHOTS=(
   # Vortragsplan.
   "planer-wochen|s=wochen&me=p6|${W}x1300"
   "planer-planen-woche|s=planen&tab=mid"
+  # Zuteilen mit Planer-Notiz: Simons (p9) erster Programmpunkt — oben unter
+  # den Kandidaten steht Karin (p50) mit ihrer Notiz aus den Testdaten.
+  "planer-zuteilen-notiz|s=planen&tab=mid&me=p9&blatt=zuteilen"
+  # Der Hinweis nach „Automatisch“ mit beiden Notizen der Testdaten.
+  "planer-notiz-hinweis|s=planen&tab=mid&blatt=notizen"
   "planer-planen-treffpunkte|s=planen&tab=fs"
   # „Plan senden" (T99) steht am Ende der Woche. Aufgenommen im
   # Treffpunkt-Reiter, weil der kurz genug ist, dass die Karte mit ins Bild

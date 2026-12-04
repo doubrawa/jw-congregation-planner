@@ -53,11 +53,13 @@ export const ZUSTAENDE = [
   's=einstellungen',
   's=mitteilungen&me=p6',
   's=profil&me=p6&konto=1',
-  // Planer (pl=2): plant alles, Personen und Einstellungen nicht.
+  // Planer (pl=2): plant alles und pflegt die Personen, die Einstellungen
+  // nicht. Bei einer Person mit Konto steht statt „Person entfernen" der Grund.
   's=start&pl=2&me=p6',
   's=planen&tab=mid&pl=2&me=p6',
   's=planung&pl=2&me=p6',
   's=personen&pl=2&me=p6',
+  's=personen&p=p1&pl=2&konto=1',
   's=einstellungen&pl=2&me=p6',
 ]
 
@@ -79,6 +81,7 @@ export const BLATT_ZUSTAENDE = [
   { name: 'Zuteilen', zustand: 's=planen&tab=mid&me=p9&blatt=zuteilen', warten: '.zuteilen-zeile' },
   { name: 'Sprache', zustand: 's=einstellungen&blatt=sprache', warten: '.lang-list' },
   { name: 'Übernehmen', zustand: 's=freie&pl=0&me=p9&blatt=uebernehmen', warten: '.sheet-inhalt.uebernehmen' },
+  { name: 'Planer-Notizen', zustand: 's=planen&tab=mid&blatt=notizen', warten: '.notiz-hinweis-liste' },
   { name: 'Woche einrichten', zustand: 's=planen&tab=mid', klicks: ['.woche-einrichten-knopf'], warten: '.einrichten-karte' },
   { name: 'Programm', zustand: 's=planen&tab=mid', klicks: ['.woche-einrichten-knopf', '.einrichten-verweis'], warten: '.sheet-inhalt.programm' },
   {

@@ -401,9 +401,20 @@ export const DE = {
     keineAbwesenheiten: 'Keine eingetragen.',
     keineBereiche: 'Noch keine Aufgabenbereiche.',
     rechte: 'Rechte', rechtPlanen: 'Darf planen',
-    // Seit dem 15.10.2026 plant der Planer alles; beim Admin kommt die Verwaltung dazu.
-    rechtPlanenUnter: 'Holt das Programm, richtet die Pläne ein, teilt zu und sendet.',
-    rechtAdminUnter: 'Verwaltet auch Personen und Einstellungen.',
+    // Der Planer plant alles und pflegt die Personen; beim Admin kommt die Verwaltung dazu.
+    rechtPlanenUnter: 'Holt das Programm, richtet die Pläne ein, teilt zu, sendet und pflegt die Personen.',
+    rechtAdminUnter: 'Verwaltet auch Rechte, Konten und Einstellungen.',
+    // Die Planer-Notiz: ein freier Hinweis an einer Person, den das Zuteilen
+    // unter ihrem Namen zeigt. Nur Admin und Planer sehen sie. `planerNotizPh`
+    // ist ein Beispiel im leeren Feld.
+    planerNotiz: 'Planer-Notiz',
+    planerNotizHint: 'Steht beim Zuteilen unter dem Namen. Nur Admin und Planer sehen sie, die Person selbst nicht.',
+    planerNotizPh: 'z. B. Schichtdienst, nur in geraden Wochen',
+    // Nach „Automatisch", wenn es Personen mit Notiz eingeteilt hat.
+    notizHinweisTitel: 'Planer-Notizen beachten',
+    notizHinweisText: 'Die Automatik liest keine Notizen. Diese Personen hat sie eben eingeteilt. Prüfe, ob es passt.',
+    // Statt „Person entfernen" beim Planer: Mit der Person ginge ihr Konto, und Konten verwaltet der Admin.
+    personMitKontoEntfernen: 'Diese Person hat ein Konto. Entfernen kann sie nur der Admin.',
     toastNameLeer: 'Name nicht geändert: Ohne Namen geht es nicht',
     vorname: 'Vorname', nachname: 'Nachname',
     kontoCard: 'Konto',

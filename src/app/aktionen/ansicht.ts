@@ -135,6 +135,8 @@ export function ansicht(state: AppState, action: AnsichtAktion): AppState {
         slotSel: null,
         selectedPersonId: null,
         langSheetOpen: false,
+        // Der Hinweis nach „Automatisch" gehört zum Planen, das man verlässt.
+        notizHinweis: null,
         // Ein Bereich zum Hinspringen gilt nur, wenn der Screen auch
         // erreicht wird; jede Navigation ohne einen räumt den alten ab.
         sprungZiel: action.abschnitt && screen === action.screen ? action.abschnitt : null,

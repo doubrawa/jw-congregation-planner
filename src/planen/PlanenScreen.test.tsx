@@ -683,8 +683,7 @@ function amHandy() {
  * schließlich die woche" — „Alles Planen"). Bis dahin teilte er nur zu, und was
  * den Plan selbst ändert, stand bei ihm nicht da. Jetzt plant er wie der
  * Admin: „Woche einrichten", eigene Punkte, Reihenfolge und Minuten, der
- * Grundplan. Personen und Einstellungen bleiben beim Admin
- * (`rechte.test.ts`).
+ * Grundplan. Die Einstellungen bleiben beim Admin (`rechte.test.ts`).
  */
 describe('Der Planer plant alles wie der Admin (15.10.2026)', () => {
   amMontagDerTestwoche()

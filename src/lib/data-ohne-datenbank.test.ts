@@ -70,6 +70,7 @@ const OHNE_DATENBANK: Record<string, [() => unknown, unknown]> = {
   pushAboEintragen: [() => mitteilungen.pushAboEintragen('c1', 'u1', abo, 'de'), 'fehler'],
   saveAbsence: [() => personen.saveAbsence('c1', { id: 'a1', personId: 'p1', userId: null, from: '2026-09-07', to: '2026-09-08', reason: '' }), undefined],
   deleteAbsenceRow: [() => personen.deleteAbsenceRow('a1'), undefined],
+  savePlanerNotiz: [() => personen.savePlanerNotiz('c1', 'p1', 'Nur in geraden Wochen'), undefined],
   notifyPlanners: [() => mitteilungen.notifyPlanners('verhindert', 'T', 'B'), undefined],
   persoenlichBescheid: [() => versand.persoenlichBescheid('k1', 'Name', true), undefined],
   substituteSeek: [() => zusagen.substituteSeek('k1'), undefined],
@@ -117,6 +118,7 @@ const OHNE_DATENBANKWEG = new Set([
   'rueckblickAb',
   'absageFromRow',
   'notificationsAus',
+  'planerNotizenAus',
 ])
 
 /**

@@ -1476,7 +1476,9 @@ describe('Die RLS-Proben zählen eine kaputte Anfrage nicht als Abweisung', () =
     expect(tabellen.weeks![0]!.data).toEqual(vorher.weeks![0]!.data)
     expect(tabellen.members!.find((m) => m.user_id === U3)!.admin).toBe(false)
     expect(tabellen.congregations).toEqual(vorher.congregations)
+    // Auch die Person aus (127) ist weg, und die Notizen aus (128)–(131).
     expect(tabellen.persons!.filter((p) => String(p.fn).startsWith('PROBE-'))).toEqual([])
+    expect((tabellen.planer_notizen ?? []).filter((z) => String(z.notiz).startsWith('PROBE-'))).toEqual([])
     // Was die Probe anlegte, ist weg: die Treffpunkt-Woche und jede Zeile mit Kennzeichen.
     expect(tabellen.fs_weeks ?? []).toEqual([])
     for (const t of ['fs_rules', 'gruppenbesuche', 'plaene', 'plan_eintraege', 'vortraege']) {
@@ -1486,13 +1488,18 @@ describe('Die RLS-Proben zählen eine kaputte Anfrage nicht als Abweisung', () =
     expect((tabellen.notifications ?? []).filter((z) => String(z.title).startsWith('PROBE-'))).toEqual([])
     const text = ausgabe.join('\n')
     // Die Attrappe kennt keine Richtlinien: Was in der Datenbank abgewiesen
-    // würde (35, 80, 81), kommt hier an — und wird zurückgestellt oder gelöscht.
+    // würde (35, 81, 127, 130), kommt hier an — und wird zurückgestellt oder gelöscht.
     expect(text).toMatch(/\(35\) Mitglied: einen Programmpunkt der Woche umbenennen\n.*GEÄNDERT \(HTTP \d+\) — AUCH DAS!\n.*\(wieder zurückgestellt\)/)
     expect(text).toMatch(/· \(38\) Planer: einen Programmpunkt der Woche umbenennen\n.*GEÄNDERT \(HTTP \d+\) — der Weg steht offen\n.*\(wieder zurückgestellt\)/)
     expect(text).toMatch(/· \(39\) Planer: einen Platz der Woche freigeben\n.*GEÄNDERT \(HTTP \d+\) — der Weg steht offen\n.*\(wieder zurückgestellt\)/)
     expect(text).toMatch(/· \(40\) Planer: eine Woche anlegen, wie der Import\n.*ANGEKOMMEN \(HTTP 201\) — der Weg steht offen\n.*\(Zeile wieder gelöscht\)/)
-    expect(text).toMatch(/\(80\) Planer: eine Person anlegen\n.*ANGEKOMMEN \(HTTP 201\) — AUCH DAS!\n.*\(Zeile wieder gelöscht\)/)
+    expect(text).toMatch(/· \(80\) Planer: eine Person anlegen\n.*ANGEKOMMEN \(HTTP 201\) — der Weg steht offen\n.*\(Zeile wieder gelöscht\)/)
+    expect(text).toMatch(/\(127\) Planer: einer Person das Admin-Recht vormerken\n.*GEÄNDERT \(HTTP \d+\) — AUCH DAS! — ein Planer macht jemanden zum Admin\n.*\(wieder zurückgestellt\)/)
     expect(text).toMatch(/\(81\) Planer: den Namen der Versammlung ändern\n.*GEÄNDERT \(HTTP \d+\) — AUCH DAS!\n.*\(wieder zurückgestellt\)/)
+    // Die Konten sieht der Planer auch in der Attrappe (sie stellt `members_select` nach).
+    expect(text).toMatch(/· \(132\) Planer: die Konten der Versammlung sehen\n.*SICHTBAR \(HTTP 200; \d+ Konten\) — sichtbar/)
+    expect(text).toMatch(/\(130\) Mitglied: eine Planer-Notiz schreiben\n.*ANGEKOMMEN \(HTTP 201\) — AUCH DAS!/)
+    expect(text).toMatch(/· \(131\) Planer: die Notiz ändern \(Upsert wie die App\)\n.*ANGEKOMMEN \(HTTP 201\) — der Weg steht offen/)
     expect(text).toMatch(/\(47\) Gruppenaufseher: den Ort eines Treffpunkts der eigenen Gruppe ändern\n.*GEÄNDERT \(HTTP 201\) — der Weg steht offen/)
     expect(text).toMatch(/· \(69\) Planer: einen vorgemerkten Vortrag sehen\n.*SICHTBAR \(HTTP 200\) — er übernimmt den Vortragsplan/)
     expect(text).toMatch(/· \(70\) Planer: einen Vortrag vormerken \(Upsert wie die App\)\n.*ANGEKOMMEN \(HTTP 201\) — der Weg steht offen\n.*\(Zeile wieder gelöscht\)/)

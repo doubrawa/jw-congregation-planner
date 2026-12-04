@@ -42,6 +42,8 @@ import {
   savePersonGroup,
   saveFamily,
   deleteHouseholdRow,
+  planerNotizenAus,
+  savePlanerNotiz,
 } from './daten/personen'
 import { saveFsRules, saveTrolleys } from './daten/predigtdienst'
 import { setKonfliktMelder, setSchreibfehlerMelder } from './daten/schreibweg'
@@ -265,6 +267,26 @@ describe('Insert-Schreiber', () => {
         from_date: '2026-01-01', to_date: '2026-01-02',
       }),
     )
+  })
+
+  it('savePlanerNotiz → eine Zeile je Person: Upsert mit Versammlung und Text', () => {
+    savePlanerNotiz('c1', 'p1', 'Schichtdienst, nur in geraden Wochen')
+    expect(chain.from).toHaveBeenCalledWith('planer_notizen')
+    expect(chain.upsert).toHaveBeenCalledExactlyOnceWith({ person_id: 'p1', congregation_id: 'c1', notiz: 'Schichtdienst, nur in geraden Wochen' }, { onConflict: 'person_id' })
+    expect(chain.delete).not.toHaveBeenCalled()
+  })
+
+  it('savePlanerNotiz leer → die Zeile geht, statt leer zu werden (die Datenbank kennt keine leere Notiz)', () => {
+    savePlanerNotiz('c1', 'p1', '')
+    expect(chain.from).toHaveBeenCalledWith('planer_notizen')
+    expect(chain.delete).toHaveBeenCalledOnce()
+    expect(chain.eq).toHaveBeenCalledWith('person_id', 'p1')
+    expect(chain.upsert).not.toHaveBeenCalled()
+  })
+
+  it('planerNotizenAus → Person-Id auf Notiz; ohne Zeilen keine', () => {
+    expect(planerNotizenAus([{ person_id: 'p1', notiz: 'a' }, { person_id: 'p2', notiz: 'b' }])).toEqual({ p1: 'a', p2: 'b' })
+    expect(planerNotizenAus([])).toEqual({})
   })
 
   it('saveAbsence → importierte Abwesenheit ohne Ersteller bleibt ohne', () => {

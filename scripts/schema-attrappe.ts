@@ -350,8 +350,8 @@ function passtFilter(wert: unknown, ausdruck: string): boolean {
  * gerade so viel, dass jedes Skript bis zu seinen Schreibaufrufen kommt.
  *
  * **Keine Richtlinien**, bis auf eine: `members` zeigt einem angemeldeten
- * Konto die eigene Zeile und dem Admin die seiner ganzen Versammlung — wie
- * `members_select`. Daran erkennen die RLS-Proben, wer sie sind. Bis zum
+ * Konto die eigene Zeile und Admin und Planer die ihrer ganzen Versammlung —
+ * wie `members_select`. Daran erkennen die RLS-Proben, wer sie sind. Bis zum
  * 4.10.2026 sah hier auch der Admin nur sich selbst; dass die Probe ihre
  * eigene Zeile ungefiltert las und beim Admin damit irgendeine erwischen
  * konnte, fiel deshalb nur in der echten Datenbank auf — oder eben nicht.
@@ -396,7 +396,9 @@ export function attrappe({ bestand = {}, konten = [], funktionen = {}, stoerung 
     const wer = angemeldet.get((kopf.get('Authorization') ?? '').replace(/^Bearer /, ''))
     const meineZeile = wer ? (tabellen.members ?? []).find((m) => m.user_id === wer.id) : undefined
     const siehtMitglied = (z: Zeile): boolean =>
-      !wer || z.user_id === wer.id || (Boolean(meineZeile?.admin) && z.congregation_id === meineZeile?.congregation_id)
+      !wer ||
+      z.user_id === wer.id ||
+      (Boolean(meineZeile?.admin || meineZeile?.zuteiler) && z.congregation_id === meineZeile?.congregation_id)
     const trifft = (z: Zeile): boolean =>
       filter.every(([k, v]) => (k === 'or' ? oderTeile(v).some(([s, a]) => passtFilter(z[s], a)) : passtFilter(z[k], v))) &&
       (tabelle !== 'members' || siehtMitglied(z))

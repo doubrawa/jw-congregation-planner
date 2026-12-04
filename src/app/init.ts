@@ -77,6 +77,8 @@ export function leererZustand({ theme, fontScale, lang }: Vorlieben): AppState {
     plaene: [],
     planEintraege: [],
     absences: [],
+    planerNotizen: {},
+    notizHinweis: null,
     absagen: [],
     anwesenheit: [],
     tauschAnfragen: [],

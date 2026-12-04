@@ -551,6 +551,63 @@
   color: var(--sek2);
 }
 
+/* Die Planer-Notiz unter einem Namen: das Zeichen im Akzent, der Text dunkler
+   als die Zeile darüber — er soll gelesen werden, bevor man tippt. Höchstens
+   zwei Zeilen; ganz steht sie bei der Person. */
+.zuteilen-notiz {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  margin-block-start: 2px;
+  color: var(--text2);
+  font-size: calc(13.5px * var(--fs));
+}
+
+.zuteilen-notiz .zeichen {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  color: var(--akzent-text);
+}
+
+.zuteilen-notiz-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+/* Nach „Automatisch": je Person Name und Notiz — hier ganz, nicht gekürzt. */
+.notiz-hinweis-liste {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notiz-hinweis-zeile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-block: 10px;
+  border-top: 1px solid var(--linie);
+}
+
+.notiz-hinweis-name {
+  font-size: calc(16px * var(--fs));
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.notiz-hinweis-text {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
 /* „Wer übernimmt?" und die Suche. */
 .zuteilen-suche {
   flex: none;

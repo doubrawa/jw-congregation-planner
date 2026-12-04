@@ -129,10 +129,10 @@ export async function loadNotifications(
  * meldet die Function `substitute` (`absageMelden` in `daten/zusagen.ts`) —
  * sie braucht ohnehin einen Push.
  *
- * Die Empfänger bestimmt die Datenbank, nicht der Client. Ein Konto ohne
- * Admin-Recht sieht in `members` nur die eigene Zeile (`members_select`) — wer
- * die Planer aus `state.members` herausfilterte, bekäme eine leere Liste und
- * schriebe still nichts.
+ * Die Empfänger bestimmt die Datenbank, nicht der Client. Fremde Glocken
+ * beschreibt unmittelbar nur der Admin (`notifications_insert`) — der Planer
+ * sähe die Konten in `state.members` zwar, eine eigene Zeile für sie schriebe
+ * er aber nicht.
  *
  * `taskKey`: die Aufgabe, um die es geht, wo die Mitteilung eine nennt — daran
  * findet ein Tipp in der Glocke ihre Woche. Ohne ihn geht der Aufruf mit drei

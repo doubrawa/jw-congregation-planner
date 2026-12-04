@@ -126,6 +126,18 @@ describe('Was liegen bleibt, ist beschnitten (S6)', () => {
     saveSnapshot(p)
     expect(p.absences[0]!.reason).toBe('Reha')
   })
+
+  it('die Planer-Notizen bleiben draußen — auch ohne einen Abwesenheitsgrund daneben', () => {
+    // Persönliches über jemanden („Schichtdienst"), und planen geht offline
+    // nicht. Ohne Grund nimmt die Aufnahme den kurzen Weg — auch dort fehlen sie.
+    for (const p of [{ ...mitGrund(), planerNotizen: { p1: 'Schichtdienst' } }, { ...payload(), planerNotizen: { p1: 'Schichtdienst' } }]) {
+      saveSnapshot(p)
+      expect(localStorage.getItem('snapshot'), 'die Notiz steht im Klartext im localStorage').not.toContain('Schichtdienst')
+      expect(readSnapshot('u1')?.payload.planerNotizen).toBeUndefined()
+      // Die Nutzlast des Aufrufers behält sie — sie geht gleich in den Zustand.
+      expect(p.planerNotizen).toEqual({ p1: 'Schichtdienst' })
+    }
+  })
 })
 
 describe('Eine Aufnahme läuft ab (S6)', () => {

@@ -15,8 +15,9 @@
  *  - **Admin** (`members.admin`): alles.
  *  - **Planer** (`members.zuteiler`): plant alles wie der Admin — Wochen holen
  *    und einrichten, zuteilen, senden, Treffpunkte samt Grundplan,
- *    Gruppenbesuche, Weitere Pläne. Personen und Einstellungen sieht er nicht.
- *    Bis zum 15.10.2026 teilte er nur zu und änderte den Plan selbst nicht.
+ *    Gruppenbesuche, Weitere Pläne — und pflegt die Personen: anlegen,
+ *    ändern, ihre Bereiche, Abwesenheiten und Planer-Notizen. Rechte, Konten
+ *    und Anmelde-Links bleiben beim Admin, ebenso die Einstellungen.
  *  - **Verkündiger**: plant nichts.
  *
  * Quer dazu der **Gruppenaufseher** (Aufseher oder Gehilfe einer Gruppe, ohne
@@ -33,7 +34,7 @@ import type { Group, MeetingTab, Member, Person, Screen, Thema } from './types'
 
 /** Die Rechte eines Kontos — woraus jede Antwort dieser Datei folgt. */
 export interface Rechte {
-  /** „Admin": darf alles — dazu Personen und Einstellungen. */
+  /** „Admin": darf alles — dazu Einstellungen, Rechte und Konten. */
   admin: boolean
   /**
    * Darf planen: zuteilen, senden, die Pläne ändern — der Admin und der
@@ -119,11 +120,13 @@ type Zugang = 'alle' | 'gruppe' | 'planer' | 'admin'
  *
  * Planer und Gruppenaufseher bekommen Planen — der Planer für alles, der
  * Gruppenaufseher für die Treffpunkte seiner Gruppe samt ihrem Grundplan.
- * Personen und Einstellungen hat der Betreiber dem Admin vorbehalten. Die
- * Wahl auf „Planung" und die Seite aller Wochen (`wochen`, T144) gelten dem,
- * der zuteilt — der Gruppenaufseher plant nur einen Bereich und kommt ohne
- * Wahl gleich hinein. Ebenso die Auswertung der Zuteilungen (T126, Betreiber
- * 16.10.2026: „admin und planer").
+ * Die Personen pflegt der Planer mit („sie müssen ja auch einstellen können,
+ * was eine Person an Aufgaben machen darf"); was dort beim Admin bleibt, sagen
+ * `darfPersonEntfernen` und die Rechte-Karte. Die Einstellungen hat der
+ * Betreiber dem Admin vorbehalten. Die Wahl auf „Planung" und die Seite aller
+ * Wochen (`wochen`, T144) gelten dem, der zuteilt — der Gruppenaufseher plant
+ * nur einen Bereich und kommt ohne Wahl gleich hinein. Ebenso die Auswertung
+ * der Zuteilungen (T126, Betreiber: „admin und planer").
  */
 const ZUGANG = {
   start: 'alle',
@@ -135,7 +138,7 @@ const ZUGANG = {
   planung: 'planer',
   wochen: 'planer',
   auswertung: 'planer',
-  personen: 'admin',
+  personen: 'planer',
   einstellungen: 'admin',
   profil: 'alle',
 } as const satisfies Record<Exclude<Screen, 'login'>, Zugang>
@@ -209,16 +212,29 @@ export function geplantesThema(r: Rechte, tab: MeetingTab): Thema {
 
 /**
  * Darf das angemeldete Konto für diese Person Abwesenheiten eintragen und
- * entfernen? Für die eigene Person jeder, für alle anderen der Admin —
- * dieselbe Grenze zieht die Datenbank (`absences_write`). Stünde der Knopf auch
- * anderen offen, schriebe er ins Leere, und die Zeile verschwände beim
- * nächsten Laden wieder. `personId` ist die **betroffene** Person.
+ * entfernen? Für die eigene Person jeder, für alle anderen Admin und Planer —
+ * sie pflegen die Personen. Dieselbe Grenze zieht die Datenbank
+ * (`absences_write`). Stünde der Knopf auch anderen offen, schriebe er ins
+ * Leere, und die Zeile verschwände beim nächsten Laden wieder. `personId` ist
+ * die **betroffene** Person.
  *
- * Über `rechteVon`, nicht über `admin` selbst: Sonst böte die Ansicht als
+ * Über `rechteVon`, nicht über die Rechte selbst: Sonst böte die Ansicht als
  * Verkündiger (T124) die Abwesenheiten anderer weiter zum Bearbeiten an.
  */
 export function darfAbwesenheitBearbeiten(s: RechteQuelle, personId: string | null): boolean {
-  return rechteVon(s).admin || personId === s.personId
+  return rechteVon(s).zuteilen || personId === s.personId
+}
+
+/**
+ * **Darf das Konto diese Person entfernen?** Der Admin jede, der Planer nur
+ * eine ohne Konto: Mit ihr ginge sonst ein Konto, das er nicht verwaltet,
+ * ohne Person weiter in die Versammlung. Dieselbe Grenze zieht die Datenbank
+ * (`persons_pruefen`); die Konten seiner Versammlung sieht der Planer dafür
+ * (`members_select`).
+ */
+export function darfPersonEntfernen(s: RechteQuelle & { members: readonly Member[] }, personId: string): boolean {
+  const r = rechteVon(s)
+  return r.admin || (r.zuteilen && !s.members.some((m) => m.personId === personId))
 }
 
 /**

@@ -30,6 +30,7 @@ import type {
   Notification,
   Person,
   PersoenlichLog,
+  PlanerNotizen,
   Reminders,
   SentLog,
   Service,
@@ -58,7 +59,7 @@ import type { Anwesenheit } from '../../data/anwesenheit'
 import type { TauschAnfrage } from '../../data/tausch'
 import type { Zeilenfehler } from './schreibweg'
 import { fsWochen, wochen, type WeekRow } from './wochen'
-import { ABWESENHEIT_SPALTEN, PERSON_SPALTEN } from './personen'
+import { ABWESENHEIT_SPALTEN, PERSON_SPALTEN, planerNotizenAus, type PlanerNotizRow } from './personen'
 import {
   CONG_SPALTEN,
   groupFromRow,
@@ -206,6 +207,8 @@ export interface CongregationData {
   plaene: WeitererPlan[]
   planEintraege: PlanEintrag[]
   absences: Absence[]
+  /** Die Planer-Notizen — nur Admin und Planer bekommen Zeilen (RLS). */
+  planerNotizen: PlanerNotizen
   /** Absagen des letzten Jahres — nur Admin und Planer bekommen Zeilen (RLS). */
   absagen: Absage[]
   /** Die Anwesenden je Zusammenkunft, ein Jahr wie die Wochen. */
@@ -281,7 +284,7 @@ export async function loadCongregationData(userId: string): Promise<LoadResult> 
     .gte('start', verteilungAb)
     .order('start', { ascending: false })
 
-  const [cong, persons, services, groups, weeks, absences, gruende, notifs, confs, members, linkRows, fsRulesRows, fsWeeksRows, sentLogRows, besuchRows, vortragRows, trolleyRows, trolleyTerminRows, planRows, planEintragRows, absageRows, anwesenheitRows, tauschRows, abgelehntRows] = await Promise.all([
+  const [cong, persons, services, groups, weeks, absences, gruende, notifs, confs, members, linkRows, fsRulesRows, fsWeeksRows, sentLogRows, besuchRows, vortragRows, trolleyRows, trolleyTerminRows, planRows, planEintragRows, absageRows, anwesenheitRows, tauschRows, abgelehntRows, notizRows] = await Promise.all([
     supabase.from('congregations').select(CONG_SPALTEN.join(', ')).eq('id', congregationId).maybeSingle(),
     supabase.from('persons').select(PERSON_SPALTEN).eq('congregation_id', congregationId).order('created_at'),
     supabase.from('services').select('*').eq('congregation_id', congregationId).order('position'),
@@ -446,6 +449,9 @@ export async function loadCongregationData(userId: string): Promise<LoadResult> 
     // Aufräumen nimmt sie nach ihrer Woche; vorgelegt wird Vergangenes ohnehin
     // nicht.
     supabase.from('abgelehnte_gesuche').select('task_key, abgesagt_von').eq('congregation_id', congregationId),
+    // Planer-Notizen: Ein Mitglied ohne Zuteilungsrecht bekommt keine Zeile
+    // (RLS). Eine je Person mit Notiz — weit unter der Zeilengrenze.
+    supabase.from('planer_notizen').select('person_id, notiz').eq('congregation_id', congregationId),
   ])
 
   // Geprüft werden die Abfragen, ohne die die App nicht arbeitet — auch
@@ -490,6 +496,8 @@ export async function loadCongregationData(userId: string): Promise<LoadResult> 
   if (tauschRows.error) console.error('[tausch_anfragen]', tauschRows.error.message)
   // Und das „Nein, danke": Ohne es fragt das Blatt beim Öffnen nur noch einmal.
   if (abgelehntRows.error) console.error('[abgelehnte_gesuche]', abgelehntRows.error.message)
+  // Und die Planer-Notizen: Ohne sie fehlt beim Zuteilen nur der Hinweis.
+  if (notizRows.error) console.error('[planer_notizen]', notizRows.error.message)
 
   const serviceList = (services.data ?? []).map((r) => serviceFromRow(r as ServiceRow))
   const personList = ((persons.data ?? []) as unknown as PersonRow[]).map(personFromRow)
@@ -586,6 +594,7 @@ export async function loadCongregationData(userId: string): Promise<LoadResult> 
       .filter((e) => geladenePlaene.has(e.planId)),
     absences: (absences.data ?? []).map((r) => absenceFromRow({ ...r, reason: grundVon.get(r.id) ?? '' })),
     absagen: absageRows.data.map(absageFromRow),
+    planerNotizen: planerNotizenAus((notizRows.data ?? []) as PlanerNotizRow[]),
     anwesenheit: ((anwesenheitRows.data ?? []) as AnwesenheitRow[]).map(anwesenheitFromRow),
     tauschAnfragen: ((tauschRows.data ?? []) as TauschAnfrageRow[]).map(tauschAnfrageFromRow),
     abgelehnteGesuche: ((abgelehntRows.data ?? []) as { task_key: string; abgesagt_von: string }[]).map((r) =>

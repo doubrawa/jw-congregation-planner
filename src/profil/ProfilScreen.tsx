@@ -61,7 +61,9 @@ export function ProfilScreen() {
   // Konto-E-Mail (nur Produktion; die eigene Mitglieder-Zeile sieht jeder).
   const myEmail = state.members.find((m) => m.userId === state.userId)?.email ?? ''
   const rechte = rechteVon(state)
+  // Die Personen pflegen Admin und Planer, die Einstellungen nur der Admin.
   const verwalten = erlaubteScreens(rechte).includes('personen')
+  const einstellen = erlaubteScreens(rechte).includes('einstellungen')
 
   // Web-Push (nur angemeldet): Schalter, wenn der Browser es kann; auf iOS im
   // Browser stattdessen Installations-Hinweis (dort erst als App möglich).
@@ -172,14 +174,16 @@ export function ProfilScreen() {
                   <Zeichen name="weiter" />
                 </span>
               </button>
-              <button
-                type="button"
-                className="profil-zeile profil-verweis"
-                onClick={() => dispatch({ type: 'navigate', screen: 'einstellungen' })}
-              >
-                <span>{t.navEinstellungen}</span>
-                <Zeichen name="weiter" />
-              </button>
+              {einstellen && (
+                <button
+                  type="button"
+                  className="profil-zeile profil-verweis"
+                  onClick={() => dispatch({ type: 'navigate', screen: 'einstellungen' })}
+                >
+                  <span>{t.navEinstellungen}</span>
+                  <Zeichen name="weiter" />
+                </button>
+              )}
             </section>
           )}
 

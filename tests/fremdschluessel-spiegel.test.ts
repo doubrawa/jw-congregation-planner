@@ -156,6 +156,7 @@ const OHNE_SPIEGEL: Record<string, string> = {
   assignment_log: 'Das Versand-Tagebuch steht im Zustand nur als `sentLog` (Schlüssel und Name → Zeitpunkt), ohne Person.',
   anmelde_einmalcodes: 'Einmal-Codes liest kein Client — nur die Function `anmelden`; im Zustand stehen sie nie.',
   kalender_abos: 'Kalender-Abos liest kein Client — nur die Function `kalender`; im Zustand stehen sie nie.',
+  planer_notizen: 'Im Zustand keine Zeilen, sondern Person-Id → Notiz (`planerNotizen`); `removePerson` nimmt den Eintrag mit — gemessen in `planer-notiz.test.ts`.',
 }
 
 const FK = fremdschluessel()

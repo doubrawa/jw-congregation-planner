@@ -42,7 +42,7 @@ wie beim Nutzer. Mit Namen als Argumenten
 | `s`   | Bildschirm: `login`, `start`, `programm`, `aufgaben`, `freie`, `mitteilungen`, `planen`, `planung` (die Wahl, was man plant), `wochen` (die Wochen der Zusammenkünfte), `auswertung`, `personen`, `einstellungen`, `profil` |
 | `tab` | Reiter in Programm/Planen: `mid` (unter der Woche), `we` (Wochenende), `fs` (Predigtdienst), `wp` (Weitere Pläne; Pläne bringt nur die Entwicklerseite mit), `zusagen` (die Zusagen der Woche; nur beim Planen) |
 | `fb`  | Reiter im Predigtdienst: `treffpunkte`, `gruppenbesuche` (Besuche des Dienstaufsehers; nur die Entwicklerseite bringt welche mit), `trolleys` (Trolleys; nur beim Ansehen; die Entwicklerseite bringt drei Trolleys und sechs Termine mit), `grundplan` (nur beim Planen) |
-| `pl`  | Rechte erzwingen: `0` = Verkündiger‑Ansicht, `1` = Admin, `2` = Planer (plant alles wie der Admin, nur Personen und Einstellungen nicht) |
+| `pl`  | Rechte erzwingen: `0` = Verkündiger‑Ansicht, `1` = Admin, `2` = Planer (plant alles und pflegt die Personen wie der Admin; Einstellungen, Rechte und Konten nicht) |
 | `p`   | **Ausgewählte** Person‑Id — auf der Personen‑Seite öffnet es deren Detail |
 | `me`  | **Angemeldete** Person‑Id: wessen App das hier ist. Davon hängt ab, was persönlich ist — „Meine Aufgaben" und Einspringen (abgeleitet wie im Betrieb), der „DU"‑Chip, „Deine Einträge", und welche **Gruppentreffpunkte** überhaupt erscheinen (nur die der eigenen Gruppe) |
 | `t`   | Darstellung: `hell`, `dunkel` oder `auto` |
@@ -52,7 +52,7 @@ wie beim Nutzer. Mit Namen als Argumenten
 | `stale` | Offline‑Stand vortäuschen: Zahl = Alter in Stunden (`stale=5`). Zeigt das Offline‑Banner und schaltet auf „nur lesen" — ohne echten Netzabbruch |
 | `langsam` | `1` (mit `stale=`) = der Stand steht, weil die Daten bei bestehendem Netz auf sich warten lassen: Der Streifen sagt „Verbindung langsam" statt „Offline" |
 | `vorlage` | `1` = das Blatt beim Öffnen vorlegen, wie nach dem Anmelden (braucht `me=`, sonst liegt nichts vor) |
-| `blatt` | Ein Blatt, das sonst ein Tipp öffnet, gleich offen: `aufgabe`, `absage`, `tausch`, `s89`, `zuteilen`, `sprache`, `uebernehmen` (`BLAETTER` in `demo-start.ts`) |
+| `blatt` | Ein Blatt, das sonst ein Tipp öffnet, gleich offen: `aufgabe`, `absage`, `tausch`, `s89`, `zuteilen`, `sprache`, `uebernehmen`, `notizen` (der Hinweis nach „Automatisch“ mit allen Planer-Notizen; `BLAETTER` in `demo-start.ts`) |
 | `konto` | `1` = die Seite tritt auf wie ein angemeldeter Admin, mit Konten und Anmelde‑Links: Erst dann zeigen die Personen den Stand der Anmeldung, die Konto‑Karte und „Links senden" |
 | `ohnevers` | `1` (mit `s=login`) = die Anmeldung, wie sie nach dem Abmelden ohne Versammlung dasteht — mit dem Satz, warum |
 | `uhr` | Die Uhr der Seite auf einen anderen Tag stellen, 9 Uhr (`uhr=2026-10-12`); sonst steht sie auf Montag, 7. September 2026. Für die **Auswertung**: Sie zeigt nur Vergangenes, und unter der gewöhnlichen Uhr liegt keine Testwoche zurück (siehe `tests/testdaten/uhr.ts`) |
@@ -85,6 +85,8 @@ Ende automatisch auf; du musst nichts extra tun.
 | `planer-planung.png` | `s=planung&me=p6` | planer |
 | `planer-wochen.png` | `s=wochen&me=p6` (Höhe 1300) | planer |
 | `planer-planen-woche.png` | `s=planen&tab=mid` | planer |
+| `planer-zuteilen-notiz.png` | `s=planen&tab=mid&me=p9&blatt=zuteilen` | planer |
+| `planer-notiz-hinweis.png` | `s=planen&tab=mid&blatt=notizen` | planer |
 | `planer-planen-treffpunkte.png` | `s=planen&tab=fs` | (Reserve) |
 | `planer-plan-senden.png` | `s=planen&tab=fs` (Höhe 2100) | planer |
 | `planer-gruppenbesuche.png` | `s=planen&tab=fs&fb=gruppenbesuche&me=p6` (Höhe 1500) | planer |

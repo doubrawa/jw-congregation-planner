@@ -103,14 +103,14 @@ describe('Wer welchen Bildschirm sehen darf', () => {
     expect([...erlaubt]).toEqual(['start', 'programm', 'aufgaben', 'freie', 'mitteilungen', 'profil'])
   })
 
-  it('Planer und Gruppenaufseher bekommen Planen dazu — Personen und Einstellungen nicht', () => {
-    // „Nur Admins dürfen die Pläne ändern und alles andere" (Betreiber,
-    // 4.10.2026): Personen und Einstellungen gehören zu dem „alles andere".
-    // Fiele die Ausnahme weg, sähen sie die Kontaktdaten der ganzen
-    // Versammlung — die Datenbank hielte sie zwar noch auf, aber die
-    // Oberfläche böte es an.
+  it('der Planer bekommt Planen und die Personen dazu — die Einstellungen nicht', () => {
+    // Die Personen pflegt der Planer mit („sie müssen ja auch einstellen
+    // können, was eine Person an Aufgaben machen darf"); die Einstellungen
+    // bleiben beim Admin. Fiele die Ausnahme weg, böte die Oberfläche ihm
+    // Gruppen, Dienste und Erinnerungen an — die Datenbank wiese jede
+    // Änderung ab.
     for (const r of [PLANER, PLANER_UND_AUFSEHER]) {
-      expect([...erlaubteScreens(r)]).toEqual(['start', 'programm', 'aufgaben', 'freie', 'mitteilungen', 'planen', 'planung', 'wochen', 'auswertung', 'profil'])
+      expect([...erlaubteScreens(r)]).toEqual(['start', 'programm', 'aufgaben', 'freie', 'mitteilungen', 'planen', 'planung', 'wochen', 'auswertung', 'personen', 'profil'])
     }
   })
 

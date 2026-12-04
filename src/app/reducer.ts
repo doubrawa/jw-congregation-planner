@@ -329,6 +329,7 @@ function baseReducer(state: AppState, action: AppAction): AppState {
     case 'removeMember':
     case 'linksAusgestellt':
     case 'setFamily':
+    case 'planerNotizSetzen':
       return personen(state, action)
     case 'changeServiceCount':
     case 'renameService':
@@ -372,6 +373,7 @@ function baseReducer(state: AppState, action: AppAction): AppState {
     case 'assign':
     case 'autoAssign':
     case 'autoZurueck':
+    case 'notizHinweisWeg':
     case 'vortragsplanUebernehmen':
     case 'plaetzeFreigeben':
       return zuteilen(state, action)
