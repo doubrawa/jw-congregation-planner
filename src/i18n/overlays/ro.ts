@@ -719,7 +719,7 @@ export default {
   "kameraFehlt": "Camera nu poate fi deschisă. Introdu codul în schimb.",
   "scanFremd": "Acesta nu este un bilețel de autentificare al acestei aplicații.",
   "linkNachrichtTitel": "Accesul tău la congregația {versammlung}",
-  "linkNachrichtText": "Bună, {name},\n\ncongregația {versammlung} planifică întrunirile și serviciul de teren cu Versammlung.app. Accesul tău este pregătit.\n\nAutentifică-te acum:\n{url}\n\nAi aplicația pe ecranul principal? Atunci deschide-o de acolo, atinge „Introdu codul” și scrie acest cod:\n{code}\n\nLinkul și codul sunt valabile până la {datum} și te autentifică doar pe tine. Nu ai nevoie de parolă. Dacă au expirat, cere-le bătrânilor un link nou.",
+  "linkNachrichtText": "Bună, {name},\n\ndeschide acest link ca să începi să folosești Versammlung.app în congregația {versammlung}:\n{url}\n\nDacă aplicația îți cere un cod, atinge „Introdu codul” și scrie-l:\n{code}\n\nLinkul și codul sunt valabile până la {datum} și doar pentru tine.",
   "zettelHinweisTippen": "Introdu codul de pe bilețelul tău. Dacă ai pierdut bilețelul, bătrânii îți vor da altul. Pe telefon e suficient să scanezi codul QR.",
   "standLink": "Link trimis",
   "standOhneLink": "Fără link",

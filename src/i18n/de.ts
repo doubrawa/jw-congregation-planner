@@ -58,15 +58,16 @@ export const DE = {
     scannenHinweis: 'Halte den QR-Code auf deinem Zettel vor die Kamera.',
     kameraFehlt: 'Die Kamera lässt sich nicht öffnen. Tippe den Code stattdessen ein.',
     scanFremd: 'Das ist kein Anmelde-Zettel dieser App.',
-    // Link und Code als Nachricht („Teilen"/„Kopieren", seit 24.10.2026; bis
-    // zum 31.10.2026 auch als E-Mail). {versammlung} ist der Name der
-    // Versammlung, {datum} der letzte Tag, an dem der Link gilt (aus `Intl`),
-    // {code} der Code zum Eintippen (T121, Phase 10): Auf dem iPhone öffnet der
-    // Link Safari, nie die App vom Home-Bildschirm — dort hilft nur der Code.
-    // Der Titel geht mit dem Teilen des Geräts (`linkNachricht` in
+    // Link und Code als Nachricht („Teilen"/„Kopieren"). {versammlung} ist der
+    // Name der Versammlung, {datum} der letzte Tag, an dem der Link gilt (aus
+    // `Intl`), {code} der Code zum Eintippen: Auf dem iPhone öffnet der Link
+    // Safari, nie die App vom Home-Bildschirm — dort hilft nur der Code.
+    // Der Text bleibt kurz und nennt den Home-Bildschirm nicht (Betreiber): Der
+    // Link meldet an, den Code gibt man ein, wenn die App danach fragt. Der
+    // Titel geht mit dem Teilen des Geräts (`linkNachricht` in
     // personen/link-nachricht.ts).
     linkNachrichtTitel: 'Dein Zugang zur Versammlung {versammlung}',
-    linkNachrichtText: 'Hallo {name},\n\ndie Versammlung {versammlung} plant die Zusammenkünfte und den Predigtdienst mit Versammlung.app. Dein Zugang ist eingerichtet.\n\nJetzt anmelden:\n{url}\n\nHast du die App auf dem Home-Bildschirm? Dann öffne sie dort, tippe auf „Code eintippen“ und gib diesen Code ein:\n{code}\n\nLink und Code gelten bis {datum} und melden nur dich an. Ein Passwort brauchst du nicht. Sind sie abgelaufen, frag die Ältesten nach einem neuen Link.',
+    linkNachrichtText: 'Hallo {name},\n\nöffne diesen Link, um bei Versammlung.app der Versammlung {versammlung} mitzumachen:\n{url}\n\nFragt die App nach einem Code, tippe auf „Code eintippen“ und gib ihn ein:\n{code}\n\nLink und Code gelten bis {datum} und nur für dich.',
     nurMitglieder: 'Zugang nur für Mitglieder der Versammlung',
     // Anmeldeseite (T113): wofür die App da ist, und der Weg zum Betreiber für
     // eine neue Versammlung. Die Adresse selbst steht in login/kontakt.ts.

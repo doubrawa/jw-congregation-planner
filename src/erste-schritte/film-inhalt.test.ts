@@ -40,7 +40,7 @@ describe('Das Handy im Film', () => {
     expect(i.gruss).toBe('Guten Morgen, Anton')
     expect(i.kopfVersammlung).toBe('Versammlung Krumbach')
     expect(i.nachrichtText.startsWith('Hallo Anton,')).toBe(true)
-    expect(i.nachrichtText).toContain('die Versammlung Krumbach plant')
+    expect(i.nachrichtText).toContain('der Versammlung Krumbach mitzumachen')
   })
 
   it('der Gruß folgt der Tageszeit, wie auf Start', () => {

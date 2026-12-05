@@ -719,7 +719,7 @@ export default {
   "kameraFehlt": "Impossibile aprire la fotocamera. Digita invece il codice.",
   "scanFremd": "Questo non è un foglietto di accesso di questa app.",
   "linkNachrichtTitel": "Il tuo accesso alla congregazione di {versammlung}",
-  "linkNachrichtText": "Ciao {name},\n\nla congregazione di {versammlung} pianifica le adunanze e il servizio di campo con Versammlung.app. Il tuo accesso è pronto.\n\nAccedi ora:\n{url}\n\nHai l’app nella schermata Home? Allora aprila da lì, tocca “Digita codice” e inserisci questo codice:\n{code}\n\nIl link e il codice sono validi fino al {datum} e fanno accedere solo te. Non ti serve una password. Se sono scaduti, chiedi agli anziani un nuovo link.",
+  "linkNachrichtText": "Ciao {name},\n\napri questo link per iniziare a usare Versammlung.app con la congregazione di {versammlung}:\n{url}\n\nSe l’app ti chiede un codice, tocca “Digita codice” e inseriscilo:\n{code}\n\nIl link e il codice sono validi fino al {datum} e solo per te.",
   "zettelHinweisTippen": "Digita il codice del tuo foglietto. Se hai perso il foglietto, gli anziani te ne daranno uno nuovo. Sul telefono basta scansionare il codice QR.",
   "standLink": "Link inviato",
   "standOhneLink": "Senza link",

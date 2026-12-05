@@ -306,7 +306,8 @@ describe('Per Nachricht', () => {
     expect(text).toContain(`#anmelden=${'T'.repeat(43)}`)
     // Die Function schickt hier noch die frühere Form mit Bindestrich — die Nachricht gliedert selbst.
     expect(text).toContain('\nK7RD 2QWM\n')
-    expect(text).toContain('frag die Ältesten nach einem neuen Link')
+    // Bis zum Schluss — der letzte Satz sagt, wie lange beides gilt.
+    expect(text).toContain('Link und Code gelten bis')
     expect(text).not.toContain('E-Mail')
     expect(aktionen(dispatch).some((a) => a.type === 'linksAusgestellt')).toBe(true)
     await waitFor(() => expect(blatt()).toBeNull())

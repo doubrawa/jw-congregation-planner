@@ -719,7 +719,7 @@ export default {
   "kameraFehlt": "The camera can’t be opened. Type in the code instead.",
   "scanFremd": "This isn’t a login slip for this app.",
   "linkNachrichtTitel": "Your access to the {versammlung} Congregation",
-  "linkNachrichtText": "Hello {name},\n\nThe {versammlung} Congregation plans its meetings and field service with Versammlung.app. Your access is ready.\n\nLog in now:\n{url}\n\nIs the app on your Home Screen? Then open it there, tap “Type in code” and enter this code:\n{code}\n\nThe link and code are valid until {datum} and log only you in. You don’t need a password. If they have expired, ask the elders for a new link.",
+  "linkNachrichtText": "Hello {name},\n\nOpen this link to start using Versammlung.app with the {versammlung} Congregation:\n{url}\n\nIf the app asks for a code, tap “Type in code” and enter it:\n{code}\n\nThe link and code are valid until {datum} and only for you.",
   "zettelHinweisTippen": "Type in the code from your slip. If the slip is lost, the elders will give you a new one. On a phone, just scan the QR code.",
   "standLink": "Link sent",
   "standOhneLink": "No link",

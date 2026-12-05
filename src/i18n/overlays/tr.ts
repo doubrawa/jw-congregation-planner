@@ -719,7 +719,7 @@ export default {
   "kameraFehlt": "Kamera açılamıyor. Bunun yerine kodu yaz.",
   "scanFremd": "Bu, bu uygulamanın giriş kartı değil.",
   "linkNachrichtTitel": "{versammlung} Cemaatine erişimin",
-  "linkNachrichtText": "Merhaba {name},\n\n{versammlung} Cemaati ibadetleri ve tarla hizmetini Versammlung.app ile planlıyor. Erişimin hazır.\n\nŞimdi giriş yap:\n{url}\n\nUygulama ana ekranında mı? O zaman oradan aç, “Kodu yaz” düğmesine dokun ve bu kodu gir:\n{code}\n\nBağlantı ve kod {datum} tarihine kadar geçerli ve yalnızca senin içindir. Şifreye ihtiyacın yok. Süreleri dolduysa ihtiyarlardan yeni bir bağlantı iste.",
+  "linkNachrichtText": "Merhaba {name},\n\n{versammlung} Cemaatinin Versammlung.app uygulamasını kullanmak için bu bağlantıyı aç:\n{url}\n\nUygulama senden kod isterse “Kodu yaz” düğmesine dokun ve kodu gir:\n{code}\n\nBağlantı ve kod {datum} tarihine kadar geçerli ve yalnızca senin içindir.",
   "zettelHinweisTippen": "Kartındaki kodu yaz. Kartı kaybettiysen ihtiyarlar sana yenisini verir. Telefonda QR kodunu taraman yeterli.",
   "standLink": "Bağlantı gönderildi",
   "standOhneLink": "Bağlantı yok",

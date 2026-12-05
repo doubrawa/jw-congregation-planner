@@ -719,7 +719,7 @@ export default {
   "kameraFehlt": "Impossible d’ouvrir la caméra. Tape plutôt le code.",
   "scanFremd": "Ce n’est pas une fiche de connexion de cette application.",
   "linkNachrichtTitel": "Ton accès à l’assemblée de {versammlung}",
-  "linkNachrichtText": "Bonjour {name},\n\nL’assemblée de {versammlung} planifie les réunions et la prédication avec Versammlung.app. Ton accès est prêt.\n\nConnecte-toi maintenant\u00a0:\n{url}\n\nAs-tu l’application sur l’écran d’accueil\u00a0? Alors ouvre-la depuis cet écran, appuie sur «\u00a0Taper le code\u00a0» et saisis ce code\u00a0:\n{code}\n\nLe lien et le code sont valables jusqu’au {datum} et ne connectent que toi. Tu n’as pas besoin de mot de passe. S’ils ont expiré, demande un nouveau lien aux anciens.",
+  "linkNachrichtText": "Bonjour {name},\n\nOuvre ce lien pour commencer à utiliser Versammlung.app avec l’assemblée de {versammlung}\u00a0:\n{url}\n\nSi l’application te demande un code, appuie sur «\u00a0Taper le code\u00a0» et saisis-le\u00a0:\n{code}\n\nLe lien et le code sont valables jusqu’au {datum} et uniquement pour toi.",
   "zettelHinweisTippen": "Tape le code inscrit sur ta fiche. Si tu as perdu la fiche, les anciens t’en donneront une nouvelle. Sur un téléphone, il suffit de scanner le code QR.",
   "standLink": "Lien envoyé",
   "standOhneLink": "Pas de lien",

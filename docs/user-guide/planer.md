@@ -1305,8 +1305,9 @@ Oben stehen Name, Gruppe und Rolle, daneben der **Stift** für
   zwei Wegen: **Per Nachricht** oder **Auf einem Zettel** mit QR‑Code und Code
   zum Eintippen. **Teilen** öffnet das Teilen deines Handys (WhatsApp, Signal,
   SMS …), **Kopieren** legt den Text in die Zwischenablage, etwa für WhatsApp
-  am Computer. Der Text trägt Link und Code und sagt, bis wann sie gelten; ist
-  er abgelaufen, verweist er an die Ältesten.
+  am Computer. Der Text ist kurz: Den Link öffnen meldet an; fragt die App
+  nach einem Code, gibt man den darunter ein. Dazu steht, bis wann beides
+  gilt.
   **Schick ihn nur in den persönlichen Chat der Person, nie in eine Gruppe:**
   Wer den Text hat, kann sich als diese Person anmelden. Ein Konto anlegen
   oder ein Passwort wählen muss niemand: Das Konto entsteht bei der ersten

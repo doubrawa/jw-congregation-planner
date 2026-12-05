@@ -719,7 +719,7 @@ export default {
   "kameraFehlt": "No se puede abrir la cámara. Escribe el código.",
   "scanFremd": "Esta no es una tarjeta de acceso de esta aplicación.",
   "linkNachrichtTitel": "Tu acceso a la congregación {versammlung}",
-  "linkNachrichtText": "Hola, {name}:\n\nLa congregación {versammlung} organiza las reuniones y el servicio del campo con Versammlung.app. Tu acceso ya está listo.\n\nInicia sesión ahora:\n{url}\n\n¿Tienes la aplicación en la pantalla de inicio? Entonces ábrela desde allí, toca “Escribir código” e introduce este código:\n{code}\n\nEl enlace y el código son válidos hasta el {datum} y solo te dan acceso a ti. No necesitas contraseña. Si han caducado, pide a los ancianos un enlace nuevo.",
+  "linkNachrichtText": "Hola, {name}:\n\nAbre este enlace para empezar a usar Versammlung.app con la congregación {versammlung}:\n{url}\n\nSi la aplicación te pide un código, toca “Escribir código” e introdúcelo:\n{code}\n\nEl enlace y el código son válidos hasta el {datum} y solo para ti.",
   "zettelHinweisTippen": "Escribe el código de tu tarjeta. Si perdiste la tarjeta, los ancianos te darán otra. En el teléfono, basta con escanear el código QR.",
   "standLink": "Enlace enviado",
   "standOhneLink": "Sin enlace",

@@ -719,7 +719,7 @@ export default {
   "kameraFehlt": "Nie można włączyć aparatu. Zamiast tego wpisz kod.",
   "scanFremd": "To nie jest karteczka logowania do tej aplikacji.",
   "linkNachrichtTitel": "Twój dostęp do zboru {versammlung}",
-  "linkNachrichtText": "Cześć {name},\n\nzbór {versammlung} planuje zebrania i służbę za pomocą Versammlung.app. Twój dostęp jest gotowy.\n\nZaloguj się teraz:\n{url}\n\nMasz aplikację na ekranie początkowym? Otwórz ją tam, stuknij „Wpisz kod” i wprowadź ten kod:\n{code}\n\nLink i kod są ważne do {datum} i logują tylko ciebie. Hasło nie jest potrzebne. Jeśli wygasły, poproś starszych o nowy link.",
+  "linkNachrichtText": "Cześć {name},\n\notwórz ten link, aby zacząć korzystać z Versammlung.app w zborze {versammlung}:\n{url}\n\nJeśli aplikacja poprosi o kod, stuknij „Wpisz kod” i wprowadź go:\n{code}\n\nLink i kod są ważne do {datum} i tylko dla ciebie.",
   "zettelHinweisTippen": "Wpisz kod z karteczki. Jeśli karteczka zginęła, starsi dadzą ci nową. Na telefonie wystarczy zeskanować kod QR.",
   "standLink": "Link wysłany",
   "standOhneLink": "Bez linku",
