@@ -234,12 +234,14 @@ describe('Nach „Automatisch": das Blatt mit den Notizen', () => {
     expect(blatt.textContent).toContain(t.notizHinweisText)
     const zeilen = [...blatt.querySelectorAll('.notiz-hinweis-zeile')].map((z) => [
       z.querySelector('.notiz-hinweis-name')?.textContent,
-      z.querySelector('.notiz-hinweis-text')?.textContent,
+      z.querySelector('.zuteilen-notiz-text')?.textContent,
     ])
     expect(zeilen).toEqual([
       ['Bernd Brand', `${t.planerNotiz}: nicht vor 10 Uhr`],
       ['Anna Alt', `${t.planerNotiz}: nur gerade Wochen`],
     ])
+    // Hier ganz — gekürzt wird nur im Zuteilen-Blatt.
+    expect(blatt.querySelectorAll('.is-gekuerzt')).toHaveLength(0)
     fireEvent.click(knopf(blatt, t.fertig)!)
     expect(dispatch).toHaveBeenCalledWith({ type: 'notizHinweisWeg' })
   })

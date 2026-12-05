@@ -1,9 +1,9 @@
 import { useApp } from '../app/context'
-import { Zeichen } from '../bausteine/Zeichen'
 import { Sheet } from '../components/Sheet'
 import { personLabel } from '../data/helpers'
 import { sichtbareNotizen } from '../data/planer-notizen'
 import { useT } from '../i18n/useT'
+import { NotizZeile } from './NotizZeile'
 
 /**
  * **Planer-Notizen beachten** — nach „Automatisch", wenn es Personen mit
@@ -36,13 +36,7 @@ export function NotizHinweisBlatt({ personen }: { personen: readonly string[] })
               <span className="notiz-hinweis-name" dir="auto">
                 {z.name}
               </span>
-              <span className="zuteilen-notiz">
-                <Zeichen name="notiz" />
-                <span className="notiz-hinweis-text" dir="auto">
-                  <span className="sr-only">{t.planerNotiz}: </span>
-                  {z.notiz}
-                </span>
-              </span>
+              <NotizZeile notiz={z.notiz} ganz />
             </li>
           ))}
         </ul>

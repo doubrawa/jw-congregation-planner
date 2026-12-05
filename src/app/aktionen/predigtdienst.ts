@@ -7,12 +7,11 @@ import { wirktAb } from '../../data/meeting-dates'
 import { fsAddInst, fsAutoAssign, fsRegelAussetzen, fsRemoveInst, fsUpdateInst, regenFsWeeks } from '../../data/fs'
 import { besuchAustragen, besuchEintragen, besuchsLage, besuchStand, nachWoche } from '../../data/gruppenbesuche'
 import { neuBesetzteTreffpunkte } from '../../data/planung/auto-zurueck'
-import { eingeteiltMitNotiz, sichtbareNotizen } from '../../data/planer-notizen'
 import { termineSortiert } from '../../data/trolleys'
 import type { Dict } from '../../i18n/ui'
 import type { FsInstance, FsRule } from '../../data/types'
 import type { AppAction, AppState } from '../context'
-import { mitRueckgaengig, toastKey, wochenKennungen } from './gemeinsam'
+import { nachAutomatik, toastKey, wochenKennungen } from './gemeinsam'
 
 /** Der Toast nach einer Trolley-Aktion — was die Function `trolley` getan hat. */
 const TROLLEY_TOAST: Record<NonNullable<Extract<AppAction, { type: 'trolleyTermin' }>['toast']>, keyof Dict> = {
@@ -64,13 +63,8 @@ export function predigtdienst(state: AppState, action: PredigtdienstAktion): App
       }
       // „Rückgängig" nimmt genau die eben gesetzten Leiter zurück (`autoZurueck`).
       const gesetzt = neuBesetzteTreffpunkte(state.fsWeeks, fsWeeks, state.week, state.weeks[state.week]?.start ?? '')
-      return {
-        ...state,
-        fsWeeks,
-        toast: mitRueckgaengig(state, toastKey(state, 'toastAutoN', { n: count }), { type: 'autoZurueck', gesetzt }),
-        // Wie bei den Zusammenkünften: Wer eine Planer-Notiz trägt, kommt vor den Planer.
-        notizHinweis: eingeteiltMitNotiz(gesetzt, sichtbareNotizen(state)),
-      }
+      const { toast, notizHinweis } = nachAutomatik(state, gesetzt, count)
+      return { ...state, fsWeeks, toast, notizHinweis }
     }
     case 'fsInstUpdate':
       return { ...state, fsWeeks: fsUpdateInst(state.fsWeeks, action.wi, action.id, action.patch) }

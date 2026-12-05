@@ -4,7 +4,6 @@ import { useAbwesend } from '../app/useAbwesend'
 import { ZuteilungenText } from '../aufgaben/AufgabeText'
 import { Name } from '../bausteine/Name'
 import { Punkt } from '../bausteine/Punkt'
-import { Zeichen } from '../bausteine/Zeichen'
 import { abwesendText } from '../components/abwesenheit-anzeige'
 import { datumsFormat, gebundenesDatum } from '../components/datum-anzeige'
 import { EntfernenKnopf } from '../components/EntfernenKnopf'
@@ -17,13 +16,14 @@ import { platzDerAuswahl } from '../data/plaetze'
 import { buildS89ForSlot } from '../data/planung/s89'
 import { sichtbareNotizen } from '../data/planer-notizen'
 import { rechteVon } from '../data/rechte'
-import type { PlanerNotizen, S89Payload, SlotAssignment, SlotSelection, Week } from '../data/types'
+import type { S89Payload, SlotAssignment, SlotSelection, Week } from '../data/types'
 import { inAnzeigeZiffern } from '../i18n/anzeige-ziffern'
 import { versammlungsSprache } from '../i18n/langs'
 import { wochenHer } from '../i18n/relative-time'
 import { fill, platzName, useProgWeek, useT, type I18n } from '../i18n/useT'
 import { zahlBinden } from '../i18n/zahl-binden'
 import { kandidaten, type Candidate } from './kandidaten'
+import { NotizZeile } from './NotizZeile'
 import { auswahlImPlan } from './planen-raster'
 import { useAktuellerPlatz, type AktuellerPlatz } from './useAktuellerPlatz'
 import '../components/overlays.css'
@@ -294,8 +294,7 @@ function ZuteilenInhalt({
   )
   const gefiltert = suche.trim() ? candidates.filter((c) => nameTrifft(c.name, suche.trim())) : candidates
   const personen = !sel.groups && candidates.length > 0
-  // Die Planer-Notizen neben den Namen — eine Gruppe (Reinigung) trägt keine.
-  const notizen = sel.groups ? KEINE_NOTIZEN : sichtbareNotizen(state)
+  const notizen = sichtbareNotizen(state)
   // Gezählt wird, wer den Bereich hat — am Redner-Platz stehen statt dessen
   // die Ältesten und Dienstamtgehilfen (`kandidaten`), dort fehlt die Zahl.
   const mitBereich = personen && !guest
@@ -414,7 +413,9 @@ function ZuteilenInhalt({
             key={cand.key}
             cand={cand}
             week={state.weeks[sel.wi]}
-            notiz={notizen[cand.key]}
+            // Wie in `pick`: Die Kennung ist eine Person, außer der Platz
+            // rotiert unter den Gruppen (Reinigung) — eine Gruppe trägt keine Notiz.
+            notiz={sel.groups ? undefined : notizen[cand.key]}
             i18n={i18n}
             onClick={() => pick(cand)}
           />
@@ -640,28 +641,6 @@ function KandidatZeile({
       </span>
       {cand.last !== undefined && <LastPunkte n={cand.last} />}
     </button>
-  )
-}
-
-/** Keine Notizen — für Plätze, die eine Gruppe besetzt (Reinigung). */
-const KEINE_NOTIZEN: PlanerNotizen = {}
-
-/**
- * **Die Planer-Notiz unter einem Namen**, mit ihrem Zeichen. Höchstens zwei
- * Zeilen (`planen.css`); ganz steht sie bei der Person. Ein Vorleseprogramm
- * sagt dazu, was es ist.
- */
-function NotizZeile({ notiz }: { notiz: string | undefined }) {
-  const { t } = useT()
-  if (!notiz) return null
-  return (
-    <span className="zuteilen-notiz">
-      <Zeichen name="notiz" />
-      <span className="zuteilen-notiz-text" dir="auto">
-        <span className="sr-only">{t.planerNotiz}: </span>
-        {notiz}
-      </span>
-    </span>
   )
 }
 

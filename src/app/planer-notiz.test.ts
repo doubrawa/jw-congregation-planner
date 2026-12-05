@@ -40,6 +40,15 @@ function ohneZuteilungen(): Week[] {
   return weeks
 }
 
+/** Die Demo mit Treffpunkten ohne Leiter — Platz für die Treffpunkt-Automatik. */
+function ohneLeiter(): AppState {
+  const s = zustand()
+  return { ...s, fsWeeks: s.fsWeeks.map((woche) => woche.map(({ lpid: _id, lext: _frei, ...inst }) => ({ ...inst, leader: '' }))) }
+}
+
+/** Die Leiter-Personen der laufenden Treffpunkt-Woche. */
+const leiterDerWoche = (s: AppState): string[] => (s.fsWeeks[s.week] ?? []).map((i) => i.lpid).filter((id): id is string => Boolean(id))
+
 /** Die Personen, die nach „Automatisch" in Woche 0 eine Zuteilung tragen. */
 function eingeteilte(s: AppState): string[] {
   const ids = new Set<string>()
@@ -137,28 +146,23 @@ describe('Nach „Automatisch": wer eine Notiz trägt, kommt vor den Planer', ()
   })
 
   it('auch die Treffpunkt-Automatik legt vor', () => {
-    const s = zustand()
-    const fsWeeks = s.fsWeeks.map((woche) => woche.map(({ lpid: _id, lext: _frei, ...inst }) => ({ ...inst, leader: '' })))
-    const probe = reducer({ ...s, fsWeeks }, { type: 'fsAutoAssign', onlyGroup: null })
-    const leiter = (probe.fsWeeks[probe.week] ?? []).map((i) => i.lpid).filter((id): id is string => Boolean(id))
+    const leer = ohneLeiter()
+    const leiter = leiterDerWoche(reducer(leer, { type: 'fsAutoAssign', onlyGroup: null }))
     expect(leiter.length, 'die Treffpunkt-Automatik hat niemanden eingeteilt').toBeGreaterThan(0)
-    const nach = reducer({ ...s, fsWeeks, planerNotizen: { [leiter[0]!]: 'Leitet nur samstags' } }, { type: 'fsAutoAssign', onlyGroup: null })
+    const nach = reducer({ ...leer, planerNotizen: { [leiter[0]!]: 'Leitet nur samstags' } }, { type: 'fsAutoAssign', onlyGroup: null })
     expect(nach.notizHinweis).toEqual([leiter[0]])
   })
 
   it('in der Ansicht als Gruppenaufseher nicht — er liest keine Notizen', () => {
-    const s = zustand()
-    const fsWeeks = s.fsWeeks.map((woche) => woche.map(({ lpid: _id, lext: _frei, ...inst }) => ({ ...inst, leader: '' })))
-    const probe = reducer({ ...s, fsWeeks }, { type: 'fsAutoAssign', onlyGroup: null })
-    const notizen = Object.fromEntries((probe.fsWeeks[probe.week] ?? []).flatMap((i) => (i.lpid ? [[i.lpid, 'Notiz']] : [])))
-    const gruppe = s.groups[0]!.id
+    const leer = ohneLeiter()
+    const notizen = Object.fromEntries(leiterDerWoche(reducer(leer, { type: 'fsAutoAssign', onlyGroup: null })).map((id) => [id, 'Notiz']))
+    const gruppe = leer.groups[0]!.id
     const nach = reducer(
-      { ...s, fsWeeks, planerNotizen: notizen, ansicht: { stufe: 'gruppenaufseher', gruppe } },
+      { ...leer, planerNotizen: notizen, ansicht: { stufe: 'gruppenaufseher', gruppe } },
       { type: 'fsAutoAssign', onlyGroup: gruppe },
     )
     // Eingeteilt hat sie jemanden mit Notiz — sonst bliebe der Hinweis aus dem falschen Grund aus.
-    const gesetzt = (nach.fsWeeks[nach.week] ?? []).map((i) => i.lpid).filter((id): id is string => Boolean(id && notizen[id]))
-    expect(gesetzt.length).toBeGreaterThan(0)
+    expect(leiterDerWoche(nach).filter((id) => notizen[id]).length).toBeGreaterThan(0)
     expect(nach.notizHinweis).toBeNull()
   })
 })

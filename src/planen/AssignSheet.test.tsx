@@ -845,6 +845,8 @@ describe('Planer-Notiz beim Zuteilen', () => {
     // Gegenprobe: Wer keine hat, bekommt keine Zeile — auch keine leere.
     expect(notizVon(zeile(container, 'Anton Alt'))).toBeNull()
     expect(container.querySelectorAll('.zuteilen-notiz')).toHaveLength(1)
+    // In der Liste höchstens zwei Zeilen — ganz steht sie bei der Person.
+    expect(zeile(container, 'Bernd Brand').querySelector('.zuteilen-notiz-text')?.classList.contains('is-gekuerzt')).toBe(true)
   })
 
   it('steht auch beim Eingeteilten oben — dort, wo man nach der Automatik nachsieht', () => {

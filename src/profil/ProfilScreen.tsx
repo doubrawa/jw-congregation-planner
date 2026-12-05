@@ -62,8 +62,9 @@ export function ProfilScreen() {
   const myEmail = state.members.find((m) => m.userId === state.userId)?.email ?? ''
   const rechte = rechteVon(state)
   // Die Personen pflegen Admin und Planer, die Einstellungen nur der Admin.
-  const verwalten = erlaubteScreens(rechte).includes('personen')
-  const einstellen = erlaubteScreens(rechte).includes('einstellungen')
+  const screens = erlaubteScreens(rechte)
+  const verwalten = screens.includes('personen')
+  const einstellen = screens.includes('einstellungen')
 
   // Web-Push (nur angemeldet): Schalter, wenn der Browser es kann; auf iOS im
   // Browser stattdessen Installations-Hinweis (dort erst als App möglich).

@@ -13,11 +13,10 @@ import { diensteDerSprache } from '../useDienste'
 import { vortragsplanAnwenden, vortragsplanVorschau } from '../../data/vortragsplan'
 import { autoAssignMeeting, tabsImUmfang, type Umfang } from '../../data/planung/automatik'
 import { autoZuruecknehmen, neuBesetztePlaetze } from '../../data/planung/auto-zurueck'
-import { eingeteiltMitNotiz, sichtbareNotizen } from '../../data/planer-notizen'
 import { assignSlot, changedSlotKeys } from '../../data/planung/zuteilen'
 import type { MeetingKey, Week } from '../../data/types'
 import type { AppAction, AppState } from '../context'
-import { dropConfirmations, mitFreienPlaetzen, mitRueckgaengig, toastKey } from './gemeinsam'
+import { dropConfirmations, mitFreienPlaetzen, nachAutomatik, toastKey } from './gemeinsam'
 
 /**
  * Schlüssel der Slots, die sich zwischen zwei Wochenständen geändert haben —
@@ -141,13 +140,13 @@ export function zuteilen(state: AppState, action: ZuteilenAktion): AppState {
       }
       // „Rückgängig" nimmt genau die eben besetzten Plätze zurück.
       const gesetzt = neuBesetztePlaetze(state.weeks, weeks, state.week, umfangTabs(state, action.umfang), state.services)
+      const { toast, notizHinweis } = nachAutomatik(state, gesetzt, count)
       return {
         ...state,
         weeks,
         confirmations: dropConfirmations(state.confirmations, geaenderteSlotsIm(state, weeks, action.umfang)),
-        toast: mitRueckgaengig(state, toastKey(state, 'toastAutoN', { n: count }), { type: 'autoZurueck', gesetzt }),
-        // Die Automatik liest keine Notizen — wer eine trägt, kommt vor den Planer.
-        notizHinweis: eingeteiltMitNotiz(gesetzt, sichtbareNotizen(state)),
+        toast,
+        notizHinweis,
       }
     }
     case 'autoZurueck': {

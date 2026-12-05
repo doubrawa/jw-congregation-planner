@@ -1,11 +1,14 @@
 /**
- * Was mehrere Teile des Reducers brauchen: Toasts, Mitteilungen, das Abräumen
- * von Zusagen, das Freigeben künftiger Plätze, die Kennungen der Wochen und
- * der Sprung zur nächsten Zusammenkunft. Keine Aktionen.
+ * Was mehrere Teile des Reducers brauchen: Toasts, Mitteilungen, was nach
+ * „Automatisch" bleibt, das Abräumen von Zusagen, das Freigeben künftiger
+ * Plätze, die Kennungen der Wochen und der Sprung zur nächsten Zusammenkunft.
+ * Keine Aktionen.
  */
 
 import { plaetzeFreigeben } from '../../data/freiwerden'
 import { naechsteZusammenkunft } from '../../data/meeting-dates'
+import { eingeteiltMitNotiz, sichtbareNotizen } from '../../data/planer-notizen'
+import type { AutoGesetzt } from '../../data/planung/auto-zurueck'
 import { dict, type Dict } from '../../i18n/ui'
 import { fill } from '../../i18n/useT'
 import type { ConfirmationMap, MeetingTab, Notification, NotificationType } from '../../data/types'
@@ -32,6 +35,26 @@ export function toastKey(
  */
 export function mitRueckgaengig(state: AppState, toast: AppState['toast'], aktion: AppAction): AppState['toast'] {
   return toast && { ...toast, handlung: { text: dict(state.lang).rueckgaengig, aktion } }
+}
+
+/**
+ * Was „Automatisch" zurücklässt, wenn es etwas gesetzt hat — bei den
+ * Zusammenkünften wie bei den Treffpunkten: die Meldung, deren „Rückgängig"
+ * genau diese Plätze zurücknimmt, und die Eingeteilten mit Planer-Notiz. Die
+ * Automatik liest keinen freien Text; ob es passt, entscheidet der Planer.
+ *
+ * Gibt die Teile zurück, der Reducer-Fall setzt sie selbst — so lesen die
+ * Quelltext-Wachen weiter ab, was ein Fall schreibt.
+ */
+export function nachAutomatik(
+  state: AppState,
+  gesetzt: readonly AutoGesetzt[],
+  anzahl: number,
+): Pick<AppState, 'toast' | 'notizHinweis'> {
+  return {
+    toast: mitRueckgaengig(state, toastKey(state, 'toastAutoN', { n: anzahl }), { type: 'autoZurueck', gesetzt }),
+    notizHinweis: eingeteiltMitNotiz(gesetzt, sichtbareNotizen(state)),
+  }
 }
 
 export function makeNotif(
