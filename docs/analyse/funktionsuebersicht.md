@@ -102,7 +102,7 @@ Navigation auf einen gesperrten Screen landet im Programm.
 | --- | --- | --- | --- | --- |
 | 36 | Alle Slots als Chips; Tippen öffnet Zuteilungs-Sheet | Planen | Planer | `planen/PlanenScreen.tsx`, `MeetingSection.tsx`, `SlotChip.tsx` |
 | 37 | Zuteilungs-Sheet mit Kandidatenliste (qualifiziert, sortiert) | Planen | Planer | `planen/AssignSheet.tsx` |
-| 38 | Auslastungs-Anzeige: 5 Mini-Quadrate (Woche ±2) je Kandidat | Zuteilungs-Sheet | Planer | `loadWindow`, `LOAD_RADIUS` in `helpers.ts` |
+| 38 | Auslastungs-Anzeige je Kandidat: je Woche (±2) eine Spalte, jede Aufgabe ein Punkt, die geplante Woche im Akzent, eine nicht geholte gepunktet; gezählt wird je Platz die Last der Automatik (T237) | Zuteilungs-Sheet | Planer | `lastJeWoche`, `LOAD_RADIUS` in `data/auslastung.ts`, `lastArt`/`lastArtFuer` in `data/planung/`, `LastPunkte` in `planen/AssignSheet.tsx` |
 | 39 | Abwesende ausgegraut ans Listenende | Zuteilungs-Sheet | Planer | `data/absence.ts` |
 | 40 | Hinweis „heute schon zugeteilt" (warnen statt blocken) | Zuteilungs-Sheet | Planer | `assignmentsInMeeting` |
 | 41 | Externe Redner als Freitext (Gastredner/Kreisaufseher) | Zuteilungs-Sheet | Planer | `PartSlotSelection.guest`, `isGuestRole` |

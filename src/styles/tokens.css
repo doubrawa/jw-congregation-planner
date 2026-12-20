@@ -51,8 +51,8 @@
   --problem: #b93929;
   --wartet: rgba(20, 21, 22, 0.3);
   --ring: #63676a;
-  /* Ein leerer Punkt der Auslastung beim Zuteilen — zart: Die Aussage tragen
-     die vollen Punkte (und der Satz für Vorleseprogramme). */
+  /* Der Strich einer Woche in der Auslastung beim Zuteilen — zart: Die Aussage
+     tragen die Punkte darüber (und der Satz für Vorleseprogramme). */
   --punkt-leer: #cfcfcb;
 
   /* Die drei Abschnitte der Zusammenkunft unter der Woche. */

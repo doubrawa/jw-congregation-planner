@@ -26,10 +26,10 @@ import {
   reinigungsGruppen,
   ROLE_CIRCUIT,
 } from '../data/helpers'
-import { lastFenster, workloadOf } from '../data/auslastung'
+import { fensterJeWoche, lastJeWoche } from '../data/auslastung'
 import { meetingDate } from '../data/meeting-dates'
 import { platzDerAuswahl } from '../data/plaetze'
-import { rangfolgeFuer } from '../data/planung/automatik'
+import { lastArtFuer, rangfolgeFuer } from '../data/planung/automatik'
 import { passtAufPlatz } from '../data/planung/eignung'
 import { assignmentsInMeeting, zuletztImBereich } from '../data/planung/zuteilen'
 import type { Absence, MeetingAssignment, MeetingKey, Person, SlotSelection } from '../data/types'
@@ -54,12 +54,15 @@ export interface Candidate {
   /** Die Abwesenheit, die den Termin trifft — für „abwesend 7.–11. September". */
   abwesenheit?: Absence
   /**
-   * Aufgaben im Lastfenster (`workloadOf` über `LOAD_WEEKS` Wochen) — die
-   * Punkte rechts in der Zeile. Dieselbe Zahl, nach der „Automatisch"
+   * Die Last je Woche des Lastfensters (`lastJeWoche`: zwei Wochen davor, die
+   * geplante, zwei danach; `null` = Woche nicht im Bestand) — die Punkte rechts
+   * in der Zeile. Gezählt wird, was für diesen Platz zählt (`lastArtFuer`):
+   * bei Hilfsdiensten und Gesprächsteilen alle Aufgaben, sonst nur die
+   * Programmpunkte. Zusammengezählt also die Zahl, nach der „Automatisch"
    * sortiert. Fehlt bei Gruppen und Treffpunkten: Dort zählt die Automatik
    * anders (die Reinigung rotiert, Treffpunkte haben `fsLast`).
    */
-  last?: number
+  lastJeWoche?: (number | null)[]
   /** Der „Vorschlag": die Person, die „Automatisch" hier wählen würde (`rangfolgeFuer`). */
   vorschlag: boolean
   /**
@@ -207,9 +210,10 @@ function personenKandidaten(
   // Wer überhaupt in Frage kommt — dieselbe Regel, nach der beim Ändern einer
   // Person ihre künftigen Plätze frei werden (`passtAufPlatz`, T182).
   const passt = passtAufPlatz(state, sel)
-  // Die Punkte zählen über dasselbe Fenster, nach dem „Automatisch" sortiert
-  // (`lastFenster`: nach Datum, nicht nach Position).
-  const fenster = lastFenster(state.weeks, sel.wi)
+  // Die Punkte zählen über dasselbe Fenster und dieselbe Last, nach denen
+  // „Automatisch" sortiert — einmal bestimmt für alle Kandidaten.
+  const fenster = fensterJeWoche(state.weeks, sel.wi)
+  const art = lastArtFuer(state.weeks, sel, state.persons)
   // Die Woche gibt es, sonst wäre das Sheet nicht offen; ohne sie bleiben die
   // Hinweise zum Tag einfach aus.
   const week = state.weeks[sel.wi]
@@ -251,7 +255,7 @@ function personenKandidaten(
         today: meeting ? assignmentsInMeeting(meeting, p, dienste, sel) : [],
         absent,
         abwesenheit: absent && termin ? abwesenheitAm(state.absences, p.id, termin) : undefined,
-        last: workloadOf(fenster, p, state.services),
+        lastJeWoche: lastJeWoche(fenster, p, art, state.services),
         vorschlag: rang.get(p.id) === 0,
         zuletzt: zuletzt ? (zuletzt.get(p.id) ?? null) : undefined,
         andererTag: dort.length > 0 ? { tab: andererTab, aufgaben: dort } : undefined,

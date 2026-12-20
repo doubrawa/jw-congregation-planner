@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { syncAuxSlots } from './aux-class'
 import { buildImportWeek, DEMO_SERVICES } from '../../tests/testdaten/testdaten'
 import { displayName, isSong, serviceQualKey } from './helpers'
-import { lastFenster, LOAD_RADIUS, LOAD_WEEKS, partWorkload, workloadOf } from './auslastung'
+import { fensterJeWoche, lastFenster, lastJeWoche, LOAD_RADIUS, LOAD_WEEKS, partWorkload, workloadOf } from './auslastung'
 import { autoAssignMeeting } from './planung/automatik'
 import type { Meeting, Person, Qualifications, Service, SlotAssignment, Week } from './types'
 
@@ -377,10 +377,10 @@ describe('Verteilung über ein halbes Jahr (Simulation)', () => {
 
 describe('Anzeige und Entscheidung nutzen dasselbe Fenster', () => {
   /**
-   * Der Planer liest im Zuteilungs-Sheet „Aufgaben in 5 Wochen: 2" und daneben
-   * fünf Mini-Quadrate. Sortiert wurde lange nach einem anderen, breiteren
-   * Fenster — die Zahl unter dem Namen erklärte die Reihenfolge also nicht.
-   * Beides hängt jetzt an LOAD_RADIUS; dieser Test hält das zusammen.
+   * Der Planer liest im Zuteilungs-Sheet die Aufgaben je Woche der fünf Wochen
+   * um die geplante. Sortiert wurde lange nach einem anderen, breiteren
+   * Fenster — die Anzeige erklärte die Reihenfolge also nicht. Beides hängt
+   * jetzt an LOAD_RADIUS; dieser Test hält das zusammen.
    */
   it('die Auto-Zuteilung zählt genau die Wochen, die das Sheet zeigt', () => {
     // Bewusst so gebaut, dass ein BREITERES Entscheidungsfenster das Ergebnis
@@ -396,9 +396,12 @@ describe('Anzeige und Entscheidung nutzen dasselbe Fenster', () => {
     weeks[10 + LOAD_RADIUS + 1]!.mid = belegt(displayName(b))
     weeks[10]!.mid = einPlatz('vortrag')
 
-    // Das zeigen auch die Punkte im Sheet: A hat im Fenster eine Aufgabe, B keine.
+    // Das zeigt auch die Anzeige im Sheet: A hat eine Aufgabe, ganz links in
+    // der ältesten Woche des Fensters; B keine — seine liegen außerhalb.
     expect(workloadOf(lastFenster(weeks, 10), a)).toBe(1)
     expect(workloadOf(lastFenster(weeks, 10), b)).toBe(0)
+    expect(lastJeWoche(fensterJeWoche(weeks, 10), a, 'aufgaben')).toEqual([1, ...Array<number>(LOAD_WEEKS - 1).fill(0)])
+    expect(lastJeWoche(fensterJeWoche(weeks, 10), b, 'aufgaben')).toEqual(Array<number>(LOAD_WEEKS).fill(0))
     expect(gewaehlt(weeks, 10, [a, b])).toBe(displayName(b))
   })
 

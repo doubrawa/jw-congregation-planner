@@ -19,7 +19,7 @@ import {
   serviceQualKey,
   type Zuteilung,
 } from '../helpers'
-import { lastFenster, laufendeWoche, partWorkload, tieHash, wochenAbstand, workloadOf } from '../auslastung'
+import { lastFenster, laufendeWoche, partWorkload, tieHash, wochenAbstand, workloadOf, type LastArt } from '../auslastung'
 import { festerWtLeiter } from './vorsitz'
 import type { Group, Meeting, MeetingKey, PartItem, Person, Service, SlotAssignment, Week } from '../types'
 
@@ -114,6 +114,22 @@ interface WahlOptionen {
   extra?: (p: Person) => boolean
   byTotal?: boolean
   malus?: (p: Person) => boolean
+}
+
+/**
+ * **Nach welcher Last gewählt wird:** Programmpunkte nach der Aufgaben-Last,
+ * unabhängig von den Hilfsdiensten — so bleiben sie regelmäßig. Hilfsdienste
+ * nach der Gesamtlast: Wer viele Aufgaben hat, bekommt weniger Hilfsdienste,
+ * aber nicht umgekehrt. `byTotal` (die Gesprächsteile) erzwingt die Gesamtlast
+ * auch dort, damit Schwestern (die sonst wenig Last tragen) häufiger
+ * drankommen, Brüder aber nicht.
+ *
+ * Die eine Regel für die Wahl (`rangfolge`) und die Punkte im Zuteilungs-Blatt
+ * (`lastArtFuer`): Zählten die Punkte eine andere Last, stünde der Vorschlag
+ * mit mehr Punkten über Leuten mit weniger.
+ */
+export function lastArt(kind: 'part' | 'helper', opts: Pick<WahlOptionen, 'byTotal'> = {}): LastArt {
+  return opts.byTotal || kind === 'helper' ? 'gesamt' : 'aufgaben'
 }
 
 export interface Waehler {
@@ -284,10 +300,7 @@ export function waehler(
   const ergebnis = { count: 0, newly: [] as string[] }
 
   const rangfolge: Waehler['rangfolge'] = (kind, priv, opts = {}) => {
-    // Aufgaben nach Aufgaben-Last, Hilfsdienste nach Gesamtlast. byTotal erzwingt
-    // die Gesamtlast auch für Aufgaben — für Schülerteile, damit Schwestern (die
-    // sonst wenig Last tragen) automatisch häufiger drankommen, Brüder aber nicht.
-    const byTotal = opts.byTotal || kind === 'helper'
+    const byTotal = lastArt(kind, opts) === 'gesamt'
     const load = byTotal ? tl : pl
     const dist = (p: Person): number => (byTotal ? anyDist : partDist).get(p.id) ?? Infinity
     const distB = (p: Person): number =>

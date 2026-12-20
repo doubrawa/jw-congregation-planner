@@ -1,9 +1,10 @@
 /**
  * **Auslastung: wer war in letzter Zeit wie oft dran?**
  *
- * Die Zahl hinter jedem Namen im Zuteilungs-Blatt („Aufgaben in 5 Wochen: 2"),
- * die Mini-Quadrate daneben und die Reihenfolge, in der die Auto-Zuteilung
- * wählt — alles dasselbe Fenster, alles hier.
+ * Die Auslastung hinter jedem Namen im Zuteilungs-Blatt (je Woche des Fensters
+ * die Aufgaben, für Vorleseprogramme „Aufgaben in 5 Wochen: 2") und die
+ * Reihenfolge, in der die Auto-Zuteilung wählt — alles dasselbe Fenster, alles
+ * hier.
  *
  * **Warum nicht mehr in `helpers.ts`:** Dort stand ein Vermerk, dieses Modul
  * dürfe `aux-class.ts` nicht importieren, weil `partWorkload` sonst einen Zyklus
@@ -96,19 +97,17 @@ export function workloadOf(weeks: Week[], person: Person, services?: Service[]):
  * Radius des Auslastungs-Fensters: so viele Wochen vor und nach der geplanten
  * zählen mit.
  *
- * Einzige Quelle dieser Zahl — für die **Anzeige** (die Punkte und „Aufgaben
- * in 5 Wochen" im Zuteilungs-Sheet) und für die **Entscheidung** der
- * automatischen Zuteilung. Das waren lange zwei verschiedene Zahlen: gezeigt wurden 5 Wochen,
- * sortiert wurde nach 7. Der Planer las also unter dem Namen eine Zahl, nach der
- * gar nicht sortiert worden war. Gemessen macht die Weite keinen Unterschied
- * mehr (30 Schwestern über ein Jahr: 10–11 Aufgaben bei ±2 wie bei ±3, ein
- * 4er-Ton-Pool jeweils exakt 26/26/26/26), seit die Wartezeit die Fairness
- * trägt — also gilt die Zahl, die man auch sieht.
+ * Einzige Quelle dieser Zahl — für die **Anzeige** (die Wochen der Auslastung
+ * und „Aufgaben in 5 Wochen" im Zuteilungs-Blatt) und für die **Entscheidung**
+ * der automatischen Zuteilung. Mit zwei verschiedenen Zahlen läse der Planer
+ * unter dem Namen eine Last, nach der gar nicht sortiert wurde. Gemessen macht
+ * die Weite keinen Unterschied, seit die Wartezeit die Fairness trägt (30
+ * Schwestern über ein Jahr: 10–11 Aufgaben bei ±2 wie bei ±3, ein 4er-Ton-Pool
+ * jeweils exakt 26/26/26/26) — also gilt die Zahl, die man auch sieht.
  *
- * Sie stand früher dreifach da: als Literal beim Ausschneiden der Wochen, als
- * Literal beim Aufruf und ausgeschrieben in 34 Übersetzungen („… in 5 Wochen").
- * Beim letzten Wechsel von 4 auf 5 blieben drei Sprachen bei der alten Zahl
- * stehen; deshalb wird sie in den Text eingesetzt statt hineingeschrieben.
+ * In den Übersetzungen steht sie nicht ausgeschrieben, sondern wird eingesetzt
+ * (`{w}`): Ausgeschrieben bliebe bei einem Wechsel leicht eine Sprache bei der
+ * alten Zahl stehen.
  */
 export const LOAD_RADIUS = 2
 
@@ -169,27 +168,58 @@ function wocheBeiVersatz(weeks: Week[], wi: number, versatz: number): Week | und
 }
 
 /**
- * Die Wochen des Auslastungs-Fensters um `wi` — **nach Datum**, nicht nach
- * Position (T36).
+ * Die Wochen des Auslastungs-Fensters um `wi`, eine je Versatz von `-radius`
+ * bis `+radius` — **nach Datum**, nicht nach Position (T36); die geplante steht
+ * in der Mitte. Fehlt eine Woche im Bestand (nie geholt), steht an ihrer Stelle
+ * `undefined`.
  *
- * Es gab die Rechnung zweimal: die Quadrate des Zuteilungs-Blatts (bis T121)
- * liefen über `wocheBeiVersatz`, die Zahl daneben („Aufgaben in 5 Wochen: 2")
- * und die Auto-Zuteilung schnitten mit `slice` nach Position. Solange die Wochen lückenlos folgen, ist das
- * dasselbe; fehlt eine — eine nie importierte Woche —, beschreiben Quadrat und
- * Zahl verschiedene Zeiträume, und sortiert wird nach einem dritten. Genau
- * diese Verwechslung hat T36 an anderer Stelle schon einmal behoben.
+ * Die Anzeige je Woche (`lastJeWoche`) und die Last, nach der „Automatisch"
+ * wählt (`lastFenster`), kommen beide hieraus. Nach Position geschnitten,
+ * beschrieben sie bei einer fehlenden Woche verschiedene Zeiträume.
+ */
+export function fensterJeWoche(weeks: Week[], wi: number, radius = LOAD_RADIUS): (Week | undefined)[] {
+  return Array.from({ length: radius * 2 + 1 }, (_, i) => wocheBeiVersatz(weeks, wi, i - radius))
+}
+
+/**
+ * Die Wochen des Auslastungs-Fensters, über die „Automatisch" die Last zählt.
  *
  * Fehlende Wochen fallen weg; das Fenster ist dann kleiner als `LOAD_WEEKS`.
  * Das ist die richtige Auskunft: eine Woche, die es nicht gibt, trägt nichts
  * bei — weder Last noch Gelegenheit.
  */
 export function lastFenster(weeks: Week[], wi: number, radius = LOAD_RADIUS): Week[] {
-  const out: Week[] = []
-  for (let versatz = -radius; versatz <= radius; versatz++) {
-    const week = wocheBeiVersatz(weeks, wi, versatz)
-    if (week) out.push(week)
-  }
-  return out
+  return fensterJeWoche(weeks, wi, radius).filter((week): week is Week => week !== undefined)
+}
+
+/**
+ * Welche Last zählt: alle Aufgaben samt Hilfsdiensten (`workloadOf`) oder nur
+ * die Programmpunkte (`partWorkload`). Für welchen Platz welche gilt, sagt die
+ * Wahl (`lastArt` in `planung/waehler.ts`).
+ */
+export type LastArt = 'gesamt' | 'aufgaben'
+
+/**
+ * Die Last einer Person **je Woche** des Fensters (`fensterJeWoche`), von der
+ * ältesten zur jüngsten; die geplante Woche steht in der Mitte. `null` heißt:
+ * Die Woche gibt es im Bestand nicht — das Zuteilungs-Blatt zeigt sie anders
+ * als eine Woche ohne Aufgabe.
+ *
+ * Das Fenster kommt herein, statt hier gesucht zu werden: Es ist für alle
+ * Kandidaten eines Platzes dasselbe, die Liste sucht es so nur einmal.
+ * Zusammengezählt ist das die Last derselben Art über `lastFenster` — mit der
+ * Art des Platzes also die Zahl, nach der „Automatisch" wählt.
+ */
+export function lastJeWoche(
+  fenster: readonly (Week | undefined)[],
+  person: Person,
+  art: LastArt,
+  services?: Service[],
+): (number | null)[] {
+  return fenster.map((week) => {
+    if (!week) return null
+    return art === 'gesamt' ? workloadOf([week], person, services) : partWorkload([week], person)
+  })
 }
 
 /**

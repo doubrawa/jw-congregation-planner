@@ -510,11 +510,11 @@ describe('Treffpunkt-Leiter: eigene Liste, eigene Regeln', () => {
   })
 
   it('ohne „zuletzt" und ohne Punkte — Treffpunkte zählt die Automatik anders', () => {
-    // Die Zahl der Punkte ist die Zusammenkunfts-Last (`workloadOf`);
-    // Treffpunkte zählen ausdrücklich nicht hinein (`fsLast`). Eine Zahl
-    // daneben behauptete hier etwas, das die Wahl nicht trägt.
+    // Die Punkte zeigen die Zusammenkunfts-Last (`lastJeWoche`);
+    // Treffpunkte zählen ausdrücklich nicht hinein (`fsLast`). Punkte
+    // daneben behaupteten hier etwas, das die Wahl nicht trägt.
     const emil = liste('a', fsDaten()).find((c) => c.key === 'l1')
-    expect(emil?.last).toBeUndefined()
+    expect(emil?.lastJeWoche).toBeUndefined()
     expect(emil?.zuletzt).toBeUndefined()
     expect(emil?.sub).toBe(DE.rolleVerk)
   })
@@ -561,7 +561,7 @@ describe('Gruppen-Slots liefern Gruppen statt Personen', () => {
     // Die Zeile nennt den Aufseher und die Größe der Gruppe; Punkte gibt es
     // nicht — die Reinigung rotiert.
     expect(liste[0]!.sub).toBe(zahlBinden(`Anton Alt · ${DE.mitgliederN.replace('{n}', '0')}`))
-    expect(liste[0]!.last).toBeUndefined()
+    expect(liste[0]!.lastJeWoche).toBeUndefined()
   })
 
   it('ohne angelegte Gruppen bleibt die Liste leer — das Sheet zeigt dafür einen Hinweis', () => {

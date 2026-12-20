@@ -12698,6 +12698,44 @@ gerade geht. Danach wieder grün: Suite
 427 Dateien / 8939 Tests, `tsc -b`, oxlint, Laufzeit-Messung voll mit axe
 756 Läufe ohne Befund.
 
+## Aufgenommen am 20. Dezember 2026 — Auslastung je Woche (T237)
+
+### T237 · Die Auslastung beim Zuteilen zeigt die Wochen selbst 🔧
+
+Betreiber: „wenn man plant, dann sieht man 5 punkte bei jeder person, die
+anzeigt wie verplant man ist. welche wochen sind das - die davor oder danach
+oder beides". Gezählt wurden die Aufgaben über das Fenster ±2 Wochen
+(`LOAD_RADIUS`), gekappt bei fünf; gelesen wurden die Punkte als fünf Wochen.
+Dann: „ich will keine texte hinzufügen, sondern es soll sich selbst erklären,
+was es ist."
+
+Drei Entwürfe als echte Ansichten der App: A · Punkte je Woche (Vorschlag),
+B · Wochenkästchen (Grautöne, Ring wie „jetzt" in der Spur), C · Säulen. Für
+die Aufnahmen taugte die Demo so nicht — mit den 16 Stammpersonen hatte jeder
+fünf und mehr Aufgaben, mit allen hundert standen oben nur Leute ohne —,
+deshalb 65 Personen und die Aufgaben von der Automatik neu verteilt. Gewählt:
+**A** („A umsetzen").
+
+**Umgesetzt:** Eine Spalte je Woche des Fensters, jede Aufgabe ein Punkt über
+dem Strich ihrer Woche (höchstens vier, `LAST_STAPEL`); die geplante Woche in
+der Mitte als Kapsel im Akzent mit blauem Strich, eine Woche, die es im
+Bestand nicht gibt, mit gepunktetem Strich. `lastJeWoche` in
+`data/auslastung.ts` zählt je Woche; sie und `lastFenster` kommen aus
+derselben Wochenfolge (`fensterJeWoche`, je Liste einmal gesucht). Kein neuer
+Text: „Aufgaben in 5 Wochen" über der Liste und der Satz für Vorleseprogramme
+bleiben. Handbuch (Planer) und das Bild vom Zuteilen neu.
+
+**Aus dem Review (`/code-review max`):** Die Punkte zählten schon immer alle
+Aufgaben, „Automatisch" vergibt Programmpunkte aber nach den Programmpunkten
+allein — nur Hilfsdienste und Gesprächsteile nach allen Aufgaben. Bei einer
+Bibellesung stand so jemand mit drei Mikrofon-Diensten (drei Punkte) als
+Vorschlag über jemandem mit einem Programmpunkt, und Handbuch und Kommentare
+behaupteten das Gegenteil. Entschieden: „Punkte je nach Platz" — die Punkte
+zählen, was die Automatik für diesen Platz zählt (`lastArt` in
+`planung/waehler.ts`, die eine Regel für Wahl und Anzeige; `lastArtFuer` in
+`planung/automatik.ts`). So gelassen: Die Striche der Wochen bleiben zart
+(1,56 : 1 hell), Vorleseprogramme hören weiter nur die Summe.
+
 ## Was bewusst offen bleibt
 
 | Punkt | Warum |
@@ -12725,7 +12763,7 @@ gerade geht. Danach wieder grün: Suite
 
 ## Fortschritt
 
-Stand 2. Dezember 2026 · ☑ erledigt · ⛔ geprüft, kein Mangel · ⚠ teilweise · ⏸ zurückgestellt · ☐ offen
+Stand 20. Dezember 2026 · ☑ erledigt · ⛔ geprüft, kein Mangel · ⚠ teilweise · ⏸ zurückgestellt · ☐ offen
 
 Phase 0 ☑☑☑☑ · Phase 1 ☑☑☑ · Phase 2 ☑☑☑⛔ · Phase 3 ☑☑☑☑ ·
 Phase 4 ☑☑☑☑☑☑☑☑ · Phase 5 ☑☑☑☑⛔ · Phase 6 ☑☑☑☑☑☑☑☑☑☑ · Phase 7 ☑☑☑☑☑☑☑☑☑ ·
@@ -12739,9 +12777,10 @@ Phase 8 ☑☑☑☑☑☑☑☑☑☑ · Phase 9 ☑☑☑☑ · Nachgetragen �
 29. Oktober ☑☑☑☑☑☑☑☑☑ · 30. Oktober ☑ · 31. Oktober ☑☑☑☑☑☑☑☑ ·
 1. November ☑ · 6. November ☑☑ · 7. November ☑☑☑☑☑☑☑ · 8. November ☑ ·
 13. November ☑☑☑☑☑☑☑☑☑☑ · 18. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 22. November ☑☑☑ · 25. November ☑ ·
-28. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 30. November ☑ · 1. Dezember ☑ · 2. Dezember ☑☑☑☑☑☑☑☑☑☑
+28. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 30. November ☑ · 1. Dezember ☑ · 2. Dezember ☑☑☑☑☑☑☑☑☑☑ ·
+20. Dezember ☑
 
-**Alle 236 Aufgaben sind abgearbeitet** — erledigt, entschieden oder mit
+**Alle 237 Aufgaben sind abgearbeitet** — erledigt, entschieden oder mit
 Begründung als „kein Mangel" zurückgewiesen: die 184 mit eigenem Kopf,
 T185–T201 aus dem Impeccable-Audit vom 18. November, die nur als Tabelle
 stehen (alle vier Pakete umgesetzt und ausgerollt), T202–T203 vom
@@ -12761,7 +12800,9 @@ eine Zählweise für die Woche, jeder Bereich zählt sich, Zurück nach Start, d
 Blatt beim Öffnen, ein Kopf je Unterseite, die Statuswörter in zwölf Sprachen,
 „Du bist dran" in „Meine Aufgaben", nur „Fertig", die Personen in einer Reihe;
 am selben Tag ausgerollt (`afd8266d`) und live geprüft; offen ist nur der
-Blick am echten Gerät.
+Blick am echten Gerät. Dann **T237** vom 20. Dezember: Die Auslastung beim
+Zuteilen zeigt die Wochen selbst — eine Spalte je Woche, die geplante im
+Akzent, jede Aufgabe ein Punkt über ihrer Woche.
 **T226** vom 1. Dezember: die Auswertung neu gedacht, sieben Fragen statt
 Kennzahlen — am selben Tag ausgerollt (`1af351c0`), die Mitgliedsrechte-Probe
 ist live grün; nach dem ersten Blick auf die echten Daten stehen „Noch nie dran"

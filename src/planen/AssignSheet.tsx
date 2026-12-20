@@ -38,7 +38,7 @@ import './planen.css'
  * (`rangfolgeFuer`), die übrigen in derselben Ordnung. Jede Zeile sagt, was
  * für oder gegen die Person spricht — abwesend, an diesem Tag schon dran,
  * sonst wann zuletzt in diesem Bereich —, darunter ihre Planer-Notiz, rechts
- * die Punkte der Auslastung. Abwesende stehen am Ende und lassen sich nicht
+ * die Auslastung je Woche. Abwesende stehen am Ende und lassen sich nicht
  * wählen.
  */
 export function AssignSheet({ sel }: { sel: SlotSelection }) {
@@ -298,7 +298,7 @@ function ZuteilenInhalt({
   // Gezählt wird, wer den Bereich hat — am Redner-Platz stehen statt dessen
   // die Ältesten und Dienstamtgehilfen (`kandidaten`), dort fehlt die Zahl.
   const mitBereich = personen && !guest
-  const mitLast = candidates.some((c) => c.last !== undefined)
+  const mitLast = candidates.some((c) => c.lastJeWoche !== undefined)
 
   /*
    * Entfernen setzt den Redner-Platz auf seinen Ausgangszustand zurück
@@ -639,22 +639,46 @@ function KandidatZeile({
         <span className={INFO_KLASSE[info.ton]}>{info.text}</span>
         <NotizZeile notiz={notiz} />
       </span>
-      {cand.last !== undefined && <LastPunkte n={cand.last} />}
+      {cand.lastJeWoche && <LastPunkte wochen={cand.lastJeWoche} />}
     </button>
   )
 }
 
 /**
- * Die Auslastung als Punkte: so viele voll, wie die Person im Fenster
- * Aufgaben hat (`LOAD_WEEKS` Wochen um die geplante) — dieselbe Zahl, nach der
- * „Automatisch" sortiert. Für Vorleseprogramme als Satz mit der Zahl.
+ * So hoch stapeln die Punkte einer Woche höchstens (die Höhe von
+ * `.zuteilen-last` ist danach bemessen); die ganze Zahl sagt der Satz für
+ * Vorleseprogramme.
  */
-function LastPunkte({ n }: { n: number }) {
+const LAST_STAPEL = 4
+
+/**
+ * Die Auslastung je Woche: eine Spalte je Woche des Fensters, von zwei Wochen
+ * davor bis zwei danach, jede Aufgabe ein Punkt über dem Strich ihrer Woche.
+ * Die geplante Woche in der Mitte trägt den Akzent, eine Woche, die es im
+ * Bestand nicht gibt, einen gepunkteten Strich. So zeigt die Anzeige selbst,
+ * welche Wochen sie zählt — eine bloße Reihe von fünf Punkten läse man als
+ * fünf Wochen.
+ *
+ * Gezählt wird, was für diesen Platz zählt (`Candidate.lastJeWoche`): Alle
+ * Punkte zusammen sind die Last, nach der „Automatisch" sortiert, und erklären
+ * so die Reihenfolge. Für Vorleseprogramme steht sie als Satz mit der Zahl.
+ */
+function LastPunkte({ wochen }: { wochen: readonly (number | null)[] }) {
   const { t } = useT()
+  const n = wochen.reduce<number>((summe, anzahl) => summe + (anzahl ?? 0), 0)
+  const mitte = Math.floor(wochen.length / 2)
   return (
     <span className="zuteilen-last" role="img" aria-label={fill(t.aufgabenInW, { n, w: LOAD_WEEKS })}>
-      {Array.from({ length: LOAD_WEEKS }, (_, i) => (
-        <span key={i} className={i < n ? 'zuteilen-last-punkt is-voll' : 'zuteilen-last-punkt'} />
+      {wochen.map((anzahl, i) => (
+        <span
+          key={i}
+          className={['zuteilen-last-woche', i === mitte && 'is-diese', anzahl === null && 'is-fehlt'].filter(Boolean).join(' ')}
+        >
+          <span className="zuteilen-last-fuss" />
+          {Array.from({ length: Math.min(anzahl ?? 0, LAST_STAPEL) }, (_, k) => (
+            <span key={k} className="zuteilen-last-punkt" />
+          ))}
+        </span>
       ))}
     </span>
   )

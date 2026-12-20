@@ -20,7 +20,8 @@ import {
 } from '../helpers'
 import { schlussgebetVorOrt } from '../../../supabase/functions/_shared/planung.ts'
 import { festerWtLeiter, folgtDemVorsitzIn, istWtLeiter, vorsitzPlatz, wtLeiterPlaetze } from './vorsitz'
-import { eingeteilte, ratgeberOpts, schuelerteilOpts, waehler, type Waehler } from './waehler'
+import { eingeteilte, lastArt, ratgeberOpts, schuelerteilOpts, waehler, type Waehler } from './waehler'
+import type { LastArt } from '../auslastung'
 import type {
   Absence,
   Group,
@@ -309,6 +310,25 @@ export function rangfolgeFuer(
   }
   if (istWtLeiter(section, slot)) return w.rangfolgeLeiter()
   return w.rangfolge('part', slot.bereichsKey, schuelerteilOpts(item, slot, sel.aux === true, persons))
+}
+
+/**
+ * **Welche Last für diesen Platz zählt** — die, nach der `rangfolgeFuer` ihn
+ * besetzt (`lastArt`): bei Hilfsdiensten und Gesprächsteilen alle Aufgaben,
+ * bei allen übrigen Programmpunkten nur die Programmpunkte. Danach zählt das
+ * Zuteilungs-Blatt seine Punkte, damit sie die Reihenfolge erklären. Plätze,
+ * die die Automatik nicht wählt (Gastredner, was dem Vorsitz folgt), sind
+ * Programmpunkte wie andere und zählen ebenso.
+ */
+export function lastArtFuer(weeks: Week[], sel: MeetingSlotSelection, persons: Person[]): LastArt {
+  if (sel.kind === 'helper') return lastArt('helper')
+  const meeting = weeks[sel.wi]?.[sel.tab]
+  if (!meeting) return lastArt('part')
+  if (sel.kind === 'ratgeber') return lastArt('part', ratgeberOpts(ratgeberSlot(meeting)))
+  const item = meeting.sections[sel.si]?.items[sel.ii]
+  if (!item || isSong(item)) return lastArt('part')
+  const slot = slotsOf(item, sel.aux === true)[sel.ni]
+  return lastArt('part', slot ? schuelerteilOpts(item, slot, sel.aux === true, persons) : {})
 }
 
 /**

@@ -703,24 +703,62 @@
   color: var(--text3);
 }
 
-/* Die Auslastung: so viele Punkte voll, wie Aufgaben im Fenster liegen. */
+/* Die Auslastung je Woche (`LastPunkte`): eine Spalte je Woche, jede Aufgabe ein
+   Punkt über dem Strich ihrer Woche — der Strich zeigt die Woche auch, wenn
+   nichts darin liegt. Die Spalten folgen der Schrift, in RTL läuft die Zeit von
+   rechts nach links. Hoch genug für vier Punkte (`LAST_STAPEL`): 2 × 3 Rand,
+   Strich 2 + 1, vier Abstände zu 2, vier Punkte zu 6. */
 .zuteilen-last {
   display: flex;
-  gap: 4px;
+  align-items: stretch;
+  gap: 2px;
+  height: 41px;
+}
+
+.zuteilen-last-woche {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 2px;
+  width: 12px;
+  padding-block: 3px;
+  border-radius: 6px;
+}
+
+/* Die geplante Woche: als Kapsel im Akzent; den Unterschied trägt ihr Strich,
+   die Kapsel fasst die Spalte nur zusammen. */
+.zuteilen-last-woche.is-diese {
+  background: var(--akzent-flaeche);
 }
 
 .zuteilen-last-punkt {
-  width: 8px;
-  height: 8px;
+  flex: none;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: var(--punkt-leer);
-}
-
-.zuteilen-last-punkt.is-voll {
   background: var(--text);
 }
 
-.zuteilen-zeile.is-abwesend .zuteilen-last-punkt.is-voll {
+.zuteilen-last-fuss {
+  flex: none;
+  width: 8px;
+  height: 2px;
+  margin-block-start: 1px;
+  border-radius: 1px;
+  background: var(--punkt-leer);
+}
+
+.zuteilen-last-woche.is-diese .zuteilen-last-fuss {
+  background: var(--akzent-text);
+}
+
+/* Eine Woche, die es im Bestand nicht gibt (Programm nicht geholt):
+   gepunktet wie alles Offene. */
+.zuteilen-last-woche.is-fehlt .zuteilen-last-fuss {
+  background: repeating-linear-gradient(90deg, var(--umriss) 0 2px, transparent 2px 4px);
+}
+
+.zuteilen-zeile.is-abwesend .zuteilen-last-punkt {
   background: var(--text3);
 }
 

@@ -279,8 +279,13 @@ ihren Raum.
   **„zuletzt vor 6 Wochen"** in diesem Aufgabenbereich (wer in den geladenen
   Wochen gar nicht dran war, bekommt keinen Zusatz) und, was am anderen Tag der
   Woche schon ansteht („So Saalordner"). Rechts
-  zeigen **fünf Punkte** die Auslastung: so viele voll, wie die Person in den
-  fünf Wochen um diese herum Aufgaben hat. Abwesende stehen am Ende.
+  zeigt die **Auslastung**, wann die Person dran ist: eine Spalte je Woche, die
+  zwei Wochen davor, diese Woche in der Mitte (blau hinterlegt) und die zwei
+  danach. Jede Aufgabe ist ein Punkt über ihrer Woche. Gezählt wird, was auch
+  **Automatisch** zählt: bei Hilfsdiensten und Gesprächsteilen alle Aufgaben,
+  bei den übrigen Programmpunkten nur die Programmpunkte. Ein gepunkteter
+  Strich heißt: Für diese Woche ist kein Programm in der App. Abwesende stehen
+  am Ende.
 - Hat jemand eine [Planer-Notiz](#planer-notiz), steht sie mit einem
   Zettel-Zeichen unter seiner Zeile, höchstens zwei Zeilen lang – etwa
   „Schichtdienst, nur in geraden Wochen". Ist der Platz besetzt, steht die
@@ -569,10 +574,12 @@ Versammlung steht dort weiter „Gastredner".
 
 Ein auswärtiger Redner muss dafür **nicht** als Person angelegt werden.
 
-Die Auslastung zählt dieselben **fünf Wochen**, die im Zuteilungs-Blatt die
-Punkte neben jedem Namen zeigen („Aufgaben in 5 Wochen") – die Punkte erklären
-also die Reihenfolge, in der die Personen dort stehen, und der **Vorschlag**
-oben ist genau, wen die Automatik nähme. Sind mehrere gleichauf — bei den Schulungsaufgaben der
+Die Auslastung zählt dieselben **fünf Wochen**, die das Zuteilungs-Blatt neben
+jedem Namen zeigt – zwei davor, diese, zwei danach –, und dieselben Aufgaben:
+Programmpunkte vergibt die Automatik nach den Programmpunkten, Hilfsdienste und
+Gesprächsteile nach allen Aufgaben. Die Punkte erklären also die Reihenfolge,
+in der die Personen dort stehen, und der **Vorschlag** oben ist genau, wen die
+Automatik nähme. Sind mehrere gleichauf — bei den Schulungsaufgaben der
 Normalfall, weil es mehr Schwestern als Plätze gibt —, kommt zuerst, **wer am
 längsten nicht dran war**; dafür schaut die Automatik über alle geladenen Wochen,
 nicht nur über das Fenster. Aufgaben in der
