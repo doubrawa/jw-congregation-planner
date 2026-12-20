@@ -12734,7 +12734,15 @@ behaupteten das Gegenteil. Entschieden: „Punkte je nach Platz" — die Punkte
 zählen, was die Automatik für diesen Platz zählt (`lastArt` in
 `planung/waehler.ts`, die eine Regel für Wahl und Anzeige; `lastArtFuer` in
 `planung/automatik.ts`). So gelassen: Die Striche der Wochen bleiben zart
-(1,56 : 1 hell), Vorleseprogramme hören weiter nur die Summe.
+(1,56 : 1 hell), Vorleseprogramme hören weiter nur die Summe. Danach wieder
+grün: Suite 430 Dateien / 9033 Tests, `tsc -b`, oxlint, Laufzeit-Messung voll
+mit axe 780 Läufe ohne Befund.
+
+**Am selben Tag ausgerollt** (`1e6cb4da`; nur das Frontend, keine Migration,
+keine Function) und live geprüft — die CI grün (Bauen, Ausrollen, Pages,
+Laufzeit-Messung), `sw.js` meldet `shell-1e6cb4d`, das ausgelieferte CSS trägt
+die Wochen (`zuteilen-last-woche`, vorher kein Treffer). Offen ist nur der
+Blick am echten Gerät.
 
 ## Was bewusst offen bleibt
 
@@ -12802,7 +12810,9 @@ Blatt beim Öffnen, ein Kopf je Unterseite, die Statuswörter in zwölf Sprachen
 am selben Tag ausgerollt (`afd8266d`) und live geprüft; offen ist nur der
 Blick am echten Gerät. Dann **T237** vom 20. Dezember: Die Auslastung beim
 Zuteilen zeigt die Wochen selbst — eine Spalte je Woche, die geplante im
-Akzent, jede Aufgabe ein Punkt über ihrer Woche.
+Akzent, jede Aufgabe ein Punkt über ihrer Woche, gezählt wie die Automatik
+für den Platz; am selben Tag ausgerollt (`1e6cb4da`) und live geprüft, offen
+ist nur der Blick am echten Gerät.
 **T226** vom 1. Dezember: die Auswertung neu gedacht, sieben Fragen statt
 Kennzahlen — am selben Tag ausgerollt (`1af351c0`), die Mitgliedsrechte-Probe
 ist live grün; nach dem ersten Blick auf die echten Daten stehen „Noch nie dran"
