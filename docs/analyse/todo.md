@@ -12788,6 +12788,12 @@ verschwinden Punkte und Strecken — die App kennt diesen Modus nirgends.
 Danach wieder grün: Suite 430 Dateien / 9036 Tests, `tsc -b`, oxlint,
 Laufzeit-Messung voll mit axe 780 Läufe ohne Befund.
 
+**Am selben Tag ausgerollt** (`2a457154`; nur das Frontend, keine Migration,
+keine Function) und live geprüft — die CI grün (Bauen, Ausrollen, Pages,
+Laufzeit-Messung), `sw.js` meldet `shell-2a45715`, das ausgelieferte CSS trägt
+die Halte (`zuteilen-last-halt`, vorher kein Treffer) samt der Luft über dem
+Ring. Offen ist nur der Blick am echten Gerät.
+
 ## Was bewusst offen bleibt
 
 | Punkt | Warum |
@@ -12858,7 +12864,8 @@ Akzent, jede Aufgabe ein Punkt über ihrer Woche, gezählt wie die Automatik
 für den Platz; am selben Tag ausgerollt (`1e6cb4da`) und live geprüft, offen
 ist nur der Blick am echten Gerät. Gleich danach **T238**: jede Zusammenkunft
 für sich, je Woche eine Strecke mit zwei Halten wie in der Spur, die zu
-besetzende Zusammenkunft mit dem Ring.
+besetzende Zusammenkunft mit dem Ring — ebenfalls am selben Tag ausgerollt
+(`2a457154`) und live geprüft, offen ist nur der Blick am echten Gerät.
 **T226** vom 1. Dezember: die Auswertung neu gedacht, sieben Fragen statt
 Kennzahlen — am selben Tag ausgerollt (`1af351c0`), die Mitgliedsrechte-Probe
 ist live grün; nach dem ersten Blick auf die echten Daten stehen „Noch nie dran"
