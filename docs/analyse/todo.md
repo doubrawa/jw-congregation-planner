@@ -12847,6 +12847,13 @@ schwere Dateien in die Zeitgrenze, einzeln grün —, `tsc -b`, oxlint;
 die volle Laufzeit-Messung mit axe — Betreiber: „die laufzeit messung holen
 wir morgen nach".
 
+**Am selben Tag ausgerollt** (`e4583df3`; nur das Frontend, keine Migration,
+keine Function) und live geprüft — die CI grün (Bauen, Ausrollen, Pages,
+Laufzeit-Messung im Kernsatz mit axe), `sw.js` meldet `shell-e4583df`, das
+ausgelieferte CSS trägt die neuen Maße (`--last-punkt` 7 px, der Ring 2 px mit
+3 px Luft). Offen sind die volle Laufzeit-Messung und der Blick am echten
+Gerät.
+
 ## Was bewusst offen bleibt
 
 | Punkt | Warum |
@@ -12920,7 +12927,9 @@ für sich, je Woche eine Strecke mit zwei Halten wie in der Spur, die zu
 besetzende Zusammenkunft mit dem Ring — ebenfalls am selben Tag ausgerollt
 (`2a457154`) und live geprüft, offen ist nur der Blick am echten Gerät. Am
 Abend **T239** (der Vorsitz zählt mit dem, was ihm folgt, als eine Aufgabe) und
-**T240** (die Auslastung gut 40 % größer).
+**T240** (die Auslastung gut 40 % größer) — am selben Tag ausgerollt
+(`e4583df3`) und live geprüft; offen sind die volle Laufzeit-Messung und der
+Blick am echten Gerät.
 **T226** vom 1. Dezember: die Auswertung neu gedacht, sieben Fragen statt
 Kennzahlen — am selben Tag ausgerollt (`1af351c0`), die Mitgliedsrechte-Probe
 ist live grün; nach dem ersten Blick auf die echten Daten stehen „Noch nie dran"
