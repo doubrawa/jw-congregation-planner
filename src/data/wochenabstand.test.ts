@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyQualifications } from './helpers'
-import { fensterJeWoche, lastFenster, lastJeWoche, partWorkload, wochenAbstand, workloadOf } from './auslastung'
+import { fensterJeWoche, lastFenster, lastJeZusammenkunft, partWorkload, wochenAbstand, workloadOf } from './auslastung'
 import type { Meeting, Person, Week } from './types'
 
 /**
@@ -59,7 +59,8 @@ describe('wochenAbstand', () => {
  * lückenlosen Wochen ist das dasselbe; fehlt eine, las der Planer eine Zahl,
  * nach der nicht sortiert worden war — genau der Fehler, den T36 an den
  * Quadraten schon behoben hatte. Seither gibt es nur noch dieses eine Fenster:
- * `lastFenster` für die Wahl, `lastJeWoche` für die Anzeige je Woche (T237).
+ * `lastFenster` für die Wahl, `lastJeZusammenkunft` für die Anzeige (T237,
+ * T238).
  */
 describe('lastFenster: das eine Fenster der Auslastung', () => {
   const mitLuecke = [
@@ -91,49 +92,64 @@ describe('lastFenster: das eine Fenster der Auslastung', () => {
 })
 
 /*
- * Die Anzeige im Zuteilungs-Blatt zeigt jede Woche des Fensters an ihrem Platz
- * (T237): links die älteste, in der Mitte die geplante. Rückte eine fehlende
- * Woche zusammen, stünde die Aufgabe vom 8. Juni als „vorige Woche" neben dem
- * 22. — und eine Woche, die nie geholt wurde, sähe aus wie eine ohne Aufgabe.
+ * Die Anzeige im Zuteilungs-Blatt zeigt jede Zusammenkunft des Fensters an
+ * ihrem Platz (T238): je Woche, links die älteste, in der Mitte die geplante,
+ * darin unter der Woche vor dem Wochenende. Rückte eine fehlende Woche
+ * zusammen, stünde die Aufgabe vom 8. Juni als „vorige Woche" neben dem 22. —
+ * und eine Woche, die nie geholt wurde, sähe aus wie eine ohne Aufgabe.
  */
-describe('lastJeWoche: die Anzeige je Woche', () => {
+describe('lastJeZusammenkunft: die Anzeige je Zusammenkunft', () => {
   const mitLuecke = [
     woche('2026-06-01', false),
     woche('2026-06-08', true),
     woche('2026-06-22', false), // der 15. Juni fehlt
     woche('2026-06-29', false),
   ]
+  const ANNA = { name: 'Anna Beispiel', pid: 'p1' }
 
-  it('die fehlende Woche behält ihren Platz und heißt null — nicht 0', () => {
+  it('die fehlende Woche behält ihren Platz und heißt null — nicht zwei leere Zusammenkünfte', () => {
     // Um den 22. Juni: 15. (fehlt), 22., 29.
     expect(fensterJeWoche(mitLuecke, 2, 1).map((w) => w?.start)).toEqual([undefined, '2026-06-22', '2026-06-29'])
-    expect(lastJeWoche(fensterJeWoche(mitLuecke, 2, 1), PERSON, 'gesamt')).toEqual([null, 0, 0])
-    // Um den 8. Juni: 1., 8. (mit Aufgabe), 15. (fehlt).
-    expect(lastJeWoche(fensterJeWoche(mitLuecke, 1, 1), PERSON, 'gesamt')).toEqual([0, 1, null])
+    expect(lastJeZusammenkunft(fensterJeWoche(mitLuecke, 2, 1), PERSON, 'gesamt')).toEqual([null, [0, 0], [0, 0]])
+    // Um den 8. Juni: 1., 8. (mit Aufgabe unter der Woche), 15. (fehlt).
+    expect(lastJeZusammenkunft(fensterJeWoche(mitLuecke, 1, 1), PERSON, 'gesamt')).toEqual([[0, 0], [1, 0], null])
   })
 
-  it('die Aufgabe steht in ihrer Woche: zwei Wochen vor dem 22. ist ganz links, nicht daneben', () => {
+  it('die Aufgabe steht an ihrer Zusammenkunft: zwei Wochen vor dem 22., unter der Woche', () => {
     // Mit dem vollen Radius liegt der 8. Juni am Rand des Fensters um den 22.
-    expect(lastJeWoche(fensterJeWoche(mitLuecke, 2), PERSON, 'gesamt')).toEqual([1, null, 0, 0, null])
+    expect(lastJeZusammenkunft(fensterJeWoche(mitLuecke, 2), PERSON, 'gesamt')).toEqual([[1, 0], null, [0, 0], [0, 0], null])
+    // Gegenprobe: Dieselbe Aufgabe am Wochenende steht rechts in ihrer Woche.
+    const amWochenende: Week = { ...woche('2026-06-08', false), we: meeting(true) }
+    expect(lastJeZusammenkunft([amWochenende], PERSON, 'gesamt')).toEqual([[0, 1]])
+  })
+
+  it('eine Zusammenkunft, die ausfällt, heißt „aus" — ihre stehengebliebene Aufgabe zählt nicht', () => {
+    const ausfall: Week = { ...woche('2026-06-08', true), dev: { mid: { cancelled: true } } }
+    expect(lastJeZusammenkunft([ausfall], PERSON, 'gesamt')).toEqual([['aus', 0]])
+    // Gegenprobe: Findet sie statt, zählt die Aufgabe.
+    expect(lastJeZusammenkunft([woche('2026-06-08', true)], PERSON, 'gesamt')).toEqual([[1, 0]])
   })
 
   it('„aufgaben" lässt die Hilfsdienste weg, „gesamt" zählt sie mit', () => {
     // Um den 8. Juni: am 1. ein Programmpunkt, am 8. ein Mikrofon-Dienst, der 15. fehlt.
     const mitDienst = woche('2026-06-08', false)
-    mitDienst.mid.helpers = { mik: [{ name: 'Anna Beispiel', pid: 'p1' }] }
+    mitDienst.mid.helpers = { mik: [ANNA] }
     const fenster = fensterJeWoche([woche('2026-06-01', true), mitDienst], 1, 1)
-    expect(lastJeWoche(fenster, PERSON, 'gesamt')).toEqual([1, 1, null])
-    expect(lastJeWoche(fenster, PERSON, 'aufgaben')).toEqual([1, 0, null])
+    expect(lastJeZusammenkunft(fenster, PERSON, 'gesamt')).toEqual([[1, 0], [1, 0], null])
+    expect(lastJeZusammenkunft(fenster, PERSON, 'aufgaben')).toEqual([[1, 0], [0, 0], null])
   })
 
-  it('zusammengezählt ist es die Last derselben Art über das ganze Fenster', () => {
-    const summe = (werte: (number | null)[]) => werte.reduce<number>((s, n) => s + (n ?? 0), 0)
-    const mitDienst = mitLuecke.map((w) => ({ ...w, we: { ...w.we, helpers: { mik: [{ name: 'Anna Beispiel', pid: 'p1' }] } } }))
+  it('zusammengezählt ist es die Last derselben Art über das ganze Fenster — auch mit einer Zusammenkunft, die ausfällt', () => {
+    const summe = (wochen: ReturnType<typeof lastJeZusammenkunft>) =>
+      wochen.flatMap((w) => w ?? []).reduce<number>((s, last) => s + (last === 'aus' ? 0 : last), 0)
+    const mitDienst: Week[] = mitLuecke.map((w) => ({ ...w, we: { ...w.we, helpers: { mik: [ANNA] } } }))
+    // Am 29. Juni fällt das Wochenende aus: Sein Dienst steht noch da, zählt aber auf keiner Seite.
+    mitDienst[3] = { ...mitDienst[3]!, dev: { we: { cancelled: true } } }
     for (let wi = 0; wi < mitDienst.length; wi++) {
       const fenster = fensterJeWoche(mitDienst, wi)
       const im = `Woche ${mitDienst[wi]!.start}`
-      expect(summe(lastJeWoche(fenster, PERSON, 'gesamt')), im).toBe(workloadOf(lastFenster(mitDienst, wi), PERSON))
-      expect(summe(lastJeWoche(fenster, PERSON, 'aufgaben')), im).toBe(partWorkload(lastFenster(mitDienst, wi), PERSON))
+      expect(summe(lastJeZusammenkunft(fenster, PERSON, 'gesamt')), im).toBe(workloadOf(lastFenster(mitDienst, wi), PERSON))
+      expect(summe(lastJeZusammenkunft(fenster, PERSON, 'aufgaben')), im).toBe(partWorkload(lastFenster(mitDienst, wi), PERSON))
     }
     // Positivkontrolle: Die beiden Arten unterscheiden sich hier wirklich — sonst bewiese der Vergleich nichts.
     expect(workloadOf(lastFenster(mitDienst, 1), PERSON)).toBeGreaterThan(partWorkload(lastFenster(mitDienst, 1), PERSON))

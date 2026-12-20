@@ -279,13 +279,17 @@ ihren Raum.
   **„zuletzt vor 6 Wochen"** in diesem Aufgabenbereich (wer in den geladenen
   Wochen gar nicht dran war, bekommt keinen Zusatz) und, was am anderen Tag der
   Woche schon ansteht („So Saalordner"). Rechts
-  zeigt die **Auslastung**, wann die Person dran ist: eine Spalte je Woche, die
-  zwei Wochen davor, diese Woche in der Mitte (blau hinterlegt) und die zwei
-  danach. Jede Aufgabe ist ein Punkt über ihrer Woche. Gezählt wird, was auch
-  **Automatisch** zählt: bei Hilfsdiensten und Gesprächsteilen alle Aufgaben,
-  bei den übrigen Programmpunkten nur die Programmpunkte. Ein gepunkteter
-  Strich heißt: Für diese Woche ist kein Programm in der App. Abwesende stehen
-  am Ende.
+  zeigt die **Auslastung**, wann die Person dran ist – für jede Zusammenkunft
+  einzeln: je Woche eine kurze Strecke mit zwei Halten, links unter der Woche,
+  rechts das Wochenende; die zwei Wochen davor, diese Woche in der Mitte und
+  die zwei danach. Eine Aufgabe färbt ihren Halt dunkel, weitere stehen
+  darüber. Der Halt mit dem **blauen Ring** ist die Zusammenkunft, die du
+  gerade besetzt – ist er dunkel, zählt dort schon eine Aufgabe, beim jetzigen
+  Inhaber auch dieser Platz selbst. Gezählt wird, was auch **Automatisch**
+  zählt: bei Hilfsdiensten und Gesprächsteilen alle Aufgaben, bei den übrigen
+  Programmpunkten nur die Programmpunkte. Eine gestrichelte Strecke heißt: Für
+  diese Woche ist kein Programm in der App; ein leerer Ring: Diese
+  Zusammenkunft fällt aus. Abwesende stehen am Ende.
 - Hat jemand eine [Planer-Notiz](#planer-notiz), steht sie mit einem
   Zettel-Zeichen unter seiner Zeile, höchstens zwei Zeilen lang – etwa
   „Schichtdienst, nur in geraden Wochen". Ist der Platz besetzt, steht die
@@ -577,9 +581,9 @@ Ein auswärtiger Redner muss dafür **nicht** als Person angelegt werden.
 Die Auslastung zählt dieselben **fünf Wochen**, die das Zuteilungs-Blatt neben
 jedem Namen zeigt – zwei davor, diese, zwei danach –, und dieselben Aufgaben:
 Programmpunkte vergibt die Automatik nach den Programmpunkten, Hilfsdienste und
-Gesprächsteile nach allen Aufgaben. Die Punkte erklären also die Reihenfolge,
-in der die Personen dort stehen, und der **Vorschlag** oben ist genau, wen die
-Automatik nähme. Sind mehrere gleichauf — bei den Schulungsaufgaben der
+Gesprächsteile nach allen Aufgaben. Zusammengezählt erklären die Aufgaben dort
+also die Reihenfolge, in der die Personen stehen, und der **Vorschlag** oben
+ist genau, wen die Automatik nähme. Sind mehrere gleichauf — bei den Schulungsaufgaben der
 Normalfall, weil es mehr Schwestern als Plätze gibt —, kommt zuerst, **wer am
 längsten nicht dran war**; dafür schaut die Automatik über alle geladenen Wochen,
 nicht nur über das Fenster. Aufgaben in der

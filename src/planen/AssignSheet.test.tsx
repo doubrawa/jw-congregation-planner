@@ -55,6 +55,10 @@ import { zahlBinden } from '../i18n/zahl-binden'
  * - Die **Auslastung** zeigt, in welchen Wochen jemand dran ist (T237): jede
  *   Woche an ihrem Platz, die geplante in der Mitte. Fünf Punkte in einer
  *   Reihe las man als fünf Wochen, gezählt wurden aber Aufgaben.
+ * - Und in **welcher Zusammenkunft** (T238): je Woche zwei Halte wie in der
+ *   Spur. Je Woche zusammengefasst sah man nicht, ob eine Aufgabe am Dienstag
+ *   oder am Sonntag lag; den Ring trägt die Zusammenkunft, die gerade
+ *   besetzt wird.
  * - Die Punkte zählen, was **„Automatisch" für den Platz zählt**: Zählten sie
  *   bei der Bibellesung auch die Mikrofone, stünde der Vorschlag mit drei
  *   Punkten über jemandem mit einem.
@@ -243,12 +247,14 @@ describe('Die Kandidatenliste', () => {
     expect(dispatch).toHaveBeenCalledWith({ type: 'assign', name: 'Bernd Brand', pid: 'p-b' })
   })
 
-  describe('die Auslastung je Woche (T237)', () => {
+  describe('die Auslastung je Zusammenkunft (T237, T238)', () => {
     /*
      * Fünf Punkte in einer Reihe las man als fünf Wochen; gezählt wurden aber
-     * die Aufgaben im Fenster. Jetzt steht jede Woche an ihrem Platz — links
-     * die zwei davor, in der Mitte die geplante, rechts die zwei danach — und
-     * jede Aufgabe ist ein Punkt über ihrer Woche.
+     * die Aufgaben im Fenster (T237). Je Woche zusammengefasst sah man dann
+     * nicht, ob eine Aufgabe am Dienstag oder am Sonntag lag (T238). Jetzt hat
+     * jede Woche ihre Strecke — links die zwei davor, in der Mitte die
+     * geplante, rechts die zwei danach — und darauf jede Zusammenkunft ihren
+     * Halt, unter der Woche links, das Wochenende rechts.
      */
 
     /** Fünf Wochen ab dem 24. August; geplant wird die mittlere, der 7. September. */
@@ -256,28 +262,58 @@ describe('Die Kandidatenliste', () => {
     const SEL_MITTE = { ...SEL_SCHUELER, wi: 2 } as SlotSelection
     const anton = { name: 'Anton Alt', pid: 'p-a' }
     const anzeige = (c: HTMLElement, name: string) => zeile(c, name).querySelector('.zuteilen-last')!
-    /** Die Punkte je Woche, von links nach rechts. */
-    const punkteJeWoche = (a: Element) =>
-      [...a.querySelectorAll('.zuteilen-last-woche')].map((w) => w.querySelectorAll('.zuteilen-last-punkt').length)
+    /**
+     * Je Woche, von links nach rechts, die Aufgaben an ihren Halten:
+     * [unter der Woche, Wochenende] — „aus", wo die Zusammenkunft ausfällt.
+     */
+    const halte = (a: Element) =>
+      [...a.querySelectorAll('.zuteilen-last-woche')].map((w) =>
+        [...w.querySelectorAll('.zuteilen-last-halt')].map((h) =>
+          h.classList.contains('is-aus')
+            ? 'aus'
+            : h.classList.contains('is-voll')
+              ? 1 + h.querySelectorAll('.zuteilen-last-punkt').length
+              : 0,
+        ),
+      )
+    /** Welcher der zehn Halte den Ring trägt, von links nach rechts. */
+    const ring = (a: Element) => [...a.querySelectorAll('.zuteilen-last-halt')].map((h) => h.classList.contains('is-geplant'))
     const wochenMit = (a: Element, klasse: string) =>
       [...a.querySelectorAll('.zuteilen-last-woche')].map((w) => w.classList.contains(klasse))
+    const LEER = [0, 0]
+    const RING_MITTE_LINKS = [false, false, false, false, true, false, false, false, false, false]
+    const RING_MITTE_RECHTS = [false, false, false, false, false, true, false, false, false, false]
 
-    it('jede Aufgabe steht über ihrer Woche, die geplante in der Mitte — für Vorleseprogramme mit Zahl', () => {
+    it('jede Aufgabe steht an ihrer Zusammenkunft, die geplante trägt den Ring — für Vorleseprogramme mit Zahl', () => {
       const weeks = fuenfWochen()
-      weeks[1]!.mid.helpers.mik = [anton] // die Woche davor
-      weeks[3]!.mid.helpers.mik = [anton] // die Woche danach, Dienstag …
-      weeks[3]!.we.helpers.mik = [anton] // … und Sonntag
+      weeks[1]!.mid.helpers.mik = [anton] // die Woche davor, unter der Woche
+      weeks[3]!.mid.helpers.mik = [anton] // die Woche danach, unter der Woche …
+      weeks[3]!.we.helpers.mik = [anton] // … und am Wochenende
       const { container } = zeige(SEL_MITTE, { weeks, week: 2 })
       const a = anzeige(container, 'Anton Alt')
-      expect(punkteJeWoche(a)).toEqual([0, 1, 0, 2, 0])
-      expect(wochenMit(a, 'is-diese')).toEqual([false, false, true, false, false])
-      // Jede Woche hat ihren Strich, auch ohne Aufgabe — sonst sähe man nicht, dass es fünf sind.
-      expect(a.querySelectorAll('.zuteilen-last-woche > .zuteilen-last-fuss')).toHaveLength(LOAD_WEEKS)
+      expect(halte(a)).toEqual([LEER, [1, 0], LEER, [1, 1], LEER])
+      // Besetzt wird der Schülerteil unter der Woche: der linke Halt der mittleren Strecke.
+      expect(ring(a)).toEqual(RING_MITTE_LINKS)
+      // Jede Zusammenkunft hat ihren Halt, auch ohne Aufgabe — sonst sähe man nicht, dass es zehn sind.
+      expect(a.querySelectorAll('.zuteilen-last-woche > .zuteilen-last-halt > .zuteilen-last-knoten')).toHaveLength(LOAD_WEEKS * 2)
       expect(a.getAttribute('role')).toBe('img')
       expect(a.getAttribute('aria-label')).toBe(fill(t.aufgabenInW, { n: 3, w: LOAD_WEEKS }))
       // Bernd hat nichts — und steht deshalb als Vorschlag vorn: dieselbe Last, nach der sortiert wird.
-      expect(punkteJeWoche(anzeige(container, 'Bernd Brand'))).toEqual([0, 0, 0, 0, 0])
+      expect(halte(anzeige(container, 'Bernd Brand'))).toEqual([LEER, LEER, LEER, LEER, LEER])
       expect(namen(container)[0]).toBe('Bernd Brand')
+    })
+
+    it('am Wochenende besetzt, trägt der rechte Halt den Ring — gefärbt bei dem, der dort schon dran ist', () => {
+      const weeks = fuenfWochen()
+      weeks[2]!.we.helpers.mik = [anton] // das erste Mikrofon hat Anton, besetzt wird das zweite
+      const { container } = zeige({ ...SEL_HELFER, wi: 2, tab: 'we', pos: 1 } as SlotSelection, { weeks, week: 2 })
+      const a = anzeige(container, 'Anton Alt')
+      expect(ring(a)).toEqual(RING_MITTE_RECHTS)
+      expect(halte(a)[2]).toEqual([0, 1])
+      // Gegenprobe: Bernd ist dort frei — derselbe Ring, der Halt leer.
+      const b = anzeige(container, 'Bernd Brand')
+      expect(ring(b)).toEqual(RING_MITTE_RECHTS)
+      expect(halte(b)[2]).toEqual(LEER)
     })
 
     it('Gegenprobe: eine Aufgabe drei Wochen vorher liegt außerhalb und zeigt sich nirgends', () => {
@@ -285,14 +321,14 @@ describe('Die Kandidatenliste', () => {
       weeks[0]!.mid.helpers.mik = [anton]
       const { container } = zeige({ ...SEL_SCHUELER, wi: 3 } as SlotSelection, { weeks, week: 3 })
       const a = anzeige(container, 'Anton Alt')
-      expect(punkteJeWoche(a)).toEqual([0, 0, 0, 0, 0])
+      expect(halte(a)).toEqual([LEER, LEER, LEER, LEER, LEER])
       expect(a.getAttribute('aria-label')).toBe(fill(t.aufgabenInW, { n: 0, w: LOAD_WEEKS }))
       // Positivkontrolle: Eine Woche später gerückt, liegt dieselbe Aufgabe ganz links.
       weeks[0]!.mid.helpers.mik = []
       weeks[1]!.mid.helpers.mik = [anton]
       cleanup()
       const zweiter = zeige({ ...SEL_SCHUELER, wi: 3 } as SlotSelection, { weeks, week: 3 })
-      expect(punkteJeWoche(anzeige(zweiter.container, 'Anton Alt'))).toEqual([1, 0, 0, 0, 0])
+      expect(halte(anzeige(zweiter.container, 'Anton Alt'))).toEqual([[1, 0], LEER, LEER, LEER, LEER])
     })
 
     it('eine Woche, die es im Bestand nicht gibt, ist als solche markiert — nicht leer wie eine Woche ohne Aufgabe', () => {
@@ -300,11 +336,27 @@ describe('Die Kandidatenliste', () => {
       const { container } = zeige(SEL_MITTE, { weeks: fuenfWochen().slice(0, 3), week: 2 })
       const a = anzeige(container, 'Anton Alt')
       expect(wochenMit(a, 'is-fehlt')).toEqual([false, false, false, true, true])
-      expect(wochenMit(a, 'is-diese')).toEqual([false, false, true, false, false])
+      expect(ring(a)).toEqual(RING_MITTE_LINKS)
       // Gegenprobe: Mit allen fünf Wochen ist keine markiert.
       cleanup()
       const voll = zeige(SEL_MITTE, { weeks: fuenfWochen(), week: 2 })
       expect(wochenMit(anzeige(voll.container, 'Anton Alt'), 'is-fehlt')).toEqual([false, false, false, false, false])
+    })
+
+    it('eine Zusammenkunft, die ausfällt, ist ein leerer Ring — ihre stehengebliebene Aufgabe zählt nicht', () => {
+      const weeks = fuenfWochen()
+      weeks[3]!.mid.helpers.mik = [anton]
+      weeks[3] = { ...weeks[3]!, dev: { mid: { cancelled: true, reason: 'Saal belegt' } } }
+      const { container } = zeige(SEL_MITTE, { weeks, week: 2 })
+      const a = anzeige(container, 'Anton Alt')
+      expect(halte(a)).toEqual([LEER, LEER, LEER, ['aus', 0], LEER])
+      expect(a.getAttribute('aria-label')).toBe(fill(t.aufgabenInW, { n: 0, w: LOAD_WEEKS }))
+      // Gegenprobe: Findet sie statt, steht Antons Aufgabe dort.
+      cleanup()
+      const statt = fuenfWochen()
+      statt[3]!.mid.helpers.mik = [anton]
+      const zweiter = zeige(SEL_MITTE, { weeks: statt, week: 2 })
+      expect(halte(anzeige(zweiter.container, 'Anton Alt'))[3]).toEqual([1, 0])
     })
 
     it('die Punkte zählen, was „Automatisch" für den Platz zählt — bei der Bibellesung nur Programmpunkte, bei den Mikrofonen alles', () => {
@@ -336,32 +388,32 @@ describe('Die Kandidatenliste', () => {
       }
       const lesen = zeige(SEL_LESUNG, nur)
       expect(namen(lesen.container)).toEqual(['Xaver Xenos', 'Yorck Yuen'])
-      expect(punkteJeWoche(anzeige(lesen.container, 'Xaver Xenos'))).toEqual([0, 0, 0, 0, 0])
-      expect(punkteJeWoche(anzeige(lesen.container, 'Yorck Yuen'))).toEqual([0, 1, 0, 0, 0])
+      expect(halte(anzeige(lesen.container, 'Xaver Xenos'))).toEqual([LEER, LEER, LEER, LEER, LEER])
+      expect(halte(anzeige(lesen.container, 'Yorck Yuen'))).toEqual([LEER, [1, 0], LEER, LEER, LEER])
       cleanup()
       // Gegenprobe: Hilfsdienste vergibt sie nach allen Aufgaben — dann stehen Xavers Dienste da, und Yorck ist vorn.
       const mik = zeige({ ...SEL_HELFER, wi: 2 } as SlotSelection, nur)
       expect(namen(mik.container)).toEqual(['Yorck Yuen', 'Xaver Xenos'])
-      expect(punkteJeWoche(anzeige(mik.container, 'Xaver Xenos'))).toEqual([0, 2, 0, 1, 0])
-      expect(punkteJeWoche(anzeige(mik.container, 'Yorck Yuen'))).toEqual([0, 1, 0, 0, 0])
+      expect(halte(anzeige(mik.container, 'Xaver Xenos'))).toEqual([LEER, [1, 1], LEER, [1, 0], LEER])
+      expect(halte(anzeige(mik.container, 'Yorck Yuen'))).toEqual([LEER, [1, 0], LEER, LEER, LEER])
     })
 
-    it('höchstens vier Punkte je Woche — die ganze Zahl sagt der Satz für Vorleseprogramme', () => {
-      const inDieserWoche = (n: number) => {
+    it('höchstens vier Aufgaben an einem Halt — die ganze Zahl sagt der Satz für Vorleseprogramme', () => {
+      const inDieserZusammenkunft = (n: number) => {
         const weeks = fuenfWochen()
         weeks[2]!.mid.helpers.mik = Array.from({ length: n }, () => anton)
         const dienste = [{ ...DIENSTE[0]!, count: n }, DIENSTE[1]!]
         const { container } = zeige(SEL_MITTE, { weeks, week: 2, services: dienste })
         const a = anzeige(container, 'Anton Alt')
-        const ergebnis = { punkte: punkteJeWoche(a)[2], satz: a.getAttribute('aria-label') }
+        const ergebnis = { punkte: halte(a)[2]![0], satz: a.getAttribute('aria-label') }
         cleanup()
         return ergebnis
       }
       const satz = (n: number) => fill(t.aufgabenInW, { n, w: LOAD_WEEKS })
-      expect(inDieserWoche(3)).toEqual({ punkte: 3, satz: satz(3) })
-      expect(inDieserWoche(4)).toEqual({ punkte: 4, satz: satz(4) })
-      expect(inDieserWoche(5)).toEqual({ punkte: 4, satz: satz(5) })
-      expect(inDieserWoche(10)).toEqual({ punkte: 4, satz: satz(10) })
+      expect(inDieserZusammenkunft(3)).toEqual({ punkte: 3, satz: satz(3) })
+      expect(inDieserZusammenkunft(4)).toEqual({ punkte: 4, satz: satz(4) })
+      expect(inDieserZusammenkunft(5)).toEqual({ punkte: 4, satz: satz(5) })
+      expect(inDieserZusammenkunft(10)).toEqual({ punkte: 4, satz: satz(10) })
     })
   })
 

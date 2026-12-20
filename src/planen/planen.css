@@ -703,61 +703,94 @@
   color: var(--text3);
 }
 
-/* Die Auslastung je Woche (`LastPunkte`): eine Spalte je Woche, jede Aufgabe ein
-   Punkt über dem Strich ihrer Woche — der Strich zeigt die Woche auch, wenn
-   nichts darin liegt. Die Spalten folgen der Schrift, in RTL läuft die Zeit von
-   rechts nach links. Hoch genug für vier Punkte (`LAST_STAPEL`): 2 × 3 Rand,
-   Strich 2 + 1, vier Abstände zu 2, vier Punkte zu 6. */
+/* Die Auslastung je Zusammenkunft (`LastSpur`), wie die Spur: je Woche eine
+   Strecke mit zwei Halten, links unter der Woche, rechts das Wochenende. Eine
+   Aufgabe färbt ihren Halt, weitere stapeln sich darüber. Die Strecken folgen
+   der Schrift, in RTL läuft die Zeit von rechts nach links. Die Höhe ist fest,
+   damit die Strecke in jeder Zeile an derselben Stelle liegt, wie viel auch
+   darauf steht; vier Punkte übereinander (`LAST_STAPEL`: 4 × 5 + 3 × 2)
+   haben darin Platz, der Ring darunter im Rand. */
 .zuteilen-last {
   display: flex;
-  align-items: stretch;
-  gap: 2px;
+  align-items: flex-end;
+  gap: 4px;
   height: 41px;
+  padding-block-end: 5px;
 }
 
 .zuteilen-last-woche {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+/* Die Strecke läuft durch die Mitte der Halte: 2,5 px über dem Boden, abzüglich
+   der halben Linienstärke. */
+.zuteilen-last-woche::before {
+  content: '';
+  position: absolute;
+  inset-inline: 2px;
+  bottom: 1.75px;
+  height: 1.5px;
+  background: var(--punkt-leer);
+}
+
+/* Positioniert, damit die Halte über der Strecke liegen: Die ist absolut
+   gesetzt und läge sonst auf den Punkten. */
+.zuteilen-last-halt {
+  position: relative;
   display: flex;
   flex-direction: column-reverse;
   align-items: center;
   gap: 2px;
-  width: 12px;
-  padding-block: 3px;
-  border-radius: 6px;
+  width: 5px;
 }
 
-/* Die geplante Woche: als Kapsel im Akzent; den Unterschied trägt ihr Strich,
-   die Kapsel fasst die Spalte nur zusammen. */
-.zuteilen-last-woche.is-diese {
-  background: var(--akzent-flaeche);
-}
-
+.zuteilen-last-knoten,
 .zuteilen-last-punkt {
   flex: none;
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
-  background: var(--text);
 }
 
-.zuteilen-last-fuss {
-  flex: none;
-  width: 8px;
-  height: 2px;
-  margin-block-start: 1px;
-  border-radius: 1px;
+.zuteilen-last-knoten {
   background: var(--punkt-leer);
 }
 
-.zuteilen-last-woche.is-diese .zuteilen-last-fuss {
-  background: var(--akzent-text);
+.zuteilen-last-halt.is-voll .zuteilen-last-knoten,
+.zuteilen-last-punkt {
+  background: var(--text);
+}
+
+/* Die Zusammenkunft, deren Platz gerade besetzt wird: mit dem Ring, den in
+   der Spur der laufende Schritt trägt. Er reicht 3 px über den Punkt hinaus;
+   mit dem Abstand des Stapels (2 px) berührte er einen Punkt darüber, deshalb
+   2 px mehr Luft. */
+.zuteilen-last-halt.is-geplant .zuteilen-last-knoten {
+  outline: 1.5px solid var(--akzent-text);
+  outline-offset: 1.5px;
+  margin-block-start: 2px;
 }
 
 /* Eine Woche, die es im Bestand nicht gibt (Programm nicht geholt):
-   gepunktet wie alles Offene. */
-.zuteilen-last-woche.is-fehlt .zuteilen-last-fuss {
+   gestrichelt wie alles Offene, ohne Halte. */
+.zuteilen-last-woche.is-fehlt::before {
   background: repeating-linear-gradient(90deg, var(--umriss) 0 2px, transparent 2px 4px);
 }
 
+.zuteilen-last-woche.is-fehlt .zuteilen-last-knoten {
+  background: none;
+}
+
+/* Eine Zusammenkunft, die ausfällt: ein leerer Ring. */
+.zuteilen-last-halt.is-aus .zuteilen-last-knoten {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--umriss);
+}
+
+.zuteilen-zeile.is-abwesend .zuteilen-last-halt.is-voll .zuteilen-last-knoten,
 .zuteilen-zeile.is-abwesend .zuteilen-last-punkt {
   background: var(--text3);
 }

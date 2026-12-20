@@ -26,7 +26,7 @@ import {
   reinigungsGruppen,
   ROLE_CIRCUIT,
 } from '../data/helpers'
-import { fensterJeWoche, lastJeWoche } from '../data/auslastung'
+import { fensterJeWoche, lastJeZusammenkunft, type LastInZusammenkunft } from '../data/auslastung'
 import { meetingDate } from '../data/meeting-dates'
 import { platzDerAuswahl } from '../data/plaetze'
 import { lastArtFuer, rangfolgeFuer } from '../data/planung/automatik'
@@ -54,15 +54,16 @@ export interface Candidate {
   /** Die Abwesenheit, die den Termin trifft — für „abwesend 7.–11. September". */
   abwesenheit?: Absence
   /**
-   * Die Last je Woche des Lastfensters (`lastJeWoche`: zwei Wochen davor, die
-   * geplante, zwei danach; `null` = Woche nicht im Bestand) — die Punkte rechts
-   * in der Zeile. Gezählt wird, was für diesen Platz zählt (`lastArtFuer`):
-   * bei Hilfsdiensten und Gesprächsteilen alle Aufgaben, sonst nur die
+   * Die Last je Zusammenkunft des Lastfensters (`lastJeZusammenkunft`: zwei
+   * Wochen davor, die geplante, zwei danach, je Woche unter der Woche und
+   * Wochenende; `null` = Woche nicht im Bestand) — die Spur rechts in der
+   * Zeile. Gezählt wird, was für diesen Platz zählt (`lastArtFuer`): bei
+   * Hilfsdiensten und Gesprächsteilen alle Aufgaben, sonst nur die
    * Programmpunkte. Zusammengezählt also die Zahl, nach der „Automatisch"
    * sortiert. Fehlt bei Gruppen und Treffpunkten: Dort zählt die Automatik
    * anders (die Reinigung rotiert, Treffpunkte haben `fsLast`).
    */
-  lastJeWoche?: (number | null)[]
+  lastJeZusammenkunft?: (readonly LastInZusammenkunft[] | null)[]
   /** Der „Vorschlag": die Person, die „Automatisch" hier wählen würde (`rangfolgeFuer`). */
   vorschlag: boolean
   /**
@@ -255,7 +256,7 @@ function personenKandidaten(
         today: meeting ? assignmentsInMeeting(meeting, p, dienste, sel) : [],
         absent,
         abwesenheit: absent && termin ? abwesenheitAm(state.absences, p.id, termin) : undefined,
-        lastJeWoche: lastJeWoche(fenster, p, art, state.services),
+        lastJeZusammenkunft: lastJeZusammenkunft(fenster, p, art, state.services),
         vorschlag: rang.get(p.id) === 0,
         zuletzt: zuletzt ? (zuletzt.get(p.id) ?? null) : undefined,
         andererTag: dort.length > 0 ? { tab: andererTab, aufgaben: dort } : undefined,

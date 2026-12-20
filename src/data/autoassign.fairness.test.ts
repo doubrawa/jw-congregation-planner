@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { syncAuxSlots } from './aux-class'
 import { buildImportWeek, DEMO_SERVICES } from '../../tests/testdaten/testdaten'
 import { displayName, isSong, serviceQualKey } from './helpers'
-import { fensterJeWoche, lastFenster, lastJeWoche, LOAD_RADIUS, LOAD_WEEKS, partWorkload, workloadOf } from './auslastung'
+import { fensterJeWoche, lastFenster, lastJeZusammenkunft, LOAD_RADIUS, LOAD_WEEKS, partWorkload, workloadOf } from './auslastung'
 import { autoAssignMeeting } from './planung/automatik'
 import type { Meeting, Person, Qualifications, Service, SlotAssignment, Week } from './types'
 
@@ -397,11 +397,13 @@ describe('Anzeige und Entscheidung nutzen dasselbe Fenster', () => {
     weeks[10]!.mid = einPlatz('vortrag')
 
     // Das zeigt auch die Anzeige im Sheet: A hat eine Aufgabe, ganz links in
-    // der ältesten Woche des Fensters; B keine — seine liegen außerhalb.
+    // der ältesten Woche des Fensters, unter der Woche; B keine — seine liegen
+    // außerhalb.
     expect(workloadOf(lastFenster(weeks, 10), a)).toBe(1)
     expect(workloadOf(lastFenster(weeks, 10), b)).toBe(0)
-    expect(lastJeWoche(fensterJeWoche(weeks, 10), a, 'aufgaben')).toEqual([1, ...Array<number>(LOAD_WEEKS - 1).fill(0)])
-    expect(lastJeWoche(fensterJeWoche(weeks, 10), b, 'aufgaben')).toEqual(Array<number>(LOAD_WEEKS).fill(0))
+    const frei = Array<number[]>(LOAD_WEEKS - 1).fill([0, 0])
+    expect(lastJeZusammenkunft(fensterJeWoche(weeks, 10), a, 'aufgaben')).toEqual([[1, 0], ...frei])
+    expect(lastJeZusammenkunft(fensterJeWoche(weeks, 10), b, 'aufgaben')).toEqual([[0, 0], ...frei])
     expect(gewaehlt(weeks, 10, [a, b])).toBe(displayName(b))
   })
 

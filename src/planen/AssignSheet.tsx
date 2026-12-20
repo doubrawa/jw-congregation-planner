@@ -10,13 +10,13 @@ import { EntfernenKnopf } from '../components/EntfernenKnopf'
 import { Sheet } from '../components/Sheet'
 import { nameTrifft } from '../components/suche'
 import { LOAD_WEEKS } from '../data/auslastung'
-import { dauerAbtrennen, herkunftVon, isSong, ROLE_GUEST_SPEAKER, ROLE_OWN_SPEAKER, rolleBasis } from '../data/helpers'
+import { dauerAbtrennen, herkunftVon, isSong, MEETING_TABS, ROLE_GUEST_SPEAKER, ROLE_OWN_SPEAKER, rolleBasis } from '../data/helpers'
 import { meetingDate } from '../data/meeting-dates'
 import { platzDerAuswahl } from '../data/plaetze'
 import { buildS89ForSlot } from '../data/planung/s89'
 import { sichtbareNotizen } from '../data/planer-notizen'
 import { rechteVon } from '../data/rechte'
-import type { S89Payload, SlotAssignment, SlotSelection, Week } from '../data/types'
+import type { MeetingKey, S89Payload, SlotAssignment, SlotSelection, Week } from '../data/types'
 import { inAnzeigeZiffern } from '../i18n/anzeige-ziffern'
 import { versammlungsSprache } from '../i18n/langs'
 import { wochenHer } from '../i18n/relative-time'
@@ -38,8 +38,8 @@ import './planen.css'
  * (`rangfolgeFuer`), die übrigen in derselben Ordnung. Jede Zeile sagt, was
  * für oder gegen die Person spricht — abwesend, an diesem Tag schon dran,
  * sonst wann zuletzt in diesem Bereich —, darunter ihre Planer-Notiz, rechts
- * die Auslastung je Woche. Abwesende stehen am Ende und lassen sich nicht
- * wählen.
+ * die Auslastung je Zusammenkunft. Abwesende stehen am Ende und lassen sich
+ * nicht wählen.
  */
 export function AssignSheet({ sel }: { sel: SlotSelection }) {
   const { dispatch } = useApp()
@@ -298,7 +298,7 @@ function ZuteilenInhalt({
   // Gezählt wird, wer den Bereich hat — am Redner-Platz stehen statt dessen
   // die Ältesten und Dienstamtgehilfen (`kandidaten`), dort fehlt die Zahl.
   const mitBereich = personen && !guest
-  const mitLast = candidates.some((c) => c.lastJeWoche !== undefined)
+  const mitLast = candidates.some((c) => c.lastJeZusammenkunft !== undefined)
 
   /*
    * Entfernen setzt den Redner-Platz auf seinen Ausgangszustand zurück
@@ -416,6 +416,7 @@ function ZuteilenInhalt({
             // Wie in `pick`: Die Kennung ist eine Person, außer der Platz
             // rotiert unter den Gruppen (Reinigung) — eine Gruppe trägt keine Notiz.
             notiz={sel.groups ? undefined : notizen[cand.key]}
+            geplant={sel.kind === 'fs' ? undefined : sel.tab}
             i18n={i18n}
             onClick={() => pick(cand)}
           />
@@ -616,6 +617,7 @@ function KandidatZeile({
   cand,
   week,
   notiz,
+  geplant,
   i18n,
   onClick,
 }: {
@@ -623,6 +625,8 @@ function KandidatZeile({
   week: Week | undefined
   /** Die Planer-Notiz der Person — die Automatik liest sie nicht, hier steht sie vor dem Tipp. */
   notiz: string | undefined
+  /** Die Zusammenkunft, deren Platz gerade besetzt wird — in der Auslastung mit Ring. */
+  geplant: MeetingKey | undefined
   i18n: I18n
   onClick: () => void
 }) {
@@ -639,45 +643,68 @@ function KandidatZeile({
         <span className={INFO_KLASSE[info.ton]}>{info.text}</span>
         <NotizZeile notiz={notiz} />
       </span>
-      {cand.lastJeWoche && <LastPunkte wochen={cand.lastJeWoche} />}
+      {cand.lastJeZusammenkunft && <LastSpur wochen={cand.lastJeZusammenkunft} geplant={geplant} />}
     </button>
   )
 }
 
 /**
- * So hoch stapeln die Punkte einer Woche höchstens (die Höhe von
+ * So viele Aufgaben stehen an einem Halt höchstens übereinander (die Höhe von
  * `.zuteilen-last` ist danach bemessen); die ganze Zahl sagt der Satz für
  * Vorleseprogramme.
  */
 const LAST_STAPEL = 4
 
 /**
- * Die Auslastung je Woche: eine Spalte je Woche des Fensters, von zwei Wochen
- * davor bis zwei danach, jede Aufgabe ein Punkt über dem Strich ihrer Woche.
- * Die geplante Woche in der Mitte trägt den Akzent, eine Woche, die es im
- * Bestand nicht gibt, einen gepunkteten Strich. So zeigt die Anzeige selbst,
- * welche Wochen sie zählt — eine bloße Reihe von fünf Punkten läse man als
- * fünf Wochen.
+ * Die Auslastung je Zusammenkunft, in der Bildsprache der Spur: je Woche des
+ * Fensters eine kurze Strecke mit zwei Halten, links unter der Woche, rechts
+ * das Wochenende — von zwei Wochen davor bis zwei danach. Eine Aufgabe färbt
+ * ihren Halt, weitere stapeln sich darüber. Den Ring, mit dem die Spur den
+ * laufenden Schritt zeigt, trägt der Halt der Zusammenkunft, die gerade
+ * besetzt wird; ist er gefärbt, zählt dort schon eine Aufgabe — beim jetzigen
+ * Inhaber auch dieser Platz selbst, den „An diesem Tag schon" in der Zeile
+ * auslässt. Eine Woche, die es im Bestand nicht gibt, bleibt eine gestrichelte
+ * Strecke ohne Halte, eine Zusammenkunft, die ausfällt, ein leerer Ring. Je
+ * Woche zusammengefasst sähe man nicht, ob eine Aufgabe am Dienstag oder am
+ * Sonntag liegt.
  *
- * Gezählt wird, was für diesen Platz zählt (`Candidate.lastJeWoche`): Alle
- * Punkte zusammen sind die Last, nach der „Automatisch" sortiert, und erklären
- * so die Reihenfolge. Für Vorleseprogramme steht sie als Satz mit der Zahl.
+ * Gezählt wird, was für diesen Platz zählt (`Candidate.lastJeZusammenkunft`):
+ * Alle Punkte zusammen sind die Last, nach der „Automatisch" sortiert, und
+ * erklären so die Reihenfolge. Für Vorleseprogramme steht sie als Satz mit der
+ * Zahl.
  */
-function LastPunkte({ wochen }: { wochen: readonly (number | null)[] }) {
+function LastSpur({
+  wochen,
+  geplant,
+}: {
+  wochen: NonNullable<Candidate['lastJeZusammenkunft']>
+  geplant: MeetingKey | undefined
+}) {
   const { t } = useT()
-  const n = wochen.reduce<number>((summe, anzahl) => summe + (anzahl ?? 0), 0)
+  const n = wochen.flatMap((woche) => woche ?? []).reduce<number>((summe, last) => summe + (last === 'aus' ? 0 : last), 0)
   const mitte = Math.floor(wochen.length / 2)
   return (
     <span className="zuteilen-last" role="img" aria-label={fill(t.aufgabenInW, { n, w: LOAD_WEEKS })}>
-      {wochen.map((anzahl, i) => (
-        <span
-          key={i}
-          className={['zuteilen-last-woche', i === mitte && 'is-diese', anzahl === null && 'is-fehlt'].filter(Boolean).join(' ')}
-        >
-          <span className="zuteilen-last-fuss" />
-          {Array.from({ length: Math.min(anzahl ?? 0, LAST_STAPEL) }, (_, k) => (
-            <span key={k} className="zuteilen-last-punkt" />
-          ))}
+      {wochen.map((woche, wi) => (
+        <span key={wi} className={woche ? 'zuteilen-last-woche' : 'zuteilen-last-woche is-fehlt'}>
+          {MEETING_TABS.map((tab, ti) => {
+            const last = woche?.[ti] ?? 0
+            const anzahl = last === 'aus' ? 0 : Math.min(last, LAST_STAPEL)
+            const klasse = [
+              'zuteilen-last-halt',
+              anzahl > 0 && 'is-voll',
+              last === 'aus' && 'is-aus',
+              wi === mitte && tab === geplant && 'is-geplant',
+            ]
+            return (
+              <span key={tab} className={klasse.filter(Boolean).join(' ')}>
+                <span className="zuteilen-last-knoten" />
+                {Array.from({ length: Math.max(anzahl - 1, 0) }, (_, k) => (
+                  <span key={k} className="zuteilen-last-punkt" />
+                ))}
+              </span>
+            )
+          })}
         </span>
       ))}
     </span>

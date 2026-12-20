@@ -1,10 +1,10 @@
 /**
  * **Auslastung: wer war in letzter Zeit wie oft dran?**
  *
- * Die Auslastung hinter jedem Namen im Zuteilungs-Blatt (je Woche des Fensters
- * die Aufgaben, für Vorleseprogramme „Aufgaben in 5 Wochen: 2") und die
- * Reihenfolge, in der die Auto-Zuteilung wählt — alles dasselbe Fenster, alles
- * hier.
+ * Die Auslastung hinter jedem Namen im Zuteilungs-Blatt (je Zusammenkunft des
+ * Fensters die Aufgaben, für Vorleseprogramme „Aufgaben in 5 Wochen: 2") und
+ * die Reihenfolge, in der die Auto-Zuteilung wählt — alles dasselbe Fenster,
+ * alles hier.
  *
  * **Warum nicht mehr in `helpers.ts`:** Dort stand ein Vermerk, dieses Modul
  * dürfe `aux-class.ts` nicht importieren, weil `partWorkload` sonst einen Zyklus
@@ -17,7 +17,7 @@
 import { gehoertZu, istAusgefallen, MEETING_TABS } from './helpers'
 import { montagNach, wochenZwischen } from './meeting-dates'
 import { allePlaetze } from './plaetze'
-import type { Person, Service, Week } from './types'
+import type { Meeting, Person, Service, Week } from './types'
 
 /**
  * Auslastung nur aus **Programmpunkten** (Aufgaben) über die gegebenen Wochen.
@@ -46,17 +46,24 @@ export function partWorkload(weeks: Week[], person: Person): number {
       // aber wer nicht drankommt, ist auch nicht ausgelastet. Sonst gälte er
       // wochenlang als beschäftigt und die Auto-Zuteilung überginge ihn.
       if (istAusgefallen(week, tab)) continue
-      const meeting = week[tab]
-      // Beide Räume **und** der Ratgeber in einem Durchlauf (ohne `services`:
-      // die Hilfsdienste zählt `helperWorkload`). Dass die Klasse nur zählt,
-      // solange sie besteht, entscheidet der Durchlauf — beim Abschalten
-      // bleiben die Namen bewusst stehen (damit ein Wiedereinschalten sie hat),
-      // und ohne diese Grenze schleppte die Auto-Zuteilung eine Last mit, die
-      // es gar nicht mehr gibt.
-      for (const platz of allePlaetze(meeting)) {
-        if (gehoertZu(platz.slot, person)) count++
-      }
+      count += aufgabenIn(week[tab], person)
     }
+  }
+  return count
+}
+
+/**
+ * Die Programmpunkte einer Person in **einer** Zusammenkunft: beide Räume
+ * **und** der Ratgeber in einem Durchlauf (ohne `services`: die Hilfsdienste
+ * zählt `diensteIn`). Dass die Klasse nur zählt, solange sie besteht,
+ * entscheidet der Durchlauf — beim Abschalten bleiben die Namen bewusst stehen
+ * (damit ein Wiedereinschalten sie hat), und ohne diese Grenze schleppte die
+ * Auto-Zuteilung eine Last mit, die es gar nicht mehr gibt.
+ */
+function aufgabenIn(meeting: Meeting, person: Person): number {
+  let count = 0
+  for (const platz of allePlaetze(meeting)) {
+    if (gehoertZu(platz.slot, person)) count++
   }
   return count
 }
@@ -71,18 +78,29 @@ export function partWorkload(weeks: Week[], person: Person): number {
  * jeder Aufrufer hat sie) zählt wie bisher alles.
  */
 export function helperWorkload(weeks: Week[], person: Person, services?: Service[]): number {
-  const grenze = services ? new Map(services.map((s) => [s.key, s.count])) : null
+  const grenze = dienstGrenze(services)
   let count = 0
   for (const week of weeks) {
     for (const tab of MEETING_TABS) {
       if (istAusgefallen(week, tab)) continue // entfällt → kein Hilfsdienst (T30)
-      const meeting = week[tab]
-      for (const [key, assigned] of Object.entries(meeting.helpers)) {
-        const bis = grenze ? (grenze.get(key) ?? 0) : assigned.length
-        for (let pos = 0; pos < Math.min(bis, assigned.length); pos++) {
-          if (gehoertZu(assigned[pos], person)) count++
-        }
-      }
+      count += diensteIn(week[tab], person, grenze)
+    }
+  }
+  return count
+}
+
+/** Die eingestellte Platzzahl je Hilfsdienst; `null` ohne `services` — dann zählt alles. */
+function dienstGrenze(services: Service[] | undefined): Map<string, number> | null {
+  return services ? new Map(services.map((s) => [s.key, s.count])) : null
+}
+
+/** Die Hilfsdienste einer Person in **einer** Zusammenkunft, je Dienst bis zur Platzzahl. */
+function diensteIn(meeting: Meeting, person: Person, grenze: Map<string, number> | null): number {
+  let count = 0
+  for (const [key, assigned] of Object.entries(meeting.helpers)) {
+    const bis = grenze ? (grenze.get(key) ?? 0) : assigned.length
+    for (let pos = 0; pos < Math.min(bis, assigned.length); pos++) {
+      if (gehoertZu(assigned[pos], person)) count++
     }
   }
   return count
@@ -173,9 +191,10 @@ function wocheBeiVersatz(weeks: Week[], wi: number, versatz: number): Week | und
  * in der Mitte. Fehlt eine Woche im Bestand (nie geholt), steht an ihrer Stelle
  * `undefined`.
  *
- * Die Anzeige je Woche (`lastJeWoche`) und die Last, nach der „Automatisch"
- * wählt (`lastFenster`), kommen beide hieraus. Nach Position geschnitten,
- * beschrieben sie bei einer fehlenden Woche verschiedene Zeiträume.
+ * Die Anzeige je Zusammenkunft (`lastJeZusammenkunft`) und die Last, nach der
+ * „Automatisch" wählt (`lastFenster`), kommen beide hieraus. Nach Position
+ * geschnitten, beschrieben sie bei einer fehlenden Woche verschiedene
+ * Zeiträume.
  */
 export function fensterJeWoche(weeks: Week[], wi: number, radius = LOAD_RADIUS): (Week | undefined)[] {
   return Array.from({ length: radius * 2 + 1 }, (_, i) => wocheBeiVersatz(weeks, wi, i - radius))
@@ -200,25 +219,38 @@ export function lastFenster(weeks: Week[], wi: number, radius = LOAD_RADIUS): We
 export type LastArt = 'gesamt' | 'aufgaben'
 
 /**
- * Die Last einer Person **je Woche** des Fensters (`fensterJeWoche`), von der
- * ältesten zur jüngsten; die geplante Woche steht in der Mitte. `null` heißt:
- * Die Woche gibt es im Bestand nicht — das Zuteilungs-Blatt zeigt sie anders
- * als eine Woche ohne Aufgabe.
+ * Die Last in einer Zusammenkunft des Fensters: die Zahl der Aufgaben — oder
+ * `'aus'`, wenn die Zusammenkunft ausfällt. Dann zählt sie nicht, auch wenn
+ * ihre Zuteilungen stehen geblieben sind (`partWorkload`).
+ */
+export type LastInZusammenkunft = number | 'aus'
+
+/**
+ * Die Last einer Person **je Zusammenkunft** des Fensters (`fensterJeWoche`):
+ * je Woche, von der ältesten zur jüngsten, die Zusammenkünfte in der
+ * Reihenfolge von `MEETING_TABS` (unter der Woche, Wochenende); die geplante
+ * Woche steht in der Mitte. `null` heißt: Die Woche gibt es im Bestand nicht —
+ * das Zuteilungs-Blatt zeigt sie anders als eine Woche ohne Aufgabe.
  *
  * Das Fenster kommt herein, statt hier gesucht zu werden: Es ist für alle
  * Kandidaten eines Platzes dasselbe, die Liste sucht es so nur einmal.
  * Zusammengezählt ist das die Last derselben Art über `lastFenster` — mit der
  * Art des Platzes also die Zahl, nach der „Automatisch" wählt.
  */
-export function lastJeWoche(
+export function lastJeZusammenkunft(
   fenster: readonly (Week | undefined)[],
   person: Person,
   art: LastArt,
   services?: Service[],
-): (number | null)[] {
+): (readonly LastInZusammenkunft[] | null)[] {
+  const grenze = dienstGrenze(services)
   return fenster.map((week) => {
     if (!week) return null
-    return art === 'gesamt' ? workloadOf([week], person, services) : partWorkload([week], person)
+    return MEETING_TABS.map((tab): LastInZusammenkunft => {
+      if (istAusgefallen(week, tab)) return 'aus'
+      const meeting = week[tab]
+      return aufgabenIn(meeting, person) + (art === 'gesamt' ? diensteIn(meeting, person, grenze) : 0)
+    })
   })
 }
 

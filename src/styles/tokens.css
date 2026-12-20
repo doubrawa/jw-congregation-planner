@@ -51,8 +51,10 @@
   --problem: #b93929;
   --wartet: rgba(20, 21, 22, 0.3);
   --ring: #63676a;
-  /* Der Strich einer Woche in der Auslastung beim Zuteilen — zart: Die Aussage
-     tragen die Punkte darüber (und der Satz für Vorleseprogramme). */
+  /* Zart, für das, was nur den Rahmen gibt: Strecken und freie Halte der
+     Auslastung beim Zuteilen (die Aussage tragen die gefärbten Halte, der Ring
+     und der Satz für Vorleseprogramme) und die Schraffur „abwesend" in der
+     Auswertung. */
   --punkt-leer: #cfcfcb;
 
   /* Die drei Abschnitte der Zusammenkunft unter der Woche. */

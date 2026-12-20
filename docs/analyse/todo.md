@@ -12744,6 +12744,50 @@ Laufzeit-Messung), `sw.js` meldet `shell-1e6cb4d`, das ausgelieferte CSS trägt
 die Wochen (`zuteilen-last-woche`, vorher kein Treffer). Offen ist nur der
 Blick am echten Gerät.
 
+## Aufgenommen am 20. Dezember 2026 — Auslastung je Zusammenkunft (T238)
+
+### T238 · Die Auslastung zeigt jede Zusammenkunft für sich 🔧
+
+Betreiber, nach dem Ausrollen von T237: „wir ändern die optik nochmal davon.
+es soll jede zusammenkunft dargestellt werden und nicht in einer woche
+zusammengefasst werden - das ist sonst verwirrend. es sollen 5 wochen gezeigt
+werden - also 2 davor und 2 nach der aktuellen woche." Je Woche
+zusammengefasst sah man nicht, ob eine Aufgabe am Dienstag oder am Sonntag
+lag, und ein Punkt in der geplanten Woche konnte ebenso aus der anderen
+Zusammenkunft stammen.
+
+Drei Entwürfe als echte Ansichten der App, ohne neuen Text: A · Wochenkapseln
+(je Woche eine Kapsel, darin zwei Punktspalten), B · Raster (Wochen als
+Spalten, die beiden Zusammenkünfte als Zeilen, Augen wie beim Würfel; mein
+Vorschlag), C · Spur (je Woche eine Strecke mit zwei Halten in der Bildsprache
+der Spur). Gewählt: **C** („C · Spur umsetzen").
+
+**Umgesetzt:** Je Woche des Fensters eine kurze Strecke mit zwei Halten, links
+unter der Woche, rechts das Wochenende. Eine Aufgabe färbt ihren Halt, weitere
+stapeln sich darüber (höchstens vier, `LAST_STAPEL`). Den Ring, mit dem die
+Spur den laufenden Schritt zeigt, trägt der Halt der Zusammenkunft, deren
+Platz gerade besetzt wird — ist er gefärbt, zählt dort schon eine Aufgabe,
+beim jetzigen Inhaber auch dieser Platz selbst. Eine Woche, die es im Bestand
+nicht gibt, ist eine gestrichelte Strecke ohne Halte, eine Zusammenkunft, die
+ausfällt, ein leerer Ring. Gezählt wird je Zusammenkunft
+(`lastJeZusammenkunft` in `data/auslastung.ts`, statt `lastJeWoche`), mit
+denselben Zählern wie die Wahl: `partWorkload` und `helperWorkload` laufen
+jetzt über `aufgabenIn`/`diensteIn` je Zusammenkunft. Zusammengezählt bleibt
+es die Zahl, nach der „Automatisch" sortiert. Kein neuer Text; Handbuch
+(Planer) und das Bild vom Zuteilen neu.
+
+**Aus dem Review (`/simplify`, `/code-review max`):** Der Ring (Umriss 1,5 px
+mit 1,5 px Abstand) reichte 3 px über seinen Punkt hinaus, der Stapel hat nur
+2 px Abstand — wer in der zu besetzenden Zusammenkunft schon zwei Aufgaben
+hatte, bei dem stieß er an den Punkt darüber; jetzt steht dort 2 px mehr Luft.
+Der Satz zum Ring sagt genauer, was er zeigt: Bei Programmpunkten zählen
+Hilfsdienste nicht, und beim jetzigen Inhaber färbt ihn dieser Platz selbst.
+Der Kommentar an `--punkt-leer` nennt auch die Schraffur „abwesend" der
+Auswertung. So gelassen: Im Kontrastmodus von Windows (forced colors)
+verschwinden Punkte und Strecken — die App kennt diesen Modus nirgends.
+Danach wieder grün: Suite 430 Dateien / 9036 Tests, `tsc -b`, oxlint,
+Laufzeit-Messung voll mit axe 780 Läufe ohne Befund.
+
 ## Was bewusst offen bleibt
 
 | Punkt | Warum |
@@ -12786,9 +12830,9 @@ Phase 8 ☑☑☑☑☑☑☑☑☑☑ · Phase 9 ☑☑☑☑ · Nachgetragen �
 1. November ☑ · 6. November ☑☑ · 7. November ☑☑☑☑☑☑☑ · 8. November ☑ ·
 13. November ☑☑☑☑☑☑☑☑☑☑ · 18. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 22. November ☑☑☑ · 25. November ☑ ·
 28. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 30. November ☑ · 1. Dezember ☑ · 2. Dezember ☑☑☑☑☑☑☑☑☑☑ ·
-20. Dezember ☑
+20. Dezember ☑☑
 
-**Alle 237 Aufgaben sind abgearbeitet** — erledigt, entschieden oder mit
+**Alle 238 Aufgaben sind abgearbeitet** — erledigt, entschieden oder mit
 Begründung als „kein Mangel" zurückgewiesen: die 184 mit eigenem Kopf,
 T185–T201 aus dem Impeccable-Audit vom 18. November, die nur als Tabelle
 stehen (alle vier Pakete umgesetzt und ausgerollt), T202–T203 vom
@@ -12812,7 +12856,9 @@ Blick am echten Gerät. Dann **T237** vom 20. Dezember: Die Auslastung beim
 Zuteilen zeigt die Wochen selbst — eine Spalte je Woche, die geplante im
 Akzent, jede Aufgabe ein Punkt über ihrer Woche, gezählt wie die Automatik
 für den Platz; am selben Tag ausgerollt (`1e6cb4da`) und live geprüft, offen
-ist nur der Blick am echten Gerät.
+ist nur der Blick am echten Gerät. Gleich danach **T238**: jede Zusammenkunft
+für sich, je Woche eine Strecke mit zwei Halten wie in der Spur, die zu
+besetzende Zusammenkunft mit dem Ring.
 **T226** vom 1. Dezember: die Auswertung neu gedacht, sieben Fragen statt
 Kennzahlen — am selben Tag ausgerollt (`1af351c0`), die Mitgliedsrechte-Probe
 ist live grün; nach dem ersten Blick auf die echten Daten stehen „Noch nie dran"

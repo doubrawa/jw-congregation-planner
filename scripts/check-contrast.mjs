@@ -140,7 +140,7 @@ const GRAFIK = [
   ['problem', 'karte', 3, 'roter Punkt auf Karte'],
   ['text', 'karte', 3, 'voller Punkt auf Karte'],
   ['wartet', 'karte', 3, 'blasser Punkt (wartet) auf Karte'],
-  ['punkt-leer', 'karte', 3, 'Strich einer Woche der Auslastung auf Karte'],
+  ['punkt-leer', 'karte', 3, 'Strecke und freie Halte der Auslastung, Schraffur „abwesend" der Auswertung auf Karte'],
   ['akzent', 'karte', 3, 'Akzent als Fläche auf Karte'],
 ]
 
