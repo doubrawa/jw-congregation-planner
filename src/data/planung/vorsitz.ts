@@ -59,12 +59,28 @@ export function festerWtLeiter(persons: readonly Person[], frei: (p: Person) => 
   return mit('wtLeiter') ?? mit('wtVertreter')
 }
 
-/** Folgt der ausgewählte Platz dem Vorsitz (`folgtDemVorsitzIn`)? */
-export function folgtAuswahlDemVorsitz(meeting: Meeting, sel: SlotSelection | undefined): boolean {
-  if (sel?.kind !== 'part') return false
+/** Der Programmplatz, den eine Auswahl meint, mit seinem Abschnitt — `undefined` bei jeder anderen Auswahl. */
+function programmplatzDerAuswahl(
+  meeting: Meeting,
+  sel: SlotSelection | undefined,
+): { section: Section; slot: SlotAssignment | undefined } | undefined {
+  if (sel?.kind !== 'part') return undefined
   const section = meeting.sections[sel.si]
   const item = section?.items[sel.ii]
-  return Boolean(section && item && !isSong(item) && folgtDemVorsitzIn(meeting, section, slotsOf(item, sel.aux === true)[sel.ni]))
+  if (!section || !item || isSong(item)) return undefined
+  return { section, slot: slotsOf(item, sel.aux === true)[sel.ni] }
+}
+
+/** Folgt der ausgewählte Platz dem Vorsitz (`folgtDemVorsitzIn`)? */
+export function folgtAuswahlDemVorsitz(meeting: Meeting, sel: SlotSelection | undefined): boolean {
+  const auswahl = programmplatzDerAuswahl(meeting, sel)
+  return Boolean(auswahl && folgtDemVorsitzIn(meeting, auswahl.section, auswahl.slot))
+}
+
+/** Ist der ausgewählte Platz der Vorsitz selbst (`vorsitzPlatz`)? */
+export function istAuswahlDerVorsitz(meeting: Meeting, sel: SlotSelection | undefined): boolean {
+  const vorsitz = vorsitzPlatz(meeting)
+  return Boolean(vorsitz && programmplatzDerAuswahl(meeting, sel)?.slot === vorsitz)
 }
 
 /** Der Platz des Vorsitzes in der Eröffnung — `undefined`, wo es keinen gibt. */

@@ -141,7 +141,8 @@ function ratgeberBesetzen(meeting: Meeting, w: Waehler): number {
  * 4) Der Vorsitz betet zu Beginn (Standard, von Hand änderbar), liest am
  *    Wochenende den Wachtturm und hält, wo das Arbeitsheft es so nennt,
  *    den „Vortrag des Vorsitzenden" — die einzigen erlaubten Doppel-Aufgaben.
- *    Gekoppelt wird nur, was noch offen ist.
+ *    Gekoppelt wird nur, was noch offen ist. Seine Last wächst damit nicht:
+ *    Was dem Vorsitz folgt, ist mit ihm eine Aufgabe (`aufgabenIn`).
  *
  * Welche Plätze das sind, sagt `folgtDemVorsitzIn` — geteilt mit `bedarf`, dem
  * Angebot freier Plätze und `assignmentsInMeeting`. Schritt 2 wählt für sie
@@ -161,7 +162,7 @@ function anVorsitzKoppeln(meeting: Meeting, w: Waehler, persons: Person[]): void
     if (slot === vorsitzSlot || slot.name || !folgtDemVorsitzIn(meeting, section, slot)) continue
     slot.name = vorsitzSlot.name
     if (pid) slot.pid = pid // dieselbe Person
-    w.mitzaehlen(vorsitz)
+    w.mitzaehlen()
   }
 }
 

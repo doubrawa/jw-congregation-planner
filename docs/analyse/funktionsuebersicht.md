@@ -102,7 +102,7 @@ Navigation auf einen gesperrten Screen landet im Programm.
 | --- | --- | --- | --- | --- |
 | 36 | Alle Slots als Chips; Tippen öffnet Zuteilungs-Sheet | Planen | Planer | `planen/PlanenScreen.tsx`, `MeetingSection.tsx`, `SlotChip.tsx` |
 | 37 | Zuteilungs-Sheet mit Kandidatenliste (qualifiziert, sortiert) | Planen | Planer | `planen/AssignSheet.tsx` |
-| 38 | Auslastungs-Anzeige je Kandidat: je Woche (±2) eine Strecke wie in der Spur, je Zusammenkunft ein Halt, jede Aufgabe ein Punkt, die zu besetzende Zusammenkunft mit Ring, eine nicht geholte Woche gestrichelt, eine ausfallende Zusammenkunft als leerer Ring; gezählt wird je Platz die Last der Automatik (T237, T238) | Zuteilungs-Sheet | Planer | `lastJeZusammenkunft`, `LOAD_RADIUS` in `data/auslastung.ts`, `lastArt`/`lastArtFuer` in `data/planung/`, `LastSpur` in `planen/AssignSheet.tsx` |
+| 38 | Auslastungs-Anzeige je Kandidat: je Woche (±2) eine Strecke wie in der Spur, je Zusammenkunft ein Halt, jede Aufgabe ein Punkt, die zu besetzende Zusammenkunft mit Ring, eine nicht geholte Woche gestrichelt, eine ausfallende Zusammenkunft als leerer Ring; gezählt wird je Platz die Last der Automatik, der Vorsitz samt dem, was ihm folgt, als eine Aufgabe (T237–T240) | Zuteilungs-Sheet | Planer | `lastJeZusammenkunft`, `LOAD_RADIUS` in `data/auslastung.ts`, `lastArt`/`lastArtFuer` in `data/planung/`, `LastSpur` in `planen/AssignSheet.tsx` |
 | 39 | Abwesende ausgegraut ans Listenende | Zuteilungs-Sheet | Planer | `data/absence.ts` |
 | 40 | Hinweis „heute schon zugeteilt" (warnen statt blocken) | Zuteilungs-Sheet | Planer | `assignmentsInMeeting` |
 | 41 | Externe Redner als Freitext (Gastredner/Kreisaufseher) | Zuteilungs-Sheet | Planer | `PartSlotSelection.guest`, `isGuestRole` |
@@ -127,7 +127,9 @@ Navigation auf einen gesperrten Screen landet im Programm.
 **Auto-Zuteilungs-Regeln** (`data/planning.ts:355-372`, abgesichert durch
 `autoassign.sim.test.ts` + `autoassign.fairness.test.ts`):
 
-- Vorsitz betet zu Beginn (einzige erlaubte Doppelaufgabe)
+- Vorsitz betet zu Beginn, liest am Wochenende den Wachtturm und hält den
+  Vortrag des Vorsitzenden (einzige erlaubte Doppelaufgaben, `folgtDemVorsitzIn`);
+  für die Auslastung ist das mit dem Vorsitz eine Aufgabe (`aufgabenIn`, T239)
 - niemand bekommt Hilfsdienst **und** Programmpunkt am selben Tag
 - fester Wachtturm-Leiter (`wtLeiter`) wird zuerst reserviert; bei Abwesenheit `wtVertreter`
 - Ausgleich über zwei Strichlisten im gleitenden Fenster ±2 Wochen:

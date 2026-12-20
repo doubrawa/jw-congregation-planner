@@ -144,11 +144,12 @@ export interface Waehler {
   /** Person auf den Platz setzen: eintragen, sperren, Strichlisten fortschreiben. */
   vergeben(kind: 'part' | 'helper', person: Person, slot: SlotAssignment): void
   /**
-   * Eine Zuteilung, die keine Auswahl war — das Anfangsgebet folgt dem Vorsitz,
-   * die Reinigung der Gruppe. Gezählt wird sie trotzdem; die Strichlisten
-   * wachsen nur mit, wenn eine Person dahintersteht.
+   * Eine Zuteilung, die keine Auswahl war — was dem Vorsitz folgt, die
+   * Reinigung der Gruppe. Sie zählt als vergebener Platz, eine Last trägt sie
+   * nicht: Was dem Vorsitz folgt, ist mit ihm eine Aufgabe (`aufgabenIn` in
+   * `auslastung.ts`), und eine Gruppe hat keine Strichliste.
    */
-  mitzaehlen(person?: Person): void
+  mitzaehlen(): void
   /** Auflöser Zuteilung → Person-Id (nach Id, nicht nach Name). */
   werIst: (slot: Zuteilung | undefined) => string | undefined
   /**
@@ -366,14 +367,7 @@ export function waehler(
       ergebnis.count++
     },
 
-    mitzaehlen(person) {
-      // Die Strichliste nur führen, wenn die Person auflösbar ist: bei einem
-      // externen Vorsitz (kein Eintrag in `persons`) gibt es keine Auslastung
-      // zu erhöhen — sonst landete dort der blanke Name als eigener Schlüssel.
-      if (person) {
-        totalLoad.set(person.id, tl(person) + 1)
-        partLoad.set(person.id, pl(person) + 1)
-      }
+    mitzaehlen() {
       ergebnis.count++
     },
   }

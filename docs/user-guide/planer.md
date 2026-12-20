@@ -287,9 +287,11 @@ ihren Raum.
   gerade besetzt – ist er dunkel, zählt dort schon eine Aufgabe, beim jetzigen
   Inhaber auch dieser Platz selbst. Gezählt wird, was auch **Automatisch**
   zählt: bei Hilfsdiensten und Gesprächsteilen alle Aufgaben, bei den übrigen
-  Programmpunkten nur die Programmpunkte. Eine gestrichelte Strecke heißt: Für
-  diese Woche ist kein Programm in der App; ein leerer Ring: Diese
-  Zusammenkunft fällt aus. Abwesende stehen am Ende.
+  Programmpunkten nur die Programmpunkte – und den Vorsitz samt dem, was ihm
+  folgt (Anfangsgebet, am Wochenende das Lesen, Vortrag des Vorsitzenden), als
+  eine. Eine gestrichelte Strecke heißt: Für diese Woche ist kein Programm in
+  der App; ein leerer Ring: Diese Zusammenkunft fällt aus. Abwesende stehen am
+  Ende.
 - Hat jemand eine [Planer-Notiz](#planer-notiz), steht sie mit einem
   Zettel-Zeichen unter seiner Zeile, höchstens zwei Zeilen lang – etwa
   „Schichtdienst, nur in geraden Wochen". Ist der Platz besetzt, steht die
@@ -401,8 +403,11 @@ Die Automatik wählt bevorzugt Personen mit der **geringsten Auslastung**, läss
 Abwesende aus und vergibt niemanden doppelt am selben Tag. Ausnahmen: Der
 Vorsitz spricht das Anfangsgebet, liest am Wochenende den **Wachtturm** und hält
 den **Vortrag des Vorsitzenden**, wo das Arbeitsheft einen nennt – diese Plätze
-folgen ihm (von Hand änderbar). Leitet er das Wachtturm-Studium selbst, liest
-ein anderer – den wählt die Automatik wie für jeden Platz.
+folgen ihm (von Hand änderbar). Für die Auslastung sind sie mit dem Vorsitz
+**eine** Aufgabe, solange er sie selbst hat; übernimmt sie ein anderer, zählen
+sie bei ihm. Im Zuteilen-Blatt des Vorsitzes stehen sie deshalb auch nicht als
+„An diesem Tag schon". Leitet er das Wachtturm-Studium selbst, liest ein
+anderer – den wählt die Automatik wie für jeden Platz.
 Und den Leiter des Wachtturm-Studiums bestimmen **feste Rollen**, wenn dafür
 welche vergeben sind – meist steht er schon seit dem Holen in der Woche (siehe
 [Aufgabenbereiche](#aufgabenbereiche)). Externe Redner

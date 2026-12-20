@@ -12794,6 +12794,59 @@ Laufzeit-Messung), `sw.js` meldet `shell-2a45715`, das ausgelieferte CSS trägt
 die Halte (`zuteilen-last-halt`, vorher kein Treffer) samt der Luft über dem
 Ring. Offen ist nur der Blick am echten Gerät.
 
+## Aufgenommen am 20. Dezember 2026 — Vorsitz als Einheit, größere Auslastung (T239, T240)
+
+### T239 · Der Vorsitz zählt mit dem, was ihm folgt, als eine Aufgabe 🔧
+
+Betreiber, nach dem Ausrollen von T238: „vorsitz und das anfangsgebet sollen
+nicht als 2 getrennte aufgaben zählen, sondern als einheit". Die Auswertung
+zählte das schon so, die Auslastung beim Zuteilen und für „Automatisch" aber
+jeden Platz einzeln: Ein Vorsitz trug zwei oder drei Aufgaben (Anfangsgebet,
+am Wochenende das Lesen, Vortrag des Vorsitzenden), die Spur zeigte beim
+Vorsitzenden mehrere Punkte, und die Automatik schonte ihn bei allem anderen.
+Auf Nachfrage entschieden: „Alles, was ihm folgt" — wie in der Auswertung.
+
+**Umgesetzt:** `aufgabenIn` in `data/auslastung.ts` zählt, was dem Vorsitz
+folgt (`folgtDemVorsitzIn`), nicht eigens, solange der Vorsitzende es selbst
+hat; hat ein anderer den Platz, ist es dessen Aufgabe. Daraus zählen
+`partWorkload` (und damit `workloadOf`) und die Anzeige `lastJeZusammenkunft`
+— Wahl und Spur bleiben dieselbe Zahl. Das Koppeln in der Automatik
+(`anVorsitzKoppeln`) zählt nur noch als vergebener Platz, nicht als Last
+(`mitzaehlen` ohne Person). Tests in `sonderplaetze.test.ts`: unter der Woche,
+am Wochenende samt eigener Leitung des Studiums, ein anderer Beter, die
+Rangfolge der Automatik — je mit Gegenprobe, die Regel von Hand in beide
+Richtungen sabotiert. Handbuch (Planer) ergänzt.
+
+Beim Blick ins Blatt aufgefallen und auf Nachfrage entschieden („Hinweis
+weglassen"): Im Zuteilen-Blatt des Vorsitzes stand beim Vorsitzenden „An diesem
+Tag schon: Gebet", und er rutschte zu denen, die schon dran sind. Jetzt nimmt
+`assignmentsInMeeting` beim Vorsitz selbst aus, was ihm folgt
+(`istAuswahlDerVorsitz` in `planung/vorsitz.ts`) — wie es umgekehrt beim
+Gebet schon den Vorsitz ausnahm; auch bei dem, der das Gebet hat und
+Vorsitzender würde. Wechselt der Vorsitz, bleibt das Gebet wie bisher beim
+alten (nicht gewählt: „Gebet wandert mit").
+
+### T240 · Die Auslastung ist größer 🔧
+
+Betreiber: „kann die grafik der auslastung etwas größer sein - es ist schon
+schwer zu erkennen". Auf Nachfrage entschieden: gut 40 % größer, die leeren
+Halte bleiben zart.
+
+**Umgesetzt:** Punkte 7 statt 5 px, Strecke 2 statt 1,5 px, der Ring 2 px mit
+3 px Luft darüber, der leere Ring des Ausfalls 1,5 px, die Striche einer
+fehlenden Woche 3 px. Die Anzeige ist 115 statt 86 px breit und bleibt 41 px
+hoch; die Maße hängen an `--last-punkt` und `--last-strecke`
+(`planen.css`). Am Handy (375 px, Schriftstufe 1,45) ragt nichts über; im
+schmalen Blatt am Desktop bricht eine lange Planer-Notiz eher um. Das Bild vom
+Zuteilen im Handbuch neu.
+
+**Geprüft (T239, T240):** Suite 430 Dateien grün — unter Last liefen einzelne
+schwere Dateien in die Zeitgrenze, einzeln grün —, `tsc -b`, oxlint;
+`/simplify` (die Auflösung der Auswahl in `vorsitz.ts` geteilt) und
+`/code-review max` ohne Befund im Code, zwei Textstellen berichtigt. **Offen:**
+die volle Laufzeit-Messung mit axe — Betreiber: „die laufzeit messung holen
+wir morgen nach".
+
 ## Was bewusst offen bleibt
 
 | Punkt | Warum |
@@ -12836,9 +12889,9 @@ Phase 8 ☑☑☑☑☑☑☑☑☑☑ · Phase 9 ☑☑☑☑ · Nachgetragen �
 1. November ☑ · 6. November ☑☑ · 7. November ☑☑☑☑☑☑☑ · 8. November ☑ ·
 13. November ☑☑☑☑☑☑☑☑☑☑ · 18. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 22. November ☑☑☑ · 25. November ☑ ·
 28. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 30. November ☑ · 1. Dezember ☑ · 2. Dezember ☑☑☑☑☑☑☑☑☑☑ ·
-20. Dezember ☑☑
+20. Dezember ☑☑☑☑
 
-**Alle 238 Aufgaben sind abgearbeitet** — erledigt, entschieden oder mit
+**Alle 240 Aufgaben sind abgearbeitet** — erledigt, entschieden oder mit
 Begründung als „kein Mangel" zurückgewiesen: die 184 mit eigenem Kopf,
 T185–T201 aus dem Impeccable-Audit vom 18. November, die nur als Tabelle
 stehen (alle vier Pakete umgesetzt und ausgerollt), T202–T203 vom
@@ -12865,7 +12918,9 @@ für den Platz; am selben Tag ausgerollt (`1e6cb4da`) und live geprüft, offen
 ist nur der Blick am echten Gerät. Gleich danach **T238**: jede Zusammenkunft
 für sich, je Woche eine Strecke mit zwei Halten wie in der Spur, die zu
 besetzende Zusammenkunft mit dem Ring — ebenfalls am selben Tag ausgerollt
-(`2a457154`) und live geprüft, offen ist nur der Blick am echten Gerät.
+(`2a457154`) und live geprüft, offen ist nur der Blick am echten Gerät. Am
+Abend **T239** (der Vorsitz zählt mit dem, was ihm folgt, als eine Aufgabe) und
+**T240** (die Auslastung gut 40 % größer).
 **T226** vom 1. Dezember: die Auswertung neu gedacht, sieben Fragen statt
 Kennzahlen — am selben Tag ausgerollt (`1af351c0`), die Mitgliedsrechte-Probe
 ist live grün; nach dem ersten Blick auf die echten Daten stehen „Noch nie dran"

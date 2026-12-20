@@ -17,6 +17,7 @@
 import { gehoertZu, istAusgefallen, MEETING_TABS } from './helpers'
 import { montagNach, wochenZwischen } from './meeting-dates'
 import { allePlaetze } from './plaetze'
+import { folgtDemVorsitzIn, vorsitzPlatz } from './planung/vorsitz'
 import type { Meeting, Person, Service, Week } from './types'
 
 /**
@@ -59,11 +60,21 @@ export function partWorkload(weeks: Week[], person: Person): number {
  * entscheidet der Durchlauf — beim Abschalten bleiben die Namen bewusst stehen
  * (damit ein Wiedereinschalten sie hat), und ohne diese Grenze schleppte die
  * Auto-Zuteilung eine Last mit, die es gar nicht mehr gibt.
+ *
+ * **Was dem Vorsitz folgt, ist mit ihm eine Aufgabe** (`folgtDemVorsitzIn`:
+ * das Anfangsgebet, am Wochenende das Lesen, der Vortrag des Vorsitzenden),
+ * solange der Vorsitzende es selbst hat — wie in der Auswertung. Einzeln
+ * gezählt, trüge jeder Vorsitz zwei oder drei Aufgaben, und die Automatik
+ * schonte Vorsitzende bei allem anderen. Hat ein anderer den Platz, ist er
+ * dessen Aufgabe wie jede.
  */
 function aufgabenIn(meeting: Meeting, person: Person): number {
+  const hatVorsitz = gehoertZu(vorsitzPlatz(meeting), person)
   let count = 0
   for (const platz of allePlaetze(meeting)) {
-    if (gehoertZu(platz.slot, person)) count++
+    if (!gehoertZu(platz.slot, person)) continue
+    if (hatVorsitz && platz.art === 'programm' && folgtDemVorsitzIn(meeting, platz.section, platz.slot)) continue
+    count++
   }
   return count
 }
