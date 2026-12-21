@@ -12845,14 +12845,15 @@ schwere Dateien in die Zeitgrenze, einzeln grün —, `tsc -b`, oxlint;
 `/simplify` (die Auflösung der Auswahl in `vorsitz.ts` geteilt) und
 `/code-review max` ohne Befund im Code, zwei Textstellen berichtigt. **Offen:**
 die volle Laufzeit-Messung mit axe — Betreiber: „die laufzeit messung holen
-wir morgen nach".
+wir morgen nach". ✅ **Am 21. Dezember nachgeholt**, in der CI (Lauf
+`50734592808`, „Run workflow" mit dem Satz `voll` auf `d9ff17c3`, App-Code wie
+`e4583df3`): 780 Läufe mit axe in 708 s, kein Befund.
 
 **Am selben Tag ausgerollt** (`e4583df3`; nur das Frontend, keine Migration,
 keine Function) und live geprüft — die CI grün (Bauen, Ausrollen, Pages,
 Laufzeit-Messung im Kernsatz mit axe), `sw.js` meldet `shell-e4583df`, das
 ausgelieferte CSS trägt die neuen Maße (`--last-punkt` 7 px, der Ring 2 px mit
-3 px Luft). Offen sind die volle Laufzeit-Messung und der Blick am echten
-Gerät.
+3 px Luft). Offen ist nur noch der Blick am echten Gerät.
 
 ## Was bewusst offen bleibt
 
@@ -12881,7 +12882,7 @@ Gerät.
 
 ## Fortschritt
 
-Stand 20. Dezember 2026 · ☑ erledigt · ⛔ geprüft, kein Mangel · ⚠ teilweise · ⏸ zurückgestellt · ☐ offen
+Stand 21. Dezember 2026 · ☑ erledigt · ⛔ geprüft, kein Mangel · ⚠ teilweise · ⏸ zurückgestellt · ☐ offen
 
 Phase 0 ☑☑☑☑ · Phase 1 ☑☑☑ · Phase 2 ☑☑☑⛔ · Phase 3 ☑☑☑☑ ·
 Phase 4 ☑☑☑☑☑☑☑☑ · Phase 5 ☑☑☑☑⛔ · Phase 6 ☑☑☑☑☑☑☑☑☑☑ · Phase 7 ☑☑☑☑☑☑☑☑☑ ·
@@ -12928,8 +12929,8 @@ besetzende Zusammenkunft mit dem Ring — ebenfalls am selben Tag ausgerollt
 (`2a457154`) und live geprüft, offen ist nur der Blick am echten Gerät. Am
 Abend **T239** (der Vorsitz zählt mit dem, was ihm folgt, als eine Aufgabe) und
 **T240** (die Auslastung gut 40 % größer) — am selben Tag ausgerollt
-(`e4583df3`) und live geprüft; offen sind die volle Laufzeit-Messung und der
-Blick am echten Gerät.
+(`e4583df3`) und live geprüft, die volle Laufzeit-Messung am 21. Dezember in
+der CI ohne Befund nachgeholt; offen ist nur der Blick am echten Gerät.
 **T226** vom 1. Dezember: die Auswertung neu gedacht, sieben Fragen statt
 Kennzahlen — am selben Tag ausgerollt (`1af351c0`), die Mitgliedsrechte-Probe
 ist live grün; nach dem ersten Blick auf die echten Daten stehen „Noch nie dran"
