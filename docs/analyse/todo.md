@@ -12700,7 +12700,7 @@ gerade geht. Danach wieder grün: Suite
 
 ## Aufgenommen am 20. Dezember 2026 — Auslastung je Woche (T237)
 
-### T237 · Die Auslastung beim Zuteilen zeigt die Wochen selbst 🔧
+### T237 · Die Auslastung beim Zuteilen zeigt die Wochen selbst 🔧 ✅ umgesetzt und ausgerollt (20. Dezember 2026)
 
 Betreiber: „wenn man plant, dann sieht man 5 punkte bei jeder person, die
 anzeigt wie verplant man ist. welche wochen sind das - die davor oder danach
@@ -12746,7 +12746,7 @@ Blick am echten Gerät.
 
 ## Aufgenommen am 20. Dezember 2026 — Auslastung je Zusammenkunft (T238)
 
-### T238 · Die Auslastung zeigt jede Zusammenkunft für sich 🔧
+### T238 · Die Auslastung zeigt jede Zusammenkunft für sich 🔧 ✅ umgesetzt und ausgerollt (20. Dezember 2026)
 
 Betreiber, nach dem Ausrollen von T237: „wir ändern die optik nochmal davon.
 es soll jede zusammenkunft dargestellt werden und nicht in einer woche
@@ -12796,7 +12796,7 @@ Ring. Offen ist nur der Blick am echten Gerät.
 
 ## Aufgenommen am 20. Dezember 2026 — Vorsitz als Einheit, größere Auslastung (T239, T240)
 
-### T239 · Der Vorsitz zählt mit dem, was ihm folgt, als eine Aufgabe 🔧
+### T239 · Der Vorsitz zählt mit dem, was ihm folgt, als eine Aufgabe 🔧 ✅ umgesetzt und ausgerollt (20. Dezember 2026)
 
 Betreiber, nach dem Ausrollen von T238: „vorsitz und das anfangsgebet sollen
 nicht als 2 getrennte aufgaben zählen, sondern als einheit". Die Auswertung
@@ -12826,7 +12826,7 @@ Gebet schon den Vorsitz ausnahm; auch bei dem, der das Gebet hat und
 Vorsitzender würde. Wechselt der Vorsitz, bleibt das Gebet wie bisher beim
 alten (nicht gewählt: „Gebet wandert mit").
 
-### T240 · Die Auslastung ist größer 🔧
+### T240 · Die Auslastung ist größer 🔧 ✅ umgesetzt und ausgerollt (20. Dezember 2026)
 
 Betreiber: „kann die grafik der auslastung etwas größer sein - es ist schon
 schwer zu erkennen". Auf Nachfrage entschieden: gut 40 % größer, die leeren
@@ -12862,7 +12862,7 @@ der Betreiber: „1-3 machen und vorschlag zeigen wie 4 aussehen könnte". Nr. 4
 (Einschränkungen an der Person, die „Automatisch" versteht) kam am selben Tag
 nach dem Entwurf dazu: T244.
 
-### T241 · Die fertige Nachricht für Leute ohne Konto 🔧
+### T241 · Die fertige Nachricht für Leute ohne Konto 🔧 ✅ umgesetzt und ausgerollt (22. Dezember 2026)
 
 Unter „Noch nicht angemeldet" (Zusagen) gab es nur den Haken: Der Planer schrieb
 jedem selbst, was er wann hat.
@@ -12879,7 +12879,7 @@ bei Antwort"). Das Blatt „Plan senden" führt nach dem Senden mit
 „Nachrichten schicken" dorthin. Migration
 `20261222100000_nachricht-ohne-konto.sql`.
 
-### T242 · Termine vormerken 🔧
+### T242 · Termine vormerken 🔧 ✅ umgesetzt und ausgerollt (22. Dezember 2026)
 
 Ein Anlass ließ sich erst eintragen, wenn seine Woche geholt war. Dachte dann
 niemand daran, besetzte „Übernehmen und zuteilen" eine Kongresswoche wie jede
@@ -12901,7 +12901,7 @@ Nebenbei am Datumswähler, der jetzt auch in diesem Blatt steht: Er öffnet am
 ersten Monat, in dem sich etwas wählen lässt, und rückt beim Öffnen ganz ins Bild
 — im Blatt endete er am Handy unter dem Rand.
 
-### T243 · Das Gedächtnismahl lässt sich planen 🏗
+### T243 · Das Gedächtnismahl lässt sich planen 🏗 ✅ umgesetzt und ausgerollt (22. Dezember 2026)
 
 Frist: Montag, 22. März 2027. Bis dahin strich die App nur die verdrängte
 Zusammenkunft; für den Abend selbst war niemand einzuteilen, und die Zahl der
@@ -12977,7 +12977,7 @@ die Teilen-Auswahl (T241).
 Nr. 4 der acht Vorschläge vom selben Tag. Der Entwurf zeigte vier Ansichten; der
 Betreiber: „ja entwurf so umsetzen".
 
-### T244 · Einschränkungen an der Person 🏗
+### T244 · Einschränkungen an der Person 🏗 ✅ umgesetzt und ausgerollt (22. Dezember 2026)
 
 „Schichtdienst, nur in geraden Wochen" stand als Planer-Notiz da — freier Text,
 den die Automatik nicht liest. Sie teilte ein, als stünde nichts da, und der
@@ -13058,8 +13058,17 @@ Rücknahme. Was ruht, meldet nichts.
 
 Am Endstand geprüft: alle 9331 Tests, Typen, Lint und Bau; die volle
 Laufzeit-Messung mit axe, 864 Läufe ohne Befund; im Browser das Blatt „Offen
-geblieben" bis zum letzten Platz, samt Zurück. Nach dem Ausrollen zu messen: die
-Fälle (138)–(143) der Mitgliedsrechte-Probe.
+geblieben" bis zum letzten Platz, samt Zurück.
+
+**Am selben Abend ausgerollt** (`f45b130b`; eine Migration, keine Function) und
+live geprüft: die CI grün (Bauen, Ausrollen, Pages), `ausrollen-pruefen.mjs`
+ohne Abweichung (21 Migrationen, Katalog, Functions, Rauchtest), `sw.js` meldet
+`shell-f45b130`, das ausgelieferte Bündel trägt die neuen Texte. Die volle
+Laufzeit-Messung in der CI (Lauf 51130745109): 864 Läufe mit axe in 843 s, kein
+Befund. Die Mitgliedsrechte-Probe ist live grün — 0 von 64 verbotenen Versuchen
+kamen durch, alle 51 Gegenproben gingen durch, zum ersten Mal auch (138)–(143):
+Mitglied und Gruppenaufseher sehen keine Einschränkung, auch nicht die eigene;
+ändern können sie nur, die planen. Offen ist der Blick am echten Gerät.
 
 ## Was bewusst offen bleibt
 
@@ -13141,9 +13150,11 @@ Zuletzt **T241–T243** vom 22. Dezember: die fertige Nachricht für Leute ohne
 Konto, Termine vormerken, das Gedächtnismahl planen — am selben Tag ausgerollt
 (`3f565987`) und live geprüft, die volle Laufzeit-Messung ohne Befund, die
 Mitgliedsrechte-Probe live grün; offen ist nur der Blick am echten Gerät, vor
-allem auf die Teilen-Auswahl. Am selben Tag umgesetzt **T244**: Einschränkungen an
+allem auf die Teilen-Auswahl. Am selben Abend **T244**: Einschränkungen an
 der Person, an die sich „Automatisch" hält, und danach das Blatt „Offen
-geblieben" mit den Gründen.
+geblieben" mit den Gründen — ausgerollt (`f45b130b`) und live geprüft, die
+volle Laufzeit-Messung ohne Befund, die Mitgliedsrechte-Probe live grün; offen
+ist nur der Blick am echten Gerät.
 **T226** vom 1. Dezember: die Auswertung neu gedacht, sieben Fragen statt
 Kennzahlen — am selben Tag ausgerollt (`1af351c0`), die Mitgliedsrechte-Probe
 ist live grün; nach dem ersten Blick auf die echten Daten stehen „Noch nie dran"
@@ -13652,10 +13663,8 @@ Produktion nur gelesen):
 
 | | Punkt | Was fehlt |
 | --- | --- | --- |
-| **T244** | Rechte in der Produktion messen | Die Einschränkungen sind fertig, geprüft und am selben Abend auf `main` gepusht. Die Fälle (138)–(143) der Mitgliedsrechte-Probe gehen erst nach dem Ausrollen; gegen PGlite misst dieselben Rechte `supabase/planer-personen-rechte.test.ts` |
 | **Livegang** | den Tag nennt der Betreiber | Aus der Zeile „Livegang" vom 8. November ist nichts als erledigt vermerkt: eine Kopie der Sicherung vor der Beta außer Haus, das Zurücksetzen einmal an der Testversammlung üben, die NWS-Exporte ab Januar, Abwesenheiten und Vortragsplan, die Rollen, Einladen in Wellen, täglich sichern statt wöchentlich. **Dazu gemessen:** Am 17. und 18. Dezember sind in der App die Wochen vom 18. Januar bis zum 22. Februar geplant worden (103 Plätze) — das Zurücksetzen auf den Stand vor der Beta nähme sie mit. In den Wochen vom 4. und vom 11. Januar steht je eine Zuteilung |
-| **Gerät** | am echten Gerät ansehen (Betreiber) | Zuerst die Teilen-Auswahl (T241) und das Kalender-Abo am iPhone (T204). Dazu das Symbol der installierten App (T205), „Rückgängig" gegen die Datenbank des Betriebs (T206–T224), der Push einer Absage (T175), das Nachladen bei der Rückkehr (T180) und die Zahl am Symbol (T184) |
-| **Werkzeuge** | `npm audit`: drei Befunde, keiner in der App | `ws` (über happy-dom) und `parse5` (über jsdom) hoch, `semver` (über coverage-v8) mittel. Alle drei behebt `npm audit fix` ohne neue Hauptversion |
+| **Gerät** | am echten Gerät ansehen (Betreiber) | Zuerst die Teilen-Auswahl (T241) und das Kalender-Abo am iPhone (T204). Dazu die Einschränkungen samt „Offen geblieben" (T244), das Symbol der installierten App (T205), „Rückgängig" gegen die Datenbank des Betriebs (T206–T224), der Push einer Absage (T175), das Nachladen bei der Rückkehr (T180) und die Zahl am Symbol (T184) |
 
 **Betrieb, gemessen vor dem Ausrollen von T244:** Auf GitHub steht nur `main`
 (`a63685cc`), keine PR, kein Issue; live läuft `shell-a63685c`. Die
@@ -13665,6 +13674,11 @@ kein Fehler. Registrieren ist gesperrt, das Zertifikat gilt bis zum 17.
 Februar, die Domain bis zum 20. September 2027. Die echte Versammlung hat 5
 Konten und die Wochen bis zum 29. März 2027; „Plan senden" lief zuletzt am 30.
 November.
+
+**Am selben Abend erledigt:** `npm audit` meldete drei Befunde in Werkzeugen der
+Entwicklung, keinen in der App. Behoben in `cd8b90eb`, jetzt 0: `ws` (über
+happy-dom), `semver` (über coverage-v8) und `parse5` (über jsdom) samt
+`entities` 9, das nur `parse5` braucht.
 
 **Nachgesehen, was am 19. November offen blieb:** Eine „Erinnerung: Zuteilung
 bestätigen" ging bis heute nicht hinaus, und das ist richtig so. Wer ein Konto
