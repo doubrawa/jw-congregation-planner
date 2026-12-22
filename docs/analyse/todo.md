@@ -13076,7 +13076,7 @@ Nach dem Ausrollen von T244 der Betreiber: „außer geraden und ungeraden woche
 soll auch ein anderer rythmus definiert werden können. also z.b. alle 3 wochen
 ab der woche vom 21.12.2026". Er wollte zuerst sehen, wie das aussehen könnte.
 
-### T245 · Alle so viele Wochen, ab einer bestimmten 🔧 ✅ umgesetzt (22. Dezember 2026)
+### T245 · Alle so viele Wochen, ab einer bestimmten 🔧 ✅ umgesetzt und ausgerollt (22. Dezember 2026)
 
 **Entschieden (Betreiber):**
 - „gerade und ungerade kann man ja dann streichen und nur rhythmus machen" —
@@ -13138,6 +13138,16 @@ zwölf Sprachen, am Handy und am breiten Bildschirm, dazu in Firefox; das Jahr
 Automatik mit 8, 12 und 16 Leuten, niemand mit seltenem Rhythmus gilt mehr als
 übersehen; die Umrechnung der Migration für jeden Tag von November 2026 bis März
 2027.
+
+**Am selben Abend ausgerollt** (`893fc6dc`; eine Migration, keine Function) und
+live geprüft: die CI grün (Bauen, Ausrollen, Pages), `ausrollen-pruefen.mjs`
+ohne Abweichung (22 Migrationen, Katalog, Functions, Rauchtest), `sw.js` meldet
+`shell-893fc6d`, das ausgelieferte Bündel fragt nach den neuen Spalten.
+Umzurechnen war nichts, denn eingestellt hatte noch niemand etwas. Die volle
+Laufzeit-Messung in der CI (Lauf 51162910979): 888 Läufe mit axe in 853 s, kein
+Befund. Die Mitgliedsrechte-Probe ist live grün — 0 von 64 verbotenen Versuchen
+kamen durch, alle 51 Gegenproben gingen durch, (138)–(143) jetzt mit den neuen
+Spalten. Offen ist der Blick am echten Gerät.
 
 **Offen: die alte Spalte `wochen` löschen.** Sie ist leer und gilt nicht mehr.
 Ein Gerät mit einem Stand der App von davor fragt beim Laden aber noch nach ihr
@@ -13233,8 +13243,10 @@ geblieben" mit den Gründen — ausgerollt (`f45b130b`) und live geprüft, die
 volle Laufzeit-Messung ohne Befund, die Mitgliedsrechte-Probe live grün; offen
 ist nur der Blick am echten Gerät. Noch am selben Abend **T245**: statt gerader
 und ungerader Wochen ein Rhythmus, „alle 3 Wochen ab der Woche vom 21.
-Dezember" — umgesetzt und nachgeprüft (neun Funde behoben), noch nicht
-ausgerollt; danach fällt mit einer eigenen Migration die alte Spalte.
+Dezember" — nach dem Review (neun Funde behoben) ausgerollt (`893fc6dc`) und
+live geprüft, die volle Laufzeit-Messung ohne Befund, die Mitgliedsrechte-Probe
+live grün; offen ist der Blick am echten Gerät, und mit einer eigenen Migration
+fällt noch die alte Spalte.
 **T226** vom 1. Dezember: die Auswertung neu gedacht, sieben Fragen statt
 Kennzahlen — am selben Tag ausgerollt (`1af351c0`), die Mitgliedsrechte-Probe
 ist live grün; nach dem ersten Blick auf die echten Daten stehen „Noch nie dran"
