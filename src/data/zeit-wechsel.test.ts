@@ -290,7 +290,7 @@ describe('Die Endzeiten folgen dem Wechsel — je Woche', () => {
 
 describe('Wer sonst nach der Zeit einer Woche fragt', () => {
   it('eine neu geholte Woche bekommt ihr Ende aus der Uhrzeit, die in ihr gilt', () => {
-    const kontext = { zeiten: AB_JANUAR, auxClass: false, fsRules: [], gruppenbesuche: [], vortraege: [], persons: [], absences: [] }
+    const kontext = { zeiten: AB_JANUAR, auxClass: false, fsRules: [], gruppenbesuche: [], vorgemerkteAnlaesse: [], vortraege: [], persons: [], absences: [] }
     // 19:00 + 1:45 davor, 19:30 + 1:45 ab dem Wechsel.
     expect(neueWocheEinordnen(woche('2026-12-28'), kontext).week.mid.end).toBe('Ende ca. 20:45')
     expect(neueWocheEinordnen(woche('2027-01-04'), kontext).week.mid.end).toBe('Ende ca. 21:15')

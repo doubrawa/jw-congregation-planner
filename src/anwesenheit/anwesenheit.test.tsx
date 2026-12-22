@@ -11,6 +11,7 @@ import {
   useStaticStore,
 } from '../app/context'
 import { demoZustand } from '../../tests/testdaten/demo-start'
+import { setAnlass, setAnlassTermin } from '../data/anlass'
 import type { Anwesenheit } from '../data/anwesenheit'
 import type { Person, Week } from '../data/types'
 import { LOCALES } from '../i18n/langs'
@@ -311,6 +312,47 @@ describe('Die Anwesenheit in der Auswertung', () => {
     delete document.documentElement.dataset.print
     expect(zeilen).toEqual([['September 2026', '1', '80', '80', '2', '190', '95']])
     expect(container.querySelector('.aw-anwesend-drucken')).not.toBeNull()
+  })
+
+  describe('das Gedächtnismahl (T243)', () => {
+    // Donnerstag, 17. September: Der Abend tritt an die Stelle der Zusammenkunft unter der Woche.
+    const mitAbend = setAnlassTermin(setAnlass(weeks, 1, 'mem'), 1, { von: '2026-09-17', zeit: '19:30' })
+    const abend: Anwesenheit = { woche: '2026-09-14', tab: 'mid', saal: 143, video: 20, pid: null }
+    const mahl = (c: HTMLElement) => [...c.querySelectorAll('.aw-anwesend-mahl')].map((z) => z.textContent?.replace(/\s/g, ' '))
+    beforeEach(() => vi.setSystemTime(HEUTE))
+
+    it('steht für sich unter den Monaten und hebt deren Durchschnitt nicht', () => {
+      const { container } = zeige(<AnwesenheitAnsicht />, zustand({ admin: true, weeks: mitAbend, anwesenheit: [...anwesenheit, abend] }))
+      expect(tabelle(container)[1]?.slice(0, 3)).toEqual(['September 2026', '80 (1)', '95 (2)'])
+      expect(mahl(container)).toEqual([`${t.memWoche} · 17. September 2026163`])
+      expect(container.querySelector('.aw-anwesend-fehlt')).toBeNull()
+    })
+
+    it('fehlt seine Zahl, trägt der Planer sie per Tipp nach — im Blatt steht, worum es geht', () => {
+      const { container } = zeige(<AnwesenheitAnsicht />, zustand({ admin: true, weeks: mitAbend, anwesenheit }))
+      expect(mahl(container)).toEqual([])
+      fireEvent.click(container.querySelector('.aw-anwesend-fehlt button')!)
+      expect(document.querySelector('[role="dialog"]')?.textContent).toContain(t.memWoche)
+    })
+
+    it('ist es die einzige Zahl, heißt es nicht „noch keine eingetragen"', () => {
+      const { container } = zeige(<AnwesenheitAnsicht />, zustand({ admin: true, weeks: mitAbend, anwesenheit: [abend] }))
+      expect(mahl(container)).toHaveLength(1)
+      expect(container.querySelector('.aw-leer')).toBeNull()
+      expect(container.querySelector('.aw-tabelle')).toBeNull()
+    })
+
+    it('steht auf dem Bogen für den Bericht unter der Tabelle', () => {
+      zeige(<AnwesenheitAnsicht />, zustand({ admin: true, weeks: mitAbend, anwesenheit: [...anwesenheit, abend] }))
+      let bogen: string | undefined
+      vi.stubGlobal('print', () => {
+        bogen = document.querySelector('.druck-bogen .druck-anwesend-mahl')?.textContent?.replace(/\s/g, ' ')
+      })
+      fireEvent.click(knopf(t.awAnwesenheitDrucken)!)
+      vi.unstubAllGlobals()
+      delete document.documentElement.dataset.print
+      expect(bogen).toBe(`${t.memWoche} · 17. September 2026: 163`)
+    })
   })
 
   it('ohne eine einzige Zahl der Satz, dass noch keine eingetragen sind — und kein Drucken', () => {

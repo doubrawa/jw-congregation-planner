@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { useId, useMemo, type ReactNode } from 'react'
 import { useApp } from '../app/context'
 import { useAbwesend } from '../app/useAbwesend'
 import { useDienste } from '../app/useDienste'
@@ -13,7 +13,7 @@ import { UnteransichtKopf } from '../components/UnteransichtKopf'
 import { WochenWahl } from '../components/WochenWahl'
 import { fromIso, meetingDateMs } from '../data/meeting-dates'
 import { platzAuswahl } from '../data/offene-plaetze'
-import { naechsteErinnerung, zusagenDerWoche, type ZusagePlatz } from '../data/zusagen'
+import { naechsteErinnerung, ohneKontoJePerson, zusagenDerWoche, type PersonOhneKonto, type ZusagePlatz } from '../data/zusagen'
 import type { Lang, MeetingKey, Week } from '../data/types'
 import { inAnzeigeZiffern } from '../i18n/anzeige-ziffern'
 import { relativeDayLabel } from '../i18n/relative-time'
@@ -24,6 +24,7 @@ import { spurDerWoche, zahlenDerWoche } from './plan-spur'
 import { zumPlanDerWoche } from './planen-raster'
 import { problemGrund } from './platz-anzeige'
 import { konfliktJeZusammenkunft, konflikteVon, type Konflikte } from './useKonflikte'
+import { useNachrichtSchicken } from './useNachrichtSchicken'
 import { useErinnern } from './wochen-versand'
 
 /**
@@ -41,7 +42,7 @@ export function ZusagenAnsicht({ week, rawWeek, tpw, sprache }: { week: Week; ra
   const { t } = useT()
   const tag = useKalendertag()
   const abwesend = useAbwesend()
-  const { weeks, persons, services, confirmations, sentLog, persoenlich } = state
+  const { weeks, persons, services, confirmations, sentLog, persoenlich, nachrichten } = state
   // Die Plätze stehen in der Folge des Durchlaufs — die Hilfsdienste darin alphabetisch.
   const dienste = useDienste()
   const zeiten = state.congregation.times
@@ -61,11 +62,12 @@ export function ZusagenAnsicht({ week, rawWeek, tpw, sprache }: { week: Week; ra
       confirmations,
       sentLog,
       persoenlich,
+      nachrichten,
       zeiten,
       konfliktVon: (tab, slot, key) => konfliktVon[tab](slot, key),
       heute: fromIso(tag),
     })
-  }, [rawWeek, weeks, state.week, persons, services, dienste, confirmations, sentLog, persoenlich, zeiten, abwesend, tag])
+  }, [rawWeek, weeks, state.week, persons, services, dienste, confirmations, sentLog, persoenlich, nachrichten, zeiten, abwesend, tag])
   const zahlen = useMemo(
     () =>
       zahlenDerWoche(
@@ -122,14 +124,7 @@ export function ZusagenAnsicht({ week, rawWeek, tpw, sprache }: { week: Week; ra
               <ErinnernZeile warten={warten} rawWeek={rawWeek} />
             </ZusagenKarte>
           )}
-          {ohneKonto.length > 0 && (
-            <ZusagenKarte punkt="offen" titel={t.zusagenOhneKonto} anzahl={ohneKonto.length}>
-              <p className="klein-text zusagen-hinweis">{t.zusagenOhneKontoHinweis}</p>
-              {ohneKonto.map((p) => (
-                <PersoenlichZeile key={p.key} platz={p} aufgabe={aufgabeAmTag(p)} />
-              ))}
-            </ZusagenKarte>
-          )}
+          {ohneKonto.length > 0 && <OhneKontoKarte plaetze={ohneKonto} aufgabeAmTag={aufgabeAmTag} />}
           {zugesagt.length > 0 && (
             <ZusagenKarte punkt="voll" titel={t.bestaetigt} anzahl={zugesagt.length}>
               <p className="zusagen-namen">
@@ -167,7 +162,7 @@ function ZusagenKarte({
 }
 
 /** Der Text einer Zeile: oben der Name, darunter, was die Karte über ihn sagt. */
-function ZusageText({ name, children }: { name: string; children: ReactNode }) {
+function ZusageText({ name, children }: { name: string; children?: ReactNode }) {
   return (
     <span className="zusage-text">
       <span className="zusage-name" dir="auto">
@@ -256,25 +251,83 @@ function erinnerungsSatz(naechste: number | null, lang: Lang, t: Dict): string {
   return wann ? fill(t.zusagenNaechsteErinnerung, { wann }) : ''
 }
 
+/** Wie eine Aufgabe in dieser Woche dasteht: ihr Tag und was es ist. */
+type AufgabeAmTag = (p: ZusagePlatz) => ReactNode
+
+/** „Noch nicht angemeldet": wer kein Konto hat, je Person eine Zeile. */
+function OhneKontoKarte({ plaetze, aufgabeAmTag }: { plaetze: readonly ZusagePlatz[]; aufgabeAmTag: AufgabeAmTag }) {
+  const { t } = useT()
+  const { teilen, schicken } = useNachrichtSchicken()
+  return (
+    <ZusagenKarte punkt="offen" titel={t.zusagenOhneKonto} anzahl={plaetze.length}>
+      <p className="klein-text zusagen-hinweis">{t.zusagenOhneKontoHinweis}</p>
+      {ohneKontoJePerson(plaetze).map((person) => (
+        <OhneKontoZeile
+          key={person.pid ?? person.name}
+          person={person}
+          knopf={teilen ? t.teilenBtn : t.kopierenBtn}
+          onSchicken={() => void schicken(person)}
+          aufgabeAmTag={aufgabeAmTag}
+        />
+      ))}
+    </ZusagenKarte>
+  )
+}
+
 /**
- * Wer kein Konto hat: wer, welche Aufgabe — und der Haken, sobald der Planer es
- * ihm selbst gesagt hat. Die ganze Zeile schaltet ihn.
+ * Wer kein Konto hat: der Knopf für die fertige Nachricht mit allen seinen
+ * Aufgaben (T241), je Aufgabe der Haken, sobald er Bescheid weiß, und wann die
+ * Nachricht hinausging — auch, wenn sie ein anderer geschickt hat.
  */
-function PersoenlichZeile({ platz, aufgabe }: { platz: ZusagePlatz; aufgabe: ReactNode }) {
+function OhneKontoZeile({
+  person: { name, plaetze, nachricht },
+  knopf,
+  onSchicken,
+  aufgabeAmTag,
+}: {
+  person: PersonOhneKonto
+  knopf: string
+  onSchicken: () => void
+  aufgabeAmTag: AufgabeAmTag
+}) {
+  const { state } = useApp()
+  const { t } = useT()
+  return (
+    <div className="zusage-zeile zusage-person">
+      <ZusageText name={name} />
+      <button type="button" className="knopf-pille" aria-label={`${name}: ${knopf}`} onClick={onSchicken}>
+        {knopf}
+      </button>
+      <div className="zusage-aufgaben">
+        {plaetze.map((p) => (
+          <BescheidHaken key={p.key} platz={p} aufgabe={aufgabeAmTag(p)} />
+        ))}
+        {nachricht && (
+          <span className="klein-text">{fill(t.zusagenNachrichtGeschickt, { zeit: relativeZeit(nachricht, state.lang) })}</span>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Eine Aufgabe mit ihrem Haken — die ganze Zeile schaltet ihn. */
+function BescheidHaken({ platz, aufgabe }: { platz: ZusagePlatz; aufgabe: ReactNode }) {
   const { dispatch } = useApp()
   const { t } = useT()
+  const id = useId()
   const name = platz.slot.name
   return (
-    <label className="zusage-zeile zusage-haken">
-      <ZusageText name={name}>
-        <span className="klein-text">{aufgabe}</span>
-      </ZusageText>
+    <label className="zusage-haken">
       <input
         type="checkbox"
         aria-label={fill(t.zusagenWeissBescheid, { name })}
+        aria-describedby={id}
         checked={platz.ohneKonto?.bescheid != null}
         onChange={(e) => dispatch({ type: 'persoenlichBescheid', key: platz.key, name, ja: e.target.checked })}
       />
+      <span id={id} className="klein-text">
+        {aufgabe}
+      </span>
     </label>
   )
 }

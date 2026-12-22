@@ -121,8 +121,9 @@ export function wochenSpanne(montagISO: string): string {
  *
  * **Die Zusammenkunft unter der Woche bleibt leer** — nicht als Notbehelf,
  * sondern weil es sie nicht gibt: Der Herausgeber druckt für diese Woche kein
- * Programm. Gestrichen wird sie nicht hier, sondern im Client aus dem Datum
- * des Anlasses (`setAnlassTermin` → `memAusfall`). Diese Regel steht damit an
+ * Programm. An ihre Stelle tritt der Abend des Gedächtnismahls — nicht hier,
+ * sondern im Client aus dem Datum des Anlasses (`setAnlassTermin` →
+ * `verdraengteZusammenkunft`). Diese Regel steht damit an
  * **einer** Stelle; sie ein zweites Mal in eine Edge Function zu schreiben war
  * schon einmal die Ursache eines Fehlers (B8/T40).
  *

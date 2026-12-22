@@ -9,6 +9,7 @@ import { gebundenesDatum } from '../components/datum-anzeige'
 import { ziffernDerSprache } from '../i18n/anzeige-ziffern'
 import { fill, programmSpanne, useProgWeeks, useT } from '../i18n/useT'
 import { monatsName, wochenDesMonats, wochenZeitraum } from '../programm/druck'
+import { istProgrammAbschnitt } from '../programm/programm-zeilen'
 import { Bogen } from './Bogen'
 import { Offen } from './DruckBlatt'
 import { TagVoll, type DruckTag } from './ProgrammDruck'
@@ -120,13 +121,19 @@ function WochenInhalt({ wi, week, rawWeek, tpw }: { wi: number } & Omit<DruckTag
 /**
  * Steht auf dem Bogen ein freier Platz? Dieselben Plätze, die `TagVoll`
  * druckt — Programm, Zusätzliche Klasse und ihr Ratgeber, ohne das
- * Schlussgebet vor Ort (`leerVorOrt`) —, an den Tagen, die stattfinden.
+ * Schlussgebet vor Ort (`leerVorOrt`) und ohne die Dienste des
+ * Gedächtnismahls —, an den Tagen, die stattfinden.
  */
 function hatFreienPlatz(rawWeek: Week): boolean {
   return MEETING_TABS.some(
     (tab) =>
       !istAusgefallen(rawWeek, tab) &&
-      [...allePlaetze(rawWeek[tab])].some((platz) => !platz.slot.name && !leerVorOrt(rawWeek[tab], platz)),
+      [...allePlaetze(rawWeek[tab])].some(
+        (platz) =>
+          !platz.slot.name &&
+          !leerVorOrt(rawWeek[tab], platz) &&
+          (platz.art !== 'programm' || istProgrammAbschnitt(platz.section)),
+      ),
   )
 }
 

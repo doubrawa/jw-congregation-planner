@@ -822,6 +822,34 @@ export interface Anlass {
   bis?: string
   /** Uhrzeit „19:30" — nur beim Gedächtnismahl (es beginnt nach Sonnenuntergang). */
   zeit?: string
+  /**
+   * Wo das Gedächtnismahl oder der Kongress ist, in den Worten des Planers —
+   * fehlt, solange niemand ihn eingetragen hat. Beim Gedächtnismahl steht er
+   * an jeder Aufgabe des Abends (`ortDerZusammenkunft`).
+   */
+  ort?: string
+}
+
+/**
+ * **Was der Abend des Gedächtnismahls in dieser Woche ersetzt** (T243).
+ *
+ * Der Abend steht an der Stelle der Zusammenkunft, die er verdrängt (`mid` oder
+ * `we`) — so laufen Aufgaben, Zusagen, Erinnerungen, Kalender und Druck ohne
+ * eine dritte Zusammenkunft. Geht der Anlass wieder, kommt die verdrängte
+ * zurück, mit ihren Zuteilungen und ihrer Abweichung (wie `coData`).
+ */
+export interface MahlStand {
+  /** An welcher Stelle der Abend steht — fehlt, solange er ruht. */
+  tab?: MeetingKey
+  /** Die verdrängte Zusammenkunft und ihre Abweichung, wie sie davor waren. */
+  verdraengt?: Meeting
+  verdraengtDev?: Abweichung
+  /**
+   * Der geplante Abend, solange die Woche ein anderer Anlass prägt: Wer das
+   * Gedächtnismahl versehentlich abwählt, verlöre sonst die Planung des ganzen
+   * Abends.
+   */
+  abend?: Meeting
 }
 
 export interface Week {
@@ -872,12 +900,14 @@ export interface Week {
    * 1.10.2026 noch das Gegenteil, und die Demo-Daten trugen genau diesen
    * Fehler: Ihrer Gedächtnismahl- und Kreisaufseher-Woche fehlte der Chip.
    *
-   * Das Gedächtnismahl wirkt allein über `dev[…].cancelled`: Sein Datum
-   * streicht die Zusammenkunft, die es verdrängt (`setAnlassTermin`). Die
-   * Marken `mem` und `memCancel` sind am 16.10.2026 entfallen. Gelesen hat sie
-   * nur ein Banner, und `memCancel` setzte kein Code, also erschien es nie.
+   * Das Gedächtnismahl wirkt über sein Datum: Der Abend tritt an die Stelle der
+   * Zusammenkunft, die er verdrängt (`memData`, `setAnlassTermin`). In einer
+   * Woche, die vor dieser Regel gespeichert wurde, ist sie nur gestrichen
+   * (`dev[…].cancelled`), bis jemand am Termin etwas ändert.
    */
   anlass?: Anlass
+  /** Was der Abend des Gedächtnismahls ersetzt — nur mit diesem Anlass (`gedaechtnismahl.ts`). */
+  memData?: MahlStand
   /**
    * Weitere Termine dieser Woche (T63) — Pionierbesprechung,
    * Ältestenbesprechung, was sonst ansteht.
@@ -1164,6 +1194,14 @@ export type SentLog = Record<string, string>
  * nicht ewig auf sie zeigt.
  */
 export type PersoenlichLog = Record<string, string | null>
+
+/**
+ * **Nachricht geschickt** (T241): an welchen Zeilen ohne Konto der Planer die
+ * fertige Nachricht geteilt oder kopiert hat — `sentKey(task_key, name)` → wann
+ * (ISO). Ohne Eintrag: noch nicht. Der Haken in `PersoenlichLog` kommt erst mit
+ * der Antwort.
+ */
+export type NachrichtLog = Record<string, string>
 
 /** Erinnerungs-Einstellungen (Einstellungen → ERINNERUNGEN). */
 export interface Reminders {

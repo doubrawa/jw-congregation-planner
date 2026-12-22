@@ -28,7 +28,7 @@ import { zuteilen } from './aktionen/zuteilen'
 import { predigtdienst } from './aktionen/predigtdienst'
 import { plaene } from './aktionen/plaene'
 import { zusagen } from './aktionen/zusagen'
-import { dropConfirmations } from './aktionen/gemeinsam'
+import { dropConfirmations, ohneEintraege } from './aktionen/gemeinsam'
 import { vorzulegen } from './vorlegen'
 import { diensteDerSprache } from './useDienste'
 
@@ -235,13 +235,15 @@ export function reducer(state: AppState, action: AppAction): AppState {
 function ohneEntzogene(vorher: AppState, nachher: AppState): AppState {
   const weg = entzogeneAller(vorher, nachher)
   if (weg.length === 0) return nachher
-  const tagebuch = weg.map((z) => sentKey(z.key, z.name)).filter((k) => k in nachher.sentLog)
-  const sentLog = tagebuch.length > 0 ? { ...nachher.sentLog } : nachher.sentLog
-  for (const k of tagebuch) delete sentLog[k]
+  const tagebuch = weg.map((z) => sentKey(z.key, z.name))
   return {
     ...nachher,
     confirmations: dropConfirmations(nachher.confirmations, weg.map((z) => z.key)),
-    sentLog,
+    // Der Eintrag im Versand-Tagebuch, und mit ihm, was an ihm hängt: ob der
+    // Planer es ihm gesagt und ob er ihm die Nachricht geschickt hat.
+    sentLog: ohneEintraege(nachher.sentLog, tagebuch),
+    persoenlich: ohneEintraege(nachher.persoenlich, tagebuch),
+    nachrichten: ohneEintraege(nachher.nachrichten, tagebuch),
   }
 }
 
@@ -362,6 +364,8 @@ function baseReducer(state: AppState, action: AppAction): AppState {
     case 'setAbweichung':
     case 'setAnlass':
     case 'setAnlassTermin':
+    case 'anlassVormerken':
+    case 'anlassVormerkungWeg':
     case 'terminAdd':
     case 'terminUpdate':
     case 'terminRemove':
@@ -369,6 +373,9 @@ function baseReducer(state: AppState, action: AppAction): AppState {
     case 'talkEdit':
     case 'openingSong':
     case 'closingSong':
+    case 'mahlPlaetze':
+    case 'mahlDienstHinzu':
+    case 'mahlDienstWeg':
       return programm(state, action)
     case 'assign':
     case 'autoAssign':
@@ -401,6 +408,7 @@ function baseReducer(state: AppState, action: AppAction): AppState {
     case 'wpEintragSetzen':
       return plaene(state, action)
     case 'persoenlichBescheid':
+    case 'nachrichtGeschickt':
     case 'tauschAngefragt':
     case 'tauschWeg':
     case 'getauscht':

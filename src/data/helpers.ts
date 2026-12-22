@@ -14,6 +14,7 @@ import {
 // Dieselbe Tabelle, die `i18n/langs.ts` weiterreicht — direkt aus der unteren
 // Schicht geholt, damit das Datenmodell nicht an der Oberfläche hängt.
 import { LOCALES } from '../../supabase/functions/_shared/i18n/locales.ts'
+import { istMahlProgramm } from '../../supabase/functions/_shared/planung.ts'
 import { ersteZahl } from './ziffern'
 import type { Abweichung, Group, Meeting, MeetingKey,
   MeetingTab, PartItem, Person, ProgramItem, QualificationKey, Qualifications, Section,
@@ -169,12 +170,13 @@ const CHAIR_KEYS = new Set(['vorsitzMid', 'vorsitzWe'])
  *
  * Gebraucht, weil eine Woche ihre Zusammenkunft wechseln kann: Eine verlegte
  * Wochenend-Zusammenkunft bringt ihre Plätze mit, und der Vorsitz verlangt
- * dann die andere Qualifikation.
+ * dann die andere Qualifikation. Der Abend des Gedächtnismahls verlangt immer
+ * den Vorsitz vom Wochenende, auch wo er unter der Woche steht.
  */
 export function normalizeChairKeys(weeks: Week[]): Week[] {
   let anyChanged = false
   const next = weeks.map((week) => {
-    const mid = chairMeeting(week.mid, 'vorsitzMid')
+    const mid = chairMeeting(week.mid, istMahlProgramm(week.mid.sections) ? 'vorsitzWe' : 'vorsitzMid')
     const we = chairMeeting(week.we, 'vorsitzWe')
     if (mid === week.mid && we === week.we) return week
     anyChanged = true
@@ -912,6 +914,31 @@ export function weichtAb(week: Week | undefined, tab: MeetingKey): boolean {
 }
 
 /**
+ * **Eine Änderung, die durch alle Wochen geht, auch an dem vornehmen, was
+ * beiseiteliegt** — an der Zusammenkunft, an deren Stelle das Gedächtnismahl
+ * steht (`Week.memData`). Kommt sie zurück, trüge sie sonst die alte Endzeit,
+ * eine Gruppe unter ihrem alten Namen oder keine Zusätzliche Klasse.
+ *
+ * `tun` bekommt dafür jede solche Woche ein zweites Mal, wie sie ohne das
+ * Gedächtnismahl aussähe; übernommen wird daraus nur die verdrängte
+ * Zusammenkunft. Unveränderte Wochen behalten ihre Referenz.
+ */
+export function auchBeiseite(weeks: Week[], tun: (weeks: Week[]) => Week[]): Week[] {
+  const next = tun(weeks)
+  let geaendert = false
+  const mitBeiseite = next.map((week) => {
+    const { tab, verdraengt, verdraengtDev } = week.memData ?? {}
+    if (!tab || !verdraengt) return week
+    const ohneMahl: Week = { ...week, [tab]: verdraengt, dev: { ...week.dev, [tab]: verdraengtDev }, memData: undefined }
+    const neu = tun([ohneMahl])[0]?.[tab]
+    if (!neu || neu === verdraengt) return week
+    geaendert = true
+    return { ...week, memData: { ...week.memData, verdraengt: neu } }
+  })
+  return geaendert ? mitBeiseite : next
+}
+
+/**
  * Die erste Zusammenkunft nach der Woche `wi`, die stattfindet — in der
  * Reihenfolge der Wochen, je Woche unter der Woche vor dem Wochenende. Für die
  * Kongresswoche: am Bildschirm der Weg dorthin, auf dem Monatsbogen der Satz.
@@ -1092,54 +1119,6 @@ export function isSpeakerRole(rolle: string | undefined): boolean {
 const BLOCK_ARTEN = new Set<SectionKind>(['eroeffnung', 'abschluss'])
 
 /**
- * Beschriftung einer Zuteilung als **ein** String.
- *
- * So gebraucht sie die Erinnerung: dort steht kein Übersetzer dazwischen, der
- * Text geht kanonisch deutsch hinaus und wird beim Anzeigen übersetzt. Die
- * Oberfläche dagegen zeigt die beiden Hälften getrennt — der Titel gehört in
- * die Sprache der Versammlung, die Rolle in die des Lesers (`MyTask.rolle`,
- * `OpenSlot.rolle`, zusammengesetzt in `aufgabenLabel`). Sie entscheidet
- * deshalb mit `istBlockSektion` selbst, ob der Titel danebengehört, und fügt
- * die Hälften erst beim Anzeigen zusammen. Diese Funktion hält dieselbe Regel
- * in der Form fest, die die Edge Function braucht, und `edge-parity.test.ts`
- * hält beide Fassungen zusammen.
- *
- * Ein zweiter Baustein stand hier bis T104: `eigeneRolle` unterdrückte die
- * Begleiter-Beschriftung „mit A. Hoffmann". Die gibt es nicht mehr — der
- * Gesprächspartner hat seinen eigenen Platz und darauf die Rolle „Partner".
- *
- * Regel:
- *  - Ohne Rolle trägt der Titel des Programmpunkts („Bibellesung · Jer 44:24-30").
- *  - Mit Rolle steht sie dahinter („Versammlungsbibelstudium · Leiter").
- *  - In ERÖFFNUNG/ABSCHLUSS steht **nur** die Rolle: der Titel benennt dort den
- *    ganzen Block. Wer Vorsitz hat, las bisher „Lied 27 · Gebet · Einleitende
- *    Worte · Vorsitz" — drei Angaben, die ihn nichts angehen, und seine eigene
- *    ganz am Ende.
- * Die Zusammenkunft ist der Zusammenhang: „Leiter" ist darin eindeutig, denn
- * Versammlungsbibelstudium und Wachtturm-Studium liegen in verschiedenen.
- *
- * **Zweitschrift beachten:** `supabase/functions/_shared/planung.ts` trägt
- * dieselbe Regel für die Edge Functions (eigene Laufzeit, kein Zugriff auf
- * `src/`). Ändert sich hier etwas, gehört es dort mitgezogen — getrennte
- * Kopien einer Regel waren hier schon zweimal die Fehlerursache (B8/T40).
- */
-export function zuteilungsLabel(
-  sectionLabel: string,
-  title: string,
-  rolle: string | undefined,
-): string {
-  const r = rolle ?? ''
-  if (!r) return title
-  return istBlockAbschnitt(sectionLabel) ? r : `${title} · ${r}`
-}
-
-/** Benennt der Titel dieses Abschnitts den Block statt die Aufgabe? */
-export function istBlockAbschnitt(sectionLabel: string): boolean {
-  const art = artVonLabel(sectionLabel)
-  return art != null && BLOCK_ARTEN.has(art)
-}
-
-/**
  * Art eines Abschnitts: das gespeicherte Feld, sonst aus dem kanonischen Namen.
  *
  * Der Rückfall ist kein Notbehelf, sondern der Übergang: Wochen, die vor dem
@@ -1157,13 +1136,21 @@ export function istArt(section: Section, art: SectionKind): boolean {
 }
 
 /**
+ * In wessen Sprache die Titel dieses Abschnitts stehen: Programm in der der
+ * Versammlung (`'p'`), die Dienste am Gedächtnismahl in der des Lesers (`'u'`)
+ * — wie die Hilfsdienste der anderen Tage.
+ */
+export function titelSprache(section: Section): 'u' | 'p' {
+  return istArt(section, 'mahldienste') ? 'u' : 'p'
+}
+
+/**
  * Block-Abschnitt (Eröffnung/Abschluss) — dort benennt der Titel den ganzen
  * Block, deshalb trägt die Rolle allein.
  *
- * Wie `istBlockAbschnitt`, nur mit dem Abschnitt statt seinem Namen: hier ist
- * das gespeicherte Feld verfügbar und hat Vorrang. Die Namensfassung bleibt für
- * `zuteilungsLabel`, das dieselbe Frage in der Edge Function beantworten muss
- * und dort nur den Namen hat (`edge-parity.test.ts`).
+ * Mitteilungen und Erinnerungen folgen derselben Regel (`zuteilungsLabel` in
+ * `_shared/planung.ts`); sie kennen vom Abschnitt nur den Namen. Dass Bildschirm
+ * und Function dasselbe sagen, hält `edge-parity.test.ts` fest.
  */
 export function istBlockSektion(section: Section): boolean {
   const art = abschnittsArt(section)

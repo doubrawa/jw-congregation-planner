@@ -1,13 +1,15 @@
 import { Fragment, useId, type ReactNode } from 'react'
-import { useApp } from '../app/context'
+import { useApp, useAppSelector } from '../app/context'
 import { useDienste } from '../app/useDienste'
 import { hatAuxKlasse } from '../data/aux-class'
 import { dauerAbtrennen, gehoertZu, MEETING_TABS, mtab } from '../data/helpers'
-import { deutschesDatum, meetingDate, meetingTime } from '../data/meeting-dates'
-import type { HelperSlot, Meeting, MeetingKey, MeetingTab, PartItem, Person, Section, Service, SlotAssignment, Week } from '../data/types'
+import { deutschesDatum, meetingDate } from '../data/meeting-dates'
+import type { HelperSlot, Meeting, MeetingKey, MeetingTab, PartItem, Person, Section, SlotAssignment, Week } from '../data/types'
 import { schlussgebetVorOrt } from '../../supabase/functions/_shared/planung.ts'
-import { abschnittZeilen, plaetzeVon, rolleNebenDemNamen } from './programm-zeilen'
-import { fill, platzName, programmTermin, useT } from '../i18n/useT'
+import { istMahlAbend } from '../data/gedaechtnismahl'
+import { abschnittZeilen, dienstZeilen, istProgrammAbschnitt, rolleNebenDemNamen, type DienstZeile } from './programm-zeilen'
+import { LOCALES } from '../i18n/langs'
+import { fill, platzName, programmTermin, programmUhrzeit, useT } from '../i18n/useT'
 import { zahlBinden } from '../i18n/zahl-binden'
 import { gebundenesDatum } from '../components/datum-anzeige'
 import { AusfallBanner } from '../components/WeekBadges'
@@ -73,7 +75,7 @@ export function ZusammenkunftAnsicht({
       {(tab === 'mid' || tab === 'we') && <AnwesenheitZeile week={rawWeek} tab={tab} />}
 
       <Programm meeting={meeting} rawMeeting={rawMeeting} me={me} tpw={tpw} sprache={sprache} ebene="h2" />
-      <Hilfsdienste helpers={meeting.helpers} me={me} ebene="h2" />
+      <Hilfsdienste meeting={meeting} me={me} ebene="h2" />
       <ProgFooter ende={tpw(meeting.end)} sprache={sprache} />
     </>
   )
@@ -133,7 +135,6 @@ function Tag({
   const { state } = useApp()
   const zeiten = state.congregation.times
   const meeting = week[tab]
-  const uhrzeit = [tpw(meetingTime(rawWeek, tab, zeiten)), tpw(meeting.end)].filter(Boolean).join(' · ')
   const titelId = useId()
   return (
     <section className="prog-tag" aria-labelledby={titelId}>
@@ -142,7 +143,7 @@ function Tag({
           {zahlBinden(tpw(deutschesDatum(meetingDate(rawWeek, tab, zeiten))))}
         </h2>
         <span className="prog-meta" lang={sprache}>
-          {uhrzeit}
+          {programmUhrzeit(tpw, rawWeek, tab, zeiten, meeting.end)}
         </span>
       </div>
       <AusfallBanner week={rawWeek} tab={tab} />
@@ -150,7 +151,7 @@ function Tag({
           zum Review vom 31.10.2026 fehlten sie hier, wo der Planer nachträgt. */}
       <AnwesenheitZeile week={rawWeek} tab={tab} />
       <Programm meeting={meeting} rawMeeting={rawWeek[tab]} me={me} tpw={tpw} sprache={sprache} ebene="h3" />
-      <Hilfsdienste helpers={meeting.helpers} me={me} ebene="h3" />
+      <Hilfsdienste meeting={meeting} me={me} ebene="h3" />
     </section>
   )
 }
@@ -183,19 +184,21 @@ function Programm({
   const Ueberschrift = ebene
   return (
     <>
-      {meeting.sections.map((section, si) => (
-        <Abschnitt
-          key={section.label}
-          section={section}
-          rawSection={rawMeeting.sections[si]}
-          abschnitte={rawMeeting.sections}
-          mitAux={mitAux}
-          me={me}
-          tpw={tpw}
-          sprache={sprache}
-          ebene={ebene}
-        />
-      ))}
+      {meeting.sections.map((section, si) =>
+        istProgrammAbschnitt(rawMeeting.sections[si]) ? (
+          <Abschnitt
+            key={section.label}
+            section={section}
+            rawSection={rawMeeting.sections[si]}
+            abschnitte={rawMeeting.sections}
+            mitAux={mitAux}
+            me={me}
+            tpw={tpw}
+            sprache={sprache}
+            ebene={ebene}
+          />
+        ) : null,
+      )}
 
       {/* Ratgeber der Zusätzlichen Klasse — gehört zur ganzen Klasse, nicht
           zu einem Punkt, deshalb eine eigene Karte hinter dem Programm. */}
@@ -347,20 +350,27 @@ function ProgramRow({
   )
 }
 
-/** Die Hilfsdienste einer Zusammenkunft: je Dienst eine Zeile, alphabetisch (`useDienste`). */
-function Hilfsdienste({ helpers, me, ebene }: { helpers: Meeting['helpers']; me: Person | undefined; ebene: Ebene }) {
+/**
+ * Die Hilfsdienste einer Zusammenkunft: je Dienst eine Zeile, alphabetisch
+ * (`useDienste`) — am Gedächtnismahl dessen eigene, und die Karte nur, wenn er
+ * welche hat.
+ */
+function Hilfsdienste({ meeting, me, ebene }: { meeting: Meeting; me: Person | undefined; ebene: Ebene }) {
   const dienste = useDienste()
+  const lang = useAppSelector((s) => s.lang)
   const { t, tu } = useT()
   const Ueberschrift = ebene
+  const zeilen = dienstZeilen(meeting, dienste, tu, LOCALES[lang])
+  if (zeilen.length === 0 && istMahlAbend(meeting)) return null
   return (
     <section className="prog-abschnitt prog-helpers" data-farbe="neutral2">
       <div className="prog-abschnitt-kopf">
         <Ueberschrift className="prog-abschnitt-name">{t.hilfsdienste}</Ueberschrift>
       </div>
-      {dienste.map((service) => (
-        <div key={service.key} className="prog-dienst">
-          <span className="prog-dienst-name">{tu(service.name)}</span>
-          <DienstWer helpers={helpers} service={service} me={me} />
+      {zeilen.map((dienst) => (
+        <div key={dienst.key} className="prog-dienst">
+          <span className="prog-dienst-name">{tu(dienst.name)}</span>
+          <DienstWer dienst={dienst} me={me} />
         </div>
       ))}
     </section>
@@ -368,15 +378,14 @@ function Hilfsdienste({ helpers, me, ebene }: { helpers: Meeting['helpers']; me:
 }
 
 /** Wer einen Dienst hat: „Du" vorn, wenn man selbst dabei ist, dann die übrigen Namen, „offen" für jeden freien Platz. */
-function DienstWer({ helpers, service, me }: { helpers: Meeting['helpers']; service: Service; me: Person | undefined }) {
+function DienstWer({ dienst: { plaetze, gruppen }, me }: { dienst: DienstZeile; me: Person | undefined }) {
   const i18n = useT()
   const { t } = i18n
-  const plaetze = plaetzeVon(helpers, service)
   const meiner = (slot: HelperSlot | undefined): boolean => Boolean(me && slot?.name && gehoertZu(slot, me))
   const du = plaetze.some(meiner)
   const namen = plaetze
     .filter((slot): slot is HelperSlot => Boolean(slot?.name) && !meiner(slot))
-    .map((slot) => platzName(slot.name, Boolean(service.groups), i18n))
+    .map((slot) => platzName(slot.name, gruppen, i18n))
   const offen = plaetze.some((slot) => !slot?.name)
   return (
     <span className="prog-dienst-wer">

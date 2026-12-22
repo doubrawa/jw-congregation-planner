@@ -22,6 +22,7 @@
 
 import type { Anwesenheit } from '../../src/data/anwesenheit'
 import type { TauschAnfrage } from '../../src/data/tausch'
+import type { VorgemerkterAnlass } from '../../src/data/vorgemerkte-anlaesse'
 import { buildFsWeeks } from '../../src/data/fs'
 import { normalizeChairKeys, ROLE_GUEST_SPEAKER, serviceQualKey } from '../../src/data/helpers'
 import { montagNach } from '../../src/data/meeting-dates'
@@ -35,6 +36,7 @@ import type {
   Group,
   Gruppenbesuch,
   HelperSlot,
+  Meeting,
   MyTask,
   Notification,
   PartItem,
@@ -54,9 +56,6 @@ import type {
   WeitererPlan,
   Week,
 } from '../../src/data/types'
-
-/** Bereich der Eingangsordner — sie reichen beim Gedächtnismahl die Symbole herum. */
-const EINGANG = serviceQualKey('eingang')
 
 /*
  * Hier stand `CURRENT_PERSON_ID = 'p9'` als „angemeldete Demo-Person". Die
@@ -256,6 +255,16 @@ export const DEMO_GRUPPENBESUCHE: Gruppenbesuch[] = [
   { id: 'b3', woche: '2026-11-09', grp: 'g3', pid: 'p5' },
   { id: 'b4', woche: '2026-12-07', grp: 'g4', pid: 'p5' },
   { id: 'b5', woche: '2027-01-04', grp: 'g1', pid: 'p5' },
+]
+
+/**
+ * Vorgemerkte Termine (T242) — nur für die Entwicklerseite, aus demselben
+ * Grund: ein Kongress in der Woche nach der letzten geladenen, und das
+ * Gedächtnismahl ein halbes Jahr voraus.
+ */
+export const DEMO_VORGEMERKTE_ANLAESSE: VorgemerkterAnlass[] = [
+  { id: 'a1', woche: '2026-10-05', art: 'kongress', von: '2026-10-09', bis: '2026-10-11', ort: 'Messehalle Musterstadt' },
+  { id: 'a2', woche: '2027-03-22', art: 'mem', von: '2027-03-22', bis: '2027-03-22', zeit: '19:45' },
 ]
 
 /**
@@ -545,6 +554,18 @@ const sec = (
   items: Section['items'],
 ): Section => ({ label, farbe, items })
 
+/** Ein Wochenende ohne Zuteilungen — was das Gedächtnismahl in der vierten Demo-Woche verdrängt. */
+const leeresWochenende = (): Meeting => ({
+  date: '', end: 'Ende ca. 11:45',
+  sections: [
+    sec('ERÖFFNUNG', 'neutral', [part(null, 'Lied · Gebet', null, [['', 'Vorsitz', 'vorsitzWe'], ['', 'Gebet', 'gebet']])]),
+    sec('ÖFFENTLICHER VORTRAG', 'petrol', [part(null, 'Demo-Vortragsthema 3', '30 Min.', [['', ROLE_GUEST_SPEAKER, 'vortrag']])]),
+    sec('WACHTTURM-STUDIUM', 'wein', [part(null, 'Demo-Studienartikel 1', 'Studienartikel 31 · 60 Min.', [['', 'Leiter', 'studium'], ['', 'Leser', 'leser']], 60)]),
+    sec('ABSCHLUSS', 'neutral', [part(null, 'Schlussworte · Lied · Gebet', null, [['', 'Gebet', 'gebet']])]),
+  ],
+  helpers: {},
+})
+
 /** Baut die 4 Demo-Wochen — je Aufruf frische Objekte (State wird mutiert kopiert). */
 export function buildDemoWeeks(): Week[] {
   kennungenAb('dw')
@@ -674,12 +695,12 @@ export function buildDemoWeeks(): Week[] {
     },
     {
       range: '28. Sep – 4. Okt', start: '2026-09-28', book: 'Jeremia 40–42',
-      anlass: { art: 'mem', von: '2026-10-03' },
-      // Das Gedächtnismahl ist am Samstag nach Sonnenuntergang statt am Sonntag
-      // — und das steht hier als **Wert**. Bis zum 18. September 2026 stand es
-      // nur im Anzeigetext des `date`-Feldes daneben („Samstag, 3. Oktober ·
-      // 19:30"), aus dem der Termin zurückgelesen wurde.
+      anlass: { art: 'mem', von: '2026-10-03', bis: '2026-10-03', zeit: '19:30', ort: 'Stadthalle Musterstadt' },
+      // Der Abend am Samstag steht an der Stelle des Wochenendes, wie ihn
+      // `setAnlassTermin` einsetzt (`demo-start.test.ts` hält beides gleich) —
+      // Tag und Uhrzeit als Abweichung, das Wochenende selbst liegt in `memData`.
       dev: { we: { wd: 6, time: '19:30' } },
+      memData: { tab: 'we', verdraengt: leeresWochenende() },
       mid: {
         date: 'Dienstag, 29. September · 19:00 · Königreichssaal', end: 'Ende ca. 20:45',
         sections: [
@@ -703,18 +724,23 @@ export function buildDemoWeeks(): Week[] {
         ],
         helpers: H({ ton: ['Robert Simon'], mik: ['Niklas Feld', 'Jörg Roth'], eingang: ['Martin Otto', 'Ulrich Lang'], rein: ['Gruppe 2'] }),
       },
-      // Das Gedächtnismahl statt der Wochenend-Zusammenkunft, mit eigenem Programm.
       we: {
-        date: 'Samstag, 3. Oktober · 19:30 · Königreichssaal — nach Sonnenuntergang', end: 'Ende ca. 20:30',
+        date: '', end: 'Ende ca. 20:30', umgebaut: true,
         sections: [
           sec('ERÖFFNUNG', 'neutral', [part(null, 'Lied 18 · Gebet', null, [['Manfred Albrecht', 'Vorsitz', 'vorsitzWe'], ['Niklas Feld', 'Gebet', 'gebet']])]),
           sec('GEDÄCHTNISMAHL', 'wein', [
-            part(null, 'Gedächtnismahl-Ansprache — Demo-Studienartikel 1', '30 Min.', [['Friedrich Neumann', 'Redner', 'vortrag']]),
-            part(null, 'Symbole herumreichen', 'Brot · Wein', [['Jonas Berger', '', EINGANG], ['Paul Schröder', '', EINGANG], ['Georg Peters', '', EINGANG], ['Ulrich Lang', '', EINGANG]]),
+            part(null, 'Ansprache', null, [['Friedrich Neumann', 'Redner', 'vortrag']]),
+            part(null, 'Gebet für das Brot', null, [['Helmut Vogel', '', 'gebet']]),
+            part(null, 'Gebet für den Wein', null, [['Claus Maier', '', 'gebet']]),
+            part(null, 'Symbole herumreichen', null, [['Jonas Berger', '', '', true], ['Paul Schröder', '', '', true], ['Ulrich Lang', '', '', true], ['', '', '', true]]),
           ]),
-          sec('ABSCHLUSS', 'neutral', [part(null, 'Schlussworte · Lied 149 · Gebet', null, [['Helmut Vogel', 'Gebet', 'gebet']])]),
+          sec('ABSCHLUSS', 'neutral', [part(null, 'Lied 149 · Gebet', null, [['Bernd Klein', 'Gebet', 'gebet']])]),
+          sec('HILFSDIENSTE', 'neutral2', [
+            part(null, 'Türordner', null, [['Simon Krüger', '', ''], ['Georg Peters', '', '']]),
+            part(null, 'Garderobe', null, [['Martin Otto', '', '']]),
+          ]),
         ],
-        helpers: H({ ton: ['Claus Maier'], mik: ['Simon Krüger', 'Bernd Klein'], eingang: ['Martin Otto', 'Georg Peters'], rein: ['Gruppe 1'] }),
+        helpers: {},
       },
     },
   ])

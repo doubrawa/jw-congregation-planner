@@ -71,6 +71,8 @@ const ERWARTET: Record<string, string> = {
   'planen/AuxCounselorPanel.tsx': "slot.name && zusage.moeglich('mid')",
   'planen/FsPlan.tsx': 'leiterAnzeige',
   'planen/HelpersPanel.tsx': 'name && !gruppe && zusage.moeglich(tab)',
+  // Die Dienste am Gedächtnismahl (T243): Personen der Versammlung, keine Gruppe, kein Freitext.
+  'planen/MahlDienstePanel.tsx': 'slot.name && zusage.moeglich(tab)',
   'planen/MeetingSection.tsx': 'slot.name && !isGuestRole(slot.rolle) && zusage.moeglich(tab)',
 }
 
@@ -101,8 +103,8 @@ describe('Bestätigungs-Zeichen nur, wo jemand bestätigen kann', () => {
     .map(([pfad]) => pfad)
     .sort()
 
-  it('die Aufrufer von PlatzZeile sind genau die bekannten vier', () => {
-    // Kommt ein fünfter hinzu, fällt er hier auf — und muss unten begründet
+  it('die Aufrufer von PlatzZeile sind genau die bekannten fünf', () => {
+    // Kommt ein weiterer hinzu, fällt er hier auf — und muss unten begründet
     // werden, statt die Marke stillschweigend mitzunehmen.
     expect(aufrufer).toEqual(Object.keys(ERWARTET).sort())
   })

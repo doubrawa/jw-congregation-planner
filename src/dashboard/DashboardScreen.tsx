@@ -8,6 +8,7 @@ import { aufgabeTag } from '../aufgaben/aufgabe-anzeige'
 import { AufgabeKarte } from '../aufgaben/AufgabeKarte'
 import { AufgabeText } from '../aufgaben/AufgabeText'
 import { ZusageStand } from '../aufgaben/ZusageStand'
+import { ortDerZusammenkunft } from '../../supabase/functions/_shared/planung.ts'
 import { zusammenkunftName } from '../components/anlass-name'
 import { datumsFormat } from '../components/datum-anzeige'
 import { treffpunktTitel } from '../components/treffpunkt-beschriftung'
@@ -27,6 +28,7 @@ import { zuDenTrolleys } from '../trolleys/trolley-anzeige'
 import { Zeitspanne } from '../trolleys/Zeitspanne'
 import { termineDieserWoche, type Termin } from './diese-woche'
 import { PlanungsKarte } from './PlanungsKarte'
+import { ZumVormerken } from './ZumVormerken'
 import './dashboard.css'
 
 /** So viele Zeilen stehen unter der großen Karte, bis man alle aufklappt. */
@@ -46,7 +48,8 @@ const WEITERE_AUFGABEN = 3
  *     Dazwischen, nach dem Tag, die eigenen Trolley-Termine. Erst drei, mit
  *     „Alle zeigen" alle, die noch kommen.
  *  4. **Diese Woche in der Versammlung** — die Zusammenkünfte und Treffpunkte,
- *     die noch kommen.
+ *     die noch kommen. Darunter **zum Vormerken** (T242): Kreisaufseher, Kongress
+ *     und Gedächtnismahl, auch Monate voraus.
  *  5. Für Planer: **die Planung** der kommenden Wochen, ab dem Tablet in einer
  *     zweiten Spalte daneben. Die Woche der Versammlung steht dann dort unter
  *     der Planung; sonst wäre die linke Spalte lang und die rechte halb leer.
@@ -101,6 +104,7 @@ export function DashboardScreen() {
             <WeitereAufgaben aufgaben={danach} trolley={trolley} plaene={plaene} />
           )}
           {!zuteilen && termine.length > 0 && <DieseWoche termine={termine} />}
+          {!zuteilen && <ZumVormerken />}
         </div>
         {/* Wer zuteilt — Admin oder Planer —, sieht seine Arbeit gleich daneben
             (T95), darunter die Woche der Versammlung. Wer nicht plant, dürfte
@@ -109,6 +113,7 @@ export function DashboardScreen() {
           <div className="start-spalte">
             <PlanungsKarte />
             {termine.length > 0 && <DieseWoche termine={termine} />}
+            <ZumVormerken />
           </div>
         )}
       </div>
@@ -220,7 +225,11 @@ function DieseWoche({ termine }: { termine: readonly Termin[] }) {
   const { t } = i18n
   const kurz = datumsFormat(state.lang, 'wochentagZahl')
   const was = (termin: Termin): string => {
-    if (termin.art === 'zusammenkunft') return zusammenkunftName(termin.tab, t)
+    if (termin.art === 'zusammenkunft') {
+      const name = zusammenkunftName(termin.week, termin.tab, t)
+      const ort = ortDerZusammenkunft(termin.week, termin.tab)
+      return ort ? `${name} · ${i18n.tu(ort)}` : name
+    }
     const titel = treffpunktTitel(termin.inst, state.groups, i18n)
     // Der Ort durch `tu` wie im Programm: Der Vorgabewert („Königreichssaal")
     // steht im Wörterbuch und blieb hier als einziges Wort deutsch.

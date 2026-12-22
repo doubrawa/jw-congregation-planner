@@ -393,11 +393,11 @@ const LAEUFE: Record<string, Lauf[]> = {
         },
       },
       // Eingeordnet wie in der App (5.10.2026): Grundplan, Gruppenbesuche,
-      // vorgemerkte Vorträge (T122), Personen und Abwesenheiten (der feste
+      // vorgemerkte Termine (T242) und Vorträge (T122), Personen und Abwesenheiten (der feste
       // Studienleiter, 18.10.2026) gelesen, die Treffpunkte der neuen Wochen
       // mitgeschrieben.
       erwartet: [
-        'GET congregations', 'GET weeks', 'GET fs_rules', 'GET gruppenbesuche', 'GET vortraege', 'GET persons',
+        'GET congregations', 'GET weeks', 'GET fs_rules', 'GET gruppenbesuche', 'GET anlaesse', 'GET vortraege', 'GET persons',
         'GET absences', 'GET fs_weeks', 'POST weeks', 'POST fs_weeks',
       ],
     },
@@ -865,6 +865,8 @@ const LAEUFE: Record<string, Lauf[]> = {
         'POST fs_rules', 'GET fs_rules', 'DELETE fs_rules', 'PATCH gruppenbesuche', 'POST persons', 'PATCH congregations',
         // Die Vormerkungen des Vortragsplans (T122): anlegen, sehen, aufräumen.
         'POST vortraege', 'GET vortraege', 'DELETE vortraege',
+        // Die vorgemerkten Termine (T242) und der Vermerk „Nachricht geschickt" (T241).
+        'POST anlaesse', 'GET anlaesse', 'DELETE anlaesse', 'POST rpc/nachricht_vermerken',
         // Die Trolleys (T121, Phase 7): der Trolley des Admins, das Trolley-Recht
         // des Mitglieds, der Termin an der Function vorbei, das Aufräumen.
         'POST trolleys', 'GET trolleys', 'DELETE trolleys', 'PATCH persons', 'POST trolley_termine', 'GET trolley_termine',
@@ -1481,7 +1483,7 @@ describe('Die RLS-Proben zählen eine kaputte Anfrage nicht als Abweisung', () =
     expect((tabellen.planer_notizen ?? []).filter((z) => String(z.notiz).startsWith('PROBE-'))).toEqual([])
     // Was die Probe anlegte, ist weg: die Treffpunkt-Woche und jede Zeile mit Kennzeichen.
     expect(tabellen.fs_weeks ?? []).toEqual([])
-    for (const t of ['fs_rules', 'gruppenbesuche', 'plaene', 'plan_eintraege', 'vortraege']) {
+    for (const t of ['fs_rules', 'gruppenbesuche', 'plaene', 'plan_eintraege', 'vortraege', 'anlaesse']) {
       expect((tabellen[t] ?? []).filter(istProbe), t).toEqual([])
     }
     // Auch die Meldungen aus (6) und (119), die beim Admin wie beim Planer ankommen.

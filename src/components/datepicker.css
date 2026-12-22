@@ -40,6 +40,8 @@
   z-index: var(--z-popover);
   width: 264px;
   max-width: min(264px, 84vw);
+  /* Luft zum Rand, wenn er beim Öffnen ins Bild rückt. */
+  scroll-margin-block: 12px;
   padding: 12px;
   border-radius: 14px;
   background: var(--karte);

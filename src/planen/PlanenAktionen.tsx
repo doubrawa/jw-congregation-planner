@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import { useApp } from '../app/context'
 import { useKalendertag } from '../app/useKalendertag'
 import { Zeichen } from '../bausteine/Zeichen'
+import { istMahlAbend } from '../data/gedaechtnismahl'
+import { mtab } from '../data/helpers'
 import { inAnzeigeZiffern } from '../i18n/anzeige-ziffern'
 import { useT } from '../i18n/useT'
 import { AutomatischBlatt } from './AutomatischBlatt'
@@ -25,6 +27,8 @@ type Offen = 'automatisch' | 'senden' | null
  * des Bereichs, „Plan senden" gibt seine Plätze frei — beim Gruppenaufseher,
  * der nicht zuteilt, die Treffpunkte seiner Gruppe (`sendeUmfang`).
  *
+ * Am Abend des Gedächtnismahls fehlt „Automatisch": Er wird von Hand geplant.
+ *
  * Hier steht auch der Stand des Versands — die Leiste bleibt beim Planen
  * stehen, das Blatt nicht. Gezählt **und** gesendet wird mit demselben
  * Kalendertag: Die Function soll denselben Tag meinen wie die Zahl am Knopf.
@@ -44,13 +48,17 @@ export function PlanenAktionen({ art, leiste = false }: { art: PlanArt; leiste?:
   const { week, offen: meldungen, zuletzt } = useOffeneMeldungen(tag, bereich, gruppe)
   const versand = useWocheSenden(week, tag, bereich)
   const schliessen = (): void => setOffen(null)
+  const vonHand = art === 'zusammenkuenfte' && istMahlAbend(week?.[mtab(state.tab)])
+  if (vonHand && !umfang) return null
 
   return (
     <div className={leiste ? 'planen-aktionen planen-leiste' : 'planen-aktionen'}>
-      <button type="button" className="aktion-neben" onClick={() => setOffen('automatisch')}>
-        <Zeichen name="stab" />
-        {t.autoKnopf}
-      </button>
+      {!vonHand && (
+        <button type="button" className="aktion-neben" onClick={() => setOffen('automatisch')}>
+          <Zeichen name="stab" />
+          {t.autoKnopf}
+        </button>
+      )}
       {umfang && (
         <button type="button" className="aktion-haupt" onClick={() => setOffen('senden')}>
           {t.planSenden}

@@ -18,7 +18,10 @@
 
 import {
   istAusgefallenFuer,
+  istMahlProgramm,
+  MAHL_MINUTEN,
   type MeetingTimes,
+  ortDerZusammenkunft,
   terminDerWoche,
   terminTag,
   uhrzeitPlus,
@@ -135,7 +138,7 @@ export function eigenePlaetze(d: PlatzDaten): Platz[] {
       if (!meeting || istAusgefallenFuer(week.dev, tab)) continue
       const { versatz, zeit } = terminDerWoche(d.zeiten, tab, start, week.dev)
       const tag = terminTag(start, versatz)
-      const bis = uhrzeitPlus(zeit, ZUSAMMENKUNFT_MINUTEN)
+      const bis = uhrzeitPlus(zeit, istMahlProgramm(meeting.sections) ? MAHL_MINUTEN : ZUSAMMENKUNFT_MINUTEN)
       if (!tag || tag < d.ab || !bis) continue
       for (const p of pendingOfMeeting(start, tab, meeting, d.dienste, alle)) {
         if (!istEigen(p, d.person)) continue
@@ -146,7 +149,8 @@ export function eigenePlaetze(d: PlatzDaten): Platz[] {
           von: zeit,
           bis,
           titel: p.label,
-          ort: d.saal,
+          // Das Gedächtnismahl ist oft woanders — sonst führe der Kalender in den Saal.
+          ort: ortDerZusammenkunft(week, tab) || d.saal,
           art: 'zusammenkunft',
           zusammenkunft: tab,
           ...(p.num ? { punkt: p.num } : {}),

@@ -13,7 +13,7 @@
  */
 
 import { eindeutigeNamen, emptyQualifications, isGuestRole, privSetzen } from './helpers'
-import type { Person, Qualifications, SlotAssignment, Week } from './types'
+import type { MahlStand, Meeting, Person, Qualifications, SlotAssignment, Week } from './types'
 
 /**
  * Gespeicherte Qualifikationen auf die feste Form bringen: die
@@ -160,9 +160,25 @@ function plaetzeMappen(
   const next = weeks.map((week) => {
     const mid = mapMeeting(week.mid)
     const we = mapMeeting(week.we)
-    return mid === week.mid && we === week.we ? week : { ...week, mid, we }
+    const memData = mapMahlStand(week.memData, mapMeeting)
+    return mid === week.mid && we === week.we && memData === week.memData
+      ? week
+      : { ...week, mid, we, ...(memData ? { memData } : {}) }
   })
   return anyChanged ? next : weeks
+}
+
+/**
+ * Auch, was am Gedächtnismahl gerade beiseiteliegt: Kommt die verdrängte
+ * Zusammenkunft zurück, stünde sonst der alte Name darin — oder die Id einer
+ * Person, die es nicht mehr gibt.
+ */
+function mapMahlStand(stand: MahlStand | undefined, map: (m: Meeting) => Meeting): MahlStand | undefined {
+  if (!stand) return stand
+  const verdraengt = stand.verdraengt && map(stand.verdraengt)
+  const abend = stand.abend && map(stand.abend)
+  if (verdraengt === stand.verdraengt && abend === stand.abend) return stand
+  return { ...stand, ...(verdraengt ? { verdraengt } : {}), ...(abend ? { abend } : {}) }
 }
 
 /**

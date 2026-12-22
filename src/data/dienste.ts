@@ -24,7 +24,7 @@
  * `meeting-edit.ts` und `termine.ts`).
  */
 
-import { MEETING_TABS } from './helpers'
+import { auchBeiseite, MEETING_TABS } from './helpers'
 import { helferKey } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
 import { dienstNamenFolge } from '../../supabase/functions/_shared/zuteilungen.ts'
 import type { ConfirmationMap, Person, Service, Week } from './types'
@@ -52,6 +52,10 @@ export function dienstBereichEntfernen(persons: Person[], key: string): Person[]
  * und ein Dienst, den es nicht mehr gibt, wird dort auch nicht mehr angezeigt.
  */
 export function dienstAusWochenEntfernen(weeks: Week[], key: string): Week[] {
+  return auchBeiseite(weeks, (wochen) => ohneDienst(wochen, key))
+}
+
+function ohneDienst(weeks: Week[], key: string): Week[] {
   let geaendert = false
   const next = weeks.map((week) => {
     let kopie: Week | null = null
@@ -117,6 +121,10 @@ export function gruppeInWochenUmbenennen(
 ): Week[] {
   const keys = services.filter((s) => s.groups).map((s) => s.key)
   if (alt === '' || alt === neu || keys.length === 0) return weeks
+  return auchBeiseite(weeks, (wochen) => gruppeUmbenennen(wochen, keys, alt, neu))
+}
+
+function gruppeUmbenennen(weeks: Week[], keys: readonly string[], alt: string, neu: string): Week[] {
   let geaendert = false
   const next = weeks.map((week) => {
     let kopie = week
@@ -148,8 +156,17 @@ export function diensteAlphabetisch(
   tu: (text: string) => string,
   locale: string,
 ): Service[] {
-  return services
-    .map((service) => ({ service, name: tu(service.name) }))
-    .sort((a, b) => dienstNamenFolge(a.name, b.name, locale) || a.service.key.localeCompare(b.service.key))
-    .map(({ service }) => service)
+  return nachDienstnamen(services, (service) => ({ name: tu(service.name), kennung: service.key }), locale)
+}
+
+/** Die Folge selbst — auch für die Dienste des Gedächtnismahls, die keine `Service` sind (`gedaechtnismahl.ts`). */
+export function nachDienstnamen<T>(
+  dienste: readonly T[],
+  von: (dienst: T) => { name: string; kennung: string },
+  locale: string,
+): T[] {
+  return dienste
+    .map((dienst) => ({ dienst, ...von(dienst) }))
+    .sort((a, b) => dienstNamenFolge(a.name, b.name, locale) || a.kennung.localeCompare(b.kennung))
+    .map(({ dienst }) => dienst)
 }

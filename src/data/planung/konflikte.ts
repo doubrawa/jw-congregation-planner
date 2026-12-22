@@ -10,6 +10,7 @@ import { istSchuelerteil, programmPlaetze, slotsOf } from '../aux-class'
 import {
   gehoertZu,
   isGuestRole,
+  istArt,
   istAusgefallen,
   istVorsitz,
   MEETING_TABS,
@@ -136,6 +137,11 @@ function belegungen(meeting: Meeting, services: Service[], wer: IdVon): Belegung
       continue
     }
     const b = belegung(slot, wer)
+    // Ein Dienst am Gedächtnismahl steht im Programm, ist aber ein Hilfsdienst.
+    if (platz.art === 'programm' && istArt(platz.section, 'mahldienste')) {
+      out.helper.push(b)
+      continue
+    }
     out.programm.push(b)
     if (platz.art === 'ratgeber') {
       out.ratgeber = b

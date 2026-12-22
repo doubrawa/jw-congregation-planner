@@ -1,7 +1,7 @@
 /**
  * **Zeilen der Datenbank ↔ App-Objekte** — für die Tabellen, die auch die
  * Wartungsskripte lesen: Personen, Abwesenheiten, Grundplan-Regeln,
- * Gruppenbesuche, vorgemerkte Vorträge.
+ * Gruppenbesuche, vorgemerkte Vorträge und Termine.
  *
  * Eine eigene Datei ohne Supabase-Client (5.10.2026): `daten/` hängt an
  * `supabase.ts` und damit an `import.meta.env` — außerhalb von Vite lädt es
@@ -15,7 +15,8 @@ import { normalizePriv } from '../data/namensbindung'
 import { kurzeZeit } from '../../supabase/functions/_shared/planung.ts'
 import type { AnwesendFeld, Anwesenheit } from '../data/anwesenheit'
 import type { TauschAnfrage } from '../data/tausch'
-import type { Absence, FsRule, Gruppenbesuch, MeetingKey, Person, Qualifications, Role } from '../data/types'
+import type { Absence, AnlassArt, FsRule, Gruppenbesuch, MeetingKey, Person, Qualifications, Role } from '../data/types'
+import type { VorgemerkterAnlass } from '../data/vorgemerkte-anlaesse'
 import type { VorgemerkterVortrag } from '../data/vortragsplan'
 
 /* ---- Row-Typen (Spalten aus supabase/schema.sql) ------------------------ */
@@ -80,6 +81,17 @@ export interface VortragRow {
   person_id: string | null
   thema: string
   lied: string
+}
+
+/** Ein vorgemerkter Termin der Versammlung (T242) — eine Zeile je Woche. */
+export interface AnlassRow {
+  id: string
+  woche: string
+  art: AnlassArt
+  von: string | null
+  bis: string | null
+  zeit: string
+  ort: string
 }
 
 export const asRole = (r: string): Role => (ROLE_ORDER.includes(r as Role) ? (r as Role) : 'verkuendiger')
@@ -183,6 +195,19 @@ export function vortragFromRow(r: VortragRow): VorgemerkterVortrag {
   }
 }
 
+/** Leere Spalten fehlen im Objekt — so steht ein Anlass auch an der Woche (`setAnlassTermin`). */
+export function anlassFromRow(r: AnlassRow): VorgemerkterAnlass {
+  return {
+    id: r.id,
+    woche: r.woche,
+    art: r.art,
+    ...(r.von ? { von: r.von } : {}),
+    ...(r.bis ? { bis: r.bis } : {}),
+    ...(r.zeit ? { zeit: r.zeit } : {}),
+    ...(r.ort ? { ort: r.ort } : {}),
+  }
+}
+
 /** Die Anwesenden einer Zusammenkunft (T152) — Spalten wie in `anwesenheit`. */
 export interface AnwesenheitRow {
   woche: string
@@ -235,5 +260,18 @@ export function vortragToRow(v: VorgemerkterVortrag, congregationId: string) {
     person_id: v.pid,
     thema: v.thema,
     lied: v.lied,
+  }
+}
+
+export function anlassToRow(a: VorgemerkterAnlass, congregationId: string) {
+  return {
+    id: a.id,
+    congregation_id: congregationId,
+    woche: a.woche,
+    art: a.art,
+    von: a.von ?? null,
+    bis: a.bis ?? null,
+    zeit: a.zeit ?? '',
+    ort: a.ort ?? '',
   }
 }

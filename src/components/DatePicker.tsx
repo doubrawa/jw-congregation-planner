@@ -25,17 +25,37 @@ interface DatePickerProps {
   nextLabel: string // Vorlesbare Beschriftung „›"
 }
 
+/**
+ * Wo der Kalender ohne gewählten Tag beginnt: heute — oder am nächsten Tag, der
+ * sich wählen lässt. Für die Woche des Gedächtnismahls im März öffnete er sonst
+ * im Dezember, mit lauter gesperrten Tagen.
+ */
+function ersterMonatstag(min: string | undefined, max: string | undefined): string {
+  const heute = isoDay(new Date())
+  if (min && heute < min) return min
+  return max && heute > max ? max : heute
+}
+
+/**
+ * Beim Öffnen rückt der Kalender ganz ins Bild. In einem Blatt endete er sonst
+ * unter dessen Rand, und die letzte Woche des Monats war erst nach Rollen da.
+ */
+function insBild(kalender: HTMLDivElement | null): void {
+  kalender?.scrollIntoView({ block: 'nearest' })
+}
+
 export function DatePicker({ value, onChange, locale, min, max, placeholder, ariaLabel, prevLabel, nextLabel }: DatePickerProps) {
   const [open, setOpen] = useState(false)
-  const [view, setView] = useState(() => monatVon(value))
+  const start = value || ersterMonatstag(min, max)
+  const [view, setView] = useState(() => monatVon(start))
   const ref = useRef<HTMLDivElement>(null)
   const markeId = useId()
   const wertId = useId()
 
   // Beim Öffnen auf den gewählten (bzw. aktuellen) Monat springen.
   useEffect(() => {
-    if (open) setView(monatVon(value))
-  }, [open, value])
+    if (open) setView(monatVon(start))
+  }, [open, start])
 
   // Escape gehört dem offenen Kalender, nicht dem Blatt, in dem er steht: Ein
   // Druck schließt nur ihn, der nächste das Blatt (`useEscape` mit `open`).
@@ -90,7 +110,7 @@ export function DatePicker({ value, onChange, locale, min, max, placeholder, ari
         // Marke weiter: an den Auslöser, der den Kalender wieder zuklappte
         // (gemessen am 15.10.2026, Trolley eintragen). Ein Klick hier drin ist
         // erledigt; die Knöpfe haben ihn da schon bekommen.
-        <div className="dp-pop" role="dialog" aria-label={ariaLabel} onClick={(e) => e.preventDefault()}>
+        <div ref={insBild} className="dp-pop" role="dialog" aria-label={ariaLabel} onClick={(e) => e.preventDefault()}>
           <div className="dp-head">
             <button type="button" className="dp-nav" aria-label={prevLabel} onClick={() => shift(-1)}>
               <Chevron dir="prev" />

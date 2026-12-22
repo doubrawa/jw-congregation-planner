@@ -325,6 +325,12 @@ describe('fill: was abgewiesen wird — und dann nichts schreibt', () => {
     expect(aufrufe.some((a) => a.path.startsWith('confirmations'))).toBe(false)
   })
 
+  it('am Gedächtnismahl gibt es die eingestellten Dienste nicht → 404 (T243)', async () => {
+    woche.mid!.sections = [{ label: 'GEDÄCHTNISMAHL', items: [{ iid: 'g1', title: 'Ansprache', names: [{ name: '' }] }] }]
+    expect(await antwort(await fuellen(K_MIK))).toEqual({ status: 404, body: { error: 'slot-not-found' } })
+    expect(geschrieben()).toEqual([])
+  })
+
   it('eine ausgefallene Zusammenkunft → 409', async () => {
     woche.dev = { mid: { cancelled: true } }
     expect(await antwort(await fuellen(K_MIK))).toEqual({ status: 409, body: { error: 'meeting-cancelled' } })

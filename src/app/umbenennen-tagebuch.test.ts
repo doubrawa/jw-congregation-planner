@@ -61,6 +61,8 @@ function gesendet(): AppState {
     },
     // Anna hat kein Konto: Der Planer hat ihr den Dienstag selbst gesagt, den Sonntag noch nicht.
     persoenlich: { [sentKey(PLATZ_ANNA, 'Anna Müller')]: '2026-11-11T18:00:00.000Z', [sentKey(PLATZ_SONNTAG, 'Anna Müller')]: null },
+    // Die Nachricht über den Sonntag ist geschickt (T241).
+    nachrichten: { [sentKey(PLATZ_SONNTAG, 'Anna Müller')]: '2026-11-11T18:05:00.000Z' },
   }
 }
 
@@ -102,11 +104,16 @@ describe('Eine Person wird umbenannt, nachdem der Plan gesendet ist', () => {
     })
   })
 
+  it('ebenso die geschickte Nachricht — sonst schriebe ihr jemand ein zweites Mal', () => {
+    expect(heiratet(gesendet()).nachrichten).toEqual({ [sentKey(PLATZ_SONNTAG, 'Anna Schmidt')]: '2026-11-11T18:05:00.000Z' })
+  })
+
   it('wer sonst etwas an der Person ändert, lässt das Tagebuch, wie es ist', () => {
     const vorher = gesendet()
     const nachher = reducer(vorher, { type: 'updatePerson', id: 'anna', patch: { role: 'keine', fn: 'Anna' } })
     expect(nachher.sentLog).toBe(vorher.sentLog)
     expect(nachher.persoenlich).toBe(vorher.persoenlich)
+    expect(nachher.nachrichten).toBe(vorher.nachrichten)
   })
 })
 

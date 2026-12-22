@@ -26,6 +26,8 @@ export const ZUSTAENDE = [
   's=profil&pl=0&me=p9&konto=1',
   's=programm&tab=mid&pl=0&me=p9',
   's=programm&tab=we&pl=0&me=p9',
+  // Die vierte Woche: das Gedächtnismahl an der Stelle des Wochenendes (T243).
+  's=programm&tab=we&w=4&pl=0&me=p9',
   's=programm&tab=fs&fb=treffpunkte&pl=0&me=p9',
   's=programm&tab=fs&fb=gruppenbesuche&pl=0&me=p9',
   's=programm&tab=fs&fb=trolleys&pl=0&me=p9',
@@ -40,6 +42,8 @@ export const ZUSTAENDE = [
   's=wochen&me=p6',
   's=planen&tab=mid',
   's=planen&tab=we',
+  's=planen&tab=we&w=4',
+  's=planen&tab=edit&w=4',
   's=planen&tab=fs',
   's=planen&tab=zusagen&me=p6',
   's=planen&tab=fs&fb=gruppenbesuche&me=p6',
@@ -84,6 +88,14 @@ export const BLATT_ZUSTAENDE = [
   { name: 'Planer-Notizen', zustand: 's=planen&tab=mid&blatt=notizen', warten: '.notiz-hinweis-liste' },
   { name: 'Woche einrichten', zustand: 's=planen&tab=mid', klicks: ['.woche-einrichten-knopf'], warten: '.einrichten-karte' },
   { name: 'Programm', zustand: 's=planen&tab=mid', klicks: ['.woche-einrichten-knopf', '.einrichten-verweis'], warten: '.sheet-inhalt.programm' },
+  // Termine vormerken (T242): das Blatt mit der Liste, dann das Formular des Kongresses mit den meisten Feldern.
+  { name: 'Termine vormerken', zustand: 's=wochen&me=p6', klicks: ['.vp-karte .knopf-pille'], warten: '[role="dialog"] .termin-karte' },
+  {
+    name: 'Termin eintragen',
+    zustand: 's=wochen&me=p6',
+    klicks: ['.vp-karte .knopf-pille', '[role="dialog"] .plus-pillen > :nth-child(2)'],
+    warten: '.termin-formular',
+  },
   {
     name: 'Programmpunkt',
     zustand: 's=planen&tab=mid',

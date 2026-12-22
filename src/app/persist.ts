@@ -37,8 +37,8 @@ import {
   saveService,
   saveSettings,
 } from '../lib/daten/versammlung'
-import { persoenlichBescheid, sendPlanEntzug } from '../lib/daten/versand'
-import { saveFsWeek, saveVortraege, saveAnwesenheit, saveWeek } from '../lib/daten/wochen'
+import { nachrichtVermerken, persoenlichBescheid, sendPlanEntzug } from '../lib/daten/versand'
+import { saveFsWeek, saveAnlaesse, saveVortraege, saveAnwesenheit, saveWeek } from '../lib/daten/wochen'
 import {
   absageMelden,
   deleteConfirmationRows,
@@ -615,9 +615,10 @@ function geaenderteWochenSpeichern(
  * geschrieben wären das zweimal bis zu 52 Anfragen, gebündelt geht jede Woche
  * einmal hinaus, mit dem letzten Stand (T118).
  *
- * `setAbweichung` und `terminUpdate` seit dem 15.10.2026: Der Grund einer
- * Sonderwoche, Titel und Ort eines weiteren Termins kommen je Tastenanschlag —
- * bis dahin ging dafür jedes Mal die ganze Woche hinaus, eine nach der anderen.
+ * `setAbweichung`, `setAnlassTermin` und `terminUpdate`: Der Grund einer
+ * Sonderwoche, der Ort eines Anlasses, Titel und Ort eines weiteren Termins
+ * kommen je Tastenanschlag — sofort geschrieben ginge dafür jedes Mal die ganze
+ * Woche hinaus, eine nach der anderen.
  */
 const GEBUENDELT: readonly AppAction['type'][] = [
   'updatePerson',
@@ -625,6 +626,7 @@ const GEBUENDELT: readonly AppAction['type'][] = [
   'removeService',
   'updateCongregation',
   'setAbweichung',
+  'setAnlassTermin',
   'terminUpdate',
 ]
 
@@ -870,6 +872,16 @@ function vortraegeSpeichern(congId: string, prev: AppState, next: AppState): voi
 }
 
 /**
+ * Vorgemerkte Termine (T242) — ebenso. Steht die Woche schon da, schrieb der
+ * Reducer den Anlass gleich an sie; sie geht über den allgemeinen Block hinaus.
+ */
+function anlaesseSpeichern(congId: string, prev: AppState, next: AppState): void {
+  if (next.vorgemerkteAnlaesse === prev.vorgemerkteAnlaesse) return
+  const { geaendert, entfernt } = zeilenAenderung(prev.vorgemerkteAnlaesse, next.vorgemerkteAnlaesse)
+  if (geaendert.length || entfernt.length) saveAnlaesse(congId, geaendert, entfernt)
+}
+
+/**
  * Die Anwesenden (T152): geschrieben wird nur die Zeile, die sich geändert hat
  * (neue Referenz), und in ihr **nur die Zahl, die sich geändert hat**.
  * Saalordner und Zoom-Ordner tragen jeder für sich ein, oft zur selben Zeit,
@@ -962,6 +974,10 @@ export function persist(prev: AppState, next: AppState, action: AppAction): void
     case 'vortragsplanUebernehmen':
       vortraegeSpeichern(congId, prev, next)
       break
+    case 'anlassVormerken':
+    case 'anlassVormerkungWeg':
+      anlaesseSpeichern(congId, prev, next)
+      break
     case 'anwesenheitSetzen':
       anwesenheitSpeichern(congId, prev, next)
       break
@@ -984,6 +1000,9 @@ export function persist(prev: AppState, next: AppState, action: AppAction): void
     case 'persoenlichBescheid':
       // Nur, wenn der Reducer die Zeile kannte — sonst gäbe es nichts abzuhaken.
       if (next.persoenlich !== prev.persoenlich) persoenlichBescheid(action.key, action.name, action.ja)
+      break
+    case 'nachrichtGeschickt':
+      if (next.nachrichten !== prev.nachrichten) nachrichtVermerken(action.keys, action.name)
       break
     case 'addPerson':
       personSofort(congId, action.person, undefined)

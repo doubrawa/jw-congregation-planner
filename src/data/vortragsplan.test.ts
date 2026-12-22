@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { setAnlass, setAnlassTermin } from './anlass'
 import { emptyQualifications, ROLE_GUEST_SPEAKER, ROLE_OWN_SPEAKER } from './helpers'
 import { montagNach, tagNach } from './meeting-dates'
 import { openingSongNr, TALK_PLACEHOLDER } from './meeting-edit'
@@ -61,6 +62,11 @@ function woche(start: string, extra: Partial<Week> = {}): Week {
     alt: { en: { range: start, book: '', mid: structuredClone(mid), we: wochenende() } },
     ...extra,
   }
+}
+
+/** Die Woche, in der das Gedächtnismahl am Sonntag an der Stelle des Wochenendes steht. */
+function mahlAmSonntag(start: string): Week {
+  return setAnlassTermin(setAnlass([woche(start)], 0, 'mem'), 0, { von: sonntag(start) })[0]!
 }
 
 function person(id: string, fn: string, ln: string): Person {
@@ -132,9 +138,8 @@ describe('Vorschau: angelegte Wochen', () => {
     const weeks = [
       woche(W0, { anlass: { art: 'co' } }),
       woche(W1, { anlass: { art: 'kongress', von: W1, bis: W1 } }),
-      // Wie `setAnlassTermin` es setzt: Anlass und Ausfall. Bis zum 16.10.2026
-      // las die Prüfung `memCancel`, das kein Code setzte.
-      woche(W2, { anlass: { art: 'mem' }, dev: { we: { cancelled: true } } }),
+      // Wie `setAnlassTermin` es setzt: Der Abend steht am Sonntag.
+      mahlAmSonntag(W2),
       woche(montagNach(W0, 3), { dev: { we: { cancelled: true } } }),
       woche(montagNach(W0, 4), { anlass: { art: 'co' } }),
     ]
@@ -322,6 +327,7 @@ describe('Eine später angelegte Woche bekommt ihren vorgemerkten Vortrag', () =
       auxClass: false,
       fsRules: [],
       gruppenbesuche: [],
+      vorgemerkteAnlaesse: [],
       vortraege: [vorgemerkt],
       persons: PERSONEN,
       absences: [],
@@ -337,10 +343,12 @@ describe('Eine später angelegte Woche bekommt ihren vorgemerkten Vortrag', () =
     expect(talk(niemand).names[0]?.pid).toBeUndefined()
   })
 
-  it('fällt das Gedächtnismahl aufs Wochenende, bleibt der Platz leer; ohne Vormerkung dieselbe Woche', () => {
-    // Wie `setAnlassTermin` es setzt: Anlass und Ausfall am Wochenende.
-    const mahl = woche(W5, { anlass: { art: 'mem' }, dev: { we: { cancelled: true } } })
-    expect(vortragDerWoche(vortragInNeueWoche(mahl, [vorgemerkt], PERSONEN))?.redner).toBe('')
+  it('fällt das Gedächtnismahl aufs Wochenende, kommt der Vortrag nicht hinein; ohne Vormerkung dieselbe Woche', () => {
+    const mahl = mahlAmSonntag(W5)
+    expect(vortragInNeueWoche(mahl, [vorgemerkt], PERSONEN)).toBe(mahl)
+    // Auch in einer Woche von früher, in der das Wochenende nur gestrichen ist.
+    const frueher = woche(W5, { anlass: { art: 'mem' }, dev: { we: { cancelled: true } } })
+    expect(vortragDerWoche(vortragInNeueWoche(frueher, [vorgemerkt], PERSONEN))?.redner).toBe('')
     const leer = woche(W6)
     expect(vortragInNeueWoche(leer, [vorgemerkt], PERSONEN)).toBe(leer)
   })

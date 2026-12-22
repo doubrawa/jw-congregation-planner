@@ -57,6 +57,7 @@ const ART_IM_ALTBESTAND: Record<string, string> = {
   'ERÖFFNUNG': 'eroeffnung',
   'WACHTTURM-STUDIUM': 'wtStudium',
   'ABSCHLUSS': 'abschluss',
+  'GEDÄCHTNISMAHL': 'gedaechtnismahl',
 }
 
 /**
@@ -125,6 +126,44 @@ export function schlussgebetVorOrt(
   )
 }
 
+/* ---- Der Abend des Gedächtnismahls (T243) --------------------------------- */
+
+/**
+ * Wie lange der Abend dauert, in Minuten — jw.org gibt „etwa eine Stunde" an
+ * (Seite zum Gedächtnismahl). Für das Ende im Programmkopf und im
+ * Kalender-Abo, wie `ZUSAMMENKUNFT_MINUTEN` bei den anderen.
+ */
+export const MAHL_MINUTEN = 60
+
+/** Womit die Bezeichnung jeder Aufgabe dieses Abends beginnt — kanonisch deutsch. */
+export const MAHL_TITEL = 'Gedächtnismahl'
+
+/**
+ * **Ist diese Zusammenkunft das Gedächtnismahl?** Der Abend steht an der Stelle
+ * der Zusammenkunft, die er verdrängt (`mid` oder `we`), mit eigenem Programm.
+ * Erkannt wird er an seinem Abschnitt, nicht am Anlass der Woche: In derselben
+ * Woche findet auch die andere Zusammenkunft statt.
+ */
+export function istMahlProgramm(abschnitte: readonly AbschnittsKopf[] | undefined): boolean {
+  return (abschnitte ?? []).some((a) => artVon(a) === 'gedaechtnismahl')
+}
+
+/** Was `ortDerZusammenkunft` von einer Woche liest. */
+interface WocheMitOrt {
+  anlass?: { ort?: string }
+  mid?: { sections?: readonly AbschnittsKopf[] }
+  we?: { sections?: readonly AbschnittsKopf[] }
+}
+
+/**
+ * **Wo diese Zusammenkunft ist, wenn nicht im Saal** — leer heißt: wie immer.
+ * Nur das Gedächtnismahl hat einen eigenen Ort; er steht am Anlass der Woche
+ * und gilt nicht für ihre andere Zusammenkunft.
+ */
+export function ortDerZusammenkunft(week: WocheMitOrt | undefined, tab: 'mid' | 'we'): string {
+  return istMahlProgramm(week?.[tab]?.sections) ? (week?.anlass?.ort ?? '') : ''
+}
+
 /**
  * Der Name einer Person: „Vorname Nachname" — dieselbe Rechnung wie
  * `displayName()` in der App.
@@ -161,19 +200,31 @@ export function rolleMitHerkunft(slot: { rolle?: string; herkunft?: string } | u
 }
 
 /**
- * Beschriftung einer Zuteilung — Zweitschrift von `zuteilungsLabel`
- * (src/data/helpers.ts). Dort steht die Begründung; hier steht sie, weil die
- * Edge-Laufzeit nicht auf `src/` zugreifen kann. `edge-parity.test.ts` hält
- * beide Fassungen zusammen.
+ * **Die Beschriftung einer Zuteilung als ein Text** — für Mitteilungen und
+ * Erinnerungen: Der Text geht kanonisch deutsch hinaus und wird erst beim
+ * Anzeigen übersetzt. Die Oberfläche setzt ihn dagegen aus zwei Hälften zusammen
+ * (`aufgabenLabel`), denn der Titel gehört in die Sprache der Versammlung, die
+ * Rolle in die des Lesers. Dass beide dasselbe sagen, hält `edge-parity.test.ts`
+ * fest.
+ *
+ *  - Ohne Rolle trägt der Titel des Programmpunkts („Bibellesung · Jer 44:24-30").
+ *  - Mit Rolle steht sie dahinter („Versammlungsbibelstudium · Leiter").
+ *  - In ERÖFFNUNG/ABSCHLUSS steht **nur** die Rolle: Der Titel benennt dort den
+ *    ganzen Block („Lied 27 · Gebet · Einleitende Worte"), und das geht den, der
+ *    Vorsitz hat, nichts an.
+ *  - Am Abend des **Gedächtnismahls** (`mahl`) steht es vorn: „Gedächtnismahl ·
+ *    Vorsitz", „Gedächtnismahl · Türordner". Sonst sähe die Aufgabe aus wie die
+ *    einer gewöhnlichen Zusammenkunft.
  */
 export function zuteilungsLabel(
   sectionLabel: string,
   title: string,
   rolle: string | undefined,
+  mahl = false,
 ): string {
   const r = rolle ?? ''
-  if (!r) return title
-  return BLOCK_LABELS.has(sectionLabel) ? r : `${title} · ${r}`
+  const aufgabe = !r ? title : BLOCK_LABELS.has(sectionLabel) ? r : `${title} · ${r}`
+  return mahl ? `${MAHL_TITEL} · ${aufgabe}` : aufgabe
 }
 
 /**
@@ -509,18 +560,21 @@ export function versatzMitAbweichung(
  *
  * `dateFeld` statt der ganzen Zusammenkunft: Gebraucht wurde davon immer nur
  * dieses eine Feld, und die Treffpunkte haben gar keine Zusammenkunft.
+ *
+ * `ort`: der eines Treffpunkts — oder einer Zusammenkunft, die nicht im Saal ist
+ * (`ortDerZusammenkunft`).
  */
 export function terminText(
   startISO: string,
   offset: number,
   dateFeld: string | undefined,
   zeit: string,
+  ort = '',
 ): string {
   const ms = Date.parse(startISO)
   if (Number.isNaN(ms)) return taskDateText(dateFeld)
   const d = new Date(ms + offset * 864e5)
-  const text = deutschesDatum(d, true)
-  return zeit ? `${text} · ${zeit}` : text
+  return [deutschesDatum(d, true), zeit, ort].filter(Boolean).join(' · ')
 }
 
 /**

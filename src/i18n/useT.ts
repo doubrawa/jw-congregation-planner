@@ -10,9 +10,10 @@
  */
 
 import { useMemo } from 'react'
+import { ortDerZusammenkunft } from '../../supabase/functions/_shared/planung.ts'
 import { useAppSelector } from '../app/context'
 import { localizedWeek } from '../data/localize'
-import { meetingDateText } from '../data/meeting-dates'
+import { deutschesDatum, meetingDate, meetingTime } from '../data/meeting-dates'
 import type { MeetingKey, MeetingTimes, Week } from '../data/types'
 import { anzeigeSpracheSetzen, inAnzeigeZiffern, nurZahl } from './anzeige-ziffern'
 import { APP_TO_JW, congAppCode, versammlungsSprache } from './langs'
@@ -262,10 +263,25 @@ export function programmSpanne(p: { week: Pick<Week, 'range'>; tpw: (s: string) 
 }
 
 /**
+ * **Wann und wo, unter einem Datum, das für sich steht** — Beginn, Ende und, wo
+ * die Zusammenkunft nicht im Saal ist, ihr Ort (`ortDerZusammenkunft`): am
+ * Desktop je Tag und auf dem Druckbogen.
+ */
+export function programmUhrzeit(
+  tpw: (s: string) => string,
+  rawWeek: Week,
+  tab: MeetingKey,
+  zeiten: MeetingTimes,
+  ende: string,
+): string {
+  return [meetingTime(rawWeek, tab, zeiten), ende, ortDerZusammenkunft(rawWeek, tab)].filter(Boolean).map(tpw).join(' · ')
+}
+
+/**
  * **Der Termin einer Zusammenkunft** („Dienstag, 8. September · 19:00 · Ende
  * ca. 20:45") in der Sprache ihres Programms, Tag und Monat gebunden (T128:
  * „Dienstag, 8.|September" bei 320 px) — für das Programm und das Blatt
- * „Programm". Gerechnet, nicht aus dem `date`-Feld (`meetingDateText`).
+ * „Programm". Gerechnet, nicht aus dem `date`-Feld.
  */
 export function programmTermin(
   tpw: (s: string) => string,
@@ -274,7 +290,8 @@ export function programmTermin(
   zeiten: MeetingTimes,
   ende: string,
 ): string {
-  return zahlBinden([tpw(meetingDateText(rawWeek, tab, zeiten)), tpw(ende)].filter(Boolean).join(' · '))
+  const datum = tpw(deutschesDatum(meetingDate(rawWeek, tab, zeiten)))
+  return zahlBinden([datum, programmUhrzeit(tpw, rawWeek, tab, zeiten, ende)].filter(Boolean).join(' · '))
 }
 
 /**

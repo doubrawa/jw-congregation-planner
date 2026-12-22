@@ -8,7 +8,8 @@ import { Sheet } from '../components/Sheet'
 import { displayName } from '../data/helpers'
 import type { Person } from '../data/types'
 import { fill, useT } from '../i18n/useT'
-import { useNachrichtWeitergeben, type Weitergabe } from './useNachrichtWeitergeben'
+import type { Weitergabe } from '../lib/weitergeben'
+import { useNachrichtWeitergeben } from './useNachrichtWeitergeben'
 
 /**
  * **Link senden** (T121, Phase 8; Entwurf `GEinladen`): einer Person ihren

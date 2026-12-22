@@ -77,6 +77,16 @@
   min-height: 44px;
 }
 
+/* Ein Termin zum Vormerken: was, darunter wann und wo. */
+.start-vormerken {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+}
+
+.start-vormerken-name {
+  font-weight: 600;
+}
+
 /* „Alle zeigen" / „Weniger zeigen": die letzte Zeile der Liste, in der Farbe
    eines Verweises — wie „Alle anzeigen" unter den Weiteren Plänen. */
 .start-mehr {
@@ -152,6 +162,7 @@
 }
 
 .start-woche,
+.start-vormerkungen,
 .dash-planung,
 .dash-plan {
   display: flex;

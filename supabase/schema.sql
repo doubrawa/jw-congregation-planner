@@ -661,6 +661,32 @@ create table if not exists public.vortraege (
     references public.persons (id, congregation_id) on delete set null (person_id)
 );
 
+-- Vorgemerkte Termine der Versammlung (T242, 22.12.2026): Besuch des
+-- Kreisaufsehers, Kongress, Gedächtnismahl. Sie stehen oft Monate vorher fest,
+-- die Woche gibt es in der App erst mit ihrem Programm von jw.org. Bis dahin
+-- steht der Termin hier: Alle sehen ihn auf dem Start, und beim Anlegen der
+-- Woche wird er ihr Anlass (`neueWocheEinordnen`) — sonst besetzte „Übernehmen
+-- und zuteilen" eine Kongresswoche wie jede andere. Danach gehört er der Woche;
+-- die Zeile bleibt liegen und zählt nicht mehr (`kommendeAnlaesse`).
+create table if not exists public.anlaesse (
+  -- `text` wie bei `vortraege`: Die Kennung vergibt der Client (`a<uuid>`).
+  id              text primary key check (id <> ''),
+  congregation_id uuid not null references public.congregations (id) on delete cascade,
+  woche           date not null check (extract(isodow from woche) = 1),
+  art             text not null check (art in ('co', 'mem', 'kongress')),
+  -- Der Termin in dieser Woche. Der Besuch des Kreisaufsehers gilt der ganzen
+  -- Woche und hat keinen.
+  von             date,
+  bis             date,
+  zeit            text not null default '' check (zeit ~ '^([0-2][0-9]:[0-5][0-9])?$'),
+  ort             text not null default '' check (char_length(ort) <= 200),
+
+  -- Ein Anlass je Woche, wie an der Woche selbst — zugleich der Index fürs Laden.
+  unique (congregation_id, woche),
+  constraint anlaesse_in_der_woche check (von between woche and woche + 6),
+  constraint anlaesse_ende_nach_anfang check (bis >= von)
+);
+
 -- Die Anwesenden einer Zusammenkunft (T152, 29.10.2026): im Saal gezählt und
 -- per Video zugeschaltet. Eintragen dürfen, wer in dieser Zusammenkunft
 -- Saalordner oder Zoom-Ordner ist, und wer zuteilt (`darf_anwesenheit`).
@@ -924,6 +950,13 @@ create table if not exists public.assignment_log (
 -- Woche ab (T121, Phase 5g) — wann, steht hier (`persoenlich_bescheid` unten).
 alter table public.assignment_log
   add column if not exists persoenlich_at timestamptz;
+
+-- Wann der Planer ihm die fertige Nachricht geteilt oder kopiert hat (T241) —
+-- damit niemand zweimal schreibt, auch kein anderer Planer
+-- (`nachricht_vermerken` unten). Der Haken darüber kommt erst mit der Antwort:
+-- Er zählt wie eine Zusage.
+alter table public.assignment_log
+  add column if not exists nachricht_at timestamptz;
 
 -- Das Tagebuch folgt einer Umbenennung (13.11.2026). Sein Schlüssel ist Platz
 -- UND Name — „Plan senden", die Erinnerungen, der Haken „persönlich Bescheid
@@ -2140,6 +2173,21 @@ create policy vortraege_zuteilen on public.vortraege
   using (congregation_id = public.my_congregation_id() and public.darf_zuteilen())
   with check (congregation_id = public.my_congregation_id() and public.darf_zuteilen());
 
+-- Vorgemerkte Termine (T242): Die ganze Versammlung liest — vorgemerkt werden
+-- sie ja für sie. Eintragen und zurücknehmen darf, wer zuteilt, wie den Anlass
+-- an der Woche selbst.
+alter table public.anlaesse enable row level security;
+
+drop policy if exists anlaesse_select on public.anlaesse;
+create policy anlaesse_select on public.anlaesse
+  for select using (congregation_id = public.my_congregation_id());
+
+drop policy if exists anlaesse_zuteilen on public.anlaesse;
+create policy anlaesse_zuteilen on public.anlaesse
+  for all
+  using (congregation_id = public.my_congregation_id() and public.darf_zuteilen())
+  with check (congregation_id = public.my_congregation_id() and public.darf_zuteilen());
+
 -- Planer-Notizen: lesen und schreiben nur Admin und Planer. Eine zweite Regel
 -- (etwa ein Lesen für die eigene Person) legte offen, was die Planer über
 -- jemanden notieren.
@@ -2581,6 +2629,35 @@ revoke all on function public.persoenlich_bescheid(text, text, boolean) from ano
 grant execute on function public.persoenlich_bescheid(text, text, boolean) to authenticated;
 
 -- ---------------------------------------------------------------------------
+-- Nachricht an jemanden ohne Konto (T241): Der Planer teilt oder kopiert in den
+-- Zusagen der Woche einen Text mit allen Aufgaben dieser Person; hier steht
+-- danach an jeder davon, wann. Dieselben Grenzen wie beim Haken darüber: nur wer
+-- zuteilt, nur Zeilen ohne Konto der eigenen Versammlung, und keine entsteht.
+-- ---------------------------------------------------------------------------
+
+create or replace function public.nachricht_vermerken(p_task_keys text[], p_name text)
+returns void
+language plpgsql security definer
+set search_path = public
+as $$
+begin
+  if not public.darf_zuteilen() then
+    raise exception 'nur-wer-zuteilt' using errcode = '42501';
+  end if;
+  update public.assignment_log
+     set nachricht_at = now()
+   where congregation_id = public.my_congregation_id()
+     and task_key = any (p_task_keys)
+     and name = p_name
+     and user_id is null;
+end;
+$$;
+
+revoke all on function public.nachricht_vermerken(text[], text) from public;
+revoke all on function public.nachricht_vermerken(text[], text) from anon;
+grant execute on function public.nachricht_vermerken(text[], text) to authenticated;
+
+-- ---------------------------------------------------------------------------
 -- Aufräumen (T125, 16.10.2026): „wir wollen ja keine daten sammeln, die wir
 -- nicht brauchen" (Betreiber). Was älter ist als seine Frist, wird gelöscht —
 -- einmal die Woche, montags, per pg_cron (`supabase/cron-aufraeumen.sql`), für
@@ -2763,6 +2840,7 @@ begin
         ('assignment_log', 'coalesce(woche_im_schluessel(task_key), to_char(sent_at, ''YYYY-MM-DD'')) < to_char($1, ''YYYY-MM-DD'')', ein_jahr),
         ('gruppenbesuche', 'woche < $1', ein_jahr),
         ('vortraege', 'woche < $1', ein_jahr),
+        ('anlaesse', 'woche < $1', ein_jahr),
         ('anwesenheit', 'woche < $1', ein_jahr),
         -- Eine Tausch-Anfrage, deren früherer Tag vorbei ist, beantwortet
         -- niemand mehr (T153). Die App zeigt sie ab dem Tag danach nicht mehr.

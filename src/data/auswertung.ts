@@ -17,7 +17,9 @@
  *
  *  - **Gezählt wird jeder Platz, der eine Zusage kennt** (`platzMitZusage`):
  *    ohne Kreisaufseher, ohne die Gruppen der Reinigung, nur in
- *    Zusammenkünften, die stattfanden (T30).
+ *    Zusammenkünften, die stattfanden (T30) — und ohne das Gedächtnismahl
+ *    (`reihumGeplant`): Einmal im Jahr, von Hand und nach eigenen Regeln besetzt,
+ *    sagt es nichts darüber, wen die Planung übersieht.
  *  - **Der öffentliche Vortrag** zählt nicht, ob Gastredner oder eigener
  *    Redner (`isSpeakerRole`) — Betreiber 17.10.2026: „man hat so selten einen
  *    Vortrag in der eigenen Versammlung". Er trägt `vortrag` wie der Vortrag
@@ -58,6 +60,7 @@
 
 import { schluesselTeile } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
 import { istAbwesend, type AbsenceSet } from './absence'
+import { reihumGeplant } from './gedaechtnismahl'
 import { idAufloeser, isQualified, isSpeakerRole, istArt, istAusgefallen, MEETING_TABS, qualifiziertSeit } from './helpers'
 import { meetingOffset, montagVon, tagNach, versatzAbMontag, wochenZwischen } from './meeting-dates'
 import { allePlaetze, platzKey, platzMitZusage, type Platz } from './plaetze'
@@ -360,7 +363,7 @@ export function grundlage(eingabe: {
     wocheJeMontag.set(week.start, wi)
     let stattgefunden = false
     for (const tab of MEETING_TABS) {
-      if (istAusgefallen(week, tab)) continue
+      if (!reihumGeplant(week, tab)) continue
       stattgefunden = true
       zusammenkuenfte++
       const hier: Einteilung[] = []
@@ -393,7 +396,7 @@ export function grundlage(eingabe: {
   const geplant: Einteilung[] = []
   weeks.forEach((week, wi) => {
     if (week.start < fenster.bis) return
-    for (const tab of MEETING_TABS) if (!istAusgefallen(week, tab)) zaehlen(week, wi, tab, geplant)
+    for (const tab of MEETING_TABS) if (reihumGeplant(week, tab)) zaehlen(week, wi, tab, geplant)
   })
 
   // Gezählt wird eine Absage in einer Zusammenkunft, die stattfand, von einer
@@ -412,7 +415,7 @@ export function grundlage(eingabe: {
       continue
     }
     const week = weeks[wi]
-    if (!week || istAusgefallen(week, teile.tab)) continue
+    if (!week || !reihumGeplant(week, teile.tab)) continue
     const platz = platzJeSchluessel.get(a.taskKey)
     if (platz === null) continue
     // Was dem Vorsitz folgt, sagt der Vorsitzende mit dem Vorsitz ab: Er hat
@@ -996,8 +999,8 @@ export function personBild(
     .sort((a, b) => Number(b.hat) - Number(a.hat) || b.n - a.n || b.erwartet - a.erwartet || a.bereich.localeCompare(b.bereich))
   const absagen = g.absagen.filter((a) => a.pid === pid)
   const geplant = g.geplant.filter((e) => e.pid === pid)
-  /** Abwesend in einer Zusammenkunft, die stattfindet — nur die zählt. */
-  const weg = (week: Week, wi: number, tab: MeetingKey): boolean => !istAusgefallen(week, tab) && istAbwesend(abwesend, pid, wi, tab)
+  /** Abwesend in einer Zusammenkunft, die in die Rechnung eingeht — nur die zählt. */
+  const weg = (week: Week, wi: number, tab: MeetingKey): boolean => reihumGeplant(week, tab) && istAbwesend(abwesend, pid, wi, tab)
   /** Die Treffpunkte, die die Person leitet — ohne Freitext-Leiter, wie `treffpunkte` sie zählt. */
   const geleitet = (wi: number): FsInstance[] => (fsWeeks[wi] ?? []).filter((inst) => inst.lpid === pid && !inst.lext)
   /** Steht der Tag noch aus? In den Wochen des Zeitraums nie; danach ab heute. */
@@ -1009,7 +1012,7 @@ export function personBild(
     const offen: Record<MeetingKey, boolean> = { mid: false, we: false }
     const eintraege: WochenEintrag[] = []
     for (const tab of MEETING_TABS) {
-      if (istAusgefallen(week, tab)) {
+      if (!reihumGeplant(week, tab)) {
         felder[tab] = 'ausgefallen'
         continue
       }

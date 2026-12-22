@@ -22,7 +22,10 @@ import {
   setOpeningSong,
 } from '../../data/meeting-edit'
 import { setAnlass, setAnlassTermin } from '../../data/anlass'
+import { istMahlAbend, mahlDienstHinzu, mahlDienstWeg, mahlStelle, setMahlPlaetze } from '../../data/gedaechtnismahl'
 import { terminAdd, terminRemove, terminUpdate } from '../../data/termine'
+import { vormerken } from '../../data/vorgemerkte-anlaesse'
+import type { MeetingKey } from '../../data/types'
 import type { AppAction, AppState } from '../context'
 import { dropConfirmations, pushNotif, toastKey } from './gemeinsam'
 
@@ -45,6 +48,8 @@ type ProgrammAktion = Extract<
       | 'setAbweichung'
       | 'setAnlass'
       | 'setAnlassTermin'
+      | 'anlassVormerken'
+      | 'anlassVormerkungWeg'
       | 'terminAdd'
       | 'terminUpdate'
       | 'terminRemove'
@@ -52,8 +57,17 @@ type ProgrammAktion = Extract<
       | 'talkEdit'
       | 'openingSong'
       | 'closingSong'
+      | 'mahlPlaetze'
+      | 'mahlDienstHinzu'
+      | 'mahlDienstWeg'
   }
 >
+
+/** Wo die Liednummer hingehört: ans Wochenende — oder an das Gedächtnismahl, wenn es gerade offen ist. */
+function liedTab(state: AppState): MeetingKey {
+  const tab = mtab(state.tab)
+  return istMahlAbend(state.weeks[state.week]?.[tab]) ? tab : 'we'
+}
 
 export function programm(state: AppState, action: ProgrammAktion): AppState {
   switch (action.type) {
@@ -73,6 +87,7 @@ export function programm(state: AppState, action: ProgrammAktion): AppState {
         auxClass: state.auxClass,
         fsRules: state.fsRules,
         gruppenbesuche: state.gruppenbesuche,
+        vorgemerkteAnlaesse: state.vorgemerkteAnlaesse,
         vortraege: state.vortraege,
         persons: state.persons,
         absences: state.absences,
@@ -216,6 +231,29 @@ export function programm(state: AppState, action: ProgrammAktion): AppState {
       if (!state.weeks[state.week]) return state
       return { ...state, weeks: setAnlassTermin(state.weeks, state.week, action.patch) }
     }
+    case 'anlassVormerken': {
+      const { woche, anlass } = action
+      const toast = toastKey(state, 'toastTermin')
+      const wi = state.weeks.findIndex((w) => w.start === woche)
+      if (wi >= 0) {
+        // Die Woche ist schon geholt: Dort gehört der Termin hin. Er baut sie um,
+        // und ein Platz, der in der Spalte daneben offen steht, meinte danach
+        // vielleicht einen anderen.
+        const { art, ...termin } = anlass
+        return {
+          ...state,
+          weeks: setAnlassTermin(setAnlass(state.weeks, wi, art), wi, termin),
+          slotSel: state.slotSel?.wi === wi ? null : state.slotSel,
+          toast,
+        }
+      }
+      const vorgemerkteAnlaesse = vormerken(state.vorgemerkteAnlaesse, { ...anlass, woche }, () => `a${crypto.randomUUID()}`)
+      return { ...state, vorgemerkteAnlaesse, toast }
+    }
+    case 'anlassVormerkungWeg': {
+      const vorgemerkteAnlaesse = state.vorgemerkteAnlaesse.filter((v) => v.id !== action.id)
+      return vorgemerkteAnlaesse.length === state.vorgemerkteAnlaesse.length ? state : { ...state, vorgemerkteAnlaesse }
+    }
     // Weitere Termine der Woche. Reine Ankündigung — kein `task_key`,
     // keine Bestätigung, keine Mitteilung, kein Ampel-Punkt.
     case 'terminAdd': {
@@ -247,12 +285,28 @@ export function programm(state: AppState, action: ProgrammAktion): AppState {
     case 'openingSong':
       return {
         ...state,
-        weeks: setOpeningSong(state.weeks, state.week, action.song),
+        weeks: setOpeningSong(state.weeks, state.week, action.song, liedTab(state)),
       }
     case 'closingSong':
       return {
         ...state,
-        weeks: setClosingSong(state.weeks, state.week, action.song),
+        weeks: setClosingSong(state.weeks, state.week, action.song, liedTab(state)),
       }
+    case 'mahlPlaetze':
+      return { ...state, weeks: setMahlPlaetze(state.weeks, state.week, action.iid, action.anzahl) }
+    case 'mahlDienstHinzu':
+      return { ...state, weeks: mahlDienstHinzu(state.weeks, state.week, action.titel) }
+    case 'mahlDienstWeg': {
+      // Mit dem Dienst verfallen seine Bestätigungen, wie bei `lacRemove`.
+      const week = state.weeks[state.week]
+      const tab = mahlStelle(week)
+      if (!week || !tab) return state
+      const verfallen = itemZusagenKeys(state.confirmations, week.start, tab, action.iid)
+      return {
+        ...state,
+        weeks: mahlDienstWeg(state.weeks, state.week, action.iid),
+        confirmations: dropConfirmations(state.confirmations, verfallen),
+      }
+    }
   }
 }

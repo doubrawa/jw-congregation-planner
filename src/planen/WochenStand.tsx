@@ -14,7 +14,7 @@ import { fromIso } from '../data/meeting-dates'
 import type { Conflict, ConflictKind } from '../data/planung/konflikte'
 import { openSlotLabels } from '../data/planung/offen'
 import { besetztVon, besetzung, saalLagen, type PlatzLage } from '../data/saal'
-import type { MeetingKey } from '../data/types'
+import type { MeetingKey, Week } from '../data/types'
 import type { Dict } from '../i18n/ui'
 import { besetzungText, fill, useT } from '../i18n/useT'
 import { bereichsName } from '../personen/priv-label'
@@ -117,7 +117,7 @@ export function BesetzungKarte({ tab, tpw, sprache }: { tab: MeetingKey; tpw: (s
   const konfliktListe = [...konflikte.liste].sort((x, y) => (KONFLIKT_RANG[x.kind] ?? 9) - (KONFLIKT_RANG[y.kind] ?? 9))
   const { besetzt, gesamt } = besetztVon(b)
   // Der Tag steht dabei: Die Spur darüber zählt die ganze Woche.
-  const tagName = wochentagDer(da, tab, state.congregation.times, state.lang) ?? zusammenkunftName(tab, t)
+  const tagName = wochentagDer(da, tab, state.congregation.times, state.lang) ?? zusammenkunftName(da, tab, t)
   const zahl = `${tagName} · ${besetzungText(t, besetzt, gesamt)}`
   const offenGesamt = offen.reduce((summe, slot) => summe + slot.n, 0)
   const bereichName = (key: string): string => bereichsName(key, dienste, t, tu)
@@ -139,7 +139,7 @@ export function BesetzungKarte({ tab, tpw, sprache }: { tab: MeetingKey; tpw: (s
           {konfliktListe.map((c, i) => (
             <li key={`k${i}`} className="klaeren-zeile is-problem" data-art="konflikt">
               <span className="platz-punkt" aria-hidden="true" />
-              <KonfliktSatz c={c} t={t} />
+              <KonfliktSatz c={c} week={da} t={t} />
             </li>
           ))}
           {engpass.map((e) => (
@@ -187,8 +187,8 @@ export function BesetzungKarte({ tab, tpw, sprache }: { tab: MeetingKey; tpw: (s
  * Namen in der Namensfarbe (T225). In einem eigenen Element: Die Zeile ist ein
  * Raster, und jedes Stück des Satzes stünde sonst in einer eigenen Zelle.
  */
-function KonfliktSatz({ c, t }: { c: Conflict; t: Dict }) {
-  const tab = zusammenkunftName(c.tab ?? 'mid', t)
+function KonfliktSatz({ c, week, t }: { c: Conflict; week: Week; t: Dict }) {
+  const tab = zusammenkunftName(week, c.tab ?? 'mid', t)
   const satz: { vorlage: string; werte: Record<string, string | number> } =
     c.kind === 'absent'
       ? { vorlage: t.konfliktAbsent, werte: { name: c.name, tab } }

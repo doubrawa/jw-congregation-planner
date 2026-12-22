@@ -50,6 +50,7 @@ import { alsFreitext } from '../_shared/i18n/freitext.ts'
 import { abosJeKonto } from '../_shared/konten.ts'
 import {
   istAusgefallenFuer,
+  ortDerZusammenkunft,
   personDisplayName,
   terminDerWoche,
   terminTag,
@@ -183,7 +184,7 @@ function programmPlatz(
     name: gefunden.name,
     pid: gefunden.pid,
     label: gefunden.label,
-    datum: terminText(woche, versatz, meeting.date, zeit),
+    datum: terminText(woche, versatz, meeting.date, zeit, ortDerZusammenkunft(week, tab)),
     tag: terminTag(woche, versatz),
   }
 }

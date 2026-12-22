@@ -8,9 +8,9 @@ export type Termin = {
   key: string
   /** Der Kalendertag (örtlicher Mittag, wie `fromIso`). */
   tag: Date
-  /** Uhrzeit „19:00". */
+  /** Uhrzeit „19:00" — leer, wo sie noch niemand eingetragen hat (Gedächtnismahl). */
   zeit: string
-} & ({ art: 'zusammenkunft'; tab: MeetingKey } | { art: 'treffpunkt'; inst: FsInstance })
+} & ({ art: 'zusammenkunft'; week: Week; tab: MeetingKey } | { art: 'treffpunkt'; inst: FsInstance })
 
 /**
  * **Was diese Woche in der Versammlung ansteht** (T121) — die Zeilen unter der
@@ -41,7 +41,7 @@ export function termineDieserWoche(
     if (ms === null || ms < ab) continue
     // Als örtlicher Mittag wie die Treffpunkte (`fsTag`) — so vergleicht und
     // formatiert sich jeder Termin gleich.
-    termine.push({ key: tab, tag: fromIso(isoVonKalendertag(ms)), zeit: meetingTime(week, tab, zeiten), art: 'zusammenkunft', tab })
+    termine.push({ key: tab, tag: fromIso(isoVonKalendertag(ms)), zeit: meetingTime(week, tab, zeiten), art: 'zusammenkunft', week, tab })
   }
 
   for (const inst of fsWeeks[wi] ?? []) {

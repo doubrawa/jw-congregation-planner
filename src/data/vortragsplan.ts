@@ -35,6 +35,7 @@ import {
   ROLE_GUEST_SPEAKER,
   ROLE_OWN_SPEAKER,
 } from './helpers'
+import { istMahlAbend } from './gedaechtnismahl'
 import { isoDay, meetingDate, montagVon, regelzeit, tagNach, versatzAbMontag } from './meeting-dates'
 import { editTalkTheme, openingSongNr, setOpeningSong, TALK_PLACEHOLDER } from './meeting-edit'
 import { assignSlot } from './planung/zuteilen'
@@ -178,10 +179,9 @@ export type Uebersprungen = 'kreisaufseher' | 'kongress' | 'gedaechtnismahl' | '
 export function uebersprungen(week: Week): Uebersprungen | null {
   if (week.anlass?.art === 'co') return 'kreisaufseher'
   if (week.anlass?.art === 'kongress') return 'kongress'
-  // Am Anlass und am Ausfall erkannt, wie `setAnlassTermin` es setzt
-  // (`memAusfall`). Bis zum 16.10.2026 stand hier `memCancel` — das setzt kein
-  // Code, und das Mahl am Wochenende hieß hier „Ausfall" (Review, Daten B5).
-  if (week.anlass?.art === 'mem' && istAusgefallen(week, 'we')) return 'gedaechtnismahl'
+  // Der Abend steht an der Stelle des Wochenendes — oder hat es, in einer Woche
+  // ohne eigenen Abend, nur gestrichen.
+  if (istMahlAbend(week.we) || (week.anlass?.art === 'mem' && istAusgefallen(week, 'we'))) return 'gedaechtnismahl'
   if (istAusgefallen(week, 'we')) return 'ausfall'
   if (!vortragsPlatz(week)) return 'keinPlatz'
   return null

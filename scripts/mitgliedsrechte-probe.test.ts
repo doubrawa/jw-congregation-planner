@@ -27,6 +27,7 @@ import {
   uebernahmeAnlage,
   verwaltungAnlage,
   vorbeiKandidaten,
+  terminAnlage,
   vortragAnlage,
   wochentag,
   zugangAus,
@@ -646,6 +647,19 @@ describe('Rechte-Stufen: die Anlage — jeder Versuch trifft genau eine Regel', 
     const ids = zeilen.map((z) => z.id)
     expect(ids.every((id) => id.startsWith('PROBE-1-'))).toBe(true)
     expect(new Set(ids).size).toBe(ids.length)
+  })
+})
+
+describe('T242: die vorgemerkten Termine erfüllen die Regeln der Datenbank, die mit den Rechten nichts zu tun haben', () => {
+  const marke = 'PROBE-1'
+  const a = terminAnlage({ marke, versammlung: 'c', tag0: ersterMontagAb('2099-01-01') })
+  const alle = [a.termin, ...Object.values(a.versuche)]
+
+  it('jeder an einem Montag, jeder in einer eigenen Woche, mit dem Kennzeichen in der Kennung', () => {
+    for (const z of alle) expect(wochentag(z.woche), z.id).toBe(1)
+    expect(new Set(alle.map((z) => z.woche)).size).toBe(alle.length)
+    expect(alle.every((z) => z.id.startsWith(`${marke}-`))).toBe(true)
+    expect(new Set(alle.map((z) => z.id)).size).toBe(alle.length)
   })
 })
 

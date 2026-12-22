@@ -6,14 +6,22 @@ import { Bogen } from '../druck/Bogen'
 import { tabellenBloecke } from '../druck/tabellen-bloecke'
 import { LOCALES } from '../i18n/langs'
 import { useT } from '../i18n/useT'
+import { mahlZeile, type MahlMitZahl } from './mahl-anwesenheit'
 
 /**
  * **Die Anwesenheit für den Bericht** (T152): je Monat eine Zeile, die Spalten
  * je Zusammenkunftsart — wie viele stattfanden (mit Zahl), alle Anwesenden
  * zusammen und der Durchschnitt. Der älteste Monat oben, wie auf einem Formular,
- * das Monat für Monat weitergeführt wird.
+ * das Monat für Monat weitergeführt wird. Das Gedächtnismahl steht darunter für
+ * sich.
  */
-export function AnwesenheitDruck({ monate }: { monate: readonly AnwesenheitMonat[] }) {
+export function AnwesenheitDruck({
+  monate,
+  mahl,
+}: {
+  monate: readonly AnwesenheitMonat[]
+  mahl: readonly MahlMitZahl[]
+}) {
   const { state } = useApp()
   const { t } = useT()
   const zahl = new Intl.NumberFormat(LOCALES[state.lang] ?? state.lang)
@@ -42,5 +50,20 @@ export function AnwesenheitDruck({ monate }: { monate: readonly AnwesenheitMonat
           .filter((x, i, a) => a.indexOf(x) === i)
           .join(' – ')
       : ''
-  return <Bogen titel={t.druckAnwesenheitTitel} zeitraum={`${state.congregation.name} · ${zeitraum}`} bloecke={tabellenBloecke('anwesenheit', form, zeilen)} />
+  const bloecke = [
+    ...tabellenBloecke('anwesenheit', form, zeilen),
+    ...(mahl.length > 0
+      ? [
+          {
+            key: 'gedaechtnismahl',
+            inhalt: mahl.map((m) => (
+              <p key={m.woche} className="druck-anwesend-mahl">
+                {mahlZeile(m.tag, t, state.lang)}: <b>{zahl.format(m.gesamt)}</b>
+              </p>
+            )),
+          },
+        ]
+      : []),
+  ]
+  return <Bogen titel={t.druckAnwesenheitTitel} zeitraum={`${state.congregation.name} · ${zeitraum}`} bloecke={bloecke} />
 }

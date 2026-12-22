@@ -93,12 +93,17 @@ export function pushNotif(
  * besetzten Platzes. Dafür braucht es keine Nachricht.
  */
 
-/** Bestätigungs-Status der angegebenen Slots aus der Map entfernen. */
-export function dropConfirmations(map: ConfirmationMap, keys: string[]): ConfirmationMap {
-  if (keys.length === 0 || keys.every((k) => !(k in map))) return map
+/** Eine Map ohne diese Schlüssel — dieselbe, wenn keiner davon darin steht. */
+export function ohneEintraege<T>(map: Record<string, T>, keys: readonly string[]): Record<string, T> {
+  if (keys.every((k) => !(k in map))) return map
   const next = { ...map }
   for (const k of keys) delete next[k]
   return next
+}
+
+/** Bestätigungs-Status der angegebenen Slots aus der Map entfernen. */
+export function dropConfirmations(map: ConfirmationMap, keys: string[]): ConfirmationMap {
+  return ohneEintraege(map, keys)
 }
 
 /**

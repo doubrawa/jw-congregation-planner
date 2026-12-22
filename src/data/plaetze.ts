@@ -50,7 +50,7 @@ import {
   punktKey,
   ratgeberKey,
 } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
-import { schlussgebetVorOrt } from '../../supabase/functions/_shared/planung.ts'
+import { istMahlProgramm, schlussgebetVorOrt } from '../../supabase/functions/_shared/planung.ts'
 import type { Meeting, MeetingKey, MeetingSlotSelection, Service, SlotAssignment } from './types'
 
 export { isSong, programmPlaetze, raeume, slotsOf }
@@ -95,6 +95,9 @@ export type ProgrammseitigerPlatz = Exclude<Platz, { art: 'helper' }>
  * Abschalten fällt die Marke `auxRatgeber` weg, die Namen der Klasse bleiben
  * aber stehen (damit ein Wiedereinschalten sie wiederfindet). Genau diese
  * Grenze zieht `raeume()` für die zweite Platzreihe.
+ *
+ * Am Abend des Gedächtnismahls gibt es die eingestellten Hilfsdienste nicht
+ * (`diensteAm`): Er hat eigene, und die stehen im Programm.
  */
 export function allePlaetze(meeting: Meeting): Generator<ProgrammseitigerPlatz>
 export function allePlaetze(meeting: Meeting, services: readonly Service[]): Generator<Platz>
@@ -104,12 +107,21 @@ export function* allePlaetze(
 ): Generator<Platz> {
   for (const platz of programmPlaetze(meeting)) yield { art: 'programm', ...platz }
   if (meeting.auxRatgeber) yield { art: 'ratgeber', slot: meeting.auxRatgeber }
-  for (const svc of services) {
+  for (const svc of diensteAm(meeting, services)) {
     const arr = meeting.helpers[svc.key] ?? []
     for (let pos = 0; pos < svc.count; pos++) {
       yield { art: 'helper', slot: arr[pos], svc, pos }
     }
   }
+}
+
+/**
+ * **Welche der eingestellten Hilfsdienste es in dieser Zusammenkunft gibt** —
+ * alle, nur am Abend des Gedächtnismahls keinen: Welche Dienste er braucht,
+ * legt der Planer für ihn eigens fest (`gedaechtnismahl.ts`).
+ */
+export function diensteAm<T extends readonly Service[]>(meeting: Meeting, services: T): T | readonly [] {
+  return istMahlProgramm(meeting.sections) ? [] : services
 }
 
 /**

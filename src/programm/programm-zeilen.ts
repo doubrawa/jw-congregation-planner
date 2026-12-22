@@ -1,4 +1,5 @@
-import { herkunftVon, isSong, istBlockSektion, liedImKopf, ROLE_GUEST_SPEAKER, rolleBasis, splitOpeningSong } from '../data/helpers'
+import { istMahlAbend, mahlDiensteAlphabetisch } from '../data/gedaechtnismahl'
+import { herkunftVon, isSong, istArt, istBlockSektion, liedImKopf, ROLE_GUEST_SPEAKER, rolleBasis, splitOpeningSong } from '../data/helpers'
 import type { HelperSlot, Meeting, PartItem, Section, Service, SlotAssignment } from '../data/types'
 
 /** Ein Punkt, wie er dasteht — mit überschriebenem Titel, wenn das Lied herausgezogen ist. */
@@ -59,16 +60,53 @@ export function rolleNebenDemNamen(slot: SlotAssignment, tu: (s: string) => stri
   return slot.rolle ? tu(slot.rolle) : undefined
 }
 
+/** Ein Dienst, wie ihn das Programm zeigt: sein Name (kanonisch) und seine Plätze, ein freier ist `undefined`. */
+export interface DienstZeile {
+  key: string
+  name: string
+  /** Rotieren hier Gruppen statt Personen (Reinigung)? */
+  gruppen: boolean
+  plaetze: Array<HelperSlot | undefined>
+}
+
 /**
- * Die Plätze eines Dienstes, Platz für Platz — genau so weit, wie
- * `service.count` reicht; ein freier Platz ist `undefined`.
+ * **Die Dienste einer Zusammenkunft, Platz für Platz** — die eingestellten
+ * (`services`, schon alphabetisch), am Abend des Gedächtnismahls seine eigenen,
+ * alphabetisch in der Sprache des Lesers.
  *
- * Die gleiche Grenze, nach der `countOpenSlots`, `deriveMyTasks` und
- * `helperWorkload` rechnen. Reduziert der Planer die Platzzahl, bleiben die
- * Namen dahinter in den Wochendaten stehen; das Programmblatt nannte dann
- * jemanden, den die Aufgabenliste, die Auslastung und der Planen-Screen längst
- * nicht mehr kennen.
+ * Genau so weit, wie `service.count` reicht: die gleiche Grenze, nach der
+ * `countOpenSlots`, `deriveMyTasks` und `helperWorkload` rechnen. Reduziert der
+ * Planer die Platzzahl, bleiben die Namen dahinter in den Wochendaten stehen;
+ * das Programmblatt nannte dann jemanden, den die Aufgabenliste, die Auslastung
+ * und der Planen-Screen längst nicht mehr kennen.
  */
-export function plaetzeVon(helpers: Meeting['helpers'], service: Service): Array<HelperSlot | undefined> {
-  return Array.from({ length: service.count }, (_unused, pos) => helpers[service.key]?.[pos])
+export function dienstZeilen(
+  meeting: Meeting,
+  services: readonly Service[],
+  tu: (text: string) => string,
+  locale: string,
+): DienstZeile[] {
+  if (istMahlAbend(meeting)) {
+    return mahlDiensteAlphabetisch(meeting, tu, locale).map((item) => ({
+      key: item.iid,
+      name: item.title,
+      gruppen: false,
+      plaetze: item.names,
+    }))
+  }
+  return services.map((service) => ({
+    key: service.key,
+    name: service.name,
+    gruppen: Boolean(service.groups),
+    plaetze: Array.from({ length: service.count }, (_unused, pos) => meeting.helpers[service.key]?.[pos]),
+  }))
+}
+
+/**
+ * Die Abschnitte, die als Programm dastehen — ohne die Dienste des
+ * Gedächtnismahls: Die stehen bei den Hilfsdiensten (`dienstZeilen`) und wie
+ * diese nicht auf dem Aushang.
+ */
+export function istProgrammAbschnitt(rawSection: Section | undefined): boolean {
+  return !rawSection || !istArt(rawSection, 'mahldienste')
 }

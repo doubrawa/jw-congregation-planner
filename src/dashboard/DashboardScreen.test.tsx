@@ -795,6 +795,15 @@ describe('Die Planungs-Karte gehört dem Planer — und steht bei ihm gleich dan
     expect([...rechts!.children].map((k) => k.className)).toEqual(['dash-planung', 'start-woche'])
   })
 
+  it('„Zum Vormerken" steht auch beim Planer — in einem eigenen Block, nicht in dem der Woche (T242)', () => {
+    // `.start-woche` blendet `dashboard.css` beim Planer am Handy aus: Die
+    // Woche sieht er dort, wo er sie plant. Der Kongress im Herbst gehört nicht dazu.
+    const { container } = planer({ weeks: [importiert(W1)], vorgemerkteAnlaesse: [{ id: 'a1', woche: '2027-03-22', art: 'mem', von: '2027-03-22' }] })
+    const rechts = container.querySelector('.start-spalten.is-planer > .start-spalte:last-child')!
+    expect([...rechts.children].map((k) => k.className)).toEqual(['dash-planung', 'start-woche', 'start-vormerkungen'])
+    expect(rechts.querySelector('.start-vormerkungen')?.textContent).toContain(t.memWoche)
+  })
+
   it('wer nicht plant, hat die Woche in seiner einen Spalte unter den eigenen Aufgaben', () => {
     const { container } = zeige({ admin: false, weeks: [importiert(W1)], myTasks: [task()] })
     const spalten = [...container.querySelectorAll('.start-spalten > .start-spalte')]

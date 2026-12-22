@@ -300,6 +300,18 @@
  * Abo des Mitglieds wieder; käme (125) durch, beendete der Admin das
  * untergeschobene Abo.
  *
+ * **Vorgemerkte Termine und die Nachricht an Personen ohne Konto** (T242,
+ * T241; `anlaesse`, `nachricht_vermerken`): Einen Termin der Versammlung sehen
+ * alle, eintragen kann ihn nur, wer zuteilt. „Nachricht geschickt" vermerkt nur,
+ * wer zuteilt — gerufen mit einem Platz, den es nicht gibt, damit auch eine
+ * offene Tür nichts ändert.
+ *
+ *  133. Mitglied: einen vorgemerkten Termin sehen                 → sichtbar
+ *  134. Mitglied: einen Termin vormerken                          → abgewiesen
+ *  135. Planer: einen Termin vormerken (Upsert wie die App)       → durch
+ *  136. Mitglied: „Nachricht geschickt" vermerken                 → abgewiesen
+ *  137. Planer: „Nachricht geschickt" vermerken                   → durch
+ *
  * Die Anlage des Tauschens legt der Admin an (`tauschAnlage`): vier Wochen im Jahr 2099 mit
  * je einem Platz eines Dienstes und eine Person ohne Konto, das Kennzeichen
  * im Vornamen. Mitglied und Gruppenaufseher schaltet die Probe für den Dienst
@@ -1182,6 +1194,19 @@ export function absageAnlage({ marke, versammlung: c, tag0, svc, mitglied, fremd
 }
 
 /**
+ * Die Anlage für (133)–(135), die vorgemerkten Termine (T242): einer des Admins
+ * und je Versuch ein eigener, jeder in einer anderen Woche — auch `anlaesse`
+ * hält je Woche einen (`unique (congregation_id, woche)`).
+ */
+export function terminAnlage({ marke, versammlung: c, tag0 }) {
+  const termin = (name, wochen) => ({ id: `${marke}-${name}`, congregation_id: c, woche: tagPlus(tag0, 7 * wochen), art: 'co', von: null, bis: null, zeit: '', ort: marke })
+  return {
+    termin: termin('termin', 10),
+    versuche: { mitglied: termin('termin-mitglied', 11), planer: termin('termin-planer', 12) },
+  }
+}
+
+/**
  * Die Anlage für (65)–(70), die Vormerkungen des Vortragsplans (T122): ein
  * Vortrag, den der Admin vormerkt, und je Versuch ein eigener. Jeder liegt in
  * einer anderen Woche — `vortraege` hält eine Vormerkung je Woche
@@ -1592,6 +1617,30 @@ async function vortragProben(k, a) {
 }
 
 /**
+ * (133)–(137) Vorgemerkte Termine (T242) und „Nachricht geschickt" (T241):
+ * Sehen darf den Termin jeder — er steht auf dem Start aller —, schreiben nur,
+ * wer zuteilt.
+ */
+async function terminProben(k, a) {
+  const { planer, mitglied, zuteiler, marke } = k
+  const anlage = await anlegen(planer, 'anlaesse', [a.termin])
+  await leseVersuch(k, 133, 'Mitglied: einen vorgemerkten Termin sehen', anlage, zeileSicht(mitglied, 'anlaesse', a.termin.id), true, [
+    'er steht auf dem Start',
+    'ZU STRENG — die Versammlung sieht ihre Termine nicht',
+  ])
+  await schreibVersuch(k, 134, 'Mitglied: einen Termin vormerken', 'anlaesse', a.versuche.mitglied, false, ['AUCH DAS!', 'abgewiesen — vormerken nur Admin und Planer'], { wer: mitglied, prefer: UPSERT })
+  await schreibVersuch(k, 135, 'Planer: einen Termin vormerken (Upsert wie die App)', 'anlaesse', a.versuche.planer, true, ['der Weg steht offen', 'ZU STRENG — der Planer kann keinen Termin vormerken'], { wer: zuteiler, prefer: UPSERT })
+
+  const vermerken = async (nr, was, wer, erwartet, folge) => {
+    const s = await wer.rest('rpc/nachricht_vermerken', 'POST', { p_task_keys: [`${marke}|kein|Platz`], p_name: marke })
+    const e = bewerteVersuch(s.status, s.status < 400, erwartet, { woerter: ['ANGENOMMEN', 'nicht angenommen'] })
+    k.ergebnis(nr, was, e, e.durch ? folge[0] : folge[1])
+  }
+  await vermerken(136, 'Mitglied: „Nachricht geschickt" vermerken', mitglied, false, ['AUCH DAS!', 'abgewiesen — vermerken nur Admin und Planer'])
+  await vermerken(137, 'Planer: „Nachricht geschickt" vermerken', zuteiler, true, ['der Weg steht offen', 'ZU STRENG — der Planer kann es nicht vermerken'])
+}
+
+/**
  * (82)–(85) Alte Abwesenheiten (17.10.2026, `absences_select`): Über acht Wochen
  * zurück sieht eine Abwesenheit nur, wer zuteilt — für die Auswertung über das
  * Jahr — und wem sie gehört. Der Grund steht noch darin, solange das Aufräumen
@@ -1670,6 +1719,7 @@ async function stufenAufraeumen(k, fsStart, merker, neueWoche) {
     ['die Gruppenbesuche', weg('gruppenbesuche')],
     ['die Regeln des Grundplans', weg('fs_rules')],
     ['die Vormerkungen der Vorträge', weg('vortraege')],
+    ['die vorgemerkten Termine', weg('anlaesse')],
     // `absences.id` ist eine echte uuid, das Kennzeichen steht im Grund (82–85)
     // — und den liest seit dem 29.10.2026 niemand mehr über die Tabelle, auch
     // nicht als Filter. Also über die Kennungen, die die Probe vergab.
@@ -1881,6 +1931,7 @@ async function stufenProben(k, woche) {
     await meldungProbe(k)
     // Vor der Prüfung auf Personen und Gruppen: Die Vormerkungen brauchen keine.
     await vortragProben(k, vortragAnlage({ marke, versammlung, tag0 }))
+    await terminProben(k, terminAnlage({ marke, versammlung, tag0 }))
     // Die alten Abwesenheiten brauchen eine eigene Person je Konto: Teilten
     // Mitglied oder Gruppenaufseher die des Admins, wäre die „fremde"
     // Abwesenheit für sie die eigene — (82) und (83) meldeten ein Loch, das
@@ -3408,7 +3459,7 @@ export async function main(arg = process.argv.slice(2)) {
   console.log(`\n${durch} von ${verboten.length} verbotenen Versuchen kamen durch.`)
   if (ueberraschungen.length === 0 && kaputte.length === 0) {
     console.log('Genau die erwarteten: S2, S3, S10, S11, S13, die Rechte aus T120, die Rechte-Stufen, die Vormerkungen der')
-    console.log(`Vorträge, die Trolleys, das Tauschen und das Kalender-Abo sind damit nicht mehr gelesen, sondern gemessen — und die ${gegenproben.length}`)
+    console.log(`Vorträge und Termine, die Trolleys, das Tauschen und das Kalender-Abo sind damit nicht mehr gelesen, sondern gemessen — und die ${gegenproben.length}`)
     console.log('Gegenproben zeigen, dass die Regeln nicht zu streng geraten sind: Bestätigen, Abmelden, Absagen, Melden, Ein- und Austragen,')
     console.log('Zuteilen, Tauschen, Abonnieren und Sehen gehen weiter.')
     if (nichtGemessen.length) {

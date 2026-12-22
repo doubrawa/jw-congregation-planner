@@ -64,7 +64,8 @@ export function MeetingTabs({ tab, onChange, showEdit = false, week }: MeetingTa
         if (week) {
           // Verlegte Woche → ihr echter Tag (T30), sonst der Rhythmus dieser Woche.
           datum = meetingDate(week, key, zeiten)
-          wann = `${tagZahl.format(datum)} · ${ziffernDerSprache(meetingTime(week, key, zeiten), state.lang)}`
+          // Das Gedächtnismahl hat keine Uhrzeit, solange niemand sie eingetragen hat.
+          wann = [tagZahl.format(datum), ziffernDerSprache(meetingTime(week, key, zeiten), state.lang)].filter(Boolean).join(' · ')
         } else {
           // Ohne Woche gilt, was heute gilt — nicht die Grundzeit von vor einem
           // Wechsel. Der Wochentag gezählt vom Montag, 1. Januar 2024, örtlich

@@ -20,6 +20,7 @@ const payload = (over: Partial<HydratePayload> = {}): HydratePayload => ({
   fsWeeks: [],
   gruppenbesuche: [],
   vortraege: [],
+  vorgemerkteAnlaesse: [],
   trolleys: [],
   trolleyTermine: [],
   plaene: [],

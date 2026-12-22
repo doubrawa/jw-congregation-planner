@@ -11,12 +11,13 @@ import {
   gehoertZu,
   klonWoche,
   isSong,
-  istAusgefallen,
   MEETING_TABS,
   serviceQualKey,
+  titelSprache,
   type Zuteilung,
 } from '../helpers'
 import { wochenAbstand } from '../auslastung'
+import { reihumGeplant } from '../gedaechtnismahl'
 import { ratgeberKey } from '../../../supabase/functions/_shared/aufgaben-schluessel.ts'
 import { folgtAuswahlDemVorsitz, folgtDemVorsitzIn, istAuswahlDerVorsitz, vorsitzPlatz } from './vorsitz'
 import type {
@@ -47,8 +48,8 @@ export function bereichVon(platz: Platz): string | undefined {
  * „zuletzt vor 12 Wochen" im Zuteilen-Blatt.
  *
  * Anders als `assignmentDistance` nur **davor**: Was danach schon geplant ist,
- * ist kein „zuletzt". Und nur Zusammenkünfte, die stattfanden. Wer im
- * geladenen Bestand davor nie dran war, fehlt.
+ * ist kein „zuletzt". Und nur Zusammenkünfte, die stattfanden — wie dort ohne
+ * das Gedächtnismahl. Wer im geladenen Bestand davor nie dran war, fehlt.
  */
 export function zuletztImBereich(
   weeks: readonly Week[],
@@ -65,7 +66,7 @@ export function zuletztImBereich(
     if (!(Date.parse(week.start) < zielMs)) continue
     const d = wochenAbstand(week, ziel)
     for (const tab of MEETING_TABS) {
-      if (istAusgefallen(week, tab)) continue
+      if (!reihumGeplant(week, tab)) continue
       for (const platz of allePlaetze(week[tab], services)) {
         if (bereichVon(platz) !== bereich) continue
         const id = wer(platz.slot)
@@ -137,7 +138,7 @@ export function assignmentsInMeeting(
     const rolle = slot.rolle ?? ''
     // Rolle bevorzugen (Vorsitz/Gebet/Leiter/Leser …), sonst den Titel.
     if (rolle) out.push({ text: rolle, lang: 'u' })
-    else out.push({ text: item.title, lang: 'p' })
+    else out.push({ text: item.title, lang: titelSprache(platz.section) })
   }
   // Hilfsdienste über **alles Gespeicherte**, nicht nur bis `svc.count`: Wer
   // hinter einer nachträglich verkleinerten Platzzahl steht, ist an diesem Tag

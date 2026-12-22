@@ -11,6 +11,8 @@ import {
 import { sichtbareTexte } from '../../tests/deutsch-erkennen'
 import { BILDSCHIRME } from '../../tests/testdaten/bildschirme'
 import { demoZustand } from '../../tests/testdaten/demo-start'
+import { setAnlass, setAnlassTermin } from '../data/anlass'
+import { MAHL_DIENST_VORSCHLAEGE, mahlDienstHinzu } from '../data/gedaechtnismahl'
 import { emptyQualifications } from '../data/helpers'
 import { isoDay, montagVon } from '../data/meeting-dates'
 import { APP_LANGS, isRTL } from './langs'
@@ -151,6 +153,12 @@ function woche(): Week {
       helpers: {},
     },
   }
+}
+
+/** Dieselbe Woche mit dem Gedächtnismahl am Samstag (T243) und jedem Dienst, den die App vorschlägt. */
+function mitMahl(): Week[] {
+  const abend = setAnlassTermin(setAnlass([woche()], 0, 'mem'), 0, { von: '2026-09-12', zeit: '19:30', ort: 'Kalvo Zubo' })
+  return MAHL_DIENST_VORSCHLAEGE.reduce((weeks, titel) => mahlDienstHinzu(weeks, 0, titel), abend)
 }
 
 const AUFGABE: MyTask = {
@@ -446,7 +454,18 @@ describe('Kein deutscher Oberflächentext in einer fremden Sprache', () => {
     }],
     ['Gedächtnismahl-Woche', {
       screen: 'programm',
-      weeks: [{ ...woche(), anlass: { art: 'mem' } }],
+      tab: 'we',
+      weeks: mitMahl(),
+    }],
+    ['Gedächtnismahl planen', { screen: 'planen', tab: 'we', weeks: mitMahl() }],
+    ['Gedächtnismahl einrichten', { screen: 'planen', tab: 'edit', weeks: mitMahl() }],
+    ['vorgemerkte Termine', {
+      screen: 'start',
+      vorgemerkteAnlaesse: [
+        { id: 'a1', woche: '2026-10-12', art: 'kongress', von: '2026-10-16', bis: '2026-10-18', ort: 'Kalvo' },
+        { id: 'a2', woche: '2026-11-02', art: 'co' },
+        { id: 'a3', woche: '2027-03-22', art: 'mem', von: '2027-03-22', bis: '2027-03-22', zeit: '19:45', ort: 'Zubo' },
+      ],
     }],
     ['Kreisaufseher-Woche', { screen: 'programm', weeks: [{ ...woche(), anlass: { art: 'co' }, co: true }] }],
     ['ausgefallene Zusammenkunft', {

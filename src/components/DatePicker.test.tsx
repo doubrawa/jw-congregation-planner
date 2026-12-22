@@ -20,7 +20,14 @@ import { zahlBinden } from '../i18n/zahl-binden'
 
 const t = dict('de')
 
+/** Was ins Bild gerollt wurde — jsdom rechnet kein Layout und kennt `scrollIntoView` nicht. */
+let gerollt: { was: Element; wie: unknown }[]
+Element.prototype.scrollIntoView = function (this: Element, wie) {
+  gerollt.push({ was: this, wie })
+}
+
 beforeEach(() => {
+  gerollt = []
   vi.useFakeTimers()
   vi.setSystemTime(new Date(2026, 9, 15, 12, 0)) // 15. Oktober 2026
 })
@@ -74,6 +81,16 @@ describe('Der Datumswähler', () => {
     expect(name).toEqual([t.von, zahlBinden('1. Okt. 2026')])
   })
 
+  it('rückt beim Öffnen einmal ganz ins Bild — nicht bei jedem Blättern', () => {
+    const { container } = zeigeDP()
+    expect(gerollt).toEqual([])
+    fireEvent.click(container.querySelector('.dp-field')!)
+    const kalender = container.querySelector('.dp-pop')
+    expect(gerollt).toEqual([{ was: kalender, wie: { block: 'nearest' } }])
+    fireEvent.click(container.querySelectorAll('.dp-nav')[1]!)
+    expect(gerollt).toHaveLength(1)
+  })
+
   it('das Popup ist zu, bis man es öffnet', () => {
     const { container } = zeigeDP()
     expect(container.querySelector('.dp-pop')).toBeNull()
@@ -92,6 +109,21 @@ describe('Der Datumswähler', () => {
     const { container } = zeigeDP('')
     fireEvent.click(container.querySelector('.dp-field')!)
     expect(container.querySelector('.dp-title')?.textContent).toBe('Oktober 2026')
+  })
+
+  it('ohne Auswahl, aber mit Grenzen, dort, wo sich ein Tag wählen lässt', () => {
+    const monatMit = (grenzen: { min?: string; max?: string }) => {
+      const { container } = render(
+        <DatePicker value="" onChange={() => {}} locale="de-DE" placeholder={t.datumPh} ariaLabel={t.von} prevLabel="‹" nextLabel="›" {...grenzen} />,
+      )
+      fireEvent.click(container.querySelector('.dp-field')!)
+      const titel = container.querySelector('.dp-title')?.textContent
+      cleanup()
+      return titel
+    }
+    expect(monatMit({ min: '2027-03-22', max: '2027-03-28' })).toBe('März 2027')
+    expect(monatMit({ max: '2026-08-31' })).toBe('August 2026')
+    expect(monatMit({ min: '2026-10-01', max: '2026-12-31' })).toBe('Oktober 2026')
   })
 
   it('die Pfeile blättern Monat für Monat — über den Jahreswechsel hinweg', () => {

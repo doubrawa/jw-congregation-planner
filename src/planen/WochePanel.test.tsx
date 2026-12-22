@@ -14,6 +14,7 @@ import { demoZustand } from '../../tests/testdaten/demo-start'
 import { reducer } from '../app/reducer'
 import { MeetingTabs } from '../components/MeetingTabs'
 import { buildDemoWeeks } from '../../tests/testdaten/testdaten'
+import { bestaetigen } from '../../tests/zwei-tipps'
 import { anlassArt } from '../data/anlass'
 import { dict } from '../i18n/ui'
 import { WochePanel } from './WochePanel'
@@ -260,9 +261,9 @@ describe('Der Reiter gilt nur im Planen', () => {
  *
  * Die Prüfung oben hält fest, dass die Felder zum passenden Anlass erscheinen.
  * Was sie schreiben, stand nirgends — und daran hängt mehr als eine Anzeige:
- * Aus dem Gedächtnismahl-Datum leitet die App ab, **welche Zusammenkunft
- * entfällt** (`anlass.ts`, geprüft in `anlass.test.ts`). Kommt das Datum nicht
- * an, bleibt beides stehen, und der Plan zeigt ein Programm, das nicht
+ * Aus dem Gedächtnismahl-Datum leitet die App ab, **an wessen Stelle der Abend
+ * tritt** (`anlass.ts`, geprüft in `anlass.test.ts`). Kommt das Datum nicht an,
+ * steht der Abend nirgends, und der Plan zeigt ein Programm, das nicht
  * stattfindet.
  *
  * Beim Kongress ist es ein **Zeitraum**: ein Kreiskongress dauert einen Tag,
@@ -304,17 +305,35 @@ describe('Der Termin des Anlasses', () => {
   const termine = (g: Array<{ type: string } & Record<string, unknown>>) =>
     g.filter((a) => a.type === 'setAnlassTermin').map((a) => a.patch)
 
-  it('das Gedächtnismahl trägt ein Datum — daraus folgt der Ausfall', () => {
+  it('das Gedächtnismahl trägt ein Datum — einen Tag dieser Woche', () => {
     const { container, gesendet } = zeige(mitAnlass('mem'))
-    waehle(container, t.s89Datum, '15')
-    expect(termine(gesendet)).toHaveLength(1)
-    expect(String((termine(gesendet)[0] as { von: string }).von)).toMatch(/^\d{4}-\d{2}-15$/)
+    waehle(container, t.s89Datum, '10')
+    expect(termine(gesendet)).toEqual([{ von: '2026-09-10' }])
+    // Der Abend steht in dieser Woche; andere Tage sind gesperrt.
+    fireEvent.click(datumsfeld(container, t.s89Datum)!)
+    const tage = [...container.querySelectorAll<HTMLButtonElement>('.dp-day:not(.dp-day--muted)')]
+    expect(tage.filter((b) => !b.disabled).map((b) => b.textContent)).toEqual(['7', '8', '9', '10', '11', '12', '13'])
   })
 
   it('und eine Uhrzeit — es ist ein Abend nach Sonnenuntergang', () => {
     const { container, gesendet } = zeige(mitAnlass('mem'))
     fireEvent.change(container.querySelector('.sonder-time')!, { target: { value: '19:30' } })
     expect(termine(gesendet)).toContainEqual({ zeit: '19:30' })
+  })
+
+  it('Gedächtnismahl und Kongress haben einen Ort — ein Leerzeichen beim Tippen bleibt stehen', () => {
+    for (const art of ['mem', 'kongress'] as const) {
+      const { container, gesendet, getByLabelText } = zeige(mitAnlass(art))
+      const feld = getByLabelText(t.ortLbl) as HTMLInputElement
+      fireEvent.change(feld, { target: { value: 'Halle ' } })
+      expect(termine(gesendet)).toEqual([{ ort: 'Halle ' }])
+      expect(feld.value).toBe('Halle ')
+      expect(container.querySelectorAll('.einrichten-karte > .sonder-feld--grund')).toHaveLength(1)
+      cleanup()
+    }
+    // Der Besuch des Kreisaufsehers ist im eigenen Saal.
+    const co = zeige(reducer(basis(), { type: 'setAnlass', art: 'co' }))
+    expect(co.container.querySelector('.einrichten-karte > .sonder-feld--grund')).toBeNull()
   })
 
   it('der Kongress trägt Von und Bis — er dauert einen bis drei Tage', () => {
@@ -341,12 +360,67 @@ describe('Der Termin des Anlasses', () => {
 
   it('ein eingetragener Termin steht in den Feldern', () => {
     const state = reducer(mitAnlass('mem'), {
-      type: 'setAnlassTermin', patch: { von: '2026-04-02', zeit: '19:30' },
+      type: 'setAnlassTermin', patch: { von: '2026-09-10', zeit: '19:30' },
     })
     const { container } = zeige(state)
     const feld = datumsfeld(container, t.s89Datum)!
-    expect(feld.textContent).toContain(zahlBinden('2. Apr. 2026'))
+    expect(feld.textContent).toContain(zahlBinden('10. Sept. 2026'))
     expect(container.querySelector<HTMLInputElement>('.sonder-time')?.value).toBe('19:30')
+  })
+
+  /*
+   * **Der Abend selbst** (T243): Was er braucht, legt der Planer hier fest —
+   * die Hilfsdienste der anderen Tage stehen nicht zur Wahl.
+   */
+  describe('Was der Abend des Gedächtnismahls braucht', () => {
+    const abend = () => reducer(mitAnlass('mem'), { type: 'setAnlassTermin', patch: { von: '2026-09-10' } })
+    const karte = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('.einrichten-karte')].find((k) => k.querySelector('h2')?.textContent === t.memWoche)
+    const pillen = (c: HTMLElement) => [...c.querySelectorAll<HTMLButtonElement>('.plus-pillen button')]
+
+    it('erst mit dem Datum gibt es die Karte — und statt der Programmpunkte der verdrängten Zusammenkunft', () => {
+      expect(karte(zeige(mitAnlass('mem')).container)).toBeUndefined()
+      cleanup()
+      const { container, queryByRole } = zeige(abend())
+      expect(karte(container)).toBeDefined()
+      expect(queryByRole('button', { name: new RegExp(t.programmpunkteBearbeiten) })).toBeNull()
+    })
+
+    it('ein üblicher Dienst mit einem Tipp, ein eigener getippt — die Hilfsdienste der anderen Tage fehlen', () => {
+      const { container, gesendet, getByLabelText } = zeige(abend())
+      // Alphabetisch, wie jede Liste der Hilfsdienste.
+      expect(pillen(container).map((b) => b.textContent)).toEqual(['Garderobe', 'Parkplatz', 'Ton / Video', 'Türordner'])
+      fireEvent.click(pillen(container).at(-1)!)
+      const feld = getByLabelText(t.mahlDienstPh)
+      fireEvent.change(feld, { target: { value: 'Seiteneingang' } })
+      fireEvent.submit(feld)
+      // Leer abgeschickt legt nichts an.
+      fireEvent.submit(feld)
+      expect(gesendet).toEqual([
+        { type: 'mahlDienstHinzu', titel: 'Türordner' },
+        { type: 'mahlDienstHinzu', titel: 'Seiteneingang' },
+      ])
+    })
+
+    it('ein angelegter Dienst steht mit seiner Zahl da und wird nicht mehr vorgeschlagen; Löschen fragt nach', () => {
+      const state = reducer(abend(), { type: 'mahlDienstHinzu', titel: 'Türordner' })
+      const { container, gesendet, getByRole } = zeige(state)
+      expect(pillen(container).map((b) => b.textContent)).not.toContain('Türordner')
+      const zahl = getByRole('group', { name: 'Türordner' })
+      expect(zahl.textContent).toContain('1')
+      fireEvent.click(zahl.querySelector<HTMLButtonElement>(`[aria-label="${t.a11yIncrease}"]`)!)
+      const weg = getByRole('button', { name: `Türordner: ${t.a11yRemove}` })
+      fireEvent.click(weg)
+      expect(gesendet.map((a) => a.type)).toEqual(['mahlPlaetze'])
+      bestaetigen(weg)
+      expect(gesendet.map((a) => a.type)).toEqual(['mahlPlaetze', 'mahlDienstWeg'])
+    })
+
+    it('die Zeile des Abends lässt sich nicht verlegen — sein Tag steht beim Anlass', () => {
+      const { container, getAllByRole } = zeige(abend())
+      const zeilen = [...container.querySelectorAll('.einrichten-zusammenkunft')]
+      expect(zeilen.map((z) => z.querySelector('.klein-text')?.textContent)).toEqual([t.memWoche, t.tabWe])
+      expect(getAllByRole('button', { name: t.verlegen })).toHaveLength(1)
+    })
   })
 
   it('der Anlass selbst wird über die Auswahl gesetzt und wieder aufgehoben', () => {

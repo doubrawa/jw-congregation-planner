@@ -951,6 +951,20 @@ describe('send-reminders: abweichender Termin (Gedächtnismahl)', () => {
     vi.setSystemTime(new Date('2026-09-07T09:00:00Z'))
     expect((await live()).notifications).toBeGreaterThan(0)
   })
+
+  it('die Erinnerung nennt Abend, Uhrzeit und Ort — die der anderen Zusammenkunft bleibt ohne Ort (T243)', async () => {
+    const abend = (name: string) => ({
+      sections: [{ label: 'GEDÄCHTNISMAHL', items: [{ iid: 'brot', title: 'Gebet für das Brot', names: [{ name }] }] }],
+      helpers: {},
+    })
+    weeks = [{ start: WEEK_START, data: { we: abend('Max Mustermann'), dev: { we: { wd: 6, time: '19:30' } }, anlass: { art: 'mem', ort: 'Stadthalle' } } }]
+    vi.setSystemTime(new Date('2026-09-11T09:00:00Z'))
+    expect(previewFor(await run(), U_MAX)?.body).toBe('Samstag, 12. September · 19:30 · Stadthalle: Gedächtnismahl · Gebet für das Brot')
+    // Gegenprobe: Der Ort gehört dem Abend, nicht der Woche.
+    weeks = [{ start: WEEK_START, data: { mid: midMitRollen(), we: abend('Nina Nolink'), anlass: { art: 'mem', ort: 'Stadthalle' } } }]
+    vi.setSystemTime(new Date('2026-09-07T09:00:00Z'))
+    expect(previewFor(await run(), U_MAX)?.body).not.toContain('Stadthalle')
+  })
 })
 
 describe('send-reminders: die Regelzeit wechselt zu einem Montag (13.11.2026)', () => {

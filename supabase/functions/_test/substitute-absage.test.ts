@@ -320,6 +320,18 @@ describe('absage: ein Programmpunkt', () => {
     expect(push.tag).toBe(K_LESUNG)
   })
 
+  it('am Gedächtnismahl nennt sie den Abend und seinen Ort — auch für einen Dienst, den der Planer dort angelegt hat (T243)', async () => {
+    woche.mid!.sections = [
+      { label: 'GEDÄCHTNISMAHL', items: [{ iid: 'g1', title: 'Ansprache', names: [{ name: '' }] }] },
+      { label: 'HILFSDIENSTE', items: [{ iid: 'g2', title: 'Türordner', names: [{ name: 'Ich Selbst', pid: 'p-ich' }] }] },
+    ]
+    woche.anlass = { art: 'mem', ort: 'Stadthalle' }
+    const platz = punktKey(MONTAG, 'mid', 'g2', 0)
+    expect(await antwort(await absagen(platz))).toEqual({ status: 200, body: { ok: true, gemeldet: 2 } })
+    expect(glocken[0]!.body).toBe(`Gedächtnismahl · Türordner — ${ICH}`)
+    expect(pushes[0]!.body).toBe(`Gedächtnismahl · Türordner · Dienstag, 8. September · 19:00 · Stadthalle · ${ICH}`)
+  })
+
   it('die Nachricht an den Planer hängt als ein Atom an — ohne „ · " darin und begrenzt', async () => {
     await absagen(K_LESUNG, U_ICH, '  bin verreist · ab Montag wieder da  ')
     const text = alsFreitext('bin verreist, ab Montag wieder da')

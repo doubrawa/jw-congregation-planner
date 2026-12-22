@@ -32,6 +32,7 @@ const payload: HydratePayload = {
   fsWeeks: [],
   gruppenbesuche: [],
   vortraege: [],
+  vorgemerkteAnlaesse: [],
   trolleys: [],
   trolleyTermine: [],
   plaene: [],

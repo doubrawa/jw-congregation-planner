@@ -22,6 +22,7 @@ import type { FontScale } from '../data/constants'
 import type { OffenerPlatz } from '../data/offene-plaetze'
 import type { AssignScope, Umfang } from '../data/planung/automatik'
 import type { AutoGesetzt } from '../data/planung/auto-zurueck'
+import type { VorgemerkterAnlass } from '../data/vorgemerkte-anlaesse'
 import type { VorgemerkterVortrag, Vortragsplan } from '../data/vortragsplan'
 import type { Belegung } from '../data/weitere-plaene'
 import type { AbgelehnteGesuche } from '../lib/abgelehnte-gesuche'
@@ -55,6 +56,7 @@ import type {
   Reminders,
   S89Payload,
   Screen,
+  NachrichtLog,
   PersoenlichLog,
   SentLog,
   Service,
@@ -121,6 +123,8 @@ export interface HydratePayload {
   fsWeeks: FsInstance[][]
   gruppenbesuche: Gruppenbesuch[]
   vortraege: VorgemerkterVortrag[]
+  /** Vorgemerkte Termine (T242). Fehlt in einer Momentaufnahme von davor. */
+  vorgemerkteAnlaesse?: VorgemerkterAnlass[]
   trolleys: Trolley[]
   trolleyTermine: TrolleyTermin[]
   plaene: WeitererPlan[]
@@ -141,6 +145,8 @@ export interface HydratePayload {
   sentLog: SentLog
   /** Fehlt in einer Momentaufnahme von vor Phase 5g (`lib/snapshot.ts`). */
   persoenlich?: PersoenlichLog
+  /** Geschickte Nachrichten an Personen ohne Konto (T241). Fehlt in einer Momentaufnahme von davor. */
+  nachrichten?: NachrichtLog
   reminders: Reminders
   congLang: string
   progLangs: string[]
@@ -262,6 +268,13 @@ export interface AppState {
    */
   vortraege: VorgemerkterVortrag[]
   /**
+   * Vorgemerkte Termine der Versammlung (T242) — Kreisaufseher, Kongress,
+   * Gedächtnismahl —, aufsteigend nach Woche: für Wochen, die noch nicht
+   * importiert sind. Alle lesen sie; beim Anlegen der Woche wird der Termin ihr
+   * Anlass (`neueWocheEinordnen`).
+   */
+  vorgemerkteAnlaesse: VorgemerkterAnlass[]
+  /**
    * Trolleys (T121, Phase 7): die der Versammlung und ihre Termine ab dem
    * Montag dieser Woche (`data/trolleys.ts`). Termine ändert nur die Edge
    * Function `trolley` (`lib/trolley.ts`); hier landet, was sie zurückgibt.
@@ -322,6 +335,11 @@ export interface AppState {
    * (T121, Phase 5g). Geschrieben nur über `persoenlich_bescheid`.
    */
   persoenlich: PersoenlichLog
+  /**
+   * Wem davon jemand die fertige Nachricht geschickt hat (T241) — für alle, die
+   * planen, dieselbe Auskunft. Geschrieben nur über `nachricht_vermerken`.
+   */
+  nachrichten: NachrichtLog
   reminders: Reminders
   /**
    * Versammlung hat eine Zusätzliche Klasse eingerichtet (jw.org S-38,
@@ -546,6 +564,8 @@ export type AppAction =
   | { type: 'wpEintragSetzen'; planId: string; datum: string; belegung: Belegung }
   /** Jemandem ohne Konto selbst Bescheid gesagt — oder doch nicht (Zusagen der Woche, Phase 5g). */
   | { type: 'persoenlichBescheid'; key: string; name: string; ja: boolean }
+  /** Jemandem ohne Konto die Nachricht mit diesen Aufgaben geteilt oder kopiert (T241). */
+  | { type: 'nachrichtGeschickt'; keys: readonly string[]; name: string }
   // Der Screen ist beim vorgemerkten Bereich angekommen (siehe `sprungZiel`).
   | { type: 'sprungZielErreicht' }
   | { type: 'prevWeek' }
@@ -688,6 +708,10 @@ export type AppAction =
   | { type: 'setAnlass'; art: AnlassArt | null }
   // Termin des Anlasses; `von` belegt `bis` mit vor, solange dort nichts steht.
   | { type: 'setAnlassTermin'; patch: Partial<Anlass> }
+  // Ein Termin der Versammlung im Voraus (T242): `woche` ist ihr Montag. Gibt es
+  // sie schon, wird er gleich ihr Anlass, sonst steht er vorgemerkt.
+  | { type: 'anlassVormerken'; woche: string; anlass: Anlass }
+  | { type: 'anlassVormerkungWeg'; id: string }
   // Thema eines Vortragspunkts (Dienstvortrag, Schlussvortrag)
   | { type: 'setPartThema'; tab: MeetingKey; si: number; ii: number; begriff: string; thema: string }
   // Öffentlicher Vortrag / Wochenende (Planen, aktuelle Woche)
@@ -698,6 +722,11 @@ export type AppAction =
   | { type: 'terminRemove'; id: string }
   | { type: 'openingSong'; song: string } // Anfangslied-Nummer ("" = entfernen)
   | { type: 'closingSong'; song: string } // Schlusslied-Nummer ("" = entfernen)
+  // Der Abend des Gedächtnismahls (T243): wie viele Plätze ein Dienst oder die
+  // Symbole haben, und welche Dienste es an diesem Abend gibt.
+  | { type: 'mahlPlaetze'; iid: string; anzahl: number }
+  | { type: 'mahlDienstHinzu'; titel: string }
+  | { type: 'mahlDienstWeg'; iid: string }
   // Erinnerungen
   | { type: 'changeReminder'; key: ReminderKey; delta: 1 | -1 }
   // Einen Wert unmittelbar setzen (die Wahl „Am Tag" / „1 Tag vorher") —

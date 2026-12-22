@@ -8,7 +8,8 @@
 import type { FsInstance, Week } from '../../data/types'
 import { supabase } from '../supabase'
 import { mitverfolgen } from '../schreiben-unterwegs'
-import { anwesenheitToRow, vortragToRow } from '../zeilen'
+import { anwesenheitToRow, anlassToRow, vortragToRow } from '../zeilen'
+import type { VorgemerkterAnlass } from '../../data/vorgemerkte-anlaesse'
 import type { VorgemerkterVortrag } from '../../data/vortragsplan'
 import type { AnwesendFeld, Anwesenheit } from '../../data/anwesenheit'
 import { konfliktMelden, loeschenDannSchreiben, schreibfehler, schreibSchlange, standVeraltet } from './schreibweg'
@@ -261,6 +262,19 @@ export function saveVortraege(congregationId: string, vortraege: VorgemerkterVor
   if (!supabase) return
   const client = supabase
   vortraegeNacheinander(() => loeschenDannSchreiben(client, 'vortraege', congregationId, vortraege, entfernt, vortragToRow))
+}
+
+const anlaesseNacheinander = schreibSchlange()
+
+/**
+ * Vorgemerkte Termine der Versammlung (T242) — wie die Vorträge: eine Zeile je
+ * Woche. Merken zwei Planer zugleich für dieselbe Woche etwas vor, weist die
+ * Datenbank den zweiten ab, und er lädt nach.
+ */
+export function saveAnlaesse(congregationId: string, anlaesse: VorgemerkterAnlass[], entfernt: string[] = []): void {
+  if (!supabase) return
+  const client = supabase
+  anlaesseNacheinander(() => loeschenDannSchreiben(client, 'anlaesse', congregationId, anlaesse, entfernt, anlassToRow))
 }
 
 const anwesenheitNacheinander = schreibSchlange()

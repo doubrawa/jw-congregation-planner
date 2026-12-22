@@ -9,7 +9,7 @@
  * (localizedWeek prüft die Struktur).
  */
 
-import { ZUSAMMENKUNFT_MINUTEN } from '../../supabase/functions/_shared/planung.ts'
+import { istMahlProgramm, ZUSAMMENKUNFT_MINUTEN } from '../../supabase/functions/_shared/planung.ts'
 import { angleichen, hatAuxKlasse } from './aux-class'
 import type { SectionKind } from './constants'
 import {
@@ -24,7 +24,7 @@ import {
   TITEL_DIENSTVORTRAG,
   TITEL_SCHLUSSVORTRAG,
 } from './helpers'
-import { abweichung } from './helpers'
+import { abweichung, auchBeiseite } from './helpers'
 import { regelzeit } from './meeting-dates'
 import type { Abweichung, Dienstwoche, Meeting, MeetingKey, MeetingTimes, PartItem, Week } from './types'
 import { nurZiffern, zahl, zahlErsetzen } from './ziffern'
@@ -69,10 +69,10 @@ export const MEETING_MINUTES = ZUSAMMENKUNFT_MINUTEN
  * Programmblatt eine falsche Endzeit. Ohne hinterlegte Startzeit gibt es
  * nichts zu rechnen; dann bleibt, was der Import mitgebracht hat.
  */
-export function endeAusStartzeit(startZeit: string, fallback: string): string {
+export function endeAusStartzeit(startZeit: string, fallback: string, dauer = MEETING_MINUTES): string {
   const m = /^(\d{1,2}):(\d{2})$/.exec(startZeit)
   if (!m) return fallback
-  return shiftEnd(`Ende ca. ${startZeit}`, MEETING_MINUTES)
+  return shiftEnd(`Ende ca. ${startZeit}`, dauer)
 }
 
 /** Minuten seit Mitternacht aus „19:00" — `null`, wenn da keine Uhrzeit steht. */
@@ -103,6 +103,10 @@ function minuten(zeit: string): number | null {
  * die Wochen, die dem Rhythmus folgen — und genau dort klaffte es.
  */
 export function endenNachziehen(weeks: Week[], alt: MeetingTimes, neu: MeetingTimes): Week[] {
+  return auchBeiseite(weeks, (wochen) => endenVerschieben(wochen, alt, neu))
+}
+
+function endenVerschieben(weeks: Week[], alt: MeetingTimes, neu: MeetingTimes): Week[] {
   // **Je Woche gefragt** (`regelzeit`): Ein Wechsel ab einem Montag verschiebt
   // die Wochen ab dort — die davor behalten Anfang und Ende. Eine unlesbare
   // Uhrzeit lässt die Woche, wie sie ist.
@@ -946,12 +950,16 @@ export function hatLiedPlatz(meeting: Meeting | undefined, art: SectionKind): bo
 }
 
 /**
- * Lied eines Wochenend-Abschnitts setzen: „Lied · Gebet" → „Lied 78 · Gebet"
- * (leere Nummer entfernt sie wieder). Kanonisch deutsch — die Anzeige übersetzt
- * „Lied 78" atomweise in die Versammlungssprache. Varianten tragen denselben
- * deutschen Vorlagen-Titel → gleiche Ersetzung.
+ * Lied der Eröffnung oder des Abschlusses setzen: „Lied · Gebet" → „Lied 78 ·
+ * Gebet" (leere Nummer entfernt sie wieder). Kanonisch deutsch — die Anzeige
+ * übersetzt „Lied 78" atomweise in die Versammlungssprache.
+ *
+ * `tab`: am Wochenende — oder dort, wo der Abend des Gedächtnismahls steht.
+ * Die Lieder unter der Woche nennt das Arbeitsheft. Am Wochenende tragen die
+ * Sprachvarianten denselben deutschen Vorlagen-Titel und ziehen mit; über dem
+ * Gedächtnismahl tragen sie die Zusammenkunft, die es verdrängt, und bleiben.
  */
-function setSong(weeks: Week[], wi: number, art: SectionKind, song: string): Week[] {
+function setSong(weeks: Week[], wi: number, tab: MeetingKey, art: SectionKind, song: string): Week[] {
   // Nur Ziffern — zweite Verteidigungslinie zum Eingabefeld. Gespeichert wird
   // westlich („Lied 25"), wie der ganze kanonische Titel; auch „٢٥" von einer
   // arabischen Tastatur ist das Lied 25.
@@ -960,8 +968,8 @@ function setSong(weeks: Week[], wi: number, art: SectionKind, song: string): Wee
   const next = klonWoche(weeks, wi)
   if (!next) return weeks
   const week = next[wi]
-  const si = week?.we.sections.findIndex((s) => istArt(s, art)) ?? -1
-  const items = week?.we.sections[si]?.items
+  const si = week?.[tab].sections.findIndex((s) => istArt(s, art)) ?? -1
+  const items = week?.[tab].sections[si]?.items
   if (!week || !items) return weeks
   const value = nr ? `Lied ${nr}` : 'Lied'
 
@@ -971,24 +979,25 @@ function setSong(weeks: Week[], wi: number, art: SectionKind, song: string): Wee
   const title = replaceSongAtom(item.title, value)
   if (title === item.title) return weeks
   item.title = title
-  forEachAltMeeting(week, 'we', (m) => {
+  if (istMahlProgramm(week[tab].sections)) return next
+  forEachAltMeeting(week, tab, (m) => {
     const vi = m.sections[si]?.items[ii]
     if (vi && !isSong(vi) && songAtomIndex(vi.title) >= 0) vi.title = replaceSongAtom(vi.title, value)
   })
   return next
 }
 
-/** Anfangslied der Wochenend-Zusammenkunft setzen. */
-export function setOpeningSong(weeks: Week[], wi: number, song: string): Week[] {
-  return setSong(weeks, wi, 'eroeffnung', song)
+/** Anfangslied setzen — am Wochenende oder am Abend des Gedächtnismahls (`tab`). */
+export function setOpeningSong(weeks: Week[], wi: number, song: string, tab: MeetingKey = 'we'): Week[] {
+  return setSong(weeks, wi, tab, 'eroeffnung', song)
 }
 
-/** Schlusslied der Wochenend-Zusammenkunft setzen (F11: ging bisher gar nicht). */
-export function setClosingSong(weeks: Week[], wi: number, song: string): Week[] {
-  return setSong(weeks, wi, 'abschluss', song)
+/** Schlusslied setzen — `tab` wie beim Anfangslied. */
+export function setClosingSong(weeks: Week[], wi: number, song: string, tab: MeetingKey = 'we'): Week[] {
+  return setSong(weeks, wi, tab, 'abschluss', song)
 }
 
-/** Lied-Nummer eines Wochenend-Abschnitts ("" = keine) — aus dem Atom im Titel. */
+/** Lied-Nummer eines Abschnitts ("" = keine) — aus dem Atom im Titel. */
 function songNr(meeting: Meeting, art: SectionKind): string {
   const section = meeting.sections.find((s) => istArt(s, art))
   for (const item of section?.items ?? []) {
@@ -1000,12 +1009,12 @@ function songNr(meeting: Meeting, art: SectionKind): string {
   return ''
 }
 
-/** Aktuelle Anfangslied-Nummer der Wochenend-Eröffnung ("" = keine). */
+/** Aktuelle Anfangslied-Nummer der Eröffnung ("" = keine). */
 export function openingSongNr(meeting: Meeting): string {
   return songNr(meeting, 'eroeffnung')
 }
 
-/** Aktuelle Schlusslied-Nummer des Wochenend-Abschlusses ("" = keine). */
+/** Aktuelle Schlusslied-Nummer des Abschlusses ("" = keine). */
 export function closingSongNr(meeting: Meeting): string {
   return songNr(meeting, 'abschluss')
 }

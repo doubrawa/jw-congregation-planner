@@ -39,8 +39,7 @@ describe('Jeder Zustand der App wird geladen', () => {
   })
 
   it('jeder Reiter in Programm und Planen', () => {
-    // `edit` ist kein Reiter, den der Hash kennt — er öffnet sich aus einer Woche.
-    const reiter = Object.keys({ mid: 1, we: 1, fs: 1, wp: 1, zusagen: 1 } satisfies Record<Exclude<MeetingTab, 'edit'>, 1>)
+    const reiter = Object.keys({ mid: 1, we: 1, fs: 1, wp: 1, zusagen: 1, edit: 1 } satisfies Record<MeetingTab, 1>)
     expect(reiter.filter((r) => !werte('tab').has(r))).toEqual([])
   })
 
@@ -66,6 +65,7 @@ describe('Jeder Schalter wird verstanden', () => {
   const versteht: Record<string, (d: ReturnType<typeof geparst>, wert: string, hash: string) => boolean> = {
     s: (d, w) => d.screen === w,
     tab: (d, w) => d.tab === w,
+    w: (d, w) => d.woche === Number(w) - 1,
     fb: (d, w) => d.fsBereich === w,
     pl: (d, w) => (w === '2' ? d.zuteiler === true : d.admin === (w === '1')),
     me: (d, w) => d.me === w,

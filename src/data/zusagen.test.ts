@@ -5,6 +5,7 @@ import type {
   ConfirmationMap,
   Meeting,
   MeetingKey,
+  NachrichtLog,
   PartItem,
   PersoenlichLog,
   SentLog,
@@ -12,7 +13,7 @@ import type {
   SlotAssignment,
   Week,
 } from './types'
-import { naechsteErinnerung, VIELE_ABSAGEN_AB, zusagenDerWoche, zusagenImBlick } from './zusagen'
+import { naechsteErinnerung, ohneKontoJePerson, VIELE_ABSAGEN_AB, zusagenDerWoche, zusagenImBlick } from './zusagen'
 
 /**
  * **Die Zusagen der Woche** (T121, Phase 5g, `GRueckmeldungen`): Nach „Plan
@@ -68,13 +69,14 @@ const PERSOENLICH: PersoenlichLog = { [GUSTAV]: null }
 const FRITZ_ABWESEND: Conflict = { kind: 'absent', name: 'Fritz Test', kennung: 'Fritz Test', tab: 'mid' } as Conflict
 const konfliktVon = (_tab: MeetingKey, slot: SlotAssignment) => (slot.name === 'Fritz Test' ? FRITZ_ABWESEND : undefined)
 
-const zusagen = (over: { week?: Week; heute?: Date; persoenlich?: PersoenlichLog } = {}) =>
+const zusagen = (over: { week?: Week; heute?: Date; persoenlich?: PersoenlichLog; nachrichten?: NachrichtLog } = {}) =>
   zusagenDerWoche({
     week: over.week ?? WOCHE,
     services: DIENSTE,
     confirmations: CONFIRMATIONS,
     sentLog: SENT,
     persoenlich: over.persoenlich ?? PERSOENLICH,
+    nachrichten: over.nachrichten ?? {},
     zeiten: ZEITEN,
     konfliktVon,
     heute: over.heute ?? MONTAG_FRUEH,
@@ -107,10 +109,16 @@ describe('Die Zusagen der Woche', () => {
 
   it('wer kein Konto hat, ist erkannt — mit dem Haken des Planers, sobald er es ihm gesagt hat', () => {
     const gustav = (persoenlich?: PersoenlichLog) => zusagen({ persoenlich }).find((p) => p.slot.name === 'Gustav Test')
-    expect(gustav()?.ohneKonto).toEqual({ bescheid: null })
-    expect(gustav({ [GUSTAV]: '2026-09-07T08:00:00Z' })?.ohneKonto).toEqual({ bescheid: '2026-09-07T08:00:00Z' })
+    expect(gustav()?.ohneKonto).toEqual({ bescheid: null, nachricht: null })
+    expect(gustav({ [GUSTAV]: '2026-09-07T08:00:00Z' })?.ohneKonto).toEqual({ bescheid: '2026-09-07T08:00:00Z', nachricht: null })
     // Wer ein Konto hat, steht nicht im Verzeichnis — er wartet auf die Nachricht.
     expect(zusagen().find((p) => p.slot.name === 'Dora Test')?.ohneKonto).toBeUndefined()
+  })
+
+  it('wann der Planer ihm die Nachricht geschickt hat, steht dabei — der Haken bleibt offen (T241)', () => {
+    const gustav = zusagen({ nachrichten: { [GUSTAV]: '2026-09-07T07:30:00Z' } }).find((p) => p.slot.name === 'Gustav Test')
+    expect(gustav?.ohneKonto).toEqual({ bescheid: null, nachricht: '2026-09-07T07:30:00Z' })
+    expect(gustav?.lage).toBe('wartet')
   })
 
   it('Hilfsdienste sind als solche erkannt — dort sucht die App nach einer Absage selbst Ersatz', () => {
@@ -142,7 +150,7 @@ describe('Die Zusagen der Woche', () => {
     const nurHier = key('mid', 'Gespräche beginnen')
     const paar = { kind: 'partner', name: 'Hans Test', kennung: 'Hans Test', tab: 'mid', zu: 'Ida Test', platz: nurHier } as Conflict
     const liste = zusagenDerWoche({
-      week: doppelt, services: DIENSTE, confirmations: {}, sentLog: {}, persoenlich: {}, zeiten: ZEITEN, heute: MONTAG_FRUEH,
+      week: doppelt, services: DIENSTE, confirmations: {}, sentLog: {}, persoenlich: {}, nachrichten: {}, zeiten: ZEITEN, heute: MONTAG_FRUEH,
       konfliktVon: (_tab, _slot, k) => (k === paar.platz ? paar : undefined),
     })
     expect(liste.filter((p) => p.tab === 'mid').map((p) => [p.key, p.lage])).toEqual([
@@ -236,5 +244,58 @@ describe('Zusagen im Blick', () => {
       ['dora', 1, 4],
       ['carl', 0, 3],
     ])
+  })
+})
+
+/**
+ * **Eine Nachricht je Person** (T241): Wer ohne Konto am Dienstag und am Sonntag
+ * dran ist, steht einmal da und bekommt beides in einem Text.
+ */
+describe('Ohne Konto, je Person', () => {
+  /** Dora hat drei Aufgaben (Dienstag im Programm und am Mikrofon, Sonntag), Gustav eine. */
+  const mehrfach = {
+    ...WOCHE,
+    mid: zusammenkunft([punkt('Interesse fördern', 'Dora Test')], { mik: [{ name: 'Dora Test' }] }),
+    we: zusammenkunft([punkt('Gebet', 'Gustav Test'), punkt('Bibellesung', 'Dora Test')]),
+  } as unknown as Week
+  const DORA = [
+    sentKey(key('mid', 'Interesse fördern'), 'Dora Test'),
+    sentKey(`${MONTAG}|mid|helper|mik|0`, 'Dora Test'),
+    sentKey(key('we', 'Bibellesung'), 'Dora Test'),
+  ]
+  const personen = (nachrichten: NachrichtLog = {}) =>
+    ohneKontoJePerson(
+      zusagen({ week: mehrfach, persoenlich: { [GUSTAV]: null, ...Object.fromEntries(DORA.map((z) => [z, null])) }, nachrichten }),
+    )
+
+  it('jede Person einmal, mit allen ihren Aufgaben, in der Folge der Woche', () => {
+    expect(personen().map((p) => [p.name, p.plaetze.length])).toEqual([
+      ['Dora Test', 3],
+      ['Gustav Test', 1],
+    ])
+  })
+
+  it('zwei Personen mit demselben Namen bleiben zwei — unterschieden über die Id', () => {
+    const gleich = {
+      ...WOCHE,
+      mid: zusammenkunft([
+        { ...punkt('Bibellesung', 'Dora Test'), names: [{ name: 'Dora Test', pid: 'd1', rolle: '' }] },
+        { ...punkt('Interesse fördern', 'Dora Test'), names: [{ name: 'Dora Test', pid: 'd2', rolle: '' }] },
+      ]),
+      we: zusammenkunft([]),
+    } as unknown as Week
+    const persoenlich = { [sentKey(key('mid', 'Bibellesung'), 'Dora Test')]: null, [sentKey(key('mid', 'Interesse fördern'), 'Dora Test')]: null }
+    expect(ohneKontoJePerson(zusagen({ week: gleich, persoenlich })).map((p) => p.pid)).toEqual(['d1', 'd2'])
+  })
+
+  it('„geschickt" heißt: über alle Aufgaben — kam danach eine dazu, fehlt sie noch', () => {
+    const [erste, zweite, dritte] = DORA as [string, string, string]
+    const zeit = '2026-09-07T07:30:00Z'
+    expect(personen({ [erste]: zeit, [zweite]: zeit, [dritte]: zeit })[0]?.nachricht).toBe(zeit)
+    expect(personen({ [erste]: zeit, [zweite]: zeit })[0]?.nachricht).toBeNull()
+    // Gingen sie einzeln hinaus, weiß die Person erst seit der letzten alles.
+    const spaeter = '2026-09-07T09:15:00Z'
+    expect(personen({ [erste]: spaeter, [zweite]: zeit, [dritte]: zeit })[0]?.nachricht).toBe(spaeter)
+    expect(personen()[0]?.nachricht).toBeNull()
   })
 })

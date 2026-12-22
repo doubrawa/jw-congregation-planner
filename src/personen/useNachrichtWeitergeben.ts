@@ -3,12 +3,9 @@ import { useApp } from '../app/context'
 import { displayName } from '../data/helpers'
 import type { Person } from '../data/types'
 import { fill, useT } from '../i18n/useT'
-import { copyText } from '../lib/clipboard'
+import { textWeitergeben, type Weitergabe } from '../lib/weitergeben'
 import { linkNachricht, linkTexteLaden, type LinkNachricht } from './link-nachricht'
 import { sprachDerVersammlung, useLinksAusstellen } from './useLinksAusstellen'
-
-/** Wie der Text hinausgeht: über das Teilen des Geräts oder in die Zwischenablage. */
-export type Weitergabe = 'teilen' | 'kopieren'
 
 /**
  * **Link und Code als Nachricht weitergeben** — für das Blatt „Link senden"
@@ -56,22 +53,12 @@ export function useNachrichtWeitergeben(): (person: Person, art: Weitergabe) => 
   return async (person, art) => {
     const n = await textHolen(person)
     if (!n) return false
-    if (art === 'kopieren') {
-      if (!(await copyText(n.text))) {
-        melden(t.nochmalTippen)
-        return false
-      }
-      melden(fill(t.toastNachrichtKopiert, { name: person.fn || displayName(person) }))
-      return true
-    }
-    try {
-      await navigator.share({ title: n.titel, text: n.text })
-      return true
-    } catch (fehler) {
-      // Abgebrochen, oder Safari ließ das Teilen nach dem Warten auf den
-      // Server nicht mehr zu: Der Text bleibt bereit, der nächste Tipp teilt ihn.
-      if (!(fehler instanceof DOMException && fehler.name === 'AbortError')) melden(t.nochmalTippen)
-      return false
-    }
+    // Ließ Safari das Teilen nach dem Warten auf den Server nicht mehr zu,
+    // bleibt der Text bereit: Der nächste Tipp teilt ihn.
+    const ergebnis = await textWeitergeben({ title: n.titel, text: n.text }, art)
+    if (ergebnis === 'gescheitert') melden(t.nochmalTippen)
+    if (ergebnis !== 'fertig') return false
+    if (art === 'kopieren') melden(fill(t.toastNachrichtKopiert, { name: person.fn || displayName(person) }))
+    return true
   }
 }

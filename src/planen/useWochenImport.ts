@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { vonHier } from '../app/bereich'
 import { useApp } from '../app/context'
 import { useKalendertag } from '../app/useKalendertag'
 import { missingVariants } from '../data/localize'
@@ -205,10 +206,8 @@ export function useWochenImport(): {
     dispatch({ type: 'addImportedWeek', week: befunde.length > 0 ? { ...week, befunde } : week })
     if (!zuteilen || !neu) return
     // Der Reducer arbeitet die Aktionen der Reihe nach ab: Der Sprung sieht die
-    // neue Woche schon, das Zuteilen den Sprung. Woher das Planen kommt (T144):
-    // von der Seite der Wochen, aus dem Plan wie gehabt.
-    const von = state.screen === 'wochen' ? 'wochen' : state.screen === 'planen' ? state.planenVon : null
-    dispatch({ type: 'navigate', screen: 'planen', woche: { wi, tab: 'mid' }, ...(von ? { von } : {}) })
+    // neue Woche schon, das Zuteilen den Sprung.
+    dispatch({ type: 'navigate', screen: 'planen', woche: { wi, tab: 'mid' }, ...vonHier(state) })
     dispatch({ type: 'autoAssign', scope: 'all', umfang: 'woche' })
   }
 

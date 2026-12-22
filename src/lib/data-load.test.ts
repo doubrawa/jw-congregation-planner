@@ -31,6 +31,7 @@ import { platzFuellen, substituteTake } from './daten/zusagen'
 import { gesuchKennung } from './abgelehnte-gesuche'
 import { aufbewahrtAb, VERTEILUNG_WOCHEN } from '../data/aufbewahrung'
 import type { Week } from '../data/types'
+import { sentKey } from '../data/planung/schluessel'
 import { STANDARD_ERINNERUNGEN, STANDARD_ZEITEN } from '../data/vorgaben'
 import { buildDemoWeeks } from '../../tests/testdaten/testdaten'
 
@@ -295,7 +296,7 @@ describe('loadCongregationData', () => {
 
     it('das Tagebuch kommt bis SENT_LOG_LIMIT, nicht weiter', async () => {
       const zeilen = (n: number) =>
-        Array.from({ length: n }, (_, i) => ({ task_key: `k${i}`, name: 'N', sent_at: '2026-09-01T10:00:00Z', user_id: null, persoenlich_at: null }))
+        Array.from({ length: n }, (_, i) => ({ task_key: `k${i}`, name: 'N', sent_at: '2026-09-01T10:00:00Z', user_id: null, persoenlich_at: null, nachricht_at: null }))
       seedResponses({
         assignment_log: [
           { data: zeilen(1000), error: null, count: 5000 },
@@ -382,6 +383,7 @@ describe('loadCongregationData', () => {
       await loadCongregationData('u1')
       expect(ab('gruppenbesuche', 'woche')).toBe(EIN_JAHR)
       expect(ab('vortraege', 'woche')).toBe(EIN_JAHR)
+      expect(ab('anlaesse', 'woche')).toBe(EIN_JAHR)
       expect(ab('plan_eintraege', 'datum')).toBe(EIN_JAHR)
       expect(ab('absagen', 'woche')).toBe(EIN_JAHR)
       expect(ab('absences', 'to_date')).toBe(EIN_JAHR)
@@ -559,12 +561,28 @@ describe('Laden ohne Tagebuch, Vormerkungen oder Anwesende (31.10.2026)', () => 
   afterEach(() => fehler.mockRestore())
 
   it('ohne Versand-Tagebuch bleibt „benachrichtigt am" leer — die Planung lädt', async () => {
-    const zeile = { task_key: '2026-09-07|mid|helper|mik|0', name: 'Anna Beispiel', sent_at: '2026-09-01T10:00:00Z', user_id: null, persoenlich_at: null }
+    const zeile = {
+      task_key: '2026-09-07|mid|helper|mik|0', name: 'Anna Beispiel', sent_at: '2026-09-01T10:00:00Z',
+      user_id: null, persoenlich_at: null, nachricht_at: '2026-09-01T11:00:00Z',
+    }
     const { mit, ohne } = await mitUndOhne('assignment_log', [zeile])
     expect(Object.values(mit.sentLog)).toEqual(['2026-09-01T10:00:00Z'])
     expect(Object.values(mit.persoenlich)).toEqual([null])
-    expect([ohne.sentLog, ohne.persoenlich]).toEqual([{}, {}])
+    expect(Object.values(mit.nachrichten)).toEqual(['2026-09-01T11:00:00Z'])
+    expect([ohne.sentLog, ohne.persoenlich, ohne.nachrichten]).toEqual([{}, {}, {}])
     expect(fehler).toHaveBeenCalledWith('[assignment_log]', 'relation "public.assignment_log" does not exist')
+  })
+
+  it('eine geschickte Nachricht zählt nur ohne Konto — und nur, wo eine hinausging (T241)', async () => {
+    const zeile = (task_key: string, user_id: string | null, nachricht_at: string | null) => ({
+      task_key, name: 'Anna Beispiel', sent_at: '2026-09-01T10:00:00Z', user_id, persoenlich_at: null, nachricht_at,
+    })
+    const { mit } = await mitUndOhne('assignment_log', [
+      zeile('k-ohne', null, '2026-09-01T11:00:00Z'),
+      zeile('k-konto', 'u7', '2026-09-01T11:00:00Z'),
+      zeile('k-offen', null, null),
+    ])
+    expect(mit.nachrichten).toEqual({ [sentKey('k-ohne', 'Anna Beispiel')]: '2026-09-01T11:00:00Z' })
   })
 
   it('ohne die vorgemerkten Vorträge fehlen nur sie', async () => {
@@ -573,6 +591,19 @@ describe('Laden ohne Tagebuch, Vormerkungen oder Anwesende (31.10.2026)', () => 
     expect(mit.vortraege.map((v) => [v.id, v.redner])).toEqual([['v1', 'Max Mustermann']])
     expect(ohne.vortraege).toEqual([])
     expect(fehler).toHaveBeenCalledWith('[vortraege]', 'relation "public.vortraege" does not exist')
+  })
+
+  it('die vorgemerkten Termine: leere Spalten fehlen im Objekt — ohne die Tabelle fehlen nur sie (T242)', async () => {
+    const { mit, ohne } = await mitUndOhne('anlaesse', [
+      { id: 'a1', woche: '2026-10-12', art: 'kongress', von: '2026-10-16', bis: '2026-10-18', zeit: '', ort: 'Messehalle' },
+      { id: 'a2', woche: '2026-11-02', art: 'co', von: null, bis: null, zeit: '', ort: '' },
+    ])
+    expect(mit.vorgemerkteAnlaesse).toEqual([
+      { id: 'a1', woche: '2026-10-12', art: 'kongress', von: '2026-10-16', bis: '2026-10-18', ort: 'Messehalle' },
+      { id: 'a2', woche: '2026-11-02', art: 'co' },
+    ])
+    expect(ohne.vorgemerkteAnlaesse).toEqual([])
+    expect(fehler).toHaveBeenCalledWith('[anlaesse]', 'relation "public.anlaesse" does not exist')
   })
 
   it('die Planer-Notizen kommen als Person-Id → Notiz — ohne sie fehlen nur sie', async () => {

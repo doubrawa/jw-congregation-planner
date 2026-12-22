@@ -2,6 +2,7 @@ import { Fragment } from 'react'
 import { useApp, useAppDispatch } from '../app/context'
 import { EntfernenKnopf } from '../components/EntfernenKnopf'
 import { istSchuelerteil } from '../data/aux-class'
+import { istMahlAbend } from '../data/gedaechtnismahl'
 import { dauerAbtrennen, rolleMitHerkunft, istArt, istCoPunkt, isGuestRole, isSong, liedImKopf, mtab, splitOpeningSong } from '../data/helpers'
 import { closingSongNr, hatLiedPlatz, openingSongNr, TALK_PLACEHOLDER, themaVon } from '../data/meeting-edit'
 import { auswahlFuer } from '../data/plaetze'
@@ -71,13 +72,18 @@ export function MeetingSection({
   const { state, dispatch } = useApp()
   const { t, tu } = useT()
 
+  const tab = mtab(state.tab)
+  const rawMeeting = state.weeks[state.week]?.[tab]
   // Wochenende: Vortragsthema als Freitext, Anfangslied als Nummernfeld — für
   // Admin und Planer gleich.
   const isTalk = state.tab === 'we' && istArt(rawSection, 'vortrag')
-  const isOpening = state.tab === 'we' && istArt(rawSection, 'eroeffnung')
+  // Am Gedächtnismahl nennt beide Lieder niemand sonst; sie sind Felder, auch
+  // wenn er an der Stelle der Zusammenkunft unter der Woche steht.
+  const liederVonHand = state.tab === 'we' || istMahlAbend(rawMeeting)
+  const isOpening = liederVonHand && istArt(rawSection, 'eroeffnung')
   // …und am Wochenende ebenso das Schlusslied: es steht nicht im Arbeitsheft,
   // sondern kommt aus der Studienausgabe — fehlt sie, muss es nachtragbar sein.
-  const isClosing = state.tab === 'we' && istArt(rawSection, 'abschluss')
+  const isClosing = liederVonHand && istArt(rawSection, 'abschluss')
   // „SCHLUSSLIED“ als eigener UI-Schlüssel scheitert nicht am Aufwand, sondern
   // an der Quelle: gemessen am Kongressprogramm in allen 34 Sprachen (T33)
   // nennen 8 davon Lied und Gebet mit *einem* Schlusswort, Französisch mit gar
@@ -93,18 +99,15 @@ export function MeetingSection({
   // Gefragt wird an der **kanonischen** Woche: Das Lied-Atom heißt dort
   // „Lied", in der Anzeigesprache steht womöglich „Song" oder „سرود".
   const liedPlatzDa =
-    (isOpening || isClosing) &&
-    hatLiedPlatz(state.weeks[state.week]?.we, isOpening ? 'eroeffnung' : 'abschluss')
+    (isOpening || isClosing) && hatLiedPlatz(rawMeeting, isOpening ? 'eroeffnung' : 'abschluss')
   // Die gespeicherte Liednummer des Felds. Ohne Woche gäbe es diesen Abschnitt
   // nicht; der Index-Zugriff sieht das nicht.
-  const liedWe = state.weeks[state.week]?.we
-  const liedNr = !liedWe ? '' : isOpening ? openingSongNr(liedWe) : isClosing ? closingSongNr(liedWe) : ''
+  const liedNr = !rawMeeting ? '' : isOpening ? openingSongNr(rawMeeting) : isClosing ? closingSongNr(rawMeeting) : ''
 
   // Die Zusage je Platz — dieselben Schlüssel, unter denen bestätigt wird.
   const zusage = useZusage()
-  const tab = mtab(state.tab)
   // Die Abschnitte der kanonischen Woche — an ihnen erkennt `schlussgebetVorOrt` das Wochenende.
-  const abschnitte = state.weeks[state.week]?.[tab].sections ?? []
+  const abschnitte = rawMeeting?.sections ?? []
   // Die Kennung der Woche — für den Schlüssel eines Platzes (`punktKey`).
   const woche = state.weeks[state.week]?.start ?? ''
 

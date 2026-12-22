@@ -44,6 +44,7 @@ type ZusagenAktion = Extract<
   {
     type:
       | 'persoenlichBescheid'
+      | 'nachrichtGeschickt'
       | 'tauschAngefragt'
       | 'tauschWeg'
       | 'getauscht'
@@ -66,6 +67,15 @@ export function zusagen(state: AppState, action: ZusagenAktion): AppState {
       if (!(schluessel in state.persoenlich)) return state
       const wann = action.ja ? new Date().toISOString() : null
       return { ...state, persoenlich: { ...state.persoenlich, [schluessel]: wann } }
+    }
+    case 'nachrichtGeschickt': {
+      // Dieselbe Grenze: vermerkt wird nur an Zeilen ohne Konto
+      // (`nachricht_vermerken`). Der Haken bleibt, wie er ist — er zählt wie
+      // eine Zusage und kommt erst mit der Antwort.
+      const zeilen = action.keys.map((key) => sentKey(key, action.name)).filter((z) => z in state.persoenlich)
+      if (zeilen.length === 0) return state
+      const wann = new Date().toISOString()
+      return { ...state, nachrichten: { ...state.nachrichten, ...Object.fromEntries(zeilen.map((z) => [z, wann])) } }
     }
     case 'tauschAngefragt':
       // Je Platz eine Anfrage — eine frühere zu diesem Platz ersetzt sie.

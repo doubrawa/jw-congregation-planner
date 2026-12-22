@@ -31,6 +31,7 @@ import { schluesselTeile } from '../_shared/aufgaben-schluessel.ts'
 import { HINDERNIS_STATUS, stehtImDienst, uebernahmeHindernis } from '../_shared/freie-plaetze.ts'
 import {
   istAusgefallenFuer,
+  istMahlProgramm,
   personDisplayName,
   terminDerWoche,
   terminTag,
@@ -99,9 +100,10 @@ export async function platzFuellen(rest: Rest, userId: string, taskKey: string, 
   if (istAusgefallenFuer(row.data.dev, teile.tab)) return json({ error: 'meeting-cancelled' }, 409)
   if (versand.length === 0) return json({ error: 'not-published' }, 409)
 
-  // Den Platz gibt es nur bis zur eingestellten Platzzahl (wie `allePlaetze` im Client).
+  // Den Platz gibt es nur bis zur eingestellten Platzzahl (wie `allePlaetze` im
+  // Client) — und am Abend des Gedächtnismahls gar nicht: Der hat eigene Dienste.
   const svc = services.find((s) => s.key === teile.svc)
-  if (!svc || teile.pos >= svc.count) return json({ error: 'slot-not-found' }, 404)
+  if (!svc || teile.pos >= svc.count || istMahlProgramm(meeting.sections)) return json({ error: 'slot-not-found' }, 404)
   const reihe = ((meeting.helpers ??= {})[teile.svc] ??= [])
   if (reihe[teile.pos]?.name) return json({ error: 'slot-taken' }, 409)
 

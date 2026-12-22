@@ -19,7 +19,7 @@ export function AnwesenheitBlatt({ week, tab, onClose }: { week: Week; tab: Meet
   const { eintrag } = useAnwesenheit(week, tab)
   const tag = gebundenesDatum(meetingDate(week, tab, state.congregation.times), state.lang, 'tag')
   return (
-    <Sheet label={t.anwesendTitel} title={t.anwesendTitel} eyebrow={`${zusammenkunftName(tab, t)} · ${tag}`} onClose={onClose}>
+    <Sheet label={t.anwesendTitel} title={t.anwesendTitel} eyebrow={`${zusammenkunftName(week, tab, t)} · ${tag}`} onClose={onClose}>
       <div className="sheet-inhalt">
         <AnwesenheitFormular woche={week.start} tab={tab} eintrag={eintrag} onGespeichert={onClose} />
       </div>

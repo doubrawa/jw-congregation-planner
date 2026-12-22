@@ -150,6 +150,14 @@ export const LABEL_DIENST = 'UNS IM DIENST VERBESSERN'
  * einziger seiner Art in `helpers.ts`, also außerhalb dieser Gruppe.
  */
 export const LABEL_DIENSTVORTRAG = 'DIENSTVORTRAG'
+/**
+ * Der Abend des Gedächtnismahls (T243) — auch ihn setzt die App ein, das
+ * Arbeitsheft hat für ihn keine Seite (`gedaechtnismahl.ts`): das Mahl und die
+ * Dienste dieses Abends. Sie heißen wie die der anderen Tage, sind aber eigene:
+ * Was gebraucht wird, hängt am Ort.
+ */
+export const LABEL_GEDAECHTNISMAHL = 'GEDÄCHTNISMAHL'
+export const LABEL_MAHLDIENSTE = 'HILFSDIENSTE'
 
 /**
  * Was ein Abschnitt **ist** — unabhängig davon, wie er heißt.
@@ -169,6 +177,8 @@ export type SectionKind =
   | 'wtStudium'
   | 'vortrag'
   | 'dienstvortrag'
+  | 'gedaechtnismahl'
+  | 'mahldienste'
   | 'abschluss'
 
 /**
@@ -187,6 +197,8 @@ const ART_JE_LABEL: Record<string, SectionKind> = {
   [LABEL_WT_STUDIUM]: 'wtStudium',
   [LABEL_VORTRAG]: 'vortrag',
   [LABEL_DIENSTVORTRAG]: 'dienstvortrag',
+  [LABEL_GEDAECHTNISMAHL]: 'gedaechtnismahl',
+  [LABEL_MAHLDIENSTE]: 'mahldienste',
   [LABEL_ABSCHLUSS]: 'abschluss',
 }
 

@@ -49,12 +49,13 @@ export function wochenDesMonats(weeks: readonly Pick<Week, 'start'>[], monat: st
  * Monatsdruck danach; seither nur noch der Ausdruck des Bildschirms.
  */
 export function druckThema(
-  t: Pick<Dict, 'navZusammenkuenfte' | 'tabWe' | 'tabMid' | 'fsShort'>,
+  t: Pick<Dict, 'navZusammenkuenfte' | 'tabWe' | 'tabMid' | 'memWoche' | 'fsShort'>,
+  week: Week | undefined,
   tab: MeetingTab,
   beideTage: boolean,
 ): string {
   if (beideTage) return t.navZusammenkuenfte
-  return tab === 'fs' ? t.fsShort : zusammenkunftName(mtab(tab), t)
+  return tab === 'fs' ? t.fsShort : zusammenkunftName(week, mtab(tab), t)
 }
 
 /**

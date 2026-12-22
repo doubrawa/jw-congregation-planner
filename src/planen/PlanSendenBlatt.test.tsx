@@ -405,6 +405,25 @@ describe('Senden', () => {
     expect(blatt().querySelector('.senden-ohne')?.textContent).toContain('A. Berg')
   })
 
+  it('von dort geht es gleich zu den fertigen Nachrichten — das Blatt schließt (T241)', async () => {
+    sendPlan.mockResolvedValue({ personen: 0, ohneKonto: ['A. Berg'] })
+    const { dispatch } = zeige()
+    fireEvent.click(senden())
+    await waitFor(() => expect(blatt().querySelector('.senden-ohne button')?.textContent).toBe(t.nachrichtenSchicken))
+    fireEvent.click(blatt().querySelector('.senden-ohne button')!)
+    expect(dispatch).toHaveBeenCalledWith({ type: 'setTab', tab: 'zusagen' })
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+  })
+
+  it('bei den Treffpunkten nicht: Die Zusagen führen nur die Plätze der Zusammenkünfte', async () => {
+    sendPlan.mockResolvedValue({ personen: 0, ohneKonto: ['C. Dorn'] })
+    const fs = { id: 'f1', ruleId: null, grp: 'g1', wd: 6, time: '09:30', place: 'Saal', leader: 'C. Dorn' } as FsInstance
+    zeige({ fsWeeks: [[fs]] }, 'treffpunkte')
+    fireEvent.click(senden())
+    await waitFor(() => expect(blatt().querySelector('.senden-ohne')?.textContent).toContain('C. Dorn'))
+    expect(blatt().querySelector('.senden-ohne button')).toBeNull()
+  })
+
   it('beim Blättern verschwindet er wieder — er gehört zu seiner Woche', async () => {
     // Ohne die Kennung daneben standen die Nachzügler von Woche 37 unter
     // Woche 38 — unter Namen, die dort gar nichts haben.

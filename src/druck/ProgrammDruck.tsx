@@ -2,11 +2,11 @@ import { Fragment } from 'react'
 import { useApp } from '../app/context'
 import { hatAuxKlasse } from '../data/aux-class'
 import { abweichungsGrund, dauerAbtrennen, istAusgefallen } from '../data/helpers'
-import { deutschesDatum, meetingDate, meetingTime } from '../data/meeting-dates'
+import { deutschesDatum, meetingDate } from '../data/meeting-dates'
 import type { MeetingKey, SlotAssignment, Week } from '../data/types'
 import { zusammenkunftName } from '../components/anlass-name'
-import { useT } from '../i18n/useT'
-import { abschnittZeilen, rolleNebenDemNamen } from '../programm/programm-zeilen'
+import { programmUhrzeit, useT } from '../i18n/useT'
+import { abschnittZeilen, istProgrammAbschnitt, rolleNebenDemNamen } from '../programm/programm-zeilen'
 import { Balken, Offen } from './DruckBlatt'
 import { schlussgebetVorOrt } from '../../supabase/functions/_shared/planung.ts'
 
@@ -35,7 +35,6 @@ export function TagVoll({ tab, week, rawWeek, tpw }: DruckTag) {
   const meeting = week[tab]
   const rawMeeting = rawWeek[tab]
   const zeiten = state.congregation.times
-  const uhrzeit = [tpw(meetingTime(rawWeek, tab, zeiten)), tpw(meeting.end)].filter(Boolean).join(' · ')
   const mitAux = hatAuxKlasse(rawMeeting)
   const ausgefallen = istAusgefallen(rawWeek, tab)
   return (
@@ -44,14 +43,15 @@ export function TagVoll({ tab, week, rawWeek, tpw }: DruckTag) {
         <h2 className="druck-tag-datum">
           <TagDatum ausgefallen={ausgefallen}>{tpw(deutschesDatum(meetingDate(rawWeek, tab, zeiten)))}</TagDatum>
         </h2>
-        <span className="druck-tag-zeit">{uhrzeit}</span>
+        <span className="druck-tag-zeit">{programmUhrzeit(tpw, rawWeek, tab, zeiten, meeting.end)}</span>
       </div>
       {ausgefallen ? (
-        <p className="druck-ausfall">{abweichungsGrund(rawWeek, tab) || zusammenkunftName(tab, t)}</p>
+        <p className="druck-ausfall">{abweichungsGrund(rawWeek, tab) || zusammenkunftName(rawWeek, tab, t)}</p>
       ) : (
         <>
           {meeting.sections.map((section, si) => {
             const rawSection = rawMeeting.sections[si]
+            if (!istProgrammAbschnitt(rawSection)) return null
             const { lieder, zeilen } = abschnittZeilen(section, rawSection, tpw)
             const vorOrt = (slot: SlotAssignment): boolean => schlussgebetVorOrt(rawMeeting.sections, rawSection, slot)
             return (

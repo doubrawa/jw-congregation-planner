@@ -25,9 +25,11 @@ import {
 } from '../../supabase/functions/_shared/zuteilungen.ts'
 import { STANDARD_ERINNERUNGEN } from './vorgaben'
 import * as konstanten from './constants'
-import { displayName, istAusgefallen, rolleMitHerkunft, zuteilungsLabel } from './helpers'
+import { displayName, istAusgefallen, rolleMitHerkunft } from './helpers'
 import { deutschesDatum, meetingDateText, meetingOffset, meetingTime, versatzAbMontag } from './meeting-dates'
 import { isGuestRole } from './helpers'
+import { aufgabenLabel } from '../i18n/useT'
+import { eachAssignedSlot } from './planung/aufgaben'
 import { sentKey } from './planung/schluessel'
 import { entzogeneZuteilungen, offeneMeldungen } from './plan-versand'
 import { emptyQualifications } from './helpers'
@@ -103,6 +105,18 @@ describe('Was dem Vorsitz folgt — im Altbestand an der Überschrift erkannt', 
 })
 
 describe('Beschriftung einer Zuteilung', () => {
+  /** Was „Meine Aufgaben" zu diesem Platz sagt — unübersetzt, so wie die Function es sendet. */
+  const amBildschirm = (label: string, title: string, rolle: string | undefined): string => {
+    const leer: Meeting = { date: '', end: '', sections: [], helpers: {} }
+    const names = [{ name: 'Anna Beispiel', ...(rolle === undefined ? {} : { rolle }) }]
+    const mid: Meeting = { ...leer, sections: [{ label, farbe: 'neutral', items: [{ iid: 'x1', title, names }] }] }
+    const texte: string[] = []
+    eachAssignedSlot([{ start: '2026-09-07', range: '7.–13. September', book: '', mid, we: leer }], [], STANDARD_ZEITEN, (_slot, _key, aufgabe) => {
+      texte.push(aufgabenLabel(aufgabe(), { tp: (s) => s, tu: (s) => s }))
+    })
+    return texte.join(' | ')
+  }
+
   const faelle: Array<[string, string, string | undefined]> = [
     ['ERÖFFNUNG', 'Lied 27 · Gebet · Einleitende Worte', 'Vorsitz'],
     ['ERÖFFNUNG', 'Lied 27 · Gebet · Einleitende Worte', 'Gebet'],
@@ -116,11 +130,11 @@ describe('Beschriftung einer Zuteilung', () => {
   ]
 
   it.each(faelle)('„%s" / „%s" / Rolle „%s" gleich auf beiden Seiten', (label, titel, rolle) => {
-    expect(edgeLabel(label, titel, rolle)).toBe(zuteilungsLabel(label, titel, rolle))
+    expect(edgeLabel(label, titel, rolle)).toBe(amBildschirm(label, titel, rolle))
   })
 
   it('nennt in ERÖFFNUNG weder Lied noch Einleitende Worte', () => {
-    const text = zuteilungsLabel('ERÖFFNUNG', 'Lied 27 · Gebet · Einleitende Worte', 'Vorsitz')
+    const text = edgeLabel('ERÖFFNUNG', 'Lied 27 · Gebet · Einleitende Worte', 'Vorsitz')
     expect(text).toBe('Vorsitz')
     expect(text).not.toContain('Lied')
     expect(text).not.toContain('Einleitende Worte')
@@ -133,12 +147,11 @@ describe('Beschriftung einer Zuteilung', () => {
    * `zuteilungsLabel` entscheidet am **Namen** des Abschnitts, ob der Titel den
    * ganzen Block benennt. Das geht nur auf, weil der Import ERÖFFNUNG und
    * ABSCHLUSS kanonisch deutsch lässt und die drei farbigen Überschriften
-   * wörtlich aus der Zielsprache übernimmt. Beide Fassungen der Funktion
-   * müssen dieselbe Annahme tragen — die Client-Seite kennt seit 266acbb
-   * zusätzlich `Section.kind`, die Edge-Seite nicht (sie hat nur den Namen).
+   * wörtlich aus der Zielsprache übernimmt. Der Bildschirm kennt zusätzlich die
+   * Art des Abschnitts (`istBlockSektion`), die Function nur den Namen.
    *
-   * Läuft eine davon auf die Art um, ohne die andere, sagt die Erinnerung
-   * plötzlich etwas anderes als der Bildschirm.
+   * Läuft eine Seite ohne die andere um, sagt die Erinnerung plötzlich etwas
+   * anderes als der Bildschirm.
    */
   const FREMD: Array<[string, string, string | undefined]> = [
     ['NUESTRA VIDA CRISTIANA', 'Estudio bíblico de la congregación', 'Leiter'],
@@ -151,17 +164,17 @@ describe('Beschriftung einer Zuteilung', () => {
   ]
 
   it.each(FREMD)('fremdsprachig „%s" / „%s" gleich auf beiden Seiten', (label, titel, rolle) => {
-    expect(edgeLabel(label, titel, rolle)).toBe(zuteilungsLabel(label, titel, rolle))
+    expect(edgeLabel(label, titel, rolle)).toBe(amBildschirm(label, titel, rolle))
   })
 
   it('und im fremdsprachigen Block-Abschnitt trägt weiterhin die Rolle allein', () => {
     // Der eigentliche Ertrag: Wer die Eröffnung hat, liest seine Rolle — nicht
     // „Canción 1 · Oración · Palabras de introducción · Vorsitz".
-    expect(zuteilungsLabel('ERÖFFNUNG', 'Canción 1 · Oración · Palabras de introducción', 'Vorsitz'))
+    expect(edgeLabel('ERÖFFNUNG', 'Canción 1 · Oración · Palabras de introducción', 'Vorsitz'))
       .toBe('Vorsitz')
     // In einem farbigen Abschnitt dagegen steht der (fremdsprachige) Titel
     // vorn und die Rolle dahinter.
-    expect(zuteilungsLabel('NUESTRA VIDA CRISTIANA', 'Estudio bíblico de la congregación', 'Leiter'))
+    expect(edgeLabel('NUESTRA VIDA CRISTIANA', 'Estudio bíblico de la congregación', 'Leiter'))
       .toBe('Estudio bíblico de la congregación · Leiter')
   })
 })

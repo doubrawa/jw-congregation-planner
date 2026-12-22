@@ -164,6 +164,7 @@ export function sitzung(state: AppState, action: SitzungAktion): AppState {
         gruppenbesuche: p.gruppenbesuche ?? [],
         // Ältere Momentaufnahmen kennen die Vormerkungen nicht.
         vortraege: p.vortraege ?? [],
+        vorgemerkteAnlaesse: p.vorgemerkteAnlaesse ?? [],
         // Ältere Momentaufnahmen kennen die Trolleys nicht.
         trolleys: p.trolleys ?? [],
         trolleyTermine: p.trolleyTermine ?? [],
@@ -186,6 +187,7 @@ export function sitzung(state: AppState, action: SitzungAktion): AppState {
         sentLog: p.sentLog ?? {},
         // Ebenso aus einer älteren Momentaufnahme.
         persoenlich: p.persoenlich ?? {},
+        nachrichten: p.nachrichten ?? {},
         reminders: p.reminders,
         auxClass: p.auxClass,
         congLang: p.congLang,

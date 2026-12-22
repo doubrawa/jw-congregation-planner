@@ -29,6 +29,7 @@ import type {
   Member,
   Notification,
   Person,
+  NachrichtLog,
   PersoenlichLog,
   PlanerNotizen,
   Reminders,
@@ -51,9 +52,12 @@ import {
   gruppenbesuchFromRow,
   type PersonRow,
   personFromRow,
+  type AnlassRow,
   type VortragRow,
+  anlassFromRow,
   vortragFromRow,
 } from '../zeilen'
+import type { VorgemerkterAnlass } from '../../data/vorgemerkte-anlaesse'
 import type { VorgemerkterVortrag } from '../../data/vortragsplan'
 import type { Anwesenheit } from '../../data/anwesenheit'
 import type { TauschAnfrage } from '../../data/tausch'
@@ -99,6 +103,7 @@ interface SentLogRow {
   sent_at: string
   user_id: string | null
   persoenlich_at: string | null
+  nachricht_at: string | null
 }
 
 /**
@@ -200,6 +205,8 @@ export interface CongregationData {
    * Admin und Planer (RLS) — die Versammlung sieht einen Vortrag in seiner Woche.
    */
   vortraege: VorgemerkterVortrag[]
+  /** Vorgemerkte Termine der Versammlung, aufsteigend nach Woche — für alle. */
+  vorgemerkteAnlaesse: VorgemerkterAnlass[]
   /** Trolleys und ihre Termine ab dem Montag dieser Woche. */
   trolleys: Trolley[]
   trolleyTermine: TrolleyTermin[]
@@ -229,6 +236,8 @@ export interface CongregationData {
   sentLog: SentLog
   /** Wer davon kein Konto hat — und ob der Planer es ihm selbst gesagt hat. */
   persoenlich: PersoenlichLog
+  /** Wem davon jemand die fertige Nachricht geschickt hat (T241). */
+  nachrichten: NachrichtLog
 }
 
 export type LoadResult =
@@ -284,7 +293,7 @@ export async function loadCongregationData(userId: string): Promise<LoadResult> 
     .gte('start', verteilungAb)
     .order('start', { ascending: false })
 
-  const [cong, persons, services, groups, weeks, absences, gruende, notifs, confs, members, linkRows, fsRulesRows, fsWeeksRows, sentLogRows, besuchRows, vortragRows, trolleyRows, trolleyTerminRows, planRows, planEintragRows, absageRows, anwesenheitRows, tauschRows, abgelehntRows, notizRows] = await Promise.all([
+  const [cong, persons, services, groups, weeks, absences, gruende, notifs, confs, members, linkRows, fsRulesRows, fsWeeksRows, sentLogRows, besuchRows, vortragRows, anlassRows, trolleyRows, trolleyTerminRows, planRows, planEintragRows, absageRows, anwesenheitRows, tauschRows, abgelehntRows, notizRows] = await Promise.all([
     supabase.from('congregations').select(CONG_SPALTEN.join(', ')).eq('id', congregationId).maybeSingle(),
     supabase.from('persons').select(PERSON_SPALTEN).eq('congregation_id', congregationId).order('created_at'),
     supabase.from('services').select('*').eq('congregation_id', congregationId).order('position'),
@@ -346,7 +355,7 @@ export async function loadCongregationData(userId: string): Promise<LoadResult> 
       (von, bis) =>
         db
           .from('assignment_log')
-          .select('task_key, name, sent_at, user_id, persoenlich_at', { count: 'exact' })
+          .select('task_key, name, sent_at, user_id, persoenlich_at, nachricht_at', { count: 'exact' })
           .eq('congregation_id', congregationId)
           .order('sent_at', { ascending: false })
           .order('id')
@@ -367,6 +376,13 @@ export async function loadCongregationData(userId: string): Promise<LoadResult> 
     supabase
       .from('vortraege')
       .select('id, woche, redner, versammlung, eigener, person_id, thema, lied')
+      .eq('congregation_id', congregationId)
+      .gte('woche', verteilungAb)
+      .order('woche'),
+    // Vorgemerkte Termine der Versammlung — ebenso; ein paar Zeilen im Jahr.
+    supabase
+      .from('anlaesse')
+      .select('id, woche, art, von, bis, zeit, ort')
       .eq('congregation_id', congregationId)
       .gte('woche', verteilungAb)
       .order('woche'),
@@ -481,6 +497,8 @@ export async function loadCongregationData(userId: string): Promise<LoadResult> 
   if (besuchRows.error) console.error('[gruppenbesuche]', besuchRows.error.message)
   // Ebenso die vorgemerkten Vorträge.
   if (vortragRows.error) console.error('[vortraege]', vortragRows.error.message)
+  // Ebenso die vorgemerkten Termine.
+  if (anlassRows.error) console.error('[anlaesse]', anlassRows.error.message)
   // Ebenso die Trolleys.
   if (trolleyRows.error) console.error('[trolleys]', trolleyRows.error.message)
   if (trolleyTerminRows.error) console.error('[trolley_termine]', trolleyTerminRows.error.message)
@@ -586,6 +604,7 @@ export async function loadCongregationData(userId: string): Promise<LoadResult> 
     fsWeeks,
     gruppenbesuche: ((besuchRows.data ?? []) as GruppenbesuchRow[]).map(gruppenbesuchFromRow),
     vortraege: ((vortragRows.data ?? []) as VortragRow[]).map(vortragFromRow),
+    vorgemerkteAnlaesse: ((anlassRows.data ?? []) as AnlassRow[]).map(anlassFromRow),
     trolleys: ((trolleyRows.data ?? []) as TrolleyRow[]).map(trolleyFromRow),
     trolleyTermine: trolleyTerminRows.data.map(trolleyTerminFromRow),
     plaene: planListe,
@@ -619,6 +638,11 @@ export async function loadCongregationData(userId: string): Promise<LoadResult> 
     sentLog: Object.fromEntries(tagebuch.map((r) => [sentKey(r.task_key, r.name), r.sent_at])),
     persoenlich: Object.fromEntries(
       tagebuch.filter((r) => r.user_id === null).map((r) => [sentKey(r.task_key, r.name), r.persoenlich_at]),
+    ),
+    // Nur ohne Konto, wie darüber: Wer sich inzwischen angemeldet hat, bekommt
+    // seine Nachrichten von der App.
+    nachrichten: Object.fromEntries(
+      tagebuch.flatMap((r) => (r.user_id === null && r.nachricht_at ? [[sentKey(r.task_key, r.name), r.nachricht_at]] : [])),
     ),
   }
 

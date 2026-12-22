@@ -2,8 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppState } from '../../src/app/context'
 import { reducer } from '../../src/app/reducer'
+import { setAnlass, setAnlassTermin } from '../../src/data/anlass'
 import { deriveMyTasks } from '../../src/data/planung/aufgaben'
-import type { Person } from '../../src/data/types'
+import type { Meeting, Person } from '../../src/data/types'
 import { BLAETTER, demoZustand, entwicklerStart, parseDebugHash, type Blatt } from './demo-start'
 import { DEMO_ADMIN, DEMO_PERSONS } from './testdaten'
 import { ENTWICKLER_HEUTE, uhrAusHash, uhrStellen } from './uhr'
@@ -61,7 +62,33 @@ describe('demoZustand – der Bestand der Tests und der Entwicklerseite', () => 
   })
 })
 
+describe('Die Woche des Gedächtnismahls (T243)', () => {
+  it('steht in den Testdaten genau so da, wie die App sie anlegt', () => {
+    const [, , , demo] = demoZustand().weeks
+    const { memData, dev: _dev, anlass, ...rest } = demo!
+    // Dieselbe Woche vor dem Anlass: das Wochenende wieder an seiner Stelle.
+    const vorher = { ...rest, we: memData!.verdraengt! }
+    const nachher = setAnlassTermin(setAnlass([vorher], 0, 'mem'), 0, { von: anlass!.von, zeit: anlass!.zeit, ort: anlass!.ort })[0]!
+    expect(nachher.anlass).toEqual(anlass)
+    expect(nachher.dev).toEqual(demo!.dev)
+    expect(nachher.memData).toEqual(memData)
+    // Programm und Felder gleich — in den Testdaten stehen dazu Lieder, Namen und zwei Dienste.
+    const bau = (m: Meeting) => m.sections.map((s) => [s.label, s.farbe, s.items.map((i) => ('title' in i ? [i.title.replace(/ \d+/, ''), i.names.map((n) => [n.rolle, n.bereichsKey, n.male])] : []))])
+    const ohneDienste = (m: Meeting) => bau(m).filter(([label]) => label !== 'HILFSDIENSTE')
+    expect(JSON.stringify(ohneDienste(demo!.we))).toBe(JSON.stringify(ohneDienste(nachher.we)))
+    expect(demo!.we.sections.map((s) => s.label)).toEqual(nachher.we.sections.map((s) => s.label))
+    expect(demo!.we.end).toBe(nachher.we.end)
+  })
+})
+
 describe('entwicklerStart – was der Hash der Entwicklerseite verlangt', () => {
+  it('w= öffnet die genannte Woche — eine, die es nicht gibt, lässt die erste stehen', () => {
+    expect(entwicklerStart('#s=planen&tab=we&w=4')).toMatchObject({ week: 3, tab: 'we' })
+    expect(entwicklerStart('#s=planen&tab=edit&w=4')).toMatchObject({ week: 3, tab: 'edit' })
+    expect(entwicklerStart('#s=planen&w=40').week).toBe(entwicklerStart('#s=planen').week)
+    expect(entwicklerStart('#s=planen&w=0').week).toBe(entwicklerStart('#s=planen').week)
+  })
+
   it('ohne Hash: Start-Bildschirm, angemeldet ist niemand — also keine eigenen Aufgaben', () => {
     const s = entwicklerStart('')
     expect(s.dataStatus).toBe('ready')

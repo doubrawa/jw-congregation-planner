@@ -5,14 +5,17 @@ import { Zeichen } from '../bausteine/Zeichen'
 import { zusammenkunftName } from '../components/anlass-name'
 import { DatePicker } from '../components/DatePicker'
 import { gebundenesDatum } from '../components/datum-anzeige'
-import { anlassArt } from '../data/anlass'
+import { anlassArt, ORT_HOECHSTENS } from '../data/anlass'
+import { istMahlAbend, mahlStelle } from '../data/gedaechtnismahl'
 import { istAusgefallen, MEETING_TABS, weichtAb } from '../data/helpers'
-import { meetingDate, meetingTime } from '../data/meeting-dates'
+import { meetingDate, meetingTime, tagNach } from '../data/meeting-dates'
 import type { Anlass, AnlassArt, MeetingKey } from '../data/types'
 import { ziffernDerSprache } from '../i18n/anzeige-ziffern'
 import type { Dict } from '../i18n/ui'
 import { LOCALES } from '../i18n/langs'
 import { useProgWeek, useT } from '../i18n/useT'
+import { FreitextFeld } from './FreitextFeld'
+import { MahlKarte } from './MahlKarte'
 import { ProgrammBlatt } from './ProgrammBlatt'
 import { SonderwochePanel } from './SonderwochePanel'
 import { TerminePanel } from './TerminePanel'
@@ -46,10 +49,11 @@ const ANLAESSE = {
  *
  * | Karte | Was hier eingestellt wird |
  * | --- | --- |
- * | **Anlass der Woche** | normal, Kreisaufseher, Kongress, Gedächtnismahl — samt Termin |
+ * | **Anlass der Woche** | normal, Kreisaufseher, Kongress, Gedächtnismahl — samt Termin und Ort |
+ * | **Gedächtnismahl** | wie viele die Symbole herumreichen, welche Dienste es braucht (`MahlKarte`) |
  * | **Zusammenkünfte dieser Woche** | je Zusammenkunft: findet statt · Wochentag · Uhrzeit · Grund („Verlegen") |
  * | **Weitere Termine** | Pionierbesprechung und was sonst ansteht (T63) |
- * | **Programm** | die Punkte unter „Unser Leben als Christ" (`ProgrammBlatt`) |
+ * | **Programm** | die Punkte unter „Unser Leben als Christ" (`ProgrammBlatt`) — nicht, wenn das Gedächtnismahl an ihrer Stelle steht |
  */
 export function WochePanel() {
   const { state, dispatch } = useApp()
@@ -61,6 +65,7 @@ export function WochePanel() {
 
   const art = anlassArt(rawWeek)
   const termin = rawWeek.anlass
+  const mahl = mahlStelle(rawWeek)
   const termine = (patch: Partial<Anlass>) => dispatch({ type: 'setAnlassTermin', patch })
   // Der eigene Datumswähler statt des nativen Feldes — wie bei den
   // Abwesenheiten. Die gemeinsamen Beschriftungen einmal binden.
@@ -96,7 +101,15 @@ export function WochePanel() {
           <div className="sonder-row sonder-row--termin">
             <div className="sonder-feld">
               <span className="sonder-label">{t.s89Datum}</span>
-              <DatePicker value={termin?.von ?? ''} onChange={(iso) => termine({ von: iso })} {...dp} ariaLabel={t.s89Datum} />
+              {/* Nur Tage dieser Woche: Der Abend steht in ihr. */}
+              <DatePicker
+                value={termin?.von ?? ''}
+                onChange={(iso) => termine({ von: iso })}
+                min={rawWeek.start}
+                max={tagNach(rawWeek.start, 6)}
+                {...dp}
+                ariaLabel={t.s89Datum}
+              />
             </div>
             <label className="sonder-feld">
               <span className="sonder-label">{t.a11yTime}</span>
@@ -132,7 +145,12 @@ export function WochePanel() {
             </div>
           </div>
         )}
+        {(art === 'mem' || art === 'kongress') && (
+          <FreitextFeld marke={t.ortLbl} wert={termin?.ort ?? ''} hoechstens={ORT_HOECHSTENS} onText={(ort) => termine({ ort })} />
+        )}
       </section>
+
+      {mahl && <MahlKarte meeting={rawWeek[mahl]} />}
 
       {/* Beide Zusammenkünfte, in der Reihenfolge der Woche. Der Anlass oben hat
           seine Wirkung schon gesetzt — hier kann der Admin sie übersteuern:
@@ -153,20 +171,22 @@ export function WochePanel() {
         <TerminePanel />
       </section>
 
-      <section className="karte einrichten-karte">
-        <h2 className="abschnitt-titel karte-titel">{t.programmTitel}</h2>
-        <button type="button" className="einrichten-verweis" onClick={() => setProgrammOffen(true)}>
-          <span className="einrichten-verweis-text">
-            <span>{t.programmpunkteBearbeiten}</span>
-            {week.book && (
-              <span className="klein-text" lang={sprache}>
-                {tpw(week.book)}
-              </span>
-            )}
-          </span>
-          <Zeichen name="weiter" />
-        </button>
-      </section>
+      {mahl !== 'mid' && (
+        <section className="karte einrichten-karte">
+          <h2 className="abschnitt-titel karte-titel">{t.programmTitel}</h2>
+          <button type="button" className="einrichten-verweis" onClick={() => setProgrammOffen(true)}>
+            <span className="einrichten-verweis-text">
+              <span>{t.programmpunkteBearbeiten}</span>
+              {week.book && (
+                <span className="klein-text" lang={sprache}>
+                  {tpw(week.book)}
+                </span>
+              )}
+            </span>
+            <Zeichen name="weiter" />
+          </button>
+        </section>
+      )}
 
       {programmOffen && <ProgrammBlatt onClose={() => setProgrammOffen(false)} />}
     </>
@@ -177,6 +197,9 @@ export function WochePanel() {
  * Eine Zusammenkunft der Woche: wann sie stattfindet — durchgestrichen, wenn
  * sie ausfällt — und „Verlegen", das ihre Abweichung aufklappt (Tag, Uhrzeit,
  * findet statt, Grund). Weicht sie schon ab, steht die Abweichung offen da.
+ *
+ * Das Gedächtnismahl steht nur da: Sein Tag und seine Uhrzeit gehören dem
+ * Anlass darüber.
  */
 function ZusammenkunftZeile({ tab }: { tab: MeetingKey }) {
   const { state } = useApp()
@@ -185,19 +208,27 @@ function ZusammenkunftZeile({ tab }: { tab: MeetingKey }) {
   const [offen, setOffen] = useState(() => weichtAb(week, tab))
   if (!week) return null
   const zeiten = state.congregation.times
-  const wann = `${gebundenesDatum(meetingDate(week, tab, zeiten), state.lang, 'tag')} · ${ziffernDerSprache(meetingTime(week, tab, zeiten), state.lang)}`
+  const mahl = istMahlAbend(week[tab])
+  const wann = [
+    gebundenesDatum(meetingDate(week, tab, zeiten), state.lang, 'tag'),
+    ziffernDerSprache(meetingTime(week, tab, zeiten), state.lang),
+  ]
+    .filter(Boolean)
+    .join(' · ')
   return (
     <div className="einrichten-zusammenkunft">
       <div className="einrichten-zeile">
         <span className="einrichten-zeile-text">
           <span className="einrichten-wann">{istAusgefallen(week, tab) ? <s>{wann}</s> : wann}</span>
-          <span className="klein-text">{zusammenkunftName(tab, t)}</span>
+          <span className="klein-text">{zusammenkunftName(week, tab, t)}</span>
         </span>
-        <button type="button" className="verweis-leise" aria-expanded={offen} onClick={() => setOffen((o) => !o)}>
-          {t.verlegen}
-        </button>
+        {!mahl && (
+          <button type="button" className="verweis-leise" aria-expanded={offen} onClick={() => setOffen((o) => !o)}>
+            {t.verlegen}
+          </button>
+        )}
       </div>
-      {offen && <SonderwochePanel tab={tab} />}
+      {offen && !mahl && <SonderwochePanel tab={tab} />}
     </div>
   )
 }

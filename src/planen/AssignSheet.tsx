@@ -10,7 +10,7 @@ import { EntfernenKnopf } from '../components/EntfernenKnopf'
 import { Sheet } from '../components/Sheet'
 import { nameTrifft } from '../components/suche'
 import { LOAD_WEEKS } from '../data/auslastung'
-import { dauerAbtrennen, herkunftVon, isSong, MEETING_TABS, ROLE_GUEST_SPEAKER, ROLE_OWN_SPEAKER, rolleBasis } from '../data/helpers'
+import { dauerAbtrennen, herkunftVon, isSong, MEETING_TABS, ROLE_GUEST_SPEAKER, ROLE_OWN_SPEAKER, rolleBasis, titelSprache } from '../data/helpers'
 import { meetingDate } from '../data/meeting-dates'
 import { platzDerAuswahl } from '../data/plaetze'
 import { buildS89ForSlot } from '../data/planung/s89'
@@ -151,6 +151,14 @@ function useZuteilenKopf(sel: SlotSelection): Kopf {
       sub: datum,
       abschnitt: sel.kind === 'helper' ? { name: t.hilfsdienste } : undefined,
     }
+  }
+
+  // Ein Dienst am Gedächtnismahl steht im Programm, heißt aber wie die
+  // Hilfsdienste in der Sprache des Lesers.
+  const rohAbschnitt = rawWeek?.[sel.tab].sections[sel.si]
+  if (rohAbschnitt && titelSprache(rohAbschnitt) === 'u') {
+    const label = tu(sel.label)
+    return { label, titel: label, sub: datum, abschnitt: { name: t.hilfsdienste } }
   }
 
   const section = week?.[sel.tab].sections[sel.si]
@@ -297,7 +305,8 @@ function ZuteilenInhalt({
   const notizen = sichtbareNotizen(state)
   // Gezählt wird, wer den Bereich hat — am Redner-Platz stehen statt dessen
   // die Ältesten und Dienstamtgehilfen (`kandidaten`), dort fehlt die Zahl.
-  const mitBereich = personen && !guest
+  // Ebenso, wo der Platz keinen Bereich verlangt (Dienste am Gedächtnismahl).
+  const mitBereich = personen && !guest && Boolean(sel.priv)
   const mitLast = candidates.some((c) => c.lastJeZusammenkunft !== undefined)
 
   /*

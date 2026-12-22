@@ -46,6 +46,7 @@ import {
   type VersandBereich,
 } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
 import { fsTag, fsTagVorbei, fsTaskKey, fsTerminText } from './fs'
+import { istMahlAbend } from './gedaechtnismahl'
 import { dieselbePerson, hatAuxKlasse, istAusgefallen, MEETING_TABS } from './helpers'
 import { istVorbei, kalendertagMs, meetingDateMs } from './meeting-dates'
 import { aufgabenBezeichnung, eachAssignedSlot } from './planung/aufgaben'
@@ -221,9 +222,10 @@ export interface WochenVergleich {
  * Dieselbe Rangfolge wie `deriveMyTasks` — dort steht sie aus demselben Grund.
  *
  * **Und der Platz muss es noch geben.** Verschwindet er, weil die ganze
- * Zusammenkunft ausfällt oder die Zusätzliche Klasse abgeschaltet wurde, hat
- * niemandem jemand etwas genommen: Die Zuteilungen ruhen, sie sind nicht
- * verwaist (dieselbe Lesart wie in `eachAssignedSlot`). Ohne diese Prüfung
+ * Zusammenkunft ausfällt, das Gedächtnismahl an ihre Stelle tritt oder die
+ * Zusätzliche Klasse abgeschaltet wurde, hat niemandem jemand etwas genommen:
+ * Die Zuteilungen ruhen, sie sind nicht verwaist (dieselbe Lesart wie in
+ * `eachAssignedSlot`). Ohne diese Prüfung
  * schickte eine Kongress-Woche — in der planmäßig **alle** Zusammenkünfte
  * ausfallen — der halben Versammlung „Zuteilung zurückgezogen".
  *
@@ -308,7 +310,7 @@ export function entzogeneZuteilungen(v: WochenVergleich): EntzogeneZuteilung[] {
 
   const out: EntzogeneZuteilung[] = []
   for (const [key, war] of alt) {
-    if (!platzNochDa(nachher, key, fsLeer)) continue
+    if (!platzNochDa(vorher, nachher, key, fsLeer)) continue
     const jetzt = neu.get(key)
     if (jetzt && dieselbePerson(war, jetzt)) continue // unverändert
     const { label, datum } = war.beschreiben()
@@ -397,7 +399,7 @@ let zuletztEntzogen: {
  * erfahren. Ebenso ein einzeln gelöschter Treffpunkt — nur ein Wochenblatt,
  * das im Ganzen leer wird, gilt als Strukturwechsel und schweigt.
  */
-function platzNochDa(nachher: Week | undefined, key: string, fsLeer: boolean): boolean {
+function platzNochDa(vorher: Week, nachher: Week | undefined, key: string, fsLeer: boolean): boolean {
   const teile = schluesselTeile(key)
   // Fremdformat: nicht wegfiltern. Wer den Schlüssel nicht deuten kann, hält
   // die Nachricht lieber zurück als sie fälschlich zu unterdrücken.
@@ -405,6 +407,10 @@ function platzNochDa(nachher: Week | undefined, key: string, fsLeer: boolean): b
   if (teile.art === 'fs') return !fsLeer
   if (!nachher) return false
   if (istAusgefallen(nachher, teile.tab)) return false
+  // Tritt das Gedächtnismahl an diese Stelle oder gibt es sie zurück, steht dort
+  // eine andere Zusammenkunft: Die vorige liegt mit ihren Zuteilungen beiseite
+  // (`memData`) und kommt mit ihnen wieder.
+  if (istMahlAbend(vorher[teile.tab]) !== istMahlAbend(nachher[teile.tab])) return false
   // Zusätzliche Klasse: die Plätze der zweiten Reihe und ihr Ratgeber hängen
   // beide an `auxRatgeber` — ist die Marke weg, zählt `raeume()` den Raum nicht
   // mehr auf. Die Namen bleiben dabei absichtlich in den Daten stehen.

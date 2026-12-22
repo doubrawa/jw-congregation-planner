@@ -160,7 +160,7 @@ export function nurNeue(vorhandeneStarts, wochen) {
 
 /**
  * Die Einordnung der App, bestückt mit dieser Versammlung: Grundplan,
- * Gruppenbesuche, vorgemerkte Vorträge, Personen und Abwesenheiten gelesen und
+ * Gruppenbesuche, vorgemerkte Termine und Vorträge, Personen und Abwesenheiten gelesen und
  * umgesetzt wie beim Laden der App (`src/lib/zeilen.ts`), dieselbe Reihenfolge
  * wie dort.
  */
@@ -172,9 +172,10 @@ async function einordnungFuer(rest, cong) {
     import('../supabase/functions/_shared/planung.ts'),
   ])
   const meine = `congregation_id=eq.${cong.id}`
-  const [regeln, besuche, vortraege, personen, abwesenheiten] = await Promise.all([
+  const [regeln, besuche, anlaesse, vortraege, personen, abwesenheiten] = await Promise.all([
     rest(`fs_rules?select=*&${meine}&order=created_at`),
     rest(`gruppenbesuche?select=id,woche,grp,person_id&${meine}&order=woche`),
+    rest(`anlaesse?select=id,woche,art,von,bis,zeit,ort&${meine}&order=woche`),
     rest(`vortraege?select=id,woche,redner,versammlung,eigener,person_id,thema,lied&${meine}&order=woche`),
     rest(`persons?select=*&${meine}&order=created_at`),
     // Seitenweise: Über 1000 Zeilen schnitte PostgREST still ab, und der feste
@@ -186,6 +187,7 @@ async function einordnungFuer(rest, cong) {
     auxClass: Boolean(cong.aux_class),
     fsRules: regeln.map(zeilen.fsRuleFromRow),
     gruppenbesuche: besuche.map(zeilen.gruppenbesuchFromRow),
+    vorgemerkteAnlaesse: anlaesse.map(zeilen.anlassFromRow),
     vortraege: vortraege.map(zeilen.vortragFromRow),
     persons: personen.map(zeilen.personFromRow),
     absences: abwesenheiten.map(zeilen.absenceFromRow),

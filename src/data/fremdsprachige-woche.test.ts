@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { APP_LANGS } from '../i18n/langs'
 import { makeTr } from '../i18n/translate'
+import { zuteilungsLabel } from '../../supabase/functions/_shared/planung.ts'
 import type { Lang } from './types'
 import { buildAbsences } from './absence'
 import {
@@ -8,7 +9,6 @@ import {
   istArt,
   serviceQualKey,
   TITEL_DIENSTVORTRAG,
-  zuteilungsLabel,
 } from './helpers'
 import { setDienstwoche, itemMinutes, lacAdd, lacAddIndex } from './meeting-edit'
 import { deriveMyTasks } from './planung/aufgaben'

@@ -55,6 +55,7 @@ import { appZahlenLaden } from '../_shared/app-zahl.ts'
 import { abbestellerFuer, vapidSetzen, type Zustellung, zustellen } from '../_shared/push.ts'
 import {
   istAusgefallenFuer,
+  ortDerZusammenkunft,
   kurzeZeit,
   personDisplayName,
   tageBisTermin,
@@ -493,7 +494,7 @@ Deno.serve(async (req: Request) => {
           if (!kind) continue
           for (const pend of pendingOfMeeting(start, tab, meeting, services, conf)) {
             vormerken(pend, kind, days, {
-              ...eintragVon(pend, terminText(start, offset, meeting.date, zeit)),
+              ...eintragVon(pend, terminText(start, offset, meeting.date, zeit, ortDerZusammenkunft(week, tab))),
               key: pend.key,
             })
           }

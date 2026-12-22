@@ -55,8 +55,8 @@ import {
   saveService,
   saveSettings,
 } from './daten/versammlung'
-import { erinnerungSenden, persoenlichBescheid, sendPlan, setEntzugMelder, sendPlanEntzug } from './daten/versand'
-import { saveFsWeek, saveWeek, saveAnwesenheit, saveVortraege } from './daten/wochen'
+import { erinnerungSenden, nachrichtVermerken, persoenlichBescheid, sendPlan, setEntzugMelder, sendPlanEntzug } from './daten/versand'
+import { saveAnlaesse, saveFsWeek, saveWeek, saveAnwesenheit, saveVortraege } from './daten/wochen'
 import {
   absageMelden,
   deleteConfirmationRows,
@@ -310,6 +310,14 @@ describe('Insert-Schreiber', () => {
       p_task_key: '2026-09-07|we|part|i-gebet|0',
       p_name: 'Gustav Test',
       p_ja: true,
+    })
+    expect(chain.from).not.toHaveBeenCalled()
+  })
+  it('nachrichtVermerken → rpc nachricht_vermerken, alle Aufgaben der Nachricht in einem Aufruf (T241)', () => {
+    nachrichtVermerken(['2026-09-07|we|part|i-gebet|0', '2026-09-07|mid|helper|mik|0'], 'Gustav Test')
+    expect(chain.rpc).toHaveBeenCalledWith('nachricht_vermerken', {
+      p_task_keys: ['2026-09-07|we|part|i-gebet|0', '2026-09-07|mid|helper|mik|0'],
+      p_name: 'Gustav Test',
     })
     expect(chain.from).not.toHaveBeenCalled()
   })
@@ -1101,6 +1109,15 @@ describe('Weitere Schreiber mit Gegenfall', () => {
     expect(chain.delete).toHaveBeenCalled()
     expect(chain.in).toHaveBeenCalledWith('id', ['v7'])
     expect(chain.upsert).toHaveBeenCalledWith([expect.objectContaining({ id: 'v1', congregation_id: 'c1', woche: '2026-09-13' })])
+  })
+
+  it('saveAnlaesse schreibt, was fehlt, als leere Spalte — sonst bliebe der alte Ort stehen (T242)', async () => {
+    saveAnlaesse('c1', [{ id: 'a1', woche: '2026-10-12', art: 'co' }], ['a7'])
+    await geschrieben()
+    expect(chain.in).toHaveBeenCalledWith('id', ['a7'])
+    expect(chain.upsert).toHaveBeenCalledWith([
+      { id: 'a1', congregation_id: 'c1', woche: '2026-10-12', art: 'co', von: null, bis: null, zeit: '', ort: '' },
+    ])
   })
 
   it('saveVortraege: scheitert das Löschen, wird nichts geschrieben — und der Fehler gemeldet', async () => {

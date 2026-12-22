@@ -27,6 +27,7 @@ import {
   ROLE_CIRCUIT,
 } from '../data/helpers'
 import { fensterJeWoche, lastJeZusammenkunft, type LastInZusammenkunft } from '../data/auslastung'
+import { istSymbolePlatz } from '../data/gedaechtnismahl'
 import { meetingDate } from '../data/meeting-dates'
 import { platzDerAuswahl } from '../data/plaetze'
 import { lastArtFuer, rangfolgeFuer } from '../data/planung/automatik'
@@ -238,6 +239,11 @@ function personenKandidaten(
    * innerhalb einer Stufe in der Rangfolge der Automatik, sonst alphabetisch.
    */
   const stufe = (c: Candidate): number => (c.absent ? 3 : c.today.length > 0 ? 2 : rang.has(c.key) ? 0 : 1)
+  // Die Symbole reichen möglichst Älteste und Dienstamtgehilfen herum (jw.org,
+  // „Unser Königreichsdienst“ 3/1989) — sie stehen in ihrer Stufe vorn.
+  const symbole = meeting ? istSymbolePlatz(meeting, sel) : false
+  const amt = new Set(symbole ? state.persons.filter((p) => p.role === 'aeltester' || p.role === 'dienstamtgehilfe').map((p) => p.id) : [])
+  const vorrang = (c: Candidate): number => (amt.has(c.key) ? 0 : 1)
   // Erst filtern, dann sortieren (siehe `fsKandidaten`): Sortiert werden
   // müssen nur die Qualifizierten. Alphabetisch, danach stabil nach Stufe und
   // Rang.
@@ -262,5 +268,5 @@ function personenKandidaten(
         andererTag: dort.length > 0 ? { tab: andererTab, aufgaben: dort } : undefined,
       }
     })
-    .sort((a, b) => stufe(a) - stufe(b) || (rang.get(a.key) ?? 0) - (rang.get(b.key) ?? 0))
+    .sort((a, b) => stufe(a) - stufe(b) || vorrang(a) - vorrang(b) || (rang.get(a.key) ?? 0) - (rang.get(b.key) ?? 0))
 }

@@ -17,6 +17,7 @@
  * läuft — vorher gibt es nichts einzutragen.
  */
 
+import { istMahlAbend } from './gedaechtnismahl'
 import { gehoertZuKennung, istAusgefallen, MEETING_TABS } from './helpers'
 import { fromIso, isoDay, meetingDate, meetingTime, regelzeit, versatzAbMontag } from './meeting-dates'
 import type { MeetingKey, MeetingTimes, Week } from './types'
@@ -186,12 +187,16 @@ export function anwesenheitJeMonat(
     return m
   }
 
+  // Das Gedächtnismahl hat eine eigene Zeile (`mahlAnwesenheit`): Mit seinen
+  // Gästen höbe es den Durchschnitt des Monats.
+  const istMahl = (woche: string, tab: MeetingKey): boolean => istMahlAbend(wochen.get(woche)?.[tab])
+
   const mitZahl = new Set<string>()
   /** Der Tag der ersten Zusammenkunft mit Zahl — ab ihm kann eine fehlen (siehe oben). */
   let ab: string | null = null
   for (const a of liste) {
     const gesamt = anwesendGesamt(a)
-    if (gesamt === null) continue
+    if (gesamt === null || istMahl(a.woche, a.tab)) continue
     const tag = tagDer(a, wochen, zeiten)
     if (ab === null || tag < ab) ab = tag
     const m = monat(tag)
@@ -205,7 +210,7 @@ export function anwesenheitJeMonat(
   const heuteIso = isoDay(heute)
   for (const week of weeks) {
     for (const tab of MEETING_TABS) {
-      if (istAusgefallen(week, tab) || mitZahl.has(`${week.start}|${tab}`)) continue
+      if (istAusgefallen(week, tab) || istMahl(week.start, tab) || mitZahl.has(`${week.start}|${tab}`)) continue
       const tag = isoDay(meetingDate(week, tab, zeiten))
       if (tag >= heuteIso || ab === null || tag < ab) continue
       monat(tag)?.je[tab].fehlt.push({ tag, woche: week.start })
@@ -220,6 +225,36 @@ export function anwesenheitJeMonat(
     }
   }
   return [...monate.values()].sort((a, b) => b.monat.localeCompare(a.monat))
+}
+
+/** Das Gedächtnismahl in der Übersicht der Anwesenden: sein Tag und die Zahl — `null`, solange sie fehlt. */
+export interface MahlAnwesenheit {
+  tag: string
+  woche: string
+  tab: MeetingKey
+  gesamt: number | null
+}
+
+/**
+ * **Die Anwesenden am Gedächtnismahl** im geladenen Jahr — für sich, nicht im
+ * Durchschnitt der Monate. Nur, was war: Vorher gibt es nichts zu zählen.
+ */
+export function mahlAnwesenheit(
+  liste: readonly Anwesenheit[],
+  weeks: readonly Week[],
+  zeiten: MeetingTimes,
+  heute: Date,
+): MahlAnwesenheit[] {
+  const heuteIso = isoDay(heute)
+  return weeks.flatMap((week) =>
+    MEETING_TABS.flatMap((tab) => {
+      if (!istMahlAbend(week[tab])) return []
+      const tag = isoDay(meetingDate(week, tab, zeiten))
+      if (tag >= heuteIso) return []
+      const a = anwesenheitDer(liste, week.start, tab)
+      return [{ tag, woche: week.start, tab, gesamt: a ? anwesendGesamt(a) : null }]
+    }),
+  )
 }
 
 /** Der Anteil per Video an allen Anwesenden — `null` ohne Zahl oder ohne einen Zugeschalteten. */

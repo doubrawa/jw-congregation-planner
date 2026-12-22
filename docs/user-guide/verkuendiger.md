@@ -107,7 +107,11 @@ Wichtigste zusammen.
   wieder zu. Alle zusammen stehen auch unter **Meine Aufgaben**. Die große
   Karte wird ein Trolley-Termin nie – er hat keine Zusage.
 - **Diese Woche in der Versammlung** – die Zusammenkünfte und die Treffpunkte
-  der Versammlung und deiner Gruppe, die in dieser Woche noch kommen.
+  der Versammlung und deiner Gruppe, die in dieser Woche noch kommen. Beim
+  Gedächtnismahl steht der Ort dabei.
+- **Zum Vormerken** – was in den nächsten Monaten ansteht, sobald ein Planer es
+  eingetragen hat: der Besuch des Kreisaufsehers, der Kongress und das
+  Gedächtnismahl, je mit Tag und Ort.
 
 Neue **Mitteilungen** zeigt die **Glocke** oben rechts mit einem Punkt; ein
 Tipp darauf öffnet sie (siehe Abschnitt 4).
@@ -306,6 +310,15 @@ Schulungsaufgabe zurück.
 
 Bist **du** eingeteilt, siehst du am Block, in welchem Raum – und auf deinem
 **S‑89‑Zettel** steht es ebenfalls.
+
+### Gedächtnismahl
+
+In der Woche des **Gedächtnismahls** steht der Abend an der Stelle der
+Zusammenkunft, die er verdrängt – mit Tag, Uhrzeit und **Ort**, denn oft ist er
+nicht im Königreichssaal. Darunter siehst du, wer die Ansprache hält, wer für das
+Brot und den Wein betet, wer die Symbole herumreicht und welche Hilfsdienste es
+an diesem Abend gibt, etwa **Türordner** oder **Garderobe**. Bist du eingeteilt,
+bestätigst du wie immer; vor deiner Aufgabe steht **Gedächtnismahl**.
 
 ### Kongress
 

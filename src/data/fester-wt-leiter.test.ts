@@ -184,6 +184,7 @@ describe('Über neueWocheEinordnen — dieselbe Einordnung für den Knopf und da
       auxClass: false,
       fsRules: [],
       gruppenbesuche: [],
+      vorgemerkteAnlaesse: [],
       vortraege,
       persons: ALLE,
       absences,
@@ -203,9 +204,12 @@ describe('Über neueWocheEinordnen — dieselbe Einordnung für den Knopf und da
     expect(leiterPlatz(week)?.pid).toBe('p-vertreter')
   })
 
-  it('fällt das Gedächtnismahl auf den Sonntag, bleibt der Platz leer', () => {
-    // Die Einordnung streicht die Zusammenkunft (`setAnlassTermin`) — erst danach kommt der Leiter.
+  it('fällt das Gedächtnismahl auf den Sonntag, wird niemand für das Studium eingetragen', () => {
+    // Die Einordnung setzt den Abend an seine Stelle (`setAnlassTermin`) — erst danach kommt der Leiter.
     const mahl: Week = { ...buildImportWeek(), anlass: { art: 'mem', von: SONNTAG } }
-    expect(leiterPlatz(einordnen(mahl))?.name).toBe('')
+    const week = einordnen(mahl)
+    expect(leiterPlatz(week)).toBeUndefined()
+    // Auch nicht in dem Wochenende, das beiseiteliegt.
+    expect(JSON.stringify(week.memData)).not.toContain('p-leiter')
   })
 })

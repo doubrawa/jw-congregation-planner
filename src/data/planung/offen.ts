@@ -5,7 +5,7 @@
 
 import { allePlaetze, leerVorOrt } from '../plaetze'
 import { RATGEBER_ROLLE } from '../aux-class'
-import { istBlockSektion, rolleMitHerkunft } from '../helpers'
+import { istBlockSektion, rolleMitHerkunft, titelSprache } from '../helpers'
 import type { Meeting, Service } from '../types'
 
 /**
@@ -46,7 +46,10 @@ export function openSlotLabels(meeting: Meeting, services: readonly Service[]): 
   // Planen-Kopf eine höhere Zahl, als das Banner darunter auflistet. Ebenso
   // ohne das leere Schlussgebet am Wochenende (`leerVorOrt`).
   // Hilfsdienste werden gebündelt: ein Eintrag je Dienst mit seiner Anzahl.
+  // Ebenso ein Punkt mit mehreren Plätzen ohne Rolle (am Gedächtnismahl die
+  // Symbole und die Dienste): einmal genannt, mit der Zahl.
   const offenJeDienst = new Map<Service, number>()
+  const offenJePunkt = new Map<string, OpenSlot>()
   for (const platz of allePlaetze(meeting, services)) {
     if (platz.slot?.name || leerVorOrt(meeting, platz)) continue
     if (platz.art === 'helper') {
@@ -61,11 +64,19 @@ export function openSlotLabels(meeting: Meeting, services: readonly Service[]): 
     // Atomen statt einem — Titel und Rolle kommen aus verschiedenen Sprachen
     // (siehe OpenSlot.rolle).
     const rolle = rolleMitHerkunft(platz.slot) ?? ''
-    out.push(
-      rolle && istBlockSektion(platz.section)
-        ? { text: rolle, lang: 'u', n: 1 }
-        : { text: platz.item.title, lang: 'p', rolle: rolle || undefined, n: 1 },
-    )
+    if (rolle) {
+      out.push(istBlockSektion(platz.section) ? { text: rolle, lang: 'u', n: 1 } : { text: platz.item.title, lang: 'p', rolle, n: 1 })
+      continue
+    }
+    const punkt = `${platz.item.iid}|${platz.aux}`
+    const da = offenJePunkt.get(punkt)
+    if (da) {
+      da.n++
+      continue
+    }
+    const eintrag: OpenSlot = { text: platz.item.title, lang: titelSprache(platz.section), n: 1 }
+    offenJePunkt.set(punkt, eintrag)
+    out.push(eintrag)
   }
   for (const [svc, n] of offenJeDienst) out.push({ text: svc.name, lang: 'u', n })
   return out

@@ -14,7 +14,8 @@
  * lesen, und `helpers.ts` muss von ihr nichts wissen.
  */
 
-import { gehoertZu, istAusgefallen, MEETING_TABS } from './helpers'
+import { mahlDienste } from './gedaechtnismahl'
+import { gehoertZu, istArt, istAusgefallen, MEETING_TABS } from './helpers'
 import { montagNach, wochenZwischen } from './meeting-dates'
 import { allePlaetze } from './plaetze'
 import { folgtDemVorsitzIn, vorsitzPlatz } from './planung/vorsitz'
@@ -74,6 +75,8 @@ function aufgabenIn(meeting: Meeting, person: Person): number {
   for (const platz of allePlaetze(meeting)) {
     if (!gehoertZu(platz.slot, person)) continue
     if (hatVorsitz && platz.art === 'programm' && folgtDemVorsitzIn(meeting, platz.section, platz.slot)) continue
+    // Ein Dienst am Gedächtnismahl steht im Programm, ist aber ein Hilfsdienst (`diensteIn`).
+    if (platz.art === 'programm' && istArt(platz.section, 'mahldienste')) continue
     count++
   }
   return count
@@ -105,9 +108,13 @@ function dienstGrenze(services: Service[] | undefined): Map<string, number> | nu
   return services ? new Map(services.map((s) => [s.key, s.count])) : null
 }
 
-/** Die Hilfsdienste einer Person in **einer** Zusammenkunft, je Dienst bis zur Platzzahl. */
+/**
+ * Die Hilfsdienste einer Person in **einer** Zusammenkunft, je Dienst bis zur
+ * Platzzahl — am Gedächtnismahl die Dienste, die der Abend selbst hat.
+ */
 function diensteIn(meeting: Meeting, person: Person, grenze: Map<string, number> | null): number {
   let count = 0
+  for (const dienst of mahlDienste(meeting)) for (const slot of dienst.names) if (gehoertZu(slot, person)) count++
   for (const [key, assigned] of Object.entries(meeting.helpers)) {
     const bis = grenze ? (grenze.get(key) ?? 0) : assigned.length
     for (let pos = 0; pos < Math.min(bis, assigned.length); pos++) {

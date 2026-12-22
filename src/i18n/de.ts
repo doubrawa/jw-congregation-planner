@@ -829,9 +829,16 @@ export const DE = {
     zusagenLeer: 'In dieser Woche gibt es nichts zu bestätigen.',
     // Wer kein Konto hat, erreicht keine Nachricht (Phase 5g-2): Der Planer sagt
     // es selbst und hakt ab. `{name}` beschriftet den Haken für Vorleseprogramme.
+    // Dafür schickt er einen fertigen Text (T241); abgehakt wird erst nach der
+    // Antwort. `{zeit}` wie oben — ein Punkt davor, denn es kann auch „jetzt" sein.
     zusagenOhneKonto: 'Noch nicht angemeldet',
-    zusagenOhneKontoHinweis: 'Bitte persönlich Bescheid geben und hier abhaken.',
+    zusagenOhneKontoHinweis: 'Schick ihnen die fertige Nachricht oder sag es ihnen selbst. Hak ab, sobald die Antwort da ist.',
     zusagenWeissBescheid: '{name} weiß Bescheid',
+    zusagenNachrichtGeschickt: 'Nachricht geschickt · {zeit}',
+    zusagenNachrichtKopiert: 'Nachricht für {name} kopiert. Füge sie jetzt in den Chat ein.',
+    // Die Nachricht selbst, in der Sprache der Versammlung. `{aufgaben}` sind
+    // ein oder mehrere Absätze: Termin, Punkt, bei Schulungsaufgaben der Partner.
+    zuteilungNachricht: 'Hallo {name},\n\ndu bist eingeteilt:\n\n{aufgaben}\n\nKannst du das übernehmen? Gib mir bitte kurz Bescheid.',
     // Unter „Wartet auf Bestätigung". `{wann}` kommt aus Intl: „heute",
     // „morgen", „in 5 Tagen" — ein Zeitadverb mitten im Satz.
     zusagenNaechsteErinnerung: 'Die nächste Erinnerung geht {wann} von selbst raus.',
@@ -844,9 +851,22 @@ export const DE = {
     anlassNormal: 'Normale Woche',
     anlassNormalText: 'Programm wie im Arbeitsheft',
     anlassCoText: 'Dienstvortrag statt Versammlungsbibelstudium',
-    // Welche, hängt am Datum des Mahls (`memAusfall`): Montag bis Freitag die
+    // Welche, hängt am Datum des Mahls (`verdraengteZusammenkunft`): Montag bis Freitag die
     // unter der Woche, sonst die am Wochenende.
-    anlassMemText: 'Eine Zusammenkunft dieser Woche entfällt',
+    anlassMemText: 'Der Abend tritt an die Stelle einer Zusammenkunft',
+    // Der Abend des Gedächtnismahls (T243): Dienste, Ort und Uhrzeit legt der
+    // Planer selbst fest — Vorgabewerte gibt es keine.
+    mahlDiensteText: 'Welche Dienste es braucht, hängt vom Ort ab.',
+    mahlDienstPh: 'Anderer Dienst',
+    mahlFehltNoch: 'Uhrzeit, Ort und Dienste legst du unter „Woche einrichten“ fest.',
+    // Termine vormerken (T242): Kreisaufseher, Kongress und Gedächtnismahl, schon
+    // bevor ihre Woche geholt ist. „Zum Vormerken" steht bei allen auf dem Start.
+    vormerkenTitel: 'Termine vormerken',
+    vormerkenText: 'Kreisaufseher, Kongress und Gedächtnismahl eintragen, sobald sie feststehen.',
+    vormerkenBtn: 'Vormerken',
+    vormerkenBlattText: 'Alle sehen den Termin auf der Startseite. Beim Holen der Woche trägt die App ihn dort ein.',
+    zumVormerken: 'Zum Vormerken',
+    toastTermin: 'Termin eingetragen.',
     zusammenkuenfteDieserWoche: 'Zusammenkünfte dieser Woche',
     weitereTermine: 'Weitere Termine',
     weitereTermineText: 'Für alles, was in dieser Woche zusätzlich stattfindet. Erscheint bei allen im Programm.',
@@ -877,6 +897,9 @@ export const DE = {
     fsSendenAlle: 'Alle Eingeteilten deiner Gruppe wissen Bescheid.',
     planSendenZuletzt: 'Zuletzt gesendet {zeit}',
     planSendenOhneKonto: 'Ohne App-Konto — bitte persönlich Bescheid geben: {namen}',
+    // Führt von dort zu den Zusagen: Unter „Noch nicht angemeldet" steht je
+    // Person die fertige Nachricht (T241).
+    nachrichtenSchicken: 'Nachrichten schicken',
     toastPlanGesendet: 'Benachrichtigte Personen: {n}',
     toastPlanNichts: 'Es war nichts zu senden',
     // Nach „Jetzt erinnern" (Phase 5g-3): je Person und Tag höchstens eine Erinnerung.

@@ -235,6 +235,97 @@ describe('Noch nicht angemeldet', () => {
 })
 
 /**
+ * **Die Nachricht an jemanden ohne Konto** (T241): je Person ein Knopf — am
+ * Handy das Teilen des Geräts, am Computer die Zwischenablage. Danach steht, wann
+ * sie hinausging; der Haken kommt erst mit der Antwort.
+ * Elke Brandt hat am Dienstag eine Schulungsaufgabe und kein Konto.
+ */
+describe('Nachricht an jemanden ohne Konto', () => {
+  const ELKE = ' Elke Brandt'
+  function gesendet(over: Partial<AppState> = {}): Partial<AppState> {
+    const s = demoZustand()
+    const woche = s.weeks.find((w) => w.start === '2026-09-07')!
+    const meldungen = offeneMeldungen(woche, undefined, s.services, s.confirmations, {}, s.congregation.times, new Date(2026, 8, 7, 9))
+    const sentLog = Object.fromEntries(meldungen.map((m) => [sentKey(m.key, m.name), '2026-09-06T18:00:00.000Z']))
+    const persoenlich = Object.fromEntries(Object.keys(sentLog).filter((k) => k.endsWith(ELKE)).map((k) => [k, null]))
+    return { sentLog, persoenlich, ...over }
+  }
+  const zeile = (c: HTMLElement) =>
+    [...karte(c, t.zusagenOhneKonto)!.querySelectorAll<HTMLElement>('.zusage-person')].find((z) => z.textContent?.includes('Elke Brandt'))!
+  const knopf = (c: HTMLElement) => zeile(c).querySelector<HTMLButtonElement>('button')!
+  /** Was die App in die Zwischenablage legt — happy-dom kennt `execCommand` nicht. */
+  const kopiert = vi.fn()
+  const geteilt = vi.fn()
+
+  beforeEach(() => {
+    kopiert.mockReset()
+    geteilt.mockReset().mockResolvedValue(undefined)
+    document.execCommand = () => {
+      kopiert((document.activeElement as HTMLTextAreaElement).value)
+      return true
+    }
+  })
+  afterEach(() => {
+    delete (navigator as { share?: unknown }).share
+  })
+  /** Ein Gerät mit Finger, das teilen kann. */
+  function handy() {
+    window.matchMedia = vi.fn().mockImplementation((abfrage: string) => ({ matches: abfrage.includes('coarse') })) as unknown as typeof window.matchMedia
+    Object.defineProperty(navigator, 'share', { value: geteilt, configurable: true })
+  }
+
+  it('am Computer kopiert der Knopf den fertigen Text — und die Aufgabe trägt „geschickt"', async () => {
+    const { container, dispatch } = zeige(gesendet())
+    expect(knopf(container).textContent).toBe(t.kopierenBtn)
+    fireEvent.click(knopf(container))
+    await waitFor(() => expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'nachrichtGeschickt', name: 'Elke Brandt' })))
+    const text = kopiert.mock.calls[0]?.[0] as string
+    expect(text).toMatch(/^Hallo Elke,\n/)
+    expect(text).toContain('Dienstag, 8. September · 19:00')
+    expect(geteilt).not.toHaveBeenCalled()
+    // Kein Haken: Ob sie zugesagt hat, weiß noch niemand.
+    expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'persoenlichBescheid' }))
+  })
+
+  it('am Handy öffnet er das Teilen des Geräts', async () => {
+    handy()
+    const { container, dispatch } = zeige(gesendet())
+    expect(knopf(container).textContent).toBe(t.teilenBtn)
+    fireEvent.click(knopf(container))
+    await waitFor(() => expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'nachrichtGeschickt' })))
+    expect(geteilt).toHaveBeenCalledWith({ text: expect.stringContaining('Hallo Elke,') })
+    expect(kopiert).not.toHaveBeenCalled()
+  })
+
+  it('wer das Teilen abbricht, hat nichts geschickt', async () => {
+    handy()
+    geteilt.mockRejectedValue(new DOMException('abgebrochen', 'AbortError'))
+    const { container, dispatch } = zeige(gesendet())
+    fireEvent.click(knopf(container))
+    await waitFor(() => expect(geteilt).toHaveBeenCalled())
+    await Promise.resolve()
+    expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it('offline geht keine hinaus: Der Plan ist vielleicht nicht mehr der von heute', async () => {
+    const { container, dispatch } = zeige(gesendet({ staleAt: Date.parse('2026-09-06T20:00:00.000Z') }))
+    fireEvent.click(knopf(container))
+    await waitFor(() => expect(dispatch).toHaveBeenCalledWith({ type: 'showToast', text: t.offlineReadOnly }))
+    expect(kopiert).not.toHaveBeenCalled()
+  })
+
+  it('ist sie geschickt, steht da, wann — auch wenn es ein anderer Planer war', () => {
+    const { sentLog, persoenlich } = gesendet() as Pick<AppState, 'sentLog' | 'persoenlich'>
+    const nachrichten = Object.fromEntries(Object.keys(persoenlich).map((k) => [k, new Date(2026, 8, 7, 7, 0).toISOString()]))
+    const { container } = zeige({ sentLog, persoenlich, nachrichten })
+    expect(zeile(container).textContent).toContain(fill(t.zusagenNachrichtGeschickt, { zeit: zahlBinden('vor 2 Stunden') }))
+    // Der Haken bleibt offen, und der Knopf bleibt da.
+    expect(zeile(container).querySelector('input')?.checked).toBe(false)
+    expect(knopf(container)).toBeTruthy()
+  })
+})
+
+/**
  * **Jetzt erinnern** (Phase 5g-3): Unter den Wartenden steht, wann die nächste
  * Erinnerung von selbst hinausgeht — und, sobald einer von ihnen die Nachricht
  * hat, „Jetzt erinnern". Die Uhr steht in UTC vor dem täglichen Lauf (08:00

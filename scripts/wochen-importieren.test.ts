@@ -5,7 +5,8 @@ import type { AppState } from '../src/app/context'
 import { initialState } from '../src/app/init'
 import { reducer } from '../src/app/reducer'
 import type { Week } from '../src/data/types'
-import { fsRuleFromRow, gruppenbesuchFromRow, personFromRow, type FsRuleRow, type GruppenbesuchRow, type PersonRow } from '../src/lib/zeilen'
+import { mahlStelle } from '../src/data/gedaechtnismahl'
+import { anlassFromRow, fsRuleFromRow, gruppenbesuchFromRow, personFromRow, type FsRuleRow, type GruppenbesuchRow, type PersonRow } from '../src/lib/zeilen'
 import { zeitenAus } from '../supabase/functions/_shared/planung.ts'
 
 /**
@@ -220,12 +221,14 @@ describe('main: eingeordnet wie beim Import in der App', () => {
       we: { date: '', end: 'Ende ca. 11:45', sections: [], helpers: {} },
       ...extra,
     }) as Week
-  const LIEFERUNG = [roh('2026-08-24'), roh('2026-08-31', { anlass: { art: 'mem', von: '2026-09-03' } })]
+  const LIEFERUNG = [roh('2026-08-24'), roh('2026-08-31', { anlass: { art: 'mem', von: '2026-09-03' } }), roh('2026-09-07')]
+  /** Vorgemerkt für die dritte Woche (T242) — in ihr gibt es nichts zu besetzen. */
+  const KONGRESS = { id: 'a1', congregation_id: C, woche: '2026-09-07', art: 'kongress' as const, von: '2026-09-11', bis: '2026-09-13', zeit: '', ort: '' }
 
   it('Woche und Treffpunkte gleichen dem, was `addImportedWeek` daraus macht', async () => {
     let n = 0
-    const { tabellen } = await fahre(() => main(['--anzahl', '2']), {
-      bestand: { congregations: [VERSAMMLUNG], fs_rules: [REGEL], gruppenbesuche: [BESUCH], persons: [PERSON] },
+    const { tabellen } = await fahre(() => main(['--anzahl', '3']), {
+      bestand: { congregations: [VERSAMMLUNG], fs_rules: [REGEL], gruppenbesuche: [BESUCH], anlaesse: [KONGRESS], persons: [PERSON] },
       funktionen: { 'import-week': () => ({ json: { week: LIEFERUNG[n++] } }) },
     })
 
@@ -239,21 +242,26 @@ describe('main: eingeordnet wie beim Import in der App', () => {
       auxClass: true,
       fsRules: [fsRuleFromRow(REGEL)],
       gruppenbesuche: [gruppenbesuchFromRow(BESUCH)],
+      vorgemerkteAnlaesse: [anlassFromRow(KONGRESS)],
       persons: [personFromRow(PERSON)],
       weeks: [],
       fsWeeks: [],
     }
     for (const week of LIEFERUNG) s = reducer(s, { type: 'addImportedWeek', week })
-    const json = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T
+    // Die Punkte des Gedächtnismahls bekommen ihre Kennung beim Einordnen — in
+    // jedem der beiden Läufe eine andere. Die der geholten Punkte („s-…") bleiben.
+    const json = <T>(x: T): T =>
+      JSON.parse(JSON.stringify(x, (k, v: unknown) => (k === 'iid' && !String(v).startsWith('s-') ? 'neu' : v))) as T
 
-    expect((tabellen.weeks ?? []).map((z) => z.data)).toEqual(json(s.weeks))
+    expect(json((tabellen.weeks ?? []).map((z) => z.data))).toEqual(json(s.weeks))
     expect((tabellen.fs_weeks ?? []).map((z) => z.data)).toEqual(json(s.fsWeeks))
 
     // Und es war nicht der Leerlauf beider Seiten: Jeder Schritt hat gewirkt.
-    const [erste, zweite] = s.weeks
+    const [erste, zweite, dritte] = s.weeks
     expect(erste?.mid.end).toBe('Ende ca. 20:15')
     expect(erste?.mid.auxRatgeber).toBeDefined()
-    expect(zweite?.dev?.mid?.cancelled).toBe(true)
+    expect(mahlStelle(zweite)).toBe('mid')
+    expect(dritte?.dev?.mid?.cancelled && dritte.dev.we?.cancelled).toBe(true)
     expect(s.fsWeeks[0]?.[0]).toMatchObject({ grp: G1, leader: 'Probe Besuch', lpid: P1 })
   })
 

@@ -1031,7 +1031,8 @@ manuell änderbar); niemand bekommt **Hilfsdienst und Programmpunkt am selben
 Tag**; die Verteilung bleibt über eine mitlaufende **Strichliste** ausgeglichen;
 der **Wachtturm-Studium-Leiter** ist fest (Aufgabenbereich der Person), sein
 **Vertreter** springt bei Abwesenheit ein; nicht besetzbare Slots (z. B. alle
-Qualifizierten abwesend) bleiben **offen**. Die Strichliste zählt nur ein
+Qualifizierten abwesend) bleiben **offen**; das **Gedächtnismahl** lässt sie
+aus, der Abend wird von Hand geplant (T243). Die Strichliste zählt nur ein
 **gleitendes Fenster** (2 Wochen davor + 2 danach, `LOAD_RADIUS` in
 `src/data/auslastung.ts` — dieselben fünf Wochen, die das Zuteilen-Blatt
 zeigt), damit uralte Einteilungen nicht ewig nachwirken; bei Gleichstand
@@ -1105,7 +1106,9 @@ Und drei Takte:
    dieser Woche. Verschickt wird nur, was noch nicht verschickt war — das
    Versand-Tagebuch `assignment_log` merkt sich Platz und Name. Das Panel zeigt dem Planer, wie viele noch nichts wissen,
    wann zuletzt etwas hinausging und wen er mangels App-Konto persönlich
-   ansprechen muss. Gelesen werden Bestätigungen und Tagebuch nur für **diese**
+   ansprechen muss. Für sie liegt unter „Zusagen" je Person die fertige Nachricht
+   zum Teilen oder Kopieren (T241); wann sie hinausging, steht im Tagebuch
+   (`nachricht_at`), „weiß Bescheid" erst mit der Antwort. Gelesen werden Bestätigungen und Tagebuch nur für **diese**
    Woche — die steht im Aufgaben-Schlüssel selbst, in zwei Formen
    (`<Montag>|…` und `fs|<Montag>|…`); beide Tabellen wachsen sonst ungebremst
    in jeden Knopfdruck hinein. Das **öffentliche Zeugnisgeben** (T120) hat einen
@@ -1255,7 +1258,7 @@ beide ab dem Montag der laufenden Woche gezählt
 
 | Frist | Was |
 | --- | --- |
-| **ein Jahr** | die Wochen und was zu ihnen gehört: Programm samt Zuteilungen (`weeks`), Treffpunkte (`fs_weeks`), Zusagen, Absagen (`absagen`), Versand-Tagebuch, Gruppenbesuche, vorgemerkte Vorträge, Weitere Pläne samt Einträgen — die gerechte Verteilung fragt, wer am längsten wartet; dazu die Abwesenheiten (ab ihrem Ende), mit denen die Auswertung rechnet; und die Anmeldung eines Geräts (`auth.sessions`, IP-Adresse und Browserkennung), wenn sie ein Jahr nicht benutzt wurde — das Gerät braucht danach einen neuen Link |
+| **ein Jahr** | die Wochen und was zu ihnen gehört: Programm samt Zuteilungen (`weeks`), Treffpunkte (`fs_weeks`), Zusagen, Absagen (`absagen`), Versand-Tagebuch, Gruppenbesuche, vorgemerkte Vorträge und Termine, Weitere Pläne samt Einträgen — die gerechte Verteilung fragt, wer am längsten wartet; dazu die Abwesenheiten (ab ihrem Ende), mit denen die Auswertung rechnet; und die Anmeldung eines Geräts (`auth.sessions`, IP-Adresse und Browserkennung), wenn sie ein Jahr nicht benutzt wurde — das Gerät braucht danach einen neuen Link |
 | **acht Wochen** | Mitteilungen, Erinnerungs-Tagebuch, der Grund einer Abwesenheit (ab ihrem Ende; der Lauf leert `absences.reason`), Trolley-Termine, abgelaufene Anmelde-Links, Fehlermeldungen von den Geräten (`geraete_fehler`, siehe unten), das Protokoll von Supabase Auth (`auth.audit_log_entries`: E-Mail und IP-Adresse je Anmeldung) |
 | **ein Tag** | Fehlversuche beim Anmelden (IP-Adressen) |
 

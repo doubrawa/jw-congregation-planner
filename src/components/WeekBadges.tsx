@@ -12,9 +12,6 @@ import './components.css'
 /**
  * Hinweis, dass diese Zusammenkunft in dieser Woche **nicht stattfindet** (T30).
  *
- * Auch beim Gedächtnismahl steht er da: Das Datum des Mahls streicht die
- * Zusammenkunft, die es verdrängt (`setAnlassTermin`).
- *
  * Zu sehen ist der Name der Zusammenkunft, durchgestrichen — das ist
  * unmissverständlich, auch ohne Satz. Vorgelesen wird dazu „entfällt"
  * (`druckEntfaellt`, dasselbe Wort wie auf dem Druckbogen): Das Durchstreichen
@@ -28,7 +25,7 @@ import './components.css'
 export function AusfallBanner({ week, tab }: { week: Week | undefined; tab: MeetingKey }) {
   const { t } = useT()
   if (!week || !istAusgefallen(week, tab)) return null
-  const name = zusammenkunftName(tab, t)
+  const name = zusammenkunftName(week, tab, t)
   const grund = abweichungsGrund(week, tab)
   return (
     <div className="ausfall-banner" role="status">

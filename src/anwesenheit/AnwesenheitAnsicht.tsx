@@ -10,6 +10,7 @@ import { useDruckBogen } from '../druck/useDruckBogen'
 import { useT } from '../i18n/useT'
 import { AnwesenheitBlatt } from './AnwesenheitBlatt'
 import { AnwesenheitDruck } from './AnwesenheitDruck'
+import { mahlZeile, useMahlAnwesenheit, type MahlMitZahl } from './mahl-anwesenheit'
 import './anwesenheit.css'
 
 /** Wie die Zahlen geschrieben werden — von der Auswertung (`k.zahl`, `k.prozent`), in der Schrift der Sprache. */
@@ -25,6 +26,9 @@ interface Format {
  * Anteil per Video — Zahlen zum Abschreiben für den Bericht. Bis zum 1.12.2026
  * stand darüber der Verlauf als Linie und je Monat eine Karte.
  *
+ * Das Gedächtnismahl steht für sich darunter: Mit seinen Gästen verschöbe es
+ * den Durchschnitt des Monats (`mahlAnwesenheit`).
+ *
  * Wo eine Zusammenkunft stattfand, aber keine Zahl hat, steht ihr Tag
  * darunter; ein Tipp darauf öffnet das Eintragen. Unten „Für den Bericht
  * drucken". Die Monate rechnet die Auswertung (`useAnwesenheitMonate`); die
@@ -39,8 +43,13 @@ export function AnwesenheitAnsicht({ monate, zahl, prozent }: { monate: readonly
   const mitZahl = monate.filter((m) => MEETING_TABS.some((tab) => m.je[tab].anzahl > 0))
   const monatsName = (iso: string) => gebundenesDatum(fromIso(iso), state.lang, 'monatJahr')
   const tagText = (iso: string) => gebundenesDatum(fromIso(iso), state.lang, 'wochentagZahl')
+  const mahl = useMahlAnwesenheit()
+  const mahlMitZahl = mahl.filter((m): m is MahlMitZahl => m.gesamt !== null)
   // Die Tage ohne Zahl, der jüngste zuerst — über alle Monate in einer Zeile.
-  const fehlt = monate.flatMap((m) => MEETING_TABS.flatMap((tab) => m.je[tab].fehlt.map((f) => ({ ...f, tab })))).sort((a, b) => b.tag.localeCompare(a.tag))
+  const fehlt = [
+    ...monate.flatMap((m) => MEETING_TABS.flatMap((tab) => m.je[tab].fehlt.map((f) => ({ ...f, tab })))),
+    ...mahl.filter((m) => m.gesamt === null),
+  ].sort((a, b) => b.tag.localeCompare(a.tag))
 
   const oeffnen = (woche: string, tab: MeetingKey) => {
     const week = state.weeks.find((w) => w.start === woche)
@@ -50,9 +59,8 @@ export function AnwesenheitAnsicht({ monate, zahl, prozent }: { monate: readonly
 
   return (
     <div className="aw-anwesend">
-      {mitZahl.length === 0 ? (
-        <p className="aw-leer">{t.awAnwesenheitKeine}</p>
-      ) : (
+      {mitZahl.length === 0 && mahlMitZahl.length === 0 && <p className="aw-leer">{t.awAnwesenheitKeine}</p>}
+      {mitZahl.length > 0 && (
         <>
           <table className="aw-tabelle">
             <thead>
@@ -80,6 +88,12 @@ export function AnwesenheitAnsicht({ monate, zahl, prozent }: { monate: readonly
           <p className="klein-text">{t.awInKlammern}</p>
         </>
       )}
+      {mahlMitZahl.map((m) => (
+        <p key={m.woche} className="aw-anwesend-mahl">
+          <span>{mahlZeile(m.tag, t, state.lang)}</span>
+          <b>{zahl(m.gesamt)}</b>
+        </p>
+      ))}
       {fehlt.length > 0 && (
         <p className="aw-anwesend-fehlt">
           <span>{t.awAnwesenheitOhne}</span>
@@ -95,7 +109,7 @@ export function AnwesenheitAnsicht({ monate, zahl, prozent }: { monate: readonly
         </p>
       )}
       {mitZahl.length > 0 && (
-        <button type="button" className="knopf-pille aw-anwesend-drucken" onClick={() => drucken(<AnwesenheitDruck monate={mitZahl} />)}>
+        <button type="button" className="knopf-pille aw-anwesend-drucken" onClick={() => drucken(<AnwesenheitDruck monate={mitZahl} mahl={mahlMitZahl} />)}>
           {t.awAnwesenheitDrucken}
         </button>
       )}

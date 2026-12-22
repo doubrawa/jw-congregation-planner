@@ -301,15 +301,15 @@ describe('Wen haben wir übersehen?', () => {
 
   it('kennt die App bei jedem den Tag seiner Bereiche, steht keine Karte „Noch nie dran" da', () => {
     const s = zustand(JAHR)
-    const nie = new Set(rechnung(s).uebersehen.nieDran.map((z) => z.pid))
-    expect(nie.size).toBeGreaterThan(0)
+    expect(rechnung(s).uebersehen.nieDran.length).toBeGreaterThan(0)
     // Alle Bereiche erst seit dieser Woche: neu dort, weder übersehen noch nie dran.
     const seit = tagNach(MONTAG, -3)
     const mitTagen = {
       ...s,
-      persons: s.persons.map((p) =>
-        nie.has(p.id) ? { ...p, privSeit: Object.fromEntries(Object.keys(p.priv).filter((b) => privWert(p.priv, b)).map((b) => [b, seit])) } : p,
-      ),
+      persons: s.persons.map((p) => ({
+        ...p,
+        privSeit: Object.fromEntries(Object.keys(p.priv).filter((b) => privWert(p.priv, b)).map((b) => [b, seit])),
+      })),
     }
     expect(rechnung(mitTagen).uebersehen.nieDran).toEqual([])
     const { container } = zeige(mitTagen)
@@ -390,6 +390,7 @@ describe('Zusagen im Blick', () => {
       confirmations: {},
       sentLog: {},
       persoenlich: {},
+      nachrichten: {},
       zeiten: s.congregation.times,
       konfliktVon: () => undefined,
       heute: UHR,

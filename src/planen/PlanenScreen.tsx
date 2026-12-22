@@ -8,9 +8,12 @@ import { WeekStrip } from '../components/WeekStrip'
 import { AusfallBanner } from '../components/WeekBadges'
 import { WochenWahl } from '../components/WochenWahl'
 import { hatAuxKlasse } from '../data/aux-class'
+import { istMahlAbend } from '../data/gedaechtnismahl'
 import { mtab } from '../data/helpers'
 import { geplantesThema, rechteVon, treffpunktGruppe } from '../data/rechte'
 import { useProgWeek, useT } from '../i18n/useT'
+import { istProgrammAbschnitt } from '../programm/programm-zeilen'
+import { MahlDienstePanel } from './MahlDienstePanel'
 import { PlanenAktionen } from './PlanenAktionen'
 import { planArt, unteransichtDesPlans, zumPlanDerWoche } from './planen-raster'
 import { ZuteilenSpalte } from './AssignSheet'
@@ -208,9 +211,10 @@ function PlanenBody() {
           <AusfallBanner week={rawWeek} tab={tab} />
 
           {/* Was der Import im Arbeitsheft geraten hat (T163) — es betrifft
-              nur die Zusammenkunft unter der Woche. Die Punkte darunter
-              tragen ihre Marke (`MeetingSection`). */}
-          {tab === 'mid' && rawWeek.befunde && rawWeek.befunde.length > 0 && (
+              nur die Zusammenkunft unter der Woche, nicht das Gedächtnismahl
+              an ihrer Stelle. Die Punkte darunter tragen ihre Marke
+              (`MeetingSection`). */}
+          {tab === 'mid' && !istMahlAbend(rawMeeting) && rawWeek.befunde && rawWeek.befunde.length > 0 && (
             <HeftBefunde
               befunde={rawWeek.befunde}
               week={week}
@@ -237,7 +241,7 @@ function PlanenBody() {
               wird er übersprungen statt die Ansicht abstürzen zu lassen. */}
           {meeting.sections.map((section, si) => {
             const rawSection = rawMeeting.sections[si]
-            if (!rawSection) return null
+            if (!rawSection || !istProgrammAbschnitt(rawSection)) return null
             return (
               <MeetingSection
                 key={rawSection.label}
@@ -253,7 +257,7 @@ function PlanenBody() {
 
           <AuxCounselorPanel meeting={rawMeeting} />
 
-          <HelpersPanel meeting={meeting} />
+          {istMahlAbend(rawMeeting) ? <MahlDienstePanel rawWeek={rawWeek} /> : <HelpersPanel meeting={meeting} />}
         </>
       )}
     </section>

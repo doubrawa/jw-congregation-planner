@@ -71,7 +71,9 @@ const FRAG: Record<string, Record<string, string>> = {
     "ohne Zuteilungen": "بدون تعيينات",
     "Montag": "الاثنين",
     "Brot": "الخبز", "Wein": "الخمر", "nach Sonnenuntergang": "بعد غروب الشمس",
-    "Dienstvortrag": "خطاب الخدمة", "Schlussvortrag": "خطاب", "DIENSTVORTRAG": "خطاب الخدمة", "GEDÄCHTNISMAHL": "الذِّكرى"
+    "Dienstvortrag": "خطاب الخدمة", "Schlussvortrag": "خطاب", "DIENSTVORTRAG": "خطاب الخدمة", "GEDÄCHTNISMAHL": "الذِّكرى",
+    // Der Abend des Gedächtnismahls (T243).
+    "Gedächtnismahl": "الذِّكرى", "Ansprache": "خطاب", "Gebet für das Brot": "الصلاة قبل تمرير الخبز", "Gebet für den Wein": "الصلاة قبل تمرير الخمر", "Symbole herumreichen": "تمرير الرمزين", "Türordner": "مرشد الباب", "Garderobe": "غرفة المعاطف", "Parkplatz": "موقف السيارات",
   },
   fa: {
     "Schüler": "شاگرد", "Partner": "دستیار", "Ratgeber": "مشاور", "Kreisaufseher": "سرپرست حوزه",
@@ -116,7 +118,9 @@ const FRAG: Record<string, Record<string, string>> = {
     "ohne Zuteilungen": "بدون تعیین",
     "Montag": "دوشنبه",
     "Brot": "نان", "Wein": "شراب", "nach Sonnenuntergang": "پس از غروب آفتاب",
-    "Dienstvortrag": "سخنرانی خدمتی", "Schlussvortrag": "سخنرانی", "DIENSTVORTRAG": "سخنرانی خدمتی", "GEDÄCHTNISMAHL": "مراسم یادبود"
+    "Dienstvortrag": "سخنرانی خدمتی", "Schlussvortrag": "سخنرانی", "DIENSTVORTRAG": "سخنرانی خدمتی", "GEDÄCHTNISMAHL": "مراسم یادبود",
+    // Der Abend des Gedächtnismahls (T243).
+    "Gedächtnismahl": "مراسم یادبود", "Ansprache": "سخنرانی", "Gebet für das Brot": "دعای نان", "Gebet für den Wein": "دعای شراب", "Symbole herumreichen": "دست‌به‌دست گرداندن نان و شراب", "Türordner": "راهنمای در", "Garderobe": "رخت‌کن", "Parkplatz": "پارکینگ",
   },
   en: {
     "Schüler": "Student", "Partner": "Assistant", "Ratgeber": "Counselor",
@@ -138,11 +142,13 @@ const FRAG: Record<string, Record<string, string>> = {
     'Ton / Video': 'Audio / video', 'Mikrofone': 'Microphones', 'Ordner / Eingang': 'Attendants', 'Reinigung': 'Cleaning',
     'Zoom-Ordner': 'Zoom attendant', 'Eingangsordner': 'Entrance attendant', 'Saalordner': 'Hall attendant', 'Rundgangsordner': 'Roving attendant',
     'Dienstvortrag': 'Service talk', "Schlussvortrag": "Concluding Service Talk", 'Kreisaufseher': 'Circuit overseer', 'DIENSTVORTRAG': 'SERVICE TALK',
-    'GEDÄCHTNISMAHL': 'MEMORIAL', 'Gedächtnismahl-Ansprache': 'Memorial talk',
+    'GEDÄCHTNISMAHL': 'MEMORIAL',
     'Symbole herumreichen': 'Passing the emblems', 'Brot': 'Bread', 'Wein': 'Wine', 'Redner': 'Speaker',
     'nach Sonnenuntergang': 'after sundown',
     'Montag': 'Monday',
     'ohne Zuteilungen': 'without assignments',
+    // Der Abend des Gedächtnismahls (T243).
+    'Gedächtnismahl': 'Memorial', 'Ansprache': 'Talk', 'Gebet für das Brot': 'Prayer over the bread', 'Gebet für den Wein': 'Prayer over the wine', 'Türordner': 'Door attendant', 'Garderobe': 'Cloakroom', 'Parkplatz': 'Parking',
   },
   es: {
     "Schüler": "Estudiante", "Partner": "Ayudante", "Ratgeber": "Consejero",
@@ -164,11 +170,13 @@ const FRAG: Record<string, Record<string, string>> = {
     'Ton / Video': 'Audio y video', 'Mikrofone': 'Micrófonos', 'Ordner / Eingang': 'Acomodadores', 'Reinigung': 'Limpieza',
     'Zoom-Ordner': 'Acomodador de Zoom', 'Eingangsordner': 'Acomodador de entrada', 'Saalordner': 'Acomodador de sala', 'Rundgangsordner': 'Acomodador itinerante',
     'Dienstvortrag': 'Discurso de servicio', "Schlussvortrag": "Discurso de servicio final", 'Kreisaufseher': 'Superintendente de circuito', 'DIENSTVORTRAG': 'DISCURSO DE SERVICIO',
-    'GEDÄCHTNISMAHL': 'CONMEMORACIÓN', 'Gedächtnismahl-Ansprache': 'Discurso de la Conmemoración',
+    'GEDÄCHTNISMAHL': 'CONMEMORACIÓN',
     'Symbole herumreichen': 'Pasar los emblemas', 'Brot': 'Pan', 'Wein': 'Vino', 'Redner': 'Orador',
     'nach Sonnenuntergang': 'después de la puesta del sol',
     'Montag': 'lunes',
     'ohne Zuteilungen': 'sin asignaciones',
+    // Der Abend des Gedächtnismahls (T243).
+    'Gedächtnismahl': 'Conmemoración', 'Ansprache': 'Discurso', 'Gebet für das Brot': 'Oración por el pan', 'Gebet für den Wein': 'Oración por el vino', 'Türordner': 'Acomodador de puerta', 'Garderobe': 'Guardarropa', 'Parkplatz': 'Estacionamiento',
   },
   fr: {
     "Schüler": "Élève", "Partner": "Interlocuteur", "Ratgeber": "Conseiller",
@@ -190,11 +198,13 @@ const FRAG: Record<string, Record<string, string>> = {
     'Ton / Video': 'Sonorisation / vidéo', 'Mikrofone': 'Micros', 'Ordner / Eingang': 'Placeurs', 'Reinigung': 'Ménage',
     'Zoom-Ordner': 'Placeur Zoom', 'Eingangsordner': 'Placeur à l\u2019entrée', 'Saalordner': 'Placeur de salle', 'Rundgangsordner': 'Placeur volant',
     'Dienstvortrag': 'Discours de service', "Schlussvortrag": "Discours de service de conclusion", 'Kreisaufseher': 'Responsable de circonscription', 'DIENSTVORTRAG': 'DISCOURS DE SERVICE',
-    'GEDÄCHTNISMAHL': 'MÉMORIAL', 'Gedächtnismahl-Ansprache': 'Discours du Mémorial',
+    'GEDÄCHTNISMAHL': 'MÉMORIAL',
     'Symbole herumreichen': 'Passage des emblèmes', 'Brot': 'Pain', 'Wein': 'Vin', 'Redner': 'Orateur',
     'nach Sonnenuntergang': 'après le coucher du soleil',
     'Montag': 'lundi',
     'ohne Zuteilungen': 'sans attributions',
+    // Der Abend des Gedächtnismahls (T243).
+    'Gedächtnismahl': 'Mémorial', 'Ansprache': 'Discours', 'Gebet für das Brot': 'Prière pour le pain', 'Gebet für den Wein': 'Prière pour le vin', 'Türordner': 'Placeur à la porte', 'Garderobe': 'Vestiaire', 'Parkplatz': 'Parking',
   },
   it: {
     "Schüler": "Studente", "Partner": "Assistente", "Ratgeber": "Consigliere",
@@ -216,7 +226,9 @@ const FRAG: Record<string, Record<string, string>> = {
     'Königreichssaal': 'Sala del Regno',
     'Mikrofone': 'Microfoni', 'Ton / Video': 'Audio/video', 'Ordner / Eingang': 'Uscieri', 'Reinigung': 'Pulizie',
     'Zoom-Ordner': 'Usciere Zoom', 'Eingangsordner': 'Usciere all’ingresso', 'Saalordner': 'Usciere di sala', 'Rundgangsordner': 'Usciere itinerante', 'Dienstvortrag': 'Discorso di servizio', "Schlussvortrag": "Discorso di servizio conclusivo",
-    "ohne Zuteilungen": "senza incarichi", "Brot": "Pane", "Wein": "Vino", "nach Sonnenuntergang": "dopo il tramonto", "Montag": "Lunedì"
+    "ohne Zuteilungen": "senza incarichi", "Brot": "Pane", "Wein": "Vino", "nach Sonnenuntergang": "dopo il tramonto", "Montag": "Lunedì",
+    // Der Abend des Gedächtnismahls (T243).
+    'Gedächtnismahl': 'Commemorazione', 'Ansprache': 'Discorso', 'Gebet für das Brot': 'Preghiera per il pane', 'Gebet für den Wein': 'Preghiera per il vino', 'Symbole herumreichen': 'Passaggio degli emblemi', 'Türordner': 'Usciere alla porta', 'Garderobe': 'Guardaroba', 'Parkplatz': 'Parcheggio',
   },
   pl: {
     "Schüler": "Uczestnik", "Partner": "Pomocnik", "Ratgeber": "Doradca",
@@ -238,7 +250,9 @@ const FRAG: Record<string, Record<string, string>> = {
     'Königreichssaal': 'Sala Królestwa',
     'Mikrofone': 'Mikrofony', 'Ton / Video': 'Dźwięk/wideo', 'Ordner / Eingang': 'Porządkowi', 'Reinigung': 'Sprzątanie',
     'Zoom-Ordner': 'Porządkowy Zoom', 'Eingangsordner': 'Porządkowy przy wejściu', 'Saalordner': 'Porządkowy w sali', 'Rundgangsordner': 'Porządkowy obchodu', 'Dienstvortrag': 'Przemówienie służbowe', "Schlussvortrag": "Końcowe przemówienie służbowe",
-    "ohne Zuteilungen": "bez zadań", "Brot": "Chleb", "Wein": "Wino", "nach Sonnenuntergang": "po zachodzie słońca", "Montag": "Poniedziałek"
+    "ohne Zuteilungen": "bez zadań", "Brot": "Chleb", "Wein": "Wino", "nach Sonnenuntergang": "po zachodzie słońca", "Montag": "Poniedziałek",
+    // Der Abend des Gedächtnismahls (T243).
+    'Gedächtnismahl': 'Pamiątka', 'Ansprache': 'Przemówienie', 'Gebet für das Brot': 'Modlitwa przed podaniem chleba', 'Gebet für den Wein': 'Modlitwa przed podaniem wina', 'Symbole herumreichen': 'Podawanie emblematów', 'Türordner': 'Porządkowy przy drzwiach', 'Garderobe': 'Szatnia', 'Parkplatz': 'Parking',
   },
   ru: {
     "Schüler": "Учащийся", "Partner": "Помощник", "Ratgeber": "Советник",
@@ -260,7 +274,9 @@ const FRAG: Record<string, Record<string, string>> = {
     'Königreichssaal': 'Зал Царства',
     'Mikrofone': 'Микрофоны', 'Ton / Video': 'Звук/видео', 'Ordner / Eingang': 'Распорядители', 'Reinigung': 'Уборка',
     'Zoom-Ordner': 'Распорядитель Zoom', 'Eingangsordner': 'Распорядитель у входа', 'Saalordner': 'Распорядитель в зале', 'Rundgangsordner': 'Распорядитель обхода', 'Dienstvortrag': 'Служебная речь', "Schlussvortrag": "Заключительная служебная речь",
-    "ohne Zuteilungen": "без заданий", "Brot": "Хлеб", "Wein": "Вино", "nach Sonnenuntergang": "после захода солнца", "Montag": "Понедельник"
+    "ohne Zuteilungen": "без заданий", "Brot": "Хлеб", "Wein": "Вино", "nach Sonnenuntergang": "после захода солнца", "Montag": "Понедельник",
+    // Der Abend des Gedächtnismahls (T243).
+    'Gedächtnismahl': 'Вечеря воспоминания', 'Ansprache': 'Речь', 'Gebet für das Brot': 'Молитва перед передачей хлеба', 'Gebet für den Wein': 'Молитва перед передачей вина', 'Symbole herumreichen': 'Передача символов', 'Türordner': 'Распорядитель у дверей', 'Garderobe': 'Гардероб', 'Parkplatz': 'Автостоянка',
   },
   uk: {
     "Schüler": "Учень", "Partner": "Напарник", "Ratgeber": "Порадник",
@@ -282,7 +298,9 @@ const FRAG: Record<string, Record<string, string>> = {
     'Königreichssaal': 'Зал Царства',
     'Mikrofone': 'Мікрофони', 'Ton / Video': 'Звук/відео', 'Ordner / Eingang': 'Розпорядники', 'Reinigung': 'Прибирання',
     'Zoom-Ordner': 'Розпорядник Zoom', 'Eingangsordner': 'Розпорядник біля входу', 'Saalordner': 'Розпорядник у залі', 'Rundgangsordner': 'Розпорядник обходу', 'Dienstvortrag': 'Службова промова', "Schlussvortrag": "Заключна службова промова",
-    "ohne Zuteilungen": "без завдань", "Brot": "Хліб", "Wein": "Вино", "nach Sonnenuntergang": "після заходу сонця", "Montag": "Понеділок"
+    "ohne Zuteilungen": "без завдань", "Brot": "Хліб", "Wein": "Вино", "nach Sonnenuntergang": "після заходу сонця", "Montag": "Понеділок",
+    // Der Abend des Gedächtnismahls (T243).
+    'Gedächtnismahl': 'Спомин', 'Ansprache': 'Промова', 'Gebet für das Brot': 'Молитва перед передаванням хліба', 'Gebet für den Wein': 'Молитва перед передаванням вина', 'Symbole herumreichen': 'Передавання символів', 'Türordner': 'Розпорядник біля дверей', 'Garderobe': 'Гардероб', 'Parkplatz': 'Автостоянка',
   },
   ro: {
     "Schüler": "Cursant", "Partner": "Partener", "Ratgeber": "Consilier",
@@ -304,7 +322,9 @@ const FRAG: Record<string, Record<string, string>> = {
     'Königreichssaal': 'Sala Regatului',
     'Mikrofone': 'Microfoane', 'Ton / Video': 'Audio/video', 'Ordner / Eingang': 'Uşieri', 'Reinigung': 'Curățenie',
     'Zoom-Ordner': 'Uşier Zoom', 'Eingangsordner': 'Uşier la intrare', 'Saalordner': 'Uşier de sală', 'Rundgangsordner': 'Uşier de rond', 'Dienstvortrag': 'Cuvântare de serviciu', "Schlussvortrag": "Cuvântare",
-    "ohne Zuteilungen": "fără însărcinări", "Brot": "Pâine", "Wein": "Vin", "nach Sonnenuntergang": "după apusul soarelui", "Montag": "Luni"
+    "ohne Zuteilungen": "fără însărcinări", "Brot": "Pâine", "Wein": "Vin", "nach Sonnenuntergang": "după apusul soarelui", "Montag": "Luni",
+    // Der Abend des Gedächtnismahls (T243).
+    'Gedächtnismahl': 'Comemorarea', 'Ansprache': 'Cuvântare', 'Gebet für das Brot': 'Rugăciune pentru pâine', 'Gebet für den Wein': 'Rugăciune pentru vin', 'Symbole herumreichen': 'Trecerea emblemelor din mână în mână', 'Türordner': 'Uşier la uşă', 'Garderobe': 'Garderobă', 'Parkplatz': 'Parcare',
   },
   tr: {
     "Schüler": "Öğrenci", "Partner": "Yardımcı", "Ratgeber": "Danışman",
@@ -326,7 +346,9 @@ const FRAG: Record<string, Record<string, string>> = {
     'Königreichssaal': 'İbadet Salonu',
     'Mikrofone': 'Mikrofonlar', 'Ton / Video': 'Ses/video', 'Ordner / Eingang': 'Görevliler', 'Reinigung': 'Temizlik',
     'Zoom-Ordner': 'Zoom görevlisi', 'Eingangsordner': 'Giriş görevlisi', 'Saalordner': 'Salon görevlisi', 'Rundgangsordner': 'Devriye görevlisi', 'Dienstvortrag': 'Hizmet konuşması', "Schlussvortrag": "Konuşma",
-    "ohne Zuteilungen": "görev atanmadan", "Brot": "Ekmek", "Wein": "Şarap", "nach Sonnenuntergang": "gün batımından sonra", "Montag": "Pazartesi"
+    "ohne Zuteilungen": "görev atanmadan", "Brot": "Ekmek", "Wein": "Şarap", "nach Sonnenuntergang": "gün batımından sonra", "Montag": "Pazartesi",
+    // Der Abend des Gedächtnismahls (T243).
+    'Gedächtnismahl': 'Anma Toplantısı', 'Ansprache': 'Konuşma', 'Gebet für das Brot': 'Ekmek için dua', 'Gebet für den Wein': 'Şarap için dua', 'Symbole herumreichen': 'Sembollerin dolaştırılması', 'Türordner': 'Kapı görevlisi', 'Garderobe': 'Vestiyer', 'Parkplatz': 'Otopark',
   },
 };
 // --- Wochenend-Vorlage-Atome (unsere eigenen Strings, nicht von jw.org) -------

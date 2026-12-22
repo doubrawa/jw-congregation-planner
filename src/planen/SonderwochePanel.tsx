@@ -1,9 +1,9 @@
-import { useState } from 'react'
 import { useApp } from '../app/context'
 import { abweichung, weichtAb } from '../data/helpers'
 import { meetingOffset, meetingTime, wdAusVersatz } from '../data/meeting-dates'
 import type { MeetingKey } from '../data/types'
 import { useT } from '../i18n/useT'
+import { FreitextFeld } from './FreitextFeld'
 import { VERSAETZE, wochentagName } from './wochentage'
 import { zusammenkunftName } from '../components/anlass-name'
 import { Switch } from '../components/Switch'
@@ -40,19 +40,12 @@ import { Switch } from '../components/Switch'
 export function SonderwochePanel({ tab }: { tab: MeetingKey }) {
   const { state, dispatch } = useApp()
   const { t } = useT()
-  /*
-   * Der Grund, wie er gerade getippt wird. `setAbweichung` trimmt ihn — allein
-   * aus dem Zustand gespeist, verlor das Feld jedes Leerzeichen am Ende sofort
-   * wieder, und aus „Kongress in Nürnberg" wurde „KongressinNürnberg". Beim
-   * Verlassen gilt wieder der gespeicherte Text.
-   */
-  const [grundEntwurf, setGrundEntwurf] = useState<string | null>(null)
   const week = state.weeks[state.week]
   if (!week) return null
 
   const abw = abweichung(week, tab)
   const findetStatt = abw?.cancelled !== true
-  const name = zusammenkunftName(tab, t)
+  const name = zusammenkunftName(week, tab, t)
 
   // Der gerade geltende Termin — aus Abweichung, eigenem Termin oder
   // Einstellungen. Er ist zugleich die Vorbelegung: wählt der Planer denselben
@@ -116,21 +109,7 @@ export function SonderwochePanel({ tab }: { tab: MeetingKey }) {
         </div>
       )}
 
-      <label className="sonder-feld sonder-feld--grund">
-        <span className="sonder-label">{t.grundOpt}</span>
-        <input
-          type="text"
-          className="sonder-grund"
-          dir="auto"
-          value={grundEntwurf ?? abw?.reason ?? ''}
-          onChange={(e) => {
-            setGrundEntwurf(e.target.value)
-            setzen({ reason: e.target.value })
-          }}
-          onBlur={() => setGrundEntwurf(null)}
-        />
-      </label>
-
+      <FreitextFeld marke={t.grundOpt} wert={abw?.reason ?? ''} onText={(reason) => setzen({ reason })} />
     </div>
   )
 }

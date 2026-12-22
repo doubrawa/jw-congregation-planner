@@ -67,6 +67,16 @@ export const zuDenWochen = (mitSpalte: boolean, von: 'planung' | 'start' = 'plan
     ? zumPlanen('zusammenkuenfte', von)
     : { type: 'navigate', screen: 'wochen', ...(von === 'start' ? { von } : {}) }
 
+/**
+ * **Woher ein Sprung in den Plan kommt** (`planenVon`) — von der Seite der
+ * Wochen von dort; aus dem Plan selbst bleibt, woher er kam. Als Zusatz zu
+ * `navigate`: ohne Herkunft fehlt das Feld.
+ */
+export function vonHier({ screen, planenVon }: Pick<AppState, 'screen' | 'planenVon'>): { von?: NonNullable<AppState['planenVon']> } {
+  const von = screen === 'wochen' ? 'wochen' : screen === 'planen' ? planenVon : null
+  return von ? { von } : {}
+}
+
 /** Wohin Zurück beim Planen führt — `null`: Es führt aus dem Planen hinaus (`zumAnsehen`). */
 export type ZurueckZiel = 'planung' | 'wochen' | 'start'
 

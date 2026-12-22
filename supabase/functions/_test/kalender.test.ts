@@ -145,6 +145,34 @@ describe('Die eigenen Plätze', () => {
     })
   })
 
+  it('das Gedächtnismahl: eine Stunde, an seinem Ort, mit seinem Namen vor der Aufgabe (T243)', () => {
+    const abend = (time: string, ort: string): { start: string; data: Week }[] => [
+      {
+        start: W1,
+        data: {
+          mid: mitte({ name: '' }, { name: '' }),
+          we: {
+            sections: [
+              { label: 'GEDÄCHTNISMAHL', items: [{ iid: 'g1', title: 'Gebet für das Brot', names: [{ name: 'Simon Krüger', pid: 'p-simon' }] }] },
+              { label: 'HILFSDIENSTE', items: [{ iid: 'g2', title: 'Türordner', names: [{ name: 'Simon Krüger', pid: 'p-simon' }] }] },
+            ],
+            helpers: {},
+          },
+          dev: { we: { wd: 6, time } },
+          anlass: { art: 'mem', ort },
+        },
+      },
+    ]
+    const plaetze = (time: string, ort: string) => eigenePlaetze(daten({ wochen: abend(time, ort), treffpunkte: [] }))
+    expect(plaetze('19:30', 'Stadthalle')).toMatchObject([
+      { tag: '2026-09-12', von: '19:30', bis: '20:30', ort: 'Stadthalle', titel: 'Gedächtnismahl · Gebet für das Brot' },
+      { tag: '2026-09-12', von: '19:30', bis: '20:30', ort: 'Stadthalle', titel: 'Gedächtnismahl · Türordner' },
+    ])
+    // Ohne eingetragenen Ort ist es im Saal — und ohne Uhrzeit gibt es noch keinen Termin.
+    expect(plaetze('19:30', '')[0]?.ort).toBe('Hauptstraße 12, Musterstadt')
+    expect(plaetze('', 'Stadthalle')).toEqual([])
+  })
+
   it('nichts vor dem ersten Tag des Kalenders', () => {
     expect(eigenePlaetze(daten({ ab: '2026-09-10' })).map((x) => x.key)).toEqual([MIK_W1_ENDE])
   })

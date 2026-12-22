@@ -97,6 +97,7 @@ function momentaufnahme(userId: string): HydratePayload {
     fsWeeks: [],
     gruppenbesuche: [],
     vortraege: [],
+    vorgemerkteAnlaesse: [],
     trolleys: [],
     trolleyTermine: [],
     plaene: [],

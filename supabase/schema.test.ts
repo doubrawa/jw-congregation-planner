@@ -256,6 +256,19 @@ describe('die Rechteprüfungen stehen im Schema', () => {
     expect(text).toContain('revoke all on function public.persoenlich_bescheid(text, text, boolean) from anon;')
   })
 
+  it('Nachricht geschickt: dieselben Grenzen wie der Haken — und der Haken bleibt, wie er ist (T241)', () => {
+    const fn = funktionsRuempfe(schema).get('nachricht_vermerken') ?? ''
+    expect(fn).toContain('security definer')
+    expect(fn).toContain('if not public.darf_zuteilen() then')
+    expect(fn).toContain('where congregation_id = public.my_congregation_id()')
+    expect(fn).toContain('and user_id is null')
+    expect(fn).not.toMatch(/insert into/i)
+    expect(fn).not.toContain('persoenlich_at')
+    const text = normiert(schema)
+    expect(text).toContain('alter table public.assignment_log add column if not exists nachricht_at timestamptz;')
+    expect(text).toContain('revoke all on function public.nachricht_vermerken(text[], text) from anon;')
+  })
+
   it('unmittelbar in notifications schreiben nur Planer — der Verkündiger-Zweig ist weg', () => {
     // Er war nie erreichbar (die App fand keinen Empfänger) und hielte eine
     // zweite Lesart derselben Regel offen.
@@ -450,6 +463,16 @@ describe('die Rechteprüfungen stehen im Schema', () => {
       expect(regel).toContain('for all')
       expect(regel).toContain('using (congregation_id = public.my_congregation_id() and public.darf_zuteilen())')
       expect(regel).toContain('with check (congregation_id = public.my_congregation_id() and public.darf_zuteilen())')
+    })
+
+    it('vorgemerkte Termine (T242): lesen darf die Versammlung, schreiben, wer zuteilt', () => {
+      const alle = r()
+      expect([...alle.keys()].filter((name) => name.startsWith('anlaesse_'))).toEqual(['anlaesse_select', 'anlaesse_zuteilen'])
+      expect(alle.get('anlaesse_select')).toContain('for select')
+      expect(alle.get('anlaesse_select')).not.toContain('darf_zuteilen')
+      const schreiben = alle.get('anlaesse_zuteilen') ?? ''
+      expect(schreiben).toContain('using (congregation_id = public.my_congregation_id() and public.darf_zuteilen())')
+      expect(schreiben).toContain('with check (congregation_id = public.my_congregation_id() and public.darf_zuteilen())')
     })
 
     it('Zusagen eines neu besetzten Platzes räumen Admin und Planer überall, der Gruppenaufseher bei den Treffpunkten', () => {

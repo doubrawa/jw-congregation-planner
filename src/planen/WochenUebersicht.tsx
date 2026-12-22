@@ -10,6 +10,7 @@ import type { Dict } from '../i18n/ui'
 import { fill, programmSpanne, useProgWeeks, useT } from '../i18n/useT'
 import { spurDerWoche } from './plan-spur'
 import { HolenKnopf } from './ProgrammHolen'
+import { TermineKarte } from './TermineVormerken'
 import { VortragsplanKarte } from './VortragsplanKarte'
 import { useWochenKarten } from './useWochenKarten'
 import { naechsteHolWoche, type WochenKarte, type WochenLage } from './wochen-uebersicht'
@@ -24,9 +25,10 @@ function lageText(lage: NonNullable<WochenLage>, t: Dict): string {
  * **Die Wochen beim Planen** (T121, Entwürfe `GWochen`, `GDesktopPlanen`): je
  * geladene Woche ab der laufenden eine Karte — Spanne, darunter der Anlass
  * oder wann sie ist, rechts was zu tun ist, unten die Spur. Darunter die
- * nächste Woche, deren Programm noch nicht geholt ist, mit „Holen", und der
- * Vortragsplan aus dem Planungsprogramm (T122) — die beiden Importe für die
- * kommenden Wochen an einer Stelle, auf der Seite wie in der Spalte.
+ * nächste Woche, deren Programm noch nicht geholt ist, mit „Holen", die
+ * vorgemerkten Termine (T242) und der Vortragsplan aus dem Planungsprogramm
+ * (T122) — was die kommenden Wochen vorbereitet, an einer Stelle, auf der Seite
+ * wie in der Spalte.
  *
  * `spalte`: die Spalte links neben dem Plan am Desktop. Dort ist die gezeigte
  * Woche umrandet, und ein Tipp wechselt nur die Woche — Zusammenkunft oder
@@ -98,6 +100,7 @@ export function WochenListe({ spalte = false }: { spalte?: boolean }) {
         )
       })}
       <HolenKarte montag={naechsteHolWoche(state.weeks, fromIso(tag))} />
+      <TermineKarte />
       <VortragsplanKarte />
     </div>
   )
@@ -106,16 +109,19 @@ export function WochenListe({ spalte = false }: { spalte?: boolean }) {
 /**
  * Die nächste Woche, deren Programm noch nicht da ist — gestrichelt, mit
  * „Holen". Ihre Spanne steht in der Sprache des Lesers: Ein Arbeitsheft-Text
- * dafür gibt es ja noch nicht.
+ * dafür gibt es ja noch nicht. Ist für sie etwas vorgemerkt, steht es dabei.
  */
 function HolenKarte({ montag }: { montag: string }) {
   const { state } = useApp()
   const { t } = useT()
+  const vorgemerkt = state.vorgemerkteAnlaesse.find((v) => v.woche === montag)
   return (
     <div className="holen-karte">
       <span className="holen-karte-text">
         <span className="holen-karte-spanne">{wochenSpanne(montag, state.lang)}</span>
-        <span className="klein-text">{t.programmNichtGeholt}</span>
+        <span className="klein-text">
+          {[anlassName(vorgemerkt?.art, t), t.programmNichtGeholt].filter(Boolean).join(' · ')}
+        </span>
       </span>
       <HolenKnopf className="knopf-pille knopf-pille--akzent" />
     </div>

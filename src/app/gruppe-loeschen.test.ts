@@ -60,6 +60,7 @@ function stand(over: Partial<AppState> = {}): AppState {
     // fragen das Versand-Tagebuch.
     sentLog: {},
     persoenlich: {},
+    nachrichten: {},
     ...over,
   } as AppState
 }

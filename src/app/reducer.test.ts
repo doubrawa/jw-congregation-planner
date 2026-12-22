@@ -21,14 +21,16 @@ import {
   DEMO_SERVICES,
 } from '../../tests/testdaten/testdaten'
 import { LABEL_VORTRAG, LABEL_WT_STUDIUM } from '../data/constants'
+import { mahlStelle } from '../data/gedaechtnismahl'
 import { displayName, isGuestRole, isNameless, isQualified, isSong, istAusgefallen, ROLE_OWN_SPEAKER, serviceQualKey } from '../data/helpers'
 import { allePlaetze, auswahlFuer, platzKey } from '../data/plaetze'
 import { diensteDerSprache } from './useDienste'
 import { fsTaskKey, genFsWeek, neueRegel } from '../data/fs'
-import { deriveMyTasks } from '../data/planung/aufgaben'
+import { deriveMyTasks, eachAssignedSlot } from '../data/planung/aufgaben'
 import { sentKey } from '../data/planung/schluessel'
 import { punktKey } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
 import { rechteVon } from '../data/rechte'
+import { tagNach } from '../data/meeting-dates'
 import { itemMinutes } from '../data/meeting-edit'
 import { DE as t } from '../i18n/de'
 import { alsFreitext } from '../i18n/translate'
@@ -79,6 +81,7 @@ function makeState(over: Partial<AppState> = {}): AppState {
     fsWeeks: buildDemoFsWeeks(),
     gruppenbesuche: [],
     vortraege: [],
+    vorgemerkteAnlaesse: [],
     trolleys: [],
     trolleyTermine: [],
     plaene: [],
@@ -98,6 +101,7 @@ function makeState(over: Partial<AppState> = {}): AppState {
     confirmations: {},
     sentLog: {},
     persoenlich: {},
+    nachrichten: {},
     confirmOpen: false,
     myTaskId: null,
     absageId: null,
@@ -1102,12 +1106,12 @@ describe('Import', () => {
 
   /*
     T65 — die Gedächtnismahl-Woche kommt aus dem Import mit ihrem Anlass, aber
-    **ohne** Strich. Welche Zusammenkunft entfällt, leitet der Client ab; die
+    **ohne** den Abend. An wessen Stelle er tritt, leitet der Client ab; die
     Edge Function tut es ausdrücklich nicht. So steht die Regel an einer Stelle
     — sie ein zweites Mal serverseitig zu führen war schon einmal die Ursache
     eines Fehlers (B8/T40).
   */
-  it('eine importierte Gedächtnismahl-Woche bekommt ihren Ausfall abgeleitet', () => {
+  it('eine importierte Gedächtnismahl-Woche bekommt ihren Abend', () => {
     const s = makeState()
     const week: Week = {
       ...s.weeks[0]!,
@@ -1116,21 +1120,17 @@ describe('Import', () => {
       anlass: { art: 'mem', von: '2026-04-02' }, // Donnerstag
     }
     const next = reducer(s, { type: 'addImportedWeek', week })
-    const neu = next.weeks.at(-1)!
-    expect(istAusgefallen(neu, 'mid')).toBe(true)
-    expect(istAusgefallen(neu, 'we')).toBe(false)
+    expect(mahlStelle(next.weeks.at(-1))).toBe('mid')
   })
 
-  it('fällt das Mahl aufs Wochenende, entfällt jene', () => {
+  it('fällt das Mahl aufs Wochenende, steht er dort', () => {
     const s = makeState()
     const week: Week = {
       ...s.weeks[0]!,
       start: '2024-03-18',
       anlass: { art: 'mem', von: '2024-03-24' }, // Sonntag — die Woche gibt es im Heft
     }
-    const neu = reducer(s, { type: 'addImportedWeek', week }).weeks.at(-1)!
-    expect(istAusgefallen(neu, 'we')).toBe(true)
-    expect(istAusgefallen(neu, 'mid')).toBe(false)
+    expect(mahlStelle(reducer(s, { type: 'addImportedWeek', week }).weeks.at(-1))).toBe('we')
   })
 
   it('eine gewöhnliche Woche bleibt ungestrichen', () => {
@@ -1393,6 +1393,51 @@ describe('Entzug: der Reducer räumt ab', () => {
     const next = reducer(s, { type: 'assign', name: 'Neue Person', pid: 'neu-1' })
     expect(next.sentLog[eintrag]).toBeUndefined()
     expect(next.sentLog[FREMD]).toBeDefined()
+  })
+
+  it('ohne Konto gehen Haken und „Nachricht geschickt" mit — zurückgeteilt fängt er von vorn an', () => {
+    const { sel, eintrag } = gemeldeterPlatz()
+    const zeit = '2026-08-30T10:00:00Z'
+    const s = makeState({
+      slotSel: sel,
+      sentLog: { [eintrag]: zeit, [FREMD]: zeit },
+      persoenlich: { [eintrag]: zeit, [FREMD]: null },
+      nachrichten: { [eintrag]: zeit, [FREMD]: zeit },
+    })
+    const next = reducer(s, { type: 'assign', name: 'Neue Person', pid: 'neu-1' })
+    expect([next.persoenlich, next.nachrichten]).toEqual([{ [FREMD]: null }, { [FREMD]: zeit }])
+  })
+
+  /*
+   * Das Gedächtnismahl nimmt niemandem etwas (`platzNochDa`): Was es verdrängt,
+   * ruht. Der ganze Rundweg — eingetragen, auf den anderen Tag verschoben, gegen
+   * den Kongress getauscht, wieder zurück — lässt Zusagen, Meldungen und die
+   * Woche selbst, wie sie waren.
+   */
+  it('das Gedächtnismahl hin und zurück: jede Zusage und jede Meldung bleibt', () => {
+    const leer = makeState()
+    const woche = leer.weeks[0]!
+    const plaetze: [string, string][] = []
+    eachAssignedSlot([woche], leer.services, leer.congregation.times, (slot, key) => plaetze.push([key, slot.name]))
+    expect(plaetze.length).toBeGreaterThan(10)
+    const start = makeState({
+      confirmations: Object.fromEntries(plaetze.map(([key]) => [key, 'bestätigt' as const])),
+      sentLog: Object.fromEntries(plaetze.map(([key, name]) => [sentKey(key, name), '2026-08-30T10:00:00Z'])),
+    })
+    const schritte: AppAction[] = [
+      { type: 'setAnlass', art: 'mem' },
+      { type: 'setAnlassTermin', patch: { von: woche.start, zeit: '19:45' } },
+      { type: 'setAnlassTermin', patch: { von: tagNach(woche.start, 6) } },
+      { type: 'setAnlass', art: 'kongress' },
+      { type: 'setAnlass', art: 'mem' },
+      { type: 'setAnlass', art: null },
+    ]
+    const ende = schritte.reduce((s, schritt) => {
+      const next = reducer(s, schritt)
+      expect([next.confirmations, next.sentLog]).toEqual([start.confirmations, start.sentLog])
+      return next
+    }, start)
+    expect(ende.weeks[0]).toEqual(woche)
   })
 
   it('wer abgesagt hat, bekommt keinen Entzug — sein Eintrag bleibt, wie in der Datenbank', () => {
@@ -2326,6 +2371,7 @@ describe('hydrate / setDataStatus', () => {
     fsWeeks: buildDemoFsWeeks(),
     gruppenbesuche: [],
     vortraege: [],
+    vorgemerkteAnlaesse: [],
     trolleys: [],
     trolleyTermine: [],
     plaene: [],

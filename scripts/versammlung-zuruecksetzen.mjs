@@ -171,6 +171,9 @@ export const LEEREN = [
   // Die vorgemerkten Vorträge (T122) ebenso: Planung aus dem Vortragsplan —
   // nach dem Zurücksetzen übernimmt ihn der Planer neu.
   'vortraege',
+  // Und die vorgemerkten Termine der Versammlung (T242) — für Wochen, die noch
+  // kommen; nach dem Zurücksetzen merkt der Planer sie neu vor.
+  'anlaesse',
   // Die Trolley-Termine (T121) ebenso: Verabredungen, keine Stammdaten.
   'trolley_termine',
   // Und die Weiteren Pläne (Phase 5) — die Einträge zuerst, sie zeigen auf die Pläne.

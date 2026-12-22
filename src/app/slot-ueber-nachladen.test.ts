@@ -55,6 +55,7 @@ function ladung(weeks: Week[]): HydratePayload {
     fsWeeks: buildDemoFsWeeks(),
     gruppenbesuche: [],
     vortraege: [],
+    vorgemerkteAnlaesse: [],
     trolleys: [],
     trolleyTermine: [],
     plaene: [],

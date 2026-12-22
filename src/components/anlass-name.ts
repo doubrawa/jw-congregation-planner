@@ -1,4 +1,5 @@
-import type { AnlassArt, MeetingKey } from '../data/types'
+import { istMahlAbend } from '../data/gedaechtnismahl'
+import type { AnlassArt, MeetingKey, Week } from '../data/types'
 import type { Dict } from '../i18n/ui'
 
 /**
@@ -14,9 +15,15 @@ export function anlassName(
 }
 
 /**
- * Wie eine Zusammenkunft heißt — unter der Woche oder am Wochenende. Stand bis
- * zum 16.10.2026 neunmal von Hand da (Review, UI C9), in zwei Schreibweisen.
+ * Wie eine Zusammenkunft heißt — unter der Woche oder am Wochenende, und wo
+ * der Abend des Gedächtnismahls an ihrer Stelle steht, nach ihm. Dafür braucht
+ * es die Woche.
  */
-export function zusammenkunftName(tab: MeetingKey, t: Pick<Dict, 'tabMid' | 'tabWe'>): string {
+export function zusammenkunftName(
+  week: Week | undefined,
+  tab: MeetingKey,
+  t: Pick<Dict, 'tabMid' | 'tabWe' | 'memWoche'>,
+): string {
+  if (istMahlAbend(week?.[tab])) return t.memWoche
   return tab === 'we' ? t.tabWe : t.tabMid
 }

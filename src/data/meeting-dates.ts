@@ -7,7 +7,7 @@
  * `week.start` ist der Montag der Woche (nur bei jw.org-importierten Wochen
  * gesetzt); Demo-/Vorlagen-Wochen haben keins → kein Countdown.
  */
-import { zeitDerWoche } from '../../supabase/functions/_shared/planung.ts'
+import { ortDerZusammenkunft, zeitDerWoche } from '../../supabase/functions/_shared/planung.ts'
 import { abweichung, istAusgefallen, MEETING_TABS } from './helpers'
 import type { MeetingKey, MeetingTimes, Week } from './types'
 
@@ -235,12 +235,13 @@ export function deutschesDatum(d: Date): string {
  * Aufgaben", im S-89-Formular und im Erinnerungstext: eine Woche statt eines
  * Termins.
  *
- * Gerechnet wird aus Startdatum, Wochentag und Uhrzeit.
+ * Gerechnet wird aus Startdatum, Wochentag und Uhrzeit. Wo das Gedächtnismahl
+ * nicht im Saal ist, steht der Ort dahinter (`ortDerZusammenkunft`) — wie
+ * `terminText` in den Functions.
  */
 export function meetingDateText(week: Week, tab: MeetingKey, zeiten: MeetingTimes): string {
-  const zeit = meetingTime(week, tab, zeiten)
   const tagText = deutschesDatum(meetingDate(week, tab, zeiten))
-  return zeit ? `${tagText} · ${zeit}` : tagText
+  return [tagText, meetingTime(week, tab, zeiten), ortDerZusammenkunft(week, tab)].filter(Boolean).join(' · ')
 }
 
 /**

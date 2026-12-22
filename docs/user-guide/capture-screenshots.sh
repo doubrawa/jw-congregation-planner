@@ -63,15 +63,19 @@ fi
 # sie als Komponente in sein eigenes Profil, ins Profil der Aufnahmen nicht.
 # Darum eine Kopie, wie in docs/analyse/t128-umbruch/umbruch-werkzeug/chrome.mjs.
 WOERTERBUCH="$(cygpath -u "${LOCALAPPDATA:-}" 2>/dev/null || true)/Google/Chrome/User Data/hyphen-data"
-if [ ! -d "$PROFILE/hyphen-data" ]; then
-  if [ ! -d "$WOERTERBUCH" ]; then
+# Gefragt ist das deutsche Wörterbuch, nicht der Ordner: Windows räumt den
+# Temp-Ordner auf und lässt die leeren Ordner stehen. Am 22.12.2026 entstanden
+# so alle Bilder ohne Trennstrich.
+mit_woerterbuch() { compgen -G "$1/*/hyph-de-1996.hyb" >/dev/null; }
+if ! mit_woerterbuch "$PROFILE/hyphen-data"; then
+  if ! mit_woerterbuch "$WOERTERBUCH"; then
     echo "FEHLER: keine Trennwörterbücher in $WOERTERBUCH — ohne sie bräche jedes lange Wort ohne Strich um." >&2
     exit 1
   fi
   # Erst daneben, dann umbenennen: Eine abgebrochene Kopie stünde sonst als
   # vollständig da, und kein späterer Lauf kopierte sie neu.
   mkdir -p "$PROFILE"
-  rm -rf "$PROFILE/hyphen-data.neu"
+  rm -rf "$PROFILE/hyphen-data" "$PROFILE/hyphen-data.neu"
   cp -r "$WOERTERBUCH" "$PROFILE/hyphen-data.neu"
   mv "$PROFILE/hyphen-data.neu" "$PROFILE/hyphen-data"
 fi
@@ -88,7 +92,8 @@ SHOTS=(
   # Angemeldet als p9 (`me=`), nicht nur ausgewählt (`p=`): Seit dem 2.10.2026
   # leitet auch die Entwicklerseite „Meine Aufgaben" ab, statt feste zu zeigen —
   # ohne angemeldete Person gibt es keine.
-  "verkuendiger-start|s=start&pl=0&me=p9"
+  # Höher, damit „Zum Vormerken" (T242) unter der Woche noch draufsteht.
+  "verkuendiger-start|s=start&pl=0&me=p9|${W}x1270"
   # Bernd Klein (p12) wird gefragt, ob er tauscht (T153): oben die Anfrage,
   # darunter seine nächste Aufgabe — ein Hilfsdienst, also mit „Tauschen".
   "verkuendiger-tausch|s=start&pl=0&me=p12|${W}x1200"
@@ -119,6 +124,10 @@ SHOTS=(
   # Vortragsplan.
   "planer-wochen|s=wochen&me=p6|${W}x1300"
   "planer-planen-woche|s=planen&tab=mid"
+  # Das Gedächtnismahl (T243): die vierte Woche — einmal unter „Woche einrichten"
+  # mit Termin, Ort und Diensten, einmal im Plan.
+  "planer-gedaechtnismahl-einrichten|s=planen&tab=edit&w=4&me=p6|${W}x1295"
+  "planer-gedaechtnismahl|s=planen&tab=we&w=4&me=p6|${W}x1880"
   # Zuteilen mit Planer-Notiz: Simons (p9) erster Programmpunkt — oben unter
   # den Kandidaten steht Karin (p50) mit ihrer Notiz aus den Testdaten.
   "planer-zuteilen-notiz|s=planen&tab=mid&me=p9&blatt=zuteilen"

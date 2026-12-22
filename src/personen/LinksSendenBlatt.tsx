@@ -7,7 +7,8 @@ import { displayName } from '../data/helpers'
 import type { Person } from '../data/types'
 import { inAnzeigeZiffern } from '../i18n/anzeige-ziffern'
 import { useT } from '../i18n/useT'
-import { useNachrichtWeitergeben, type Weitergabe } from './useNachrichtWeitergeben'
+import type { Weitergabe } from '../lib/weitergeben'
+import { useNachrichtWeitergeben } from './useNachrichtWeitergeben'
 import { useZettelDruck } from './useZettelDruck'
 
 /** Wie viele Personen wie weit sind — die Spur oben im Blatt. */

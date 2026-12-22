@@ -27,7 +27,7 @@ import { platzAuswahl } from '../../src/data/offene-plaetze'
 import { offeneMeldungen } from '../../src/data/plan-versand'
 import { sentKey } from '../../src/data/planung/schluessel'
 import { tauschbar } from '../../src/data/tausch'
-import type { FsBereich, Lang, MeetingTab, PersoenlichLog, Person, Screen, SentLog, Theme } from '../../src/data/types'
+import type { FsBereich, Lang, MeetingTab, NachrichtLog, PersoenlichLog, Person, Screen, SentLog, Theme } from '../../src/data/types'
 import { CONG_TO_JW } from '../../src/i18n/langs'
 import { buildDemoConfirmations } from './demo-zusagen'
 import {
@@ -39,6 +39,7 @@ import {
   DEMO_FS_RULES,
   DEMO_GROUPS,
   DEMO_GRUPPENBESUCHE,
+  DEMO_VORGEMERKTE_ANLAESSE,
   DEMO_MY_TASKS,
   DEMO_NOTIFICATIONS,
   DEMO_TROLLEY_PERSONEN,
@@ -114,7 +115,9 @@ export interface DebugHash {
    * **eigenen** Predigtdienstgruppe.
    */
   me?: string
-  tab?: MeetingTab // Programm/Planen-Tab (mid|we|fs|wp) — für Doku-Screenshots
+  tab?: MeetingTab // Programm/Planen-Tab (mid|we|fs|wp|zusagen|edit) — für Doku-Screenshots
+  /** `w=<1…>` — die wievielte geladene Woche offen ist; die vierte ist die des Gedächtnismahls. */
+  woche?: number
   fsBereich?: FsBereich // fb=<treffpunkte|gruppenbesuche|trolleys|grundplan> — Reiter im Predigtdienst (T120)
   admin?: boolean // Rechte erzwingen (pl=0 Verkündiger, pl=1 Admin, pl=2 Planer)
   /** `pl=2`: Planer — teilt zu und sendet, ändert die Pläne nicht (4.10.2026). */
@@ -206,7 +209,9 @@ export function parseDebugHash(hash: string, jetzt = Date.now()): DebugHash | nu
   const me = p.get('me')
   if (me) out.me = me
   const tab = p.get('tab')
-  if (tab === 'mid' || tab === 'we' || tab === 'fs' || tab === 'wp' || tab === 'zusagen') out.tab = tab
+  if (tab === 'mid' || tab === 'we' || tab === 'fs' || tab === 'wp' || tab === 'zusagen' || tab === 'edit') out.tab = tab
+  const w = Number(p.get('w'))
+  if (Number.isInteger(w) && w > 0) out.woche = w - 1
   const fb = p.get('fb')
   if (fb === 'treffpunkte' || fb === 'gruppenbesuche' || fb === 'trolleys' || fb === 'grundplan') out.fsBereich = fb
   const pl = p.get('pl')
@@ -256,6 +261,15 @@ function demoPersoenlich(versand: SentLog): PersoenlichLog {
   )
 }
 
+/** An Jörg Roth ging die fertige Nachricht schon hinaus (T241), an Elke Brandt noch nicht. */
+function demoNachrichten(versand: SentLog): NachrichtLog {
+  return Object.fromEntries(
+    Object.keys(versand)
+      .filter((schluessel) => schluessel.endsWith(' Jörg Roth'))
+      .map((schluessel) => [schluessel, '2026-09-07T06:30:00.000Z']),
+  )
+}
+
 /**
  * **Konten und Links für `konto=1`**, nach der gestellten Uhr (7.9.2026): jede
  * dritte Person angemeldet — die erste als Admin —, jede dritte mit Link, der
@@ -300,6 +314,7 @@ export function entwicklerStart(hash: string = location.hash): AppState {
     // mit der echten Uhr, und ein Besuch im Bestand machte jede Ansicht des
     // Predigtdienstes vom Kalender abhängig. Die Seite hat ihre gestellte.
     gruppenbesuche: DEMO_GRUPPENBESUCHE,
+    vorgemerkteAnlaesse: DEMO_VORGEMERKTE_ANLAESSE,
     // Trolleys (T121) ebenso nur hier — samt dem Aufgabenbereich derer, die
     // mit ihm gehen dürfen.
     trolleys: DEMO_TROLLEYS,
@@ -315,8 +330,10 @@ export function entwicklerStart(hash: string = location.hash): AppState {
     tauschAnfragen: DEMO_TAUSCH_ANFRAGEN,
     sentLog: versand,
     persoenlich: demoPersoenlich(versand),
+    nachrichten: demoNachrichten(versand),
     screen: debug?.screen ?? 'start',
     tab: debug?.tab ?? basis.tab,
+    week: debug?.woche !== undefined && basis.weeks[debug.woche] ? debug.woche : basis.week,
     fsBereich: debug?.fsBereich ?? basis.fsBereich,
     theme: debug?.theme ?? basis.theme,
     fontScale: debug?.fontScale ?? basis.fontScale,

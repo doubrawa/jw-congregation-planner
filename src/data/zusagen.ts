@@ -30,6 +30,7 @@ import type {
   MeetingKey,
   MeetingTimes,
   MyTask,
+  NachrichtLog,
   PersoenlichLog,
   SentLog,
   Service,
@@ -53,9 +54,11 @@ export interface ZusagePlatz {
   gesendet: string | null
   /**
    * Gesendet, aber ohne Konto: Erreicht hat die Nachricht niemanden, der Planer
-   * sagt es selbst — `bescheid` ist, wann er es abgehakt hat (`PersoenlichLog`).
+   * sagt es selbst — `bescheid` ist, wann er es abgehakt hat (`PersoenlichLog`),
+   * `nachricht`, wann er dafür die fertige Nachricht geschickt hat
+   * (`NachrichtLog`).
    */
-  ohneKonto?: { bescheid: string | null }
+  ohneKonto?: { bescheid: string | null; nachricht: string | null }
   /** Die Aufgabe, wie „Meine Aufgaben" sie zeigt — erst auf Abruf. */
   aufgabe: () => MyTask
 }
@@ -72,11 +75,12 @@ export function zusagenDerWoche(args: {
   confirmations: ConfirmationMap
   sentLog: SentLog
   persoenlich: PersoenlichLog
+  nachrichten: NachrichtLog
   zeiten: MeetingTimes
   konfliktVon: (tab: MeetingKey, slot: SlotAssignment, key: string) => Conflict | undefined
   heute: Date
 }): ZusagePlatz[] {
-  const { week, services, confirmations, sentLog, persoenlich, zeiten, konfliktVon, heute } = args
+  const { week, services, confirmations, sentLog, persoenlich, nachrichten, zeiten, konfliktVon, heute } = args
   const vorbei = vergangeneZusammenkuenfte(week, zeiten, heute)
   const out: ZusagePlatz[] = []
   eachAssignedSlot([week], services, zeiten, (slot, key, aufgabe, { tab, platz }) => {
@@ -93,11 +97,44 @@ export function zusagenDerWoche(args: {
       ...(konflikt ? { konflikt } : {}),
       hilfsdienst: platz.art === 'helper',
       gesendet: sentLog[tagebuch] ?? null,
-      ...(tagebuch in persoenlich ? { ohneKonto: { bescheid: persoenlich[tagebuch] ?? null } } : {}),
+      ...(tagebuch in persoenlich
+        ? { ohneKonto: { bescheid: persoenlich[tagebuch] ?? null, nachricht: nachrichten[tagebuch] ?? null } }
+        : {}),
       aufgabe,
     })
   })
   return out
+}
+
+/** Was eine Person ohne Konto in dieser Woche hat — eine Zeile in „Noch nicht angemeldet", eine Nachricht. */
+export interface PersonOhneKonto {
+  name: string
+  /** Fehlt, wo der Platz nur einen Namen trägt. */
+  pid?: string
+  plaetze: ZusagePlatz[]
+  /** Wann die Nachricht über **alle** ihre Aufgaben hinausging — `null`: noch keine, oder seither kam eine Aufgabe dazu. */
+  nachricht: string | null
+}
+
+/**
+ * Die Plätze ohne Konto **je Person**, in der Folge ihrer ersten Aufgabe: Wer am
+ * Dienstag und am Sonntag dran ist, bekommt eine Nachricht mit beidem.
+ */
+export function ohneKontoJePerson(plaetze: readonly ZusagePlatz[]): PersonOhneKonto[] {
+  const out = new Map<string, PersonOhneKonto>()
+  for (const p of plaetze) {
+    const { name, pid } = p.slot
+    const wer = pid ?? name
+    const da = out.get(wer)
+    if (da) da.plaetze.push(p)
+    else out.set(wer, { name, ...(pid ? { pid } : {}), plaetze: [p], nachricht: null })
+  }
+  for (const person of out.values()) {
+    const zeiten = person.plaetze.map((p) => p.ohneKonto?.nachricht ?? null)
+    // Die letzte, falls sie auseinanderliegen: Erst seit da weiß die Person alles.
+    person.nachricht = zeiten.includes(null) ? null : (zeiten.sort().at(-1) ?? null)
+  }
+  return [...out.values()]
 }
 
 /**
@@ -168,7 +205,8 @@ export function zusagenImBlick(args: {
     // Nur Wochen, die in die nächsten Tage reichen: Montag bis Sonntag (UTC-Mitternacht wie `meetingDateMs`).
     const montag = Date.parse(week.start)
     if (Number.isNaN(montag) || montag + 7 * 864e5 <= von || montag >= bis) return
-    const plaetze = zusagenDerWoche({ ...args, week, konfliktVon: (tab, slot, key) => args.konfliktVon(wi, tab, slot, key) })
+    // Ohne Konto zählt hier nicht — die geschickten Nachrichten braucht es nicht.
+    const plaetze = zusagenDerWoche({ ...args, nachrichten: {}, week, konfliktVon: (tab, slot, key) => args.konfliktVon(wi, tab, slot, key) })
     for (const platz of plaetze) {
       const tag = meetingDateMs(week, platz.tab, zeiten)
       if (platz.lage !== 'wartet' || platz.gesendet === null || platz.ohneKonto || !platz.slot.pid) continue

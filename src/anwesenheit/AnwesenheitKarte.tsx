@@ -32,7 +32,7 @@ export function AnwesenheitKarte() {
         <section key={`${week.start}|${tab}`} className="karte karte--held anwesend-karte" aria-label={t.anwesendTitel}>
           <div className="aufgabe-wann">
             <Punkt art="du" />
-            <span>{zusammenkunftName(tab, t)}</span>
+            <span>{zusammenkunftName(week, tab, t)}</span>
           </div>
           <h2 className="anwesend-karte-titel">{t.anwesendTitel}</h2>
           <AnwesenheitFormular woche={week.start} tab={tab} eintrag={anwesenheitDer(state.anwesenheit, week.start, tab)} />

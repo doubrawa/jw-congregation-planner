@@ -122,7 +122,7 @@ function ProgrammBody() {
       {/* Nur im Ausdruck: ordnet das Blatt zu (Tabs/Navigation fehlen dort). */}
       <div className="prog-print-head">
         <span>{state.congregation.name}</span>
-        <span>{druckThema(t, state.tab, beideTage)}</span>
+        <span>{druckThema(t, rawWeek, state.tab, beideTage)}</span>
       </div>
 
       <WochenWahl week={week} rawWeek={rawWeek} tpw={tpw} sprache={sprache} rechts={breit && druck} />

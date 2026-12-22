@@ -344,6 +344,7 @@ const geladen = {
   fsWeeks: [],
   gruppenbesuche: [],
   vortraege: [],
+  vorgemerkteAnlaesse: [],
   trolleys: [],
   trolleyTermine: [],
   plaene: [],

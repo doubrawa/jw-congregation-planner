@@ -82,11 +82,13 @@ vi.mock('../lib/daten/versammlung', async (importActual) => ({
 vi.mock('../lib/daten/versand', async (importActual) => ({
   ...(await importActual<typeof import('../lib/daten/versand')>()),
   persoenlichBescheid: vi.fn(),
+  nachrichtVermerken: vi.fn(),
   sendPlanEntzug: vi.fn(),
 }))
 vi.mock('../lib/daten/wochen', async (importActual) => ({
   ...(await importActual<typeof import('../lib/daten/wochen')>()),
   saveVortraege: vi.fn(),
+  saveAnlaesse: vi.fn(),
   saveAnwesenheit: vi.fn(),
   saveFsWeek: vi.fn(),
   saveWeek: vi.fn(),
@@ -131,8 +133,8 @@ import {
   saveService,
   saveSettings,
 } from '../lib/daten/versammlung'
-import { persoenlichBescheid, sendPlanEntzug } from '../lib/daten/versand'
-import { saveAnwesenheit, saveFsWeek, saveVortraege, saveWeek } from '../lib/daten/wochen'
+import { nachrichtVermerken, persoenlichBescheid, sendPlanEntzug } from '../lib/daten/versand'
+import { saveAnlaesse, saveAnwesenheit, saveFsWeek, saveVortraege, saveWeek } from '../lib/daten/wochen'
 import {
   absageMelden,
   deleteConfirmationRows,
@@ -404,6 +406,37 @@ describe('Persönlich Bescheid gegeben', () => {
     expect(next).toBe(prev)
     persist(prev, next, bescheid(true))
     expect(persoenlichBescheid).not.toHaveBeenCalled()
+  })
+
+  /*
+   * **Nachricht geschickt** (T241): Der Planer hat den fertigen Text geteilt
+   * oder kopiert. Vermerkt wird es an jeder Aufgabe, die darin steht — der
+   * Haken bleibt offen, bis eine Antwort da ist.
+   */
+  describe('Nachricht geschickt', () => {
+    const DIENST = '2026-09-07|mid|helper|mik|0'
+    const DIENST_ZEILE = sentKey(DIENST, 'Gustav Test')
+    const geschickt = { type: 'nachrichtGeschickt', keys: [KEY, DIENST], name: 'Gustav Test' } as const
+
+    it('steht an jeder Aufgabe der Nachricht und geht als ein Aufruf hinaus — kein Haken', () => {
+      vi.setSystemTime(new Date('2026-09-07T08:00:00Z'))
+      const prev = st({ persoenlich: { [ZEILE]: null, [DIENST_ZEILE]: null }, nachrichten: {} })
+      const next = reducer(prev, geschickt)
+      expect(next.nachrichten).toEqual({ [ZEILE]: '2026-09-07T08:00:00.000Z', [DIENST_ZEILE]: '2026-09-07T08:00:00.000Z' })
+      expect(next.persoenlich).toBe(prev.persoenlich)
+      persist(prev, next, geschickt)
+      expect(nachrichtVermerken).toHaveBeenCalledTimes(1)
+      expect(nachrichtVermerken).toHaveBeenCalledWith([KEY, DIENST], 'Gustav Test')
+      expect(persoenlichBescheid).not.toHaveBeenCalled()
+    })
+
+    it('hat sich die Person inzwischen angemeldet, wird nichts vermerkt', () => {
+      const prev = st({ persoenlich: {}, nachrichten: {} })
+      const next = reducer(prev, geschickt)
+      expect(next).toBe(prev)
+      persist(prev, next, geschickt)
+      expect(nachrichtVermerken).not.toHaveBeenCalled()
+    })
   })
 })
 
@@ -772,6 +805,20 @@ describe('Vortragsplan (T122)', () => {
     const geaendert = { ...V5, redner: 'Neu Redner' }
     persist(st({ weeks, vortraege: [V5, V6] }), st({ weeks, vortraege: [geaendert] }), UEBERNEHMEN)
     expect(saveVortraege).toHaveBeenCalledWith('c1', [geaendert], ['v6'])
+    expect(saveWeek).not.toHaveBeenCalled()
+  })
+
+  it('ein vorgemerkter Termin geht hinaus, ein zurückgenommener wird gelöscht (T242)', () => {
+    const weeks = buildDemoWeeks()
+    const A1 = { id: 'a1', woche: '2026-10-12', art: 'kongress' as const, von: '2026-10-16', bis: '2026-10-18' }
+    const A2 = { id: 'a2', woche: '2026-11-02', art: 'co' as const }
+    const geaendert = { ...A1, ort: 'Messehalle' }
+    persist(st({ weeks, vorgemerkteAnlaesse: [A1, A2] }), st({ weeks, vorgemerkteAnlaesse: [geaendert, A2] }), {
+      type: 'anlassVormerken', woche: A1.woche, anlass: { art: 'kongress' },
+    })
+    expect(saveAnlaesse).toHaveBeenLastCalledWith('c1', [geaendert], [])
+    persist(st({ weeks, vorgemerkteAnlaesse: [A1, A2] }), st({ weeks, vorgemerkteAnlaesse: [A2] }), { type: 'anlassVormerkungWeg', id: 'a1' })
+    expect(saveAnlaesse).toHaveBeenLastCalledWith('c1', [], ['a1'])
     expect(saveWeek).not.toHaveBeenCalled()
   })
 
@@ -1824,16 +1871,18 @@ describe('Mitteilungen / Bestätigungen / Einstellungen / Mitglieder', () => {
   })
 
   /*
-   * **Getippte Wochenfelder gehen gebündelt hinaus** (15.10.2026): Der Grund
-   * einer Sonderwoche, Titel und Ort eines weiteren Termins kommen je
-   * Tastenanschlag. Bis dahin ging dafür jedes Mal die ganze Woche hinaus.
+   * **Getippte Wochenfelder gehen gebündelt hinaus**: Der Grund einer
+   * Sonderwoche, der Ort eines Anlasses, Titel und Ort eines weiteren Termins
+   * kommen je Tastenanschlag. Einzeln geschrieben ginge dafür jedes Mal die
+   * ganze Woche hinaus.
    */
   it.each([
     ['der Grund einer Sonderwoche', (g: string): AppAction => ({ type: 'setAbweichung', tab: 'mid', patch: { reason: g } })],
+    ['der Ort eines Anlasses', (g: string): AppAction => ({ type: 'setAnlassTermin', patch: { ort: g } })],
     ['der Titel eines weiteren Termins', (g: string): AppAction => ({ type: 'terminUpdate', id: 't1', patch: { title: g } })],
   ])('%s: je Tastenanschlag gebündelt — einmal, mit dem letzten Stand', (_was, aktion) => {
     const anfang = st({ week: 0 })
-    const s0 = reducer(anfang, { type: 'terminAdd' })
+    const s0 = reducer(reducer(anfang, { type: 'terminAdd' }), { type: 'setAnlass', art: 'kongress' })
     const termin = s0.weeks[0]?.termine?.[0]?.id ?? 't1'
     let vorher = s0
     for (const g of ['S', 'Sa', 'Saa']) {

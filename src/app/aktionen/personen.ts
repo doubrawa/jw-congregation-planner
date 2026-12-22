@@ -218,6 +218,7 @@ export function personen(state: AppState, action: PersonenAktion): AppState {
           // „Plan senden" zeigte auf sie (`tagebuchUmbenannt`).
           next.sentLog = tagebuchUmbenannt(state.sentLog, oldName, newName)
           next.persoenlich = tagebuchUmbenannt(state.persoenlich, oldName, newName)
+          next.nachrichten = tagebuchUmbenannt(state.nachrichten, oldName, newName)
         }
       }
       // Admin-Recht in verknüpfte Konten spiegeln (members.admin = Quelle der

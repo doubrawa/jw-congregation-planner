@@ -11,7 +11,6 @@ import {
   displayName,
   isPlainPublisher,
   isQualified,
-  istAusgefallen,
   MEETING_TABS,
   passtZumPaar,
   idAufloeser,
@@ -19,6 +18,7 @@ import {
   serviceQualKey,
   type Zuteilung,
 } from '../helpers'
+import { reihumGeplant } from '../gedaechtnismahl'
 import { lastFenster, laufendeWoche, partWorkload, tieHash, wochenAbstand, workloadOf, type LastArt } from '../auslastung'
 import { festerWtLeiter } from './vorsitz'
 import type { Group, Meeting, MeetingKey, PartItem, Person, Service, SlotAssignment, Week } from '../types'
@@ -81,7 +81,7 @@ function assignmentDistance(
       if (id && (map.get(id) ?? Infinity) > d) map.set(id, d)
     }
     for (const tab of MEETING_TABS) {
-      if (istAusgefallen(week, tab)) continue // entfällt → keine Zuteilung
+      if (!reihumGeplant(week, tab)) continue // sonst keine Zuteilung, die zählt
       const meeting = week[tab]
       const ratgeber = wer(meeting.auxRatgeber)
       merken(part, ratgeber)

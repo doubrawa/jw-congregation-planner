@@ -90,6 +90,11 @@ const STARTS: Array<[string, Partial<AppState>]> = [
   ['mitteilungen', { screen: 'mitteilungen' }],
   ['planen-mid', { screen: 'planen', tab: 'mid', terminGewaehlt: true }],
   ['planen-we', { screen: 'planen', tab: 'we', terminGewaehlt: true }],
+  // Das Gedächtnismahl an der Stelle des Wochenendes (T243): im Programm, im Plan, beim Einrichten.
+  ['programm-mahl', { screen: 'programm', tab: 'we', week: 3, terminGewaehlt: true }],
+  ['planen-mahl', { screen: 'planen', tab: 'we', week: 3, terminGewaehlt: true }],
+  ['mahl-einrichten', { screen: 'planen', tab: 'edit', week: 3, terminGewaehlt: true }],
+  ['wochen', { screen: 'wochen' }],
   ['planen-treffpunkte', { screen: 'planen', tab: 'fs', fsBereich: 'treffpunkte', terminGewaehlt: true }],
   ['planen-besuche', { screen: 'planen', tab: 'fs', fsBereich: 'gruppenbesuche', terminGewaehlt: true }],
   ['planen-grundplan', { screen: 'planen', tab: 'fs', fsBereich: 'grundplan', terminGewaehlt: true }],

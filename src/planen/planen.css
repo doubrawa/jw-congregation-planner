@@ -1055,10 +1055,96 @@
 }
 
 .einrichten-verweis > .zeichen,
+.termin-weg > .zeichen,
 .programm-zeile > .zeichen {
   width: 20px;
   height: 20px;
   color: var(--text3);
+}
+
+/* ---- Der Abend des Gedächtnismahls (T243) ---------------------------------- */
+
+/* Der Ort steht unter dem Termin des Anlasses, in derselben Karte. */
+.einrichten-karte > .sonder-feld--grund {
+  margin-block-end: 12px;
+}
+
+/* Ein Punkt des Abends mit seiner Platzzahl; ein Dienst dahinter mit ✕. */
+.mahl-zeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 60px;
+  padding-block: 6px;
+  border-block-start: 1px solid var(--linie);
+}
+
+/* Der Name bricht zwischen Wörtern um und bleibt neben der Zahl. Erst wenn sein
+   längstes Wort dort nicht hinpasst, rutscht die Zahl in die nächste Zeile:
+   `break-word` zählt (anders als `anywhere`) das ganze Wort zur Mindestbreite. */
+.mahl-name {
+  flex: 1 1 5.5em;
+  max-width: 100%;
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+
+/* Nur eine Ziffer, keine Einheit — der Platz gehört dem Namen. */
+.mahl-zeile .plus-minus-wert {
+  min-width: 2em;
+}
+
+.mahl-marke {
+  padding-block: 14px 2px;
+  border-block-start: 1px solid var(--linie);
+}
+
+/* Pillen mit Plus: Jede fügt etwas hinzu — ein Dienst, ein Termin. Die Reihe
+   bricht um, statt zu rollen. */
+.plus-pillen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block: 10px 4px;
+}
+
+/* Ein langer Name bricht in seinem Knopf um („Besuch des Kreisaufsehers" bei 320 px und Stufe 1,45). */
+.plus-pillen > .knopf-pille {
+  flex-shrink: 1;
+  text-align: start;
+}
+
+.plus-pillen .zeichen,
+.mahl-hinweis .zeichen {
+  width: 18px;
+  height: 18px;
+  margin-inline-end: 6px;
+}
+
+.mahl-neu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block: 8px 10px;
+}
+
+.mahl-neu > .feld {
+  flex: 1 1 11em;
+  min-width: 0;
+}
+
+/* Beim Planen: was für den Abend noch fehlt, und der Weg dorthin. */
+.mahl-hinweis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-block: 12px;
+}
+
+.mahl-hinweis > p {
+  flex: 1 1 14em;
 }
 
 /* ---- Das Programm bearbeiten (T121, Entwürfe `GProgramm`, `GProgrammpunkt`) ---- */
@@ -1297,7 +1383,12 @@ body:has(.planen-leiste) .toast {
   margin-inline-start: auto;
 }
 
+/* So breit wie der Name, am Anfang der Zeile: Über die ganze Breite richtete er
+   sich nach seiner eigenen Schrift aus — ein lateinischer Name stand in einer
+   arabischen App am Knopf statt außen. */
 .zusage-name {
+  align-self: flex-start;
+  max-width: 100%;
   font-weight: 600;
   overflow-wrap: break-word;
 }
@@ -1314,19 +1405,32 @@ body:has(.planen-leiste) .toast {
   color: var(--text2);
 }
 
-/* „Noch nicht angemeldet": der Hinweis über den Zeilen, rechts der Haken. */
+/* „Noch nicht angemeldet": der Hinweis über den Zeilen; je Person der Knopf für
+   ihre Nachricht neben dem Namen, darunter über die ganze Breite ihre Aufgaben,
+   jede mit einem Haken davor. */
 .zusagen-hinweis {
   padding-block-end: 10px;
 }
 
+.zusage-person > .zusage-aufgaben {
+  display: flex;
+  flex: 1 0 100%;
+  flex-direction: column;
+  margin-inline-start: 0;
+}
+
 .zusage-haken {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
   cursor: pointer;
 }
 
 .zusage-haken input[type='checkbox'] {
+  flex: none;
   width: 22px;
   height: 22px;
-  margin-inline-end: 4px;
   accent-color: var(--akzent-text);
 }
 
@@ -1453,7 +1557,6 @@ body:has(.planen-leiste) .toast {
 
 /* Wen die App nicht erreicht — mit Rand, damit es nicht in der Liste untergeht. */
 .senden-ohne {
-  margin: 0;
   padding: 14px 16px;
   border: 1.5px solid var(--sek2);
   border-radius: 20px;
@@ -1503,6 +1606,53 @@ body:has(.planen-leiste) .toast {
 
 .wochen-spalte .vp-karte-titel {
   font-size: calc(15.5px * var(--fs));
+}
+
+/* ---- Termine vormerken (T242) ---- */
+
+/* Ein Termin im Blatt: was und wann, dahinter ✕ — oder der Weg in seine Woche. */
+.termin-karte {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding-block: 8px;
+  border-block-end: 1px solid var(--linie);
+}
+
+.termin-weg {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px;
+  align-items: center;
+  column-gap: 10px;
+  width: 100%;
+  text-align: start;
+}
+
+.termin-karte-text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.termin-karte-name {
+  font-weight: 600;
+}
+
+.termin-formular {
+  padding-block: 14px 8px;
+}
+
+/* Den Fokus bekommt sie beim Öffnen, damit ein Screenreader dort weiterliest;
+   ein Bedienelement ist sie nicht. */
+.termin-formular > h3:focus {
+  outline: none;
+}
+
+.termin-formular > .knopf-reihe {
+  margin-block-start: 16px;
 }
 
 /* Die Dateiauswahl selbst bleibt unsichtbar — der Knopf daneben öffnet sie. */

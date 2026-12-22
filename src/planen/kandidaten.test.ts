@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { KEINE_ABWESENHEIT, buildAbsences } from '../data/absence'
+import { setAnlass, setAnlassTermin } from '../data/anlass'
+import { mahlDienstHinzu } from '../data/gedaechtnismahl'
 import { syncAuxSlots } from '../data/aux-class'
 import { emptyQualifications } from '../data/helpers'
 import { ziffernDerSprache } from '../i18n/anzeige-ziffern'
@@ -348,6 +350,34 @@ describe('Redner-Platz: Älteste und Dienstamtgehilfen, ohne Bereich', () => {
 
   it('Gegenprobe: derselbe Bereich an einem gewöhnlichen Platz fragt weiter den Bereich', () => {
     expect(namen(platz(false), daten([woche], ALLE))).toEqual(['Viktor Vogt'])
+  })
+})
+
+describe('Am Gedächtnismahl (T243)', () => {
+  // Alphabetisch stünde der Verkündiger Alt vorn; Stellung und Amt drehen die Folge.
+  const leute = [
+    { ...BRUDER_A, role: 'verkuendiger' as const },
+    { ...BRUDER_B, role: 'dienstamtgehilfe' as const },
+    { ...person('b3', 'Emil', 'Ernst', false), role: 'aeltester' as const },
+    SCHWESTER_C,
+  ]
+  const abend = mahlDienstHinzu(setAnlassTermin(setAnlass([wocheMitKlasse('', '')], 0, 'mem'), 0, { von: '2026-09-10' }), 0, 'Türordner')
+  const platz = (label: string, titel: string): SlotSelection => {
+    const { sections } = abend[0]!.mid
+    const si = sections.findIndex((s) => s.label === label)
+    const ii = sections[si]!.items.findIndex((it) => 'title' in it && it.title === titel)
+    return { kind: 'part', wi: 0, tab: 'mid', si, ii, ni: 0, label: '', priv: null, groups: false }
+  }
+  const liste = (sel: SlotSelection) => kandidaten(daten(abend, leute), sel, KEINE_ABWESENHEIT, DE, (s) => s)
+
+  it('die Symbole: nur Brüder, Älteste und Dienstamtgehilfen zuerst — und kein „Vorschlag"', () => {
+    const l = liste(platz('GEDÄCHTNISMAHL', 'Symbole herumreichen'))
+    expect(l.map((c) => c.name)).toEqual(['Bernd Brand', 'Emil Ernst', 'Anton Alt'])
+    expect(l.some((c) => c.vorschlag)).toBe(false)
+  })
+
+  it('ein Dienst des Abends steht allen offen, alphabetisch', () => {
+    expect(liste(platz('HILFSDIENSTE', 'Türordner')).map((c) => c.name)).toEqual(['Anton Alt', 'Bernd Brand', 'Clara Cohn', 'Emil Ernst'])
   })
 })
 

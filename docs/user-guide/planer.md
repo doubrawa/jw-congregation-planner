@@ -24,6 +24,7 @@ Versammlungseinstellungen pflegen.
 1. [Dashboard für Planer](#1-dashboard-für-planer)
 2. [Planen: Zuteilungen vornehmen](#2-planen-zuteilungen-vornehmen)
 3. [Automatisch zuteilen](#3-automatisch-zuteilen)
+   – [Gedächtnismahl](#gedächtnismahl)
    – [Vortragsplan übernehmen](#vortragsplan-übernehmen)
 4. [Konflikte und offene Zuteilungen](#4-konflikte-und-offene-zuteilungen)
    – [Die Zusagen der Woche](#die-zusagen-der-woche)
@@ -35,6 +36,7 @@ Versammlungseinstellungen pflegen.
 7. [Einstellungen](#7-einstellungen)
    – [Zusätzliche Klasse](#7a-zusätzliche-klasse)
 8. [Programm holen](#8-programm-holen)
+   – [Termine vormerken](#termine-vormerken)
 9. [Pläne drucken](#9-pläne-drucken)
 10. [Ohne Internet (offline)](#10-ohne-internet-offline)
 11. [Was die App wie lange aufbewahrt](#11-was-die-app-wie-lange-aufbewahrt)
@@ -48,7 +50,8 @@ deiner nächsten Aufgabe und den Aufgaben danach, wie bei jedem Verkündiger –
 **Planung**: was in den kommenden Wochen noch zu tun ist. Am Tablet und am
 Computer steht sie in einer eigenen Spalte daneben, darunter „Diese Woche in
 der Versammlung". Am Handy steht sie unter deinen Aufgaben, dort an der Stelle
-von „Diese Woche in der Versammlung".
+von „Diese Woche in der Versammlung". Ganz unten steht **Zum Vormerken**, was
+in den nächsten Monaten ansteht (siehe [Termine vormerken](#termine-vormerken)).
 
 Liegt deine nächste Aufgabe in einer Zusammenkunft, steht über ihr – anders
 als beim Verkündiger – der **Saal**: wie weit die Zusammenkunft besetzt ist,
@@ -225,7 +228,7 @@ Tablet geht auch seitwärts wischen.
 
 Beim Öffnen stehen Planen und Ansehen auf der **nächsten** Zusammenkunft: am
 Samstag also auf dem Wochenende, am Sonntagabend schon auf der Wochenmitte der
-kommenden Woche. Entfällt eine (Kongress, Gedächtnismahl), wird sie
+kommenden Woche. Entfällt eine (etwa beim Kongress), wird sie
 übersprungen. Sobald du selbst eine Woche oder einen Reiter wählst, bleibt es
 dabei – du wirst beim Hin- und Herwechseln nicht wieder umgesetzt.
 
@@ -381,7 +384,8 @@ ist **Plan senden** gleich da. **Automatisch** öffnet ein Blatt:
   ist; mit den Kästchen wählst du um.
 - **Der Umfang:** **Nur Dienstag** (der Tag, den du gerade planst — bei euch
   vielleicht ein anderer) oder **Ganze Woche**, dann beide Zusammenkünfte. Eine
-  ausgefallene Zusammenkunft zählt nicht mit.
+  ausgefallene Zusammenkunft zählt nicht mit, der Abend des
+  [Gedächtnismahls](#gedächtnismahl) auch nicht: Ihn planst du von Hand.
 - **Zuteilen** besetzt die offenen Plätze der gewählten Bereiche; die Meldung
   danach nennt, wie viele es waren. Die Reinigung rotiert über die
   Predigtdienstgruppen, die reinigen (siehe [Hilfsdienste](#hilfsdienste)).
@@ -427,11 +431,13 @@ Was der ganzen Woche gehört, stellst du unter **Woche einrichten** ein:
 beim Planen der Zusammenkünfte der Knopf **Woche einrichten ›** neben „Dienstag"
 und „Sonntag" (am Handy darunter). Die Seite ist eine Ebene unter dem Plan – oben führt
 der Pfeil zurück, ebenso die Zurück-Taste; am Handy steht dann nur ihr eigener
-Kopf da. Untereinander stehen vier Karten:
+Kopf da. Untereinander stehen vier Karten, in der Woche des Gedächtnismahls eine
+fünfte:
 
 | Karte | Was du dort einstellst |
 | --- | --- |
-| **Anlass der Woche** | Normale Woche, Besuch des Kreisaufsehers, Kongress oder Gedächtnismahl – je mit dem, was er für die Woche bedeutet; dazu Datum und Uhrzeit des Mahls bzw. die Tage des Kongresses |
+| **Anlass der Woche** | Normale Woche, Besuch des Kreisaufsehers, Kongress oder Gedächtnismahl – je mit dem, was er für die Woche bedeutet; dazu Datum, Uhrzeit und Ort des Mahls bzw. die Tage und der Ort des Kongresses |
+| **Gedächtnismahl** | Nur in seiner Woche: wie viele die Symbole herumreichen und welche Hilfsdienste der Abend braucht (siehe [Gedächtnismahl](#gedächtnismahl)) |
 | **Zusammenkünfte dieser Woche** | Beide Zusammenkünfte mit Tag und Uhrzeit; **Verlegen** klappt die Abweichung auf (siehe unten) |
 | **Weitere Termine** | Pionierbesprechung und was sonst ansteht (siehe unten) |
 | **Programm** | **Programmpunkte bearbeiten** – „Unser Leben als Christ" (siehe unten) |
@@ -467,11 +473,8 @@ Erinnerungen und zählt bei niemandem auf die Auslastung.
 **Die Zuteilungen bleiben trotzdem stehen.** Nimmst du den Ausfall zurück, ist
 deine Planung wieder da — es geht nichts verloren.
 
-> Beim **Gedächtnismahl** entfällt die Zusammenkunft, die es verdrängt: die
-> unter der Woche, wenn das Mahl auf Montag bis Freitag fällt, sonst die am
-> Wochenende. Das stellt die App selbst ein, sobald unter **Anlass der Woche**
-> das Datum des Mahls steht. Für diese Zusammenkunft gilt dann alles, was hier
-> über den Ausfall steht.
+> Das **Gedächtnismahl** verlegst du nicht hier: Sein Tag und seine Uhrzeit
+> gehören zum Anlass (siehe [Gedächtnismahl](#gedächtnismahl)).
 
 ### Weitere Termine der Woche
 
@@ -558,6 +561,56 @@ Anrechnung auf die Auslastung** — er gehört ja nicht zur Versammlung.
 **Schaltest du wieder aus**, ist alles zurück: das Bibelstudium samt seiner
 Zuteilungen, das volle Wachtturm-Studium mit Leser. Es geht nichts verloren,
 falls der Besuch verschoben wird.
+
+### Gedächtnismahl
+
+Wähle unter **Woche einrichten › Anlass der Woche** das **Gedächtnismahl** und
+trag **Datum**, **Uhrzeit** und **Ort** ein. Den Tag kennt die App meist schon:
+aus dem Arbeitsheft oder von jw.org. Der Abend tritt dann an die Stelle der
+Zusammenkunft, die er verdrängt: die unter der Woche, wenn er auf Montag bis
+Freitag fällt, sonst die am Wochenende.
+
+![Woche einrichten beim Gedächtnismahl](screenshots/planer-gedaechtnismahl-einrichten.png)
+
+**Das Programm** steht fertig da, in drei Abschnitten:
+
+| Abschnitt | Plätze |
+| --- | --- |
+| **Eröffnung** | Lied, Vorsitz, Gebet |
+| **Gedächtnismahl** | Ansprache, Gebet für das Brot, Gebet für den Wein, Symbole herumreichen |
+| **Abschluss** | Lied, Gebet |
+
+**Auf der Karte Gedächtnismahl** stellst du ein, was der Abend sonst braucht:
+
+- **Symbole herumreichen** – mit **−** und **+** die Zahl der Plätze. Beim
+  Zuteilen stehen dort nur Brüder zur Wahl, Älteste und Dienstamtgehilfen
+  zuerst.
+- **Hilfsdienste** – die gewohnten gelten an diesem Abend nicht: Mikrofone
+  braucht es keine, und welche Ordner es braucht, hängt vom Ort ab. Tippe auf
+  einen Vorschlag (**Garderobe**, **Parkplatz**, **Ton / Video**, **Türordner**)
+  oder schreib einen eigenen, und stell die Zahl der Plätze ein. Zur Wahl steht
+  dafür jeder, ohne Aufgabenbereich.
+- Weniger Plätze gehen nur bis zum letzten besetzten. Wer eingeteilt ist, wird
+  im Plan ausgetragen.
+
+**Zugeteilt wird von Hand**, im Plan der Woche wie bei jeder Zusammenkunft;
+**Automatisch** gibt es an diesem Abend nicht. Die Liednummern trägst du im Plan
+bei Eröffnung und Abschluss ein. Fehlen noch Uhrzeit, Ort oder Hilfsdienste,
+steht dort ein Hinweis mit dem Weg zu **Woche einrichten**.
+
+![Das Gedächtnismahl im Plan](screenshots/planer-gedaechtnismahl.png)
+
+Alles Weitere läuft wie sonst: **Plan senden**, Zusagen, Erinnerungen, die
+Aufgaben im Kalender (mit dem Ort und sobald die Uhrzeit feststeht). Sagt jemand
+für einen Hilfsdienst dieses Abends ab, erfährst du es und besetzt neu – die App
+fragt nicht selbst nach einem Ersatz, und Tauschen und **Freie Plätze** gibt es
+dafür nicht.
+
+**Die verdrängte Zusammenkunft bleibt aufgehoben**, samt den Zusagen. Stellst du
+die Woche wieder auf **Normale Woche**, ist ihr Plan zurück. Und was du am Abend
+schon geplant hattest, steht wieder da, wenn du das Gedächtnismahl erneut wählst.
+Wer von einer Aufgabe in der verdrängten Zusammenkunft schon wusste, bekommt
+keine Nachricht, dass sie entfällt – sag es ihm selbst.
 
 ### Öffentlicher Vortrag: Gastredner oder eigener Redner
 
@@ -756,9 +809,10 @@ Vier Dinge, auf die du dich verlassen kannst:
 - **Es geht nichts doppelt hinaus.** Die App merkt sich, welcher Platz mit
   welchem Namen schon gemeldet wurde. Besserst du danach einen Platz nach und
   drückst noch einmal, bekommt nur die neue Person eine Nachricht.
-- **Wer kein App-Konto hat, bleibt danach sichtbar stehen.** Diese Namen musst
-  du persönlich ansprechen — das Blatt nennt sie dir, auch wenn du es
-  zwischendurch schließt, bis du die Woche wechselst.
+- **Wer kein App-Konto hat, bleibt danach sichtbar stehen.** Das Blatt nennt
+  dir diese Namen, auch wenn du es zwischendurch schließt, bis du die Woche
+  wechselst. **Nachrichten schicken** darunter führt zu den
+  [Zusagen](#die-zusagen-der-woche); dort liegt für jeden eine fertige Nachricht.
 - **Der Knopf sendet den Bereich, den du vor dir hast** – wie **Automatisch**
   daneben. Beim Planen der Zusammenkünfte gehen beide Zusammenkünfte der Woche
   hinaus (Programm und Hilfsdienste), beim Planen des Predigtdienstes die
@@ -793,8 +847,9 @@ einen Platz selbst besetzen, tu es vor dem Senden.
 > jemand etwas merkt.
 >
 > **Was dabei nicht als „weggenommen" gilt:** eine Zusammenkunft, die du
-> ausfallen lässt (in einer Kongress-Woche fallen alle aus) — die Zuteilungen
-> ruhen dann nur. Ebenso das Abschalten der Zusätzlichen Klasse: Ihre Namen
+> ausfallen lässt (in einer Kongress-Woche fallen alle aus) oder an deren Stelle
+> das [Gedächtnismahl](#gedächtnismahl) tritt — die Zuteilungen ruhen dann nur.
+> Ebenso das Abschalten der Zusätzlichen Klasse: Ihre Namen
 > bleiben stehen und kommen beim Einschalten wieder. Und eine berichtigte
 > Schreibweise eines Namens ist ohnehin keine Änderung an der Zuteilung. Und ein
 > Platz, dessen Termin schon **vorbei** ist: Trägst du am Donnerstag nach, wer
@@ -821,14 +876,19 @@ Handy trägt der Kopf oben ihren Titel und **Zurück**:
   Platz noch nichts weiß, bekommt zuerst den Plan (siehe
   [Den Plan senden](#den-plan-senden)). Mehr als eine Erinnerung am Tag bekommt
   niemand, ob sie von selbst kommt oder von Hand.
-- **Noch nicht angemeldet**: wer beim Senden kein Konto hatte. Ihn hat keine
-  Nachricht erreicht — sag es ihm persönlich und setz dann den Haken neben
-  seiner Aufgabe. Der Haken bleibt gespeichert, auch für die anderen Planer;
-  ein zweiter Tipp nimmt ihn wieder weg. **Der Haken zählt wie eine Bestätigung**:
+- **Noch nicht angemeldet**: wer beim Senden kein Konto hatte. Ihn hat die App
+  nicht erreicht. Neben seinem Namen liegt die fertige Nachricht mit allen seinen
+  Aufgaben der Woche, bei Schulungsaufgaben auch mit Partner, Schulungspunkt und
+  Raum: **Teilen** öffnet am Handy die Auswahl (WhatsApp, Signal, SMS),
+  **Kopieren** legt sie am Computer in die Zwischenablage. Danach steht dort
+  **Nachricht geschickt** mit der Zeit, auch für die anderen Planer. Du kannst es
+  ihm auch einfach sagen. Setz den Haken neben der Aufgabe, **sobald die Antwort
+  da ist**; ein zweiter Tipp nimmt ihn wieder weg. **Der Haken zählt wie eine
+  Bestätigung**:
   Im Schritt **Zusagen** der Spur ist der Platz damit erledigt, und am Tag der
   letzten Erinnerung steht er nicht mehr in der Meldung „nicht erreichbar".
   Hier unter **Noch nicht angemeldet** bleibt er trotzdem stehen — so siehst
-  du, wer in der App bestätigt hat und wem du es selbst gesagt hast.
+  du, wer in der App bestätigt hat und wer dir selbst geantwortet hat.
 - **Bestätigt**: die Namen derer, die schon bestätigt haben — ihre Zahl steht im
   Schritt **Zusagen** der Spur, dazu die persönlich abgehakten.
 
@@ -961,7 +1021,8 @@ Montag, wie überall in der Auswertung.
   Programmpunkte und Hilfsdienste. Der **öffentliche Vortrag** zählt nicht,
   auch nicht beim eigenen Redner: Man hält ihn selten in der eigenen
   Versammlung. Namen ohne Person zählen nicht, die Reinigung (sie geht an
-  Gruppen) auch nicht.
+  Gruppen) auch nicht. Der Abend des **Gedächtnismahls** bleibt ganz außen vor:
+  Er ist einmal im Jahr und von Hand besetzt.
 - **Feste Rollen** zählen nicht: der feste Leiter des Wachtturm-Studiums und
   was dem Vorsitz folgt, etwa das Anfangsgebet des Vorsitzenden und am
   Wochenende das Lesen des Wachtturms.
@@ -992,6 +1053,10 @@ mit Zahl: Was davor liegt, hat niemand gezählt. Trägst du eine ältere nach,
 zählt es ab ihr. **Für den Bericht drucken** legt die Monate des Jahres auf
 einen Bogen: je Monat und Art die Zusammenkünfte, alle Anwesenden zusammen und
 den Durchschnitt.
+
+Das **Gedächtnismahl** steht darunter für sich, mit seinem Datum: Mit so vielen
+Gästen verschöbe es den Durchschnitt des Monats. Seine Zahl trägst du als Admin
+oder Planer im **Programm** ein.
 
 Die Zahlen bleiben ein Jahr wie die Wochen (Abschnitt 11).
 
@@ -2050,7 +2115,8 @@ denselben Zahlen wie auf der Startseite und im Plan – am breiten Bildschirm al
 Punkte, darunter der Schritt, an dem die Woche steht. Ein Tipp öffnet ihren
 Plan bei den Zusammenkünften; am breiten Bildschirm wechselt er nur die Woche.
 Die Treffpunkte plant der **Predigtdienst** (Abschnitt 5). Unter den Wochen steht
-gestrichelt die nächste, deren Programm noch fehlt, mit **Holen**, darunter der
+gestrichelt die nächste, deren Programm noch fehlt, mit **Holen**, darunter
+**[Termine vormerken](#termine-vormerken)** und der
 **Vortragsplan** mit **XML-Datei wählen** für die Datei aus eurem
 Planungsprogramm ([Vortragsplan übernehmen](#vortragsplan-übernehmen)).
 
@@ -2096,6 +2162,27 @@ und gehen nicht verloren, werden beim Start aber nicht mehr mitgeladen – ein J
 reicht für alles, was die App mit Wochen tut, und der Start bleibt schnell. Beim
 Blättern kommst du deshalb nur bis zur ältesten geladenen Woche zurück.
 
+### Termine vormerken
+
+Kreisaufseher, Kongress und Gedächtnismahl stehen oft Monate vorher fest, lange
+bevor du ihre Woche holen kannst. Trag sie gleich ein: Unter den Wochen steht die
+Karte **Termine vormerken** mit **Vormerken**. Wähle, was es ist, dann den Tag:
+
+| Termin | Was du einträgst |
+| --- | --- |
+| **Besuch des Kreisaufsehers** | irgendein Tag seiner Woche |
+| **Kongress** | Von und Bis, dazu der Ort |
+| **Gedächtnismahl** | Tag (steht meist schon da), Uhrzeit und Ort |
+
+- **Alle sehen den Termin** auf der Startseite unter **Zum Vormerken**.
+- **Beim Holen der Woche trägt die App ihn dort ein**, genau wie von Hand unter
+  **Woche einrichten**. In einer Kongresswoche ist damit nichts mehr zu
+  besetzen, auch nicht mit **Übernehmen und zuteilen**.
+- Ist die Woche schon geholt, geht der Termin gleich in sie hinein. Im Blatt führt
+  ein Tipp auf ihn zu **Woche einrichten**.
+- Je Woche gibt es einen Termin; ein neuer ersetzt den alten. Das Entfernen
+  fragt nach.
+
 ---
 
 ## 9. Pläne drucken
@@ -2124,8 +2211,9 @@ der Woche. Ein Tipp darauf öffnet das Blatt **Drucken** mit der Wahl; erst
   Platz noch frei, steht unter dem Wochenende, was die gepunktete Linie
   heißt; ist alles besetzt, fehlt der Satz. Hat die Woche einen Anlass
   (Besuch des Kreisaufsehers, Gedächtnismahl, Kongress), steht er oben
-  hinter dem Zeitraum. Fällt ein Tag aus, steht er durchgestrichen da, mit
-  dem Grund. Eine Kongresswoche steht mit einem Satz da, dazu, wann die
+  hinter dem Zeitraum. Das Gedächtnismahl steht mit Ort und Programm an der
+  Stelle der Zusammenkunft, die es verdrängt. Fällt ein Tag aus, steht er
+  durchgestrichen da, mit dem Grund. Eine Kongresswoche steht mit einem Satz da, dazu, wann die
   nächste Zusammenkunft ist. Passt eine Woche knapp nicht auf ein Blatt –
   etwa mit langen Namen –, rückt sie etwas enger zusammen.
 - **Ganzer Monat · September 2026** – alle Wochen des Monats, jede mit ihrem
@@ -2241,7 +2329,7 @@ Montag der laufenden Woche, nicht auf den Tag genau:
 
 | Was | Wie lange |
 | --- | --- |
-| Wochenpläne mit allen Zuteilungen, Treffpunkte, Zusagen und Absagen, wer benachrichtigt wurde, Gruppenbesuche, vorgemerkte Vorträge, Weitere Pläne, Anwesende, Abwesenheiten (ab ihrem Ende) | **ein Jahr** |
+| Wochenpläne mit allen Zuteilungen, Treffpunkte, Zusagen und Absagen, wer benachrichtigt wurde, Gruppenbesuche, vorgemerkte Vorträge und Termine, Weitere Pläne, Anwesende, Abwesenheiten (ab ihrem Ende) | **ein Jahr** |
 | Mitteilungen in der Glocke (der tägliche Erinnerungslauf räumt sie ab) | **30 Tage** |
 | Erinnerungen, der Grund einer Abwesenheit (ab ihrem Ende), Trolley-Termine, abgelaufene Anmelde-Links | **acht Wochen** |
 | Die Anmeldung eines Geräts, das ein Jahr nicht in der App war | **ein Jahr** – danach braucht es einen neuen Link |

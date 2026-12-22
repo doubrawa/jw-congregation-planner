@@ -12855,6 +12855,111 @@ Laufzeit-Messung im Kernsatz mit axe), `sw.js` meldet `shell-e4583df`, das
 ausgelieferte CSS trägt die neuen Maße (`--last-punkt` 7 px, der Ring 2 px mit
 3 px Luft). Offen ist nur noch der Blick am echten Gerät.
 
+## Aufgenommen am 22. Dezember 2026 — Nachricht ohne Konto, Termine, Gedächtnismahl (T241–T243)
+
+Auf die Frage „gibt es noch features die fehlen" lagen acht Vorschläge vor;
+der Betreiber: „1-3 machen und vorschlag zeigen wie 4 aussehen könnte". Nr. 4
+(Einschränkungen an der Person, die „Automatisch" versteht) ist nur entworfen.
+
+### T241 · Die fertige Nachricht für Leute ohne Konto 🔧
+
+Unter „Noch nicht angemeldet" (Zusagen) gab es nur den Haken: Der Planer schrieb
+jedem selbst, was er wann hat.
+
+**Umgesetzt:** je Person ein Knopf — am Handy und Tablet **Teilen** (die Auswahl
+des Geräts), am Computer **Kopieren** — mit allen Aufgaben der Woche in der
+Sprache der Versammlung, bei Schulungsaufgaben mit Rahmen, Schulungspunkt,
+Partner und Raum (`planen/zuteilungs-nachricht.ts`, `useNachrichtSchicken.ts`).
+Danach steht dort „Nachricht geschickt" mit der Zeit, auch für die anderen
+Planer: `assignment_log.nachricht_at`, geschrieben über
+`nachricht_vermerken(p_task_keys, p_name)` — nur wer zuteilt, nur Zeilen ohne
+Konto. **Der Haken bleibt offen, bis die Antwort da ist** (Betreiber: „Nein, erst
+bei Antwort"). Das Blatt „Plan senden" führt nach dem Senden mit
+„Nachrichten schicken" dorthin. Migration
+`20261222100000_nachricht-ohne-konto.sql`.
+
+### T242 · Termine vormerken 🔧
+
+Ein Anlass ließ sich erst eintragen, wenn seine Woche geholt war. Dachte dann
+niemand daran, besetzte „Übernehmen und zuteilen" eine Kongresswoche wie jede
+andere.
+
+**Umgesetzt:** Karte **Termine vormerken** unter den Wochen (Kreisaufseher,
+Kongress, Gedächtnismahl; Tag, Uhrzeit, Ort), Tabelle `anlaesse` (je Woche einer,
+lesen alle, schreiben, wer zuteilt, ein Jahr aufbewahrt). Beim Anlegen einer Woche
+setzt `neueWocheEinordnen` den Anlass auf demselben Weg wie „Woche einrichten"
+(`data/vorgemerkte-anlaesse.ts`) — in der App wie in
+`scripts/wochen-importieren.mjs`. Nennt das Arbeitsheft in dieser Woche etwas
+anderes, gilt das Heft; beim Gedächtnismahl gilt sein Tag, Uhrzeit und Ort kommen
+aus der Vormerkung. Der Start zeigt allen unter **Zum Vormerken**, was in den
+nächsten Monaten ansteht. Gibt es die Woche, zählt sie, nicht die Vormerkung:
+Sonst käme ein abgesagter Kongress wieder hervor. Migration
+`20261222110000_vorgemerkte-termine.sql`.
+
+Nebenbei am Datumswähler, der jetzt auch in diesem Blatt steht: Er öffnet am
+ersten Monat, in dem sich etwas wählen lässt, und rückt beim Öffnen ganz ins Bild
+— im Blatt endete er am Handy unter dem Rand.
+
+### T243 · Das Gedächtnismahl lässt sich planen 🏗
+
+Frist: Montag, 22. März 2027. Bis dahin strich die App nur die verdrängte
+Zusammenkunft; für den Abend selbst war niemand einzuteilen, und die Zahl der
+Anwesenden hatte keinen Platz.
+
+**Entschieden (Betreiber):** zwei Dankgebete (Brot, Wein) im Programm;
+„Automatisch" lässt den Abend ganz aus; die Dienste sind eigene: „die dienste beim
+gedächtnismal unterscheiden sich von den normalen zusammenkünften … es gibt kein
+mikrodienst. und je nach ort wo es ist - das sollte auch angegeben werden können -
+braucht man unterschiedliche ordner, wie türordner, garderobe usw."
+
+**Umgesetzt:** Der Abend tritt **an die Stelle der Zusammenkunft, die er
+verdrängt** (`mid` oder `we`), statt als dritte danebenzustehen
+(`data/gedaechtnismahl.ts`). So laufen Aufgaben, Zusagen, „Plan senden",
+Erinnerungen, Kalender-Abo, Druck und Anwesende wie bei jeder anderen, auch in den
+Edge Functions. Was er verdrängt, liegt samt Zuteilungen in `memData` und kommt
+zurück, wenn der Anlass geht; ein begonnener Abend ruht ebenso.
+
+- **Programm:** Eröffnung (Lied, Vorsitz, Gebet), Gedächtnismahl (Ansprache, die
+  beiden Gebete, Symbole herumreichen mit einstellbarer Zahl), Abschluss (Lied,
+  Gebet). Die Begriffe sind an jw.org gemessen, in allen zwölf Sprachen an der
+  Checkliste aus „Unser Königreichsdienst" 3/2015.
+- **Dienste und Ort** legt der Planer unter „Woche einrichten" fest: Vorschläge
+  zum Antippen oder frei geschrieben, je mit Platzzahl. Der Ort steht an jeder
+  Aufgabe, in Nachricht, Erinnerung, Absage, Kalender und auf dem Aushang.
+- **Symbole:** nur Brüder, Älteste und Dienstamtgehilfen zuerst (Königreichsdienst
+  3/1989: möglichst sie).
+- **Bewusst nicht:** kein „Ersatz gesucht", kein Tausch und keine freien Plätze
+  für die Dienste dieses Abends — eine Absage geht an die Planer. Er zählt nicht
+  in der Auswertung, und seine Anwesenden stehen für sich, nicht im
+  Monatsdurchschnitt. Wer von den Symbolen nimmt, speichert die App nicht.
+- **Wochen, die schon geholt sind** und bisher nur den Strich trugen, bekommen
+  ihren Abend, sobald Tag, Uhrzeit oder Ort eingetragen wird.
+
+### Review vor dem Commit (`/simplify`, `/code-review max`)
+
+Der Abend steht dort, wo sonst eine Zusammenkunft steht. Die meisten Befunde
+kamen von Stellen, die das nicht wussten:
+
+- **Entzug:** Kaum stand der Tag des Gedächtnismahls da, galt jede gemeldete
+  Aufgabe der verdrängten Zusammenkunft als weggenommen — jeder hätte „Zuteilung
+  zurückgezogen" bekommen, und die Zusagen wären gelöscht. Sie ruht jetzt wie eine
+  ausgefallene (`platzNochDa`), ebenso ein ruhender Abend.
+- **Vorsitz:** `normalizeChairKeys` stellte ihn beim Laden auf den Bereich „unter
+  der Woche" um, sobald der Abend auf einen Werktag fiel.
+- **Konflikte:** Zwei Dienste oder ein Dienst neben einer Aufgabe galten an diesem
+  Abend nicht als doppelt eingeteilt.
+- **Beiseitegelegtes:** Neue Zeiten, die Zusätzliche Klasse, umbenannte Gruppen und
+  gestrichene Dienste erreichten die verdrängte Zusammenkunft nicht. **Was durch
+  alle Wochen geht, läuft deshalb über `auchBeiseite`** (`data/helpers.ts`).
+- **Auswertung einer Person:** Der Abend stand als leeres Feld da und zählte als
+  Fehlen; jetzt steht dort „ohne Zusammenkunft".
+- **Zuteilen-Blatt:** Titel und Abschnitt eines Dienstes standen in der Sprache des
+  Programms, „HILFSDIENSTE" in keiner übersetzt.
+- Dazu Kleineres: Zurück aus „Termine vormerken" führte am Handy an den Wochen
+  vorbei, „Nachricht geschickt" überlebte das Austragen, der Hinweis auf
+  Unerwartetes im Arbeitsheft stand auch über dem Abend, der Ort schrieb je
+  Tastenanschlag die ganze Woche.
+
 ## Was bewusst offen bleibt
 
 | Punkt | Warum |
@@ -12882,7 +12987,7 @@ ausgelieferte CSS trägt die neuen Maße (`--last-punkt` 7 px, der Ring 2 px mit
 
 ## Fortschritt
 
-Stand 21. Dezember 2026 · ☑ erledigt · ⛔ geprüft, kein Mangel · ⚠ teilweise · ⏸ zurückgestellt · ☐ offen
+Stand 22. Dezember 2026 · ☑ erledigt · ⛔ geprüft, kein Mangel · ⚠ teilweise · ⏸ zurückgestellt · ☐ offen
 
 Phase 0 ☑☑☑☑ · Phase 1 ☑☑☑ · Phase 2 ☑☑☑⛔ · Phase 3 ☑☑☑☑ ·
 Phase 4 ☑☑☑☑☑☑☑☑ · Phase 5 ☑☑☑☑⛔ · Phase 6 ☑☑☑☑☑☑☑☑☑☑ · Phase 7 ☑☑☑☑☑☑☑☑☑ ·
@@ -12897,9 +13002,9 @@ Phase 8 ☑☑☑☑☑☑☑☑☑☑ · Phase 9 ☑☑☑☑ · Nachgetragen �
 1. November ☑ · 6. November ☑☑ · 7. November ☑☑☑☑☑☑☑ · 8. November ☑ ·
 13. November ☑☑☑☑☑☑☑☑☑☑ · 18. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 22. November ☑☑☑ · 25. November ☑ ·
 28. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 30. November ☑ · 1. Dezember ☑ · 2. Dezember ☑☑☑☑☑☑☑☑☑☑ ·
-20. Dezember ☑☑☑☑
+20. Dezember ☑☑☑☑ · 22. Dezember ☑☑☑
 
-**Alle 240 Aufgaben sind abgearbeitet** — erledigt, entschieden oder mit
+**Alle 243 Aufgaben sind abgearbeitet** — erledigt, entschieden oder mit
 Begründung als „kein Mangel" zurückgewiesen: die 184 mit eigenem Kopf,
 T185–T201 aus dem Impeccable-Audit vom 18. November, die nur als Tabelle
 stehen (alle vier Pakete umgesetzt und ausgerollt), T202–T203 vom
@@ -12931,6 +13036,9 @@ Abend **T239** (der Vorsitz zählt mit dem, was ihm folgt, als eine Aufgabe) und
 **T240** (die Auslastung gut 40 % größer) — am selben Tag ausgerollt
 (`e4583df3`) und live geprüft, die volle Laufzeit-Messung am 21. Dezember in
 der CI ohne Befund nachgeholt; offen ist nur der Blick am echten Gerät.
+Zuletzt **T241–T243** vom 22. Dezember: die fertige Nachricht für Leute ohne
+Konto, Termine vormerken, das Gedächtnismahl planen — umgesetzt, noch nicht
+ausgerollt.
 **T226** vom 1. Dezember: die Auswertung neu gedacht, sieben Fragen statt
 Kennzahlen — am selben Tag ausgerollt (`1af351c0`), die Mitgliedsrechte-Probe
 ist live grün; nach dem ersten Blick auf die echten Daten stehen „Noch nie dran"

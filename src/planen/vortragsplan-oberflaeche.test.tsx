@@ -155,10 +155,14 @@ describe('Vortragsplan übernehmen', () => {
 })
 
 describe('Wo der Planer den Vortragsplan findet', () => {
-  it('am Handy auf der Seite der Wochen, gleich unter „Holen": Titel, was kommt, der Knopf', () => {
+  /** Die Karte des Vortragsplans — „Termine vormerken" daneben sieht aus wie sie. */
+  const vpKarte = (root: ParentNode) => [...root.querySelectorAll('.vp-karte')].find((k) => k.querySelector('h3')?.textContent === t.vpTitel)
+
+  it('am Handy auf der Seite der Wochen, unter „Holen" und „Termine vormerken": Titel, was kommt, der Knopf', () => {
     const { container } = wochenSeite()
-    const karte = container.querySelector('.vp-karte')
-    expect(karte?.previousElementSibling?.classList.contains('holen-karte')).toBe(true)
+    const karte = vpKarte(container)
+    expect(karte?.previousElementSibling?.querySelector('h3')?.textContent).toBe(t.vormerkenTitel)
+    expect(karte?.previousElementSibling?.previousElementSibling?.classList.contains('holen-karte')).toBe(true)
     // Eine Überschrift: Wer von Titel zu Titel springt, findet ihn zwischen den Wochen.
     expect(karte?.querySelector('h3')?.textContent).toBe(t.vpTitel)
     expect(karte?.textContent).toContain(t.vpKarteUnter)
@@ -183,8 +187,8 @@ describe('Wo der Planer den Vortragsplan findet', () => {
   it('am breiten Bildschirm in der Spalte der Wochen neben dem Plan — und nur dort', () => {
     breite(1440)
     const { container } = zeige(<PlanenScreen />)
-    expect(container.querySelector('.wochen-spalte .vp-karte')).not.toBeNull()
-    expect(container.querySelectorAll('.vp-karte')).toHaveLength(1)
+    expect(vpKarte(container.querySelector('.wochen-spalte')!)).toBeDefined()
+    expect([...container.querySelectorAll('h3')].filter((h) => h.textContent === t.vpTitel)).toHaveLength(1)
   })
 
   it('nicht beim Gruppenaufseher: Er plant die Treffpunkte seiner Gruppe, die Wochen samt Vortragsplan nicht — auch am breiten Bildschirm', () => {

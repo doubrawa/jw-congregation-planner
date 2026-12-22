@@ -131,7 +131,11 @@ const LAGEN: Array<[string, Partial<AppState>]> = [
   ['Personen-Detail', { screen: 'personen', selectedPersonId: DEMO_PERSONS[0]!.id }],
   // Sonderwochen: eigene Abschnitte, eigene Banner, eigene Ausfälle.
   ['Kreisaufseher-Woche', { screen: 'planen', weeks: mitAnlass('co') }],
-  ['Gedächtnismahl-Woche', { screen: 'programm', weeks: mitAnlass('mem') }],
+  ['Gedächtnismahl ohne Datum', { screen: 'programm', weeks: mitAnlass('mem') }],
+  // Die vierte Demo-Woche trägt den Abend (T243).
+  ['Gedächtnismahl im Programm', { screen: 'programm', tab: 'we', week: 3 }],
+  ['Gedächtnismahl planen', { screen: 'planen', tab: 'we', week: 3 }],
+  ['Gedächtnismahl einrichten', { screen: 'planen', tab: 'edit', week: 3 }],
   ['Kongress-Woche', { screen: 'programm', weeks: mitAnlass('kongress') }],
   [
     'Ausgefallene Zusammenkunft',

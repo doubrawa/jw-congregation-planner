@@ -10,6 +10,7 @@ import { RATGEBER_ROLLE } from '../aux-class'
 import {
   displayName,
   gehoertZuKennung,
+  istArt,
   istBlockSektion,
   isQualified,
   istAusgefallen,
@@ -17,7 +18,9 @@ import {
   rolleMitHerkunft,
 } from '../helpers'
 import { istVorbei, meetingDateMs, meetingDateText } from '../meeting-dates'
+import { istMahlAbend } from '../gedaechtnismahl'
 import { stehtImDienst, uebernahmeHindernis } from '../../../supabase/functions/_shared/freie-plaetze.ts'
+import { MAHL_TITEL } from '../../../supabase/functions/_shared/planung.ts'
 import { assignmentsInMeeting } from './zuteilen'
 import { buildS89ForSlot } from './s89'
 import { helperKeyParts, wochenIndex } from './schluessel'
@@ -142,6 +145,7 @@ export function eachAssignedSlot(
       // stattfindet.
       if (istAusgefallen(week, tab)) continue
       const meeting = week[tab]
+      const mahl = istMahlAbend(meeting)
       // Echtes Datum der Zusammenkunft (nur bei importierten Wochen) → Countdown.
       const at = meetingDateMs(week, tab, zeiten)
       // **Ein Durchlauf für alle vier Platzsorten.** Die Plätze der Zusätzlichen
@@ -166,6 +170,9 @@ export function eachAssignedSlot(
             return { ...gemeinsam, title: '', rolle: platz.svc.name, s89: null }
           }
           const { section, si, item, ii, ni, aux } = platz
+          // Ein Dienst am Gedächtnismahl: sein Name in der Sprache des Lesers,
+          // wie bei den Hilfsdiensten der anderen Tage.
+          if (istArt(section, 'mahldienste')) return { ...gemeinsam, title: MAHL_TITEL, rolle: item.title, s89: null }
           const rolle = rolleMitHerkunft(slot) ?? ''
           const sel: SlotSelection = {
             kind: 'part', wi, tab, si, ii, ni, aux: aux || undefined,
@@ -174,10 +181,13 @@ export function eachAssignedSlot(
           // Zwei Hälften statt einer: der Titel gehört in die Sprache der
           // Versammlung, die Rolle in die des Lesers (siehe MyTask.rolle).
           // In Eröffnung/Abschluss trägt die Rolle allein — der Titel benennt
-          // dort den ganzen Block (`istBlockAbschnitt`).
+          // dort den ganzen Block (`istBlockSektion`). Am Gedächtnismahl
+          // steht es in jeder Aufgabe vorn: „Vorsitz" allein läse sich wie der
+          // einer gewöhnlichen Zusammenkunft (wie `zuteilungsLabel`).
+          const punkt = rolle && istBlockSektion(section) ? '' : item.title
           return {
             ...gemeinsam,
-            title: rolle && istBlockSektion(section) ? '' : item.title,
+            title: mahl ? [MAHL_TITEL, punkt].filter(Boolean).join(' · ') : punkt,
             ...(rolle ? { rolle } : {}),
             s89: buildS89ForSlot(weeks, sel, zeiten),
           }

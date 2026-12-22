@@ -64,7 +64,7 @@ export function PlanSendenBlatt({
   gruppe?: boolean
   onClose: () => void
 }) {
-  const { state } = useApp()
+  const { state, dispatch } = useApp()
   const { t, tu } = useT()
   const { laeuft, ohneKonto, senden } = versand
   const n = meldungen.length
@@ -116,11 +116,25 @@ export function PlanSendenBlatt({
         )}
         {/* Wer kein Konto hat, ist auf keinem Weg zu erreichen — den muss der
             Planer selbst ansprechen. Steht hier und nicht nur im Toast: ein
-            Hinweis, der nach drei Sekunden weg ist, hilft dabei nicht. */}
+            Hinweis, der nach drei Sekunden weg ist, hilft dabei nicht. Von hier
+            geht es gleich zu den fertigen Nachrichten (T241) — die Zusagen
+            führen nur die Plätze der Zusammenkünfte. */}
         {ohneKonto.length > 0 && (
-          <p className="senden-ohne" dir="auto">
-            {fill(t.planSendenOhneKonto, { namen: ohneKonto.join(' · ') })}
-          </p>
+          <div className="senden-ohne">
+            <p dir="auto">{fill(t.planSendenOhneKonto, { namen: ohneKonto.join(' · ') })}</p>
+            {art === 'zusammenkuenfte' && (
+              <button
+                type="button"
+                className="verweis-leise"
+                onClick={() => {
+                  onClose()
+                  dispatch({ type: 'setTab', tab: 'zusagen' })
+                }}
+              >
+                {t.nachrichtenSchicken}
+              </button>
+            )}
+          </div>
         )}
         {zuletztText && <p className="klein-text">{n > 0 ? `${t.planSendenAndere} ${zuletztText}` : zuletztText}</p>}
       </div>

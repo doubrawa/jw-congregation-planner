@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { meetingDateText } from './meeting-dates'
 import { buildAbsences, KEINE_ABWESENHEIT } from './absence'
 import { syncAuxSlots } from './aux-class'
 import {
@@ -225,7 +226,7 @@ describe('Sonderwochen (v3)', () => {
   it('Woche 3 ist Gedächtnismahl-Woche (das Mahl am Samstagabend)', () => {
     expect(weeks[3]!.anlass?.art).toBe('mem')
     expect(weeks[3]!.we.sections.map((s) => s.label)).toContain('GEDÄCHTNISMAHL')
-    expect(weeks[3]!.we.date).toContain('Samstag, 3. Oktober')
+    expect(meetingDateText(weeks[3]!, 'we', STANDARD_ZEITEN)).toBe('Samstag, 3. Oktober · 19:30 · Stadthalle Musterstadt')
   })
 })
 
@@ -471,7 +472,7 @@ describe('Auslastung', () => {
     expect(partWorkload(weeks, alsPerson('Lena Hoffmann'))).toBe(4)
     expect(helperWorkload(weeks, alsPerson('Lena Hoffmann'))).toBe(0)
     // Claus Maier: überwiegend Ton — Hilfsdienste zählen nicht zur Aufgaben-Last
-    expect(helperWorkload(weeks, alsPerson('Claus Maier'))).toBeGreaterThanOrEqual(4)
+    expect(helperWorkload(weeks, alsPerson('Claus Maier'))).toBeGreaterThanOrEqual(3)
     expect(partWorkload(weeks, alsPerson('Claus Maier'))).toBeLessThan(helperWorkload(weeks, alsPerson('Claus Maier')))
     // Invariante: Gesamt = Aufgaben + Hilfsdienste
     expect(workloadOf(weeks, alsPerson('Claus Maier'))).toBe(
@@ -617,7 +618,7 @@ describe('Aufgaben-Ableitung (Produktionsmodus)', () => {
   it('leitet die Aufgaben einer Person in Programmreihenfolge ab', () => {
     const tasks = deriveMyTasks(weeks, DEMO_SERVICES, 'Simon Krüger', {}, STANDARD_ZEITEN)
     // Woche 0: Schulungsaufgabe · Woche 1: Mikrofone (We) ·
-    // Woche 2: Bibellesung · Woche 3: Mikrofone (Gedächtnismahl)
+    // Woche 2: Bibellesung · Woche 3: Türordner (Gedächtnismahl)
     // Über die zusammengefügte Form geprüft: Titel und Rolle stehen getrennt,
     // weil die Anzeige sie verschieden übersetzt (MyTask.rolle).
     expect(tasks.map(aufgabenBezeichnung)).toEqual([
@@ -626,7 +627,7 @@ describe('Aufgaben-Ableitung (Produktionsmodus)', () => {
       'Gespräche beginnen · Schüler',
       'Mikrofone',
       'Bibellesung · Jer 38:1-13',
-      'Mikrofone',
+      'Gedächtnismahl · Türordner',
     ])
     expect(tasks[0]!.date).toBe('Dienstag, 8. September · 19:00')
     expect(tasks[0]!.s89?.partner).toBe('Markus Ernst')

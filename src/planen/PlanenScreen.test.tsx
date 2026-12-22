@@ -12,6 +12,7 @@ import {
   useStaticStore,
 } from '../app/context'
 import { demoZustand } from '../../tests/testdaten/demo-start'
+import { setAnlass, setAnlassTermin } from '../data/anlass'
 import type { Befund } from '../../supabase/functions/import-week/befunde.ts'
 import { syncAuxSlots } from '../data/aux-class'
 import { emptyQualifications, privSetzen } from '../data/helpers'
@@ -911,6 +912,13 @@ describe('Was der Import geraten hat (T163)', () => {
   it('am Wochenende nicht — die Befunde gelten dem Arbeitsheft, also der Zusammenkunft unter der Woche', () => {
     const { container } = zeige({ weeks: [woche({ befunde: BEFUNDE })], tab: 'we' })
     expect(seite(container).querySelector('.meeting-tabs')).not.toBeNull() // Positivkontrolle: der Plan des Wochenendes
+    expect(kasten(container)).toBeNull()
+  })
+
+  it('über dem Gedächtnismahl nicht, wenn es an ihrer Stelle steht — von den Befunden ist dort nichts zu sehen', () => {
+    const w = woche({ befunde: BEFUNDE })
+    const { container } = zeige({ weeks: setAnlassTermin(setAnlass([w], 0, 'mem'), 0, { von: w.start }) })
+    expect(seite(container).querySelector('.mahl-hinweis')).not.toBeNull() // Positivkontrolle: der Abend steht da
     expect(kasten(container)).toBeNull()
   })
 

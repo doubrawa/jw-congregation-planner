@@ -17,7 +17,9 @@ import {
   DEMO_SERVICES,
 } from '../../tests/testdaten/testdaten'
 import { neueRegel } from '../data/fs'
+import { mahlDienste } from '../data/gedaechtnismahl'
 import { isSong } from '../data/helpers'
+import { tagNach } from '../data/meeting-dates'
 import type { PartItem, Week } from '../data/types'
 
 /**
@@ -67,6 +69,7 @@ function ladung(): HydratePayload {
     fsWeeks: buildDemoFsWeeks(),
     gruppenbesuche: [],
     vortraege: [],
+    vorgemerkteAnlaesse: [],
     trolleys: [],
     trolleyTermine: [],
     plaene: [],
@@ -242,6 +245,32 @@ describe('Der Zustand wird nie an Ort und Stelle geändert', () => {
     expect(wirksam, 'zu wenige Aktionen wirkten — Nutzlast veraltet?').toBeGreaterThan(
       folge.length - 3,
     )
+  })
+
+  it('… auch das Gedächtnismahl und die vorgemerkten Termine (T243, T242)', () => {
+    let s = tiefFrieren(reducer(demoZustand(), { type: 'hydrate', payload: tiefFrieren(ladung()) }))
+    const tun = (action: AppAction): void => {
+      const vorher = s
+      s = tiefFrieren(reducer(s, action))
+      expect(s, `${action.type} wirkte nicht`).not.toBe(vorher)
+    }
+    tun({ type: 'setAnlass', art: 'mem' })
+    tun({ type: 'setAnlassTermin', patch: { von: '2026-09-10', zeit: '19:30', ort: 'Stadthalle' } })
+    tun({ type: 'mahlDienstHinzu', titel: 'Türordner' })
+    const { iid } = mahlDienste(s.weeks[0]!.mid)[0]!
+    tun({ type: 'mahlPlaetze', iid, anzahl: 3 })
+    tun({ type: 'setTab', tab: 'mid' })
+    tun({ type: 'openingSong', song: '18' })
+    tun({ type: 'mahlDienstWeg', iid })
+    // Der Tag wechselt die Stelle, dann kommt die verdrängte Zusammenkunft zurück.
+    tun({ type: 'setAnlassTermin', patch: { von: '2026-09-12' } })
+    tun({ type: 'setAnlass', art: null })
+
+    tun({ type: 'anlassVormerken', woche: '2027-03-22', anlass: { art: 'mem', von: '2027-03-22' } })
+    tun({ type: 'anlassVormerken', woche: '2027-03-22', anlass: { art: 'co' } })
+    // Eine Woche, die es schon gibt, bekommt den Anlass selbst.
+    tun({ type: 'anlassVormerken', woche: s.weeks[1]!.start, anlass: { art: 'kongress', von: tagNach(s.weeks[1]!.start, 4) } })
+    tun({ type: 'anlassVormerkungWeg', id: s.vorgemerkteAnlaesse[0]!.id })
   })
 
   it('… auch die eigenen Aufgaben (bestätigen, absagen, einspringen)', () => {

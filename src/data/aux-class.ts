@@ -13,8 +13,9 @@
  * (Aufgabenbereich `ratgeber`) — einer je Zusammenkunft, nicht je Punkt.
  */
 
+import { istMahlProgramm } from '../../supabase/functions/_shared/planung.ts'
 import type { Meeting, PartItem, ProgramItem, SlotAssignment, Week } from './types'
-import { hatAuxKlasse, isSong, programmPlaetze, raeume, slotsOf } from './helpers'
+import { auchBeiseite, hatAuxKlasse, isSong, programmPlaetze, raeume, slotsOf } from './helpers'
 import { wocheDavor } from './meeting-dates'
 
 /**
@@ -105,7 +106,7 @@ export function syncAuxSlots(
   /** Erste Woche, für die der Schalter gilt (`wirktAb`) — die davor bleiben, wie sie stattfanden. */
   ab = '',
 ): Week[] {
-  return an ? einschalten(weeks, ab) : ausschalten(weeks, ab)
+  return auchBeiseite(weeks, (wochen) => (an ? einschalten(wochen, ab) : ausschalten(wochen, ab)))
 }
 
 /** Marke entfernen — ohne die Besetzung der Klasse anzutasten. */
@@ -125,6 +126,8 @@ function einschalten(weeks: Week[], ab: string): Week[] {
   const naechste = weeks.map((week) => {
     if (wocheDavor(week.start, ab)) return week
     const mid = week.mid
+    // Das Gedächtnismahl an der Stelle der Zusammenkunft hat keine Klasse.
+    if (istMahlProgramm(mid.sections)) return week
     let midGeaendert = false
     const sections = mid.sections.map((section) => {
       let sectionGeaendert = false

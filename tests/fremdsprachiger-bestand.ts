@@ -145,6 +145,8 @@ export async function fremdsprachigerBestand(): Promise<FremdBestand> {
       ),
     })),
   })
+  // Der Ort des Gedächtnismahls steht auch im Termin seiner Aufgaben: `neutral`
+  // gibt dort dieselbe Folge wie oben am Anlass.
   const aufgabe = (t: MyTask): MyTask => ({
     ...t,
     title: neutral(t.title),
@@ -169,7 +171,16 @@ export async function fremdsprachigerBestand(): Promise<FremdBestand> {
     absences: z.absences.map((a) => ({ ...a, reason: a.reason ? ersetze(a.reason) : '' })),
     // Die Planer-Notizen sind freier Text wie die Gründe — die App übersetzt sie nicht.
     planerNotizen: Object.fromEntries(Object.entries(z.planerNotizen).map(([id, notiz]) => [id, ersetze(notiz)])),
-    weeks: z.weeks.map((w) => ({ ...w, range: neutral(w.range), book: neutral(w.book), mid: sitzung(w.mid), we: sitzung(w.we) })),
+    weeks: z.weeks.map((w) => ({
+      ...w,
+      range: neutral(w.range),
+      book: neutral(w.book),
+      mid: sitzung(w.mid),
+      we: sitzung(w.we),
+      // Wo das Gedächtnismahl ist, schreibt der Planer (T243).
+      ...(w.anlass?.ort ? { anlass: { ...w.anlass, ort: ersetze(w.anlass.ort) } } : {}),
+    })),
+    vorgemerkteAnlaesse: z.vorgemerkteAnlaesse.map((a) => (a.ort ? { ...a, ort: ersetze(a.ort) } : a)),
     myTasks: z.myTasks.map(aufgabe),
     substituteReqs: z.substituteReqs.map(gesuch),
     notifs: z.notifs.map(mitteilung),

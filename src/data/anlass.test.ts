@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { anlassArt, setAnlass, setAnlassTermin } from './anlass'
+import { mahlStelle } from './gedaechtnismahl'
 import { LABEL_DIENSTVORTRAG, TITEL_DIENSTVORTRAG, isSong } from './helpers'
 import { istAusgefallen, abweichung } from './helpers'
 import { setAbweichung } from './meeting-edit'
@@ -161,22 +162,27 @@ describe('Kongress: beide Zusammenkünfte entfallen', () => {
   })
 })
 
-describe('Gedächtnismahl: erstmals einstellbar', () => {
+/**
+ * Hier nur, **welche** Zusammenkunft das Gedächtnismahl trifft und was beim
+ * Ändern und Aufheben geschieht. Der Abend selbst — Programm, Dienste, was
+ * liegen bleibt — steht in `gedaechtnismahl.test.ts`.
+ */
+describe('Gedächtnismahl: der Abend tritt an die Stelle einer Zusammenkunft', () => {
+  const am = (von: string): Week => eine(setAnlassTermin(setAnlass([makeWeek()], 0, 'mem'), 0, { von }))
+
   it('setzt den Anlass', () => {
     const w = eine(setAnlass([makeWeek()], 0, 'mem'))
     expect(anlassArt(w)).toBe('mem')
   })
 
-  it('streicht ohne Datum noch keine Zusammenkunft', () => {
+  it('ersetzt ohne Datum noch keine Zusammenkunft', () => {
     // Beim bloßen Anhaken steht der Termin noch gar nicht fest — und ohne ihn
     // ist nicht bekannt, welche Zusammenkunft verdrängt wird.
-    const w = eine(setAnlass([makeWeek()], 0, 'mem'))
-    expect(istAusgefallen(w, 'mid')).toBe(false)
-    expect(istAusgefallen(w, 'we')).toBe(false)
+    expect(mahlStelle(eine(setAnlass([makeWeek()], 0, 'mem')))).toBeNull()
   })
 
   /*
-    Welche Zusammenkunft entfällt, hängt am Datum — das hat der Betreiber am
+    Welche Zusammenkunft weicht, hängt am Datum — das hat der Betreiber am
     8.8.2026 klargestellt: „wenn unter der Woche fällt diese Zusammenkunft aus,
     wenn am Wochenende dann die Zusammenkunft am Wochenende".
 
@@ -188,104 +194,85 @@ describe('Gedächtnismahl: erstmals einstellbar', () => {
     Wochenseite fehlt), und lässt sie stehen, wenn es aufs Wochenende fällt
     (März/April 2024, Mahl Sonntag, 24. März — alle Seiten da). Der Herausgeber
     entscheidet das für alle Versammlungen zugleich; ihre Zusammenkunftstage
-    kennt er gar nicht. Deshalb braucht diese Regel sie auch nicht.
+    kennt er gar nicht. Deshalb braucht diese Regel sie auch nicht — auch die
+    Versammlung, die dienstags zusammenkommt, hat in der Woche mit dem Mahl am
+    Donnerstag kein Programm.
   */
-  it('fällt es auf einen Werktag, entfällt die Zusammenkunft unter der Woche', () => {
-    const ws = setAnlassTermin(setAnlass([makeWeek()], 0, 'mem'), 0, { von: '2026-03-31' })
-    expect(istAusgefallen(eine(ws), 'mid')).toBe(true) // 31.3.2026 ist ein Dienstag
-    expect(istAusgefallen(eine(ws), 'we')).toBe(false)
+  it.each([
+    ['2026-03-31', 'mid'], // Dienstag
+    ['2026-04-02', 'mid'], // Donnerstag
+    ['2026-04-03', 'mid'], // Freitag — die Grenze liegt zwischen ihm …
+    ['2026-04-04', 'we'], // … und Samstag, nicht erst bei Sonntag
+    ['2026-04-05', 'we'], // Sonntag
+  ])('am %s steht er an der Stelle „%s"', (von, stelle) => {
+    expect(mahlStelle(am(von))).toBe(stelle)
   })
 
-  it('fällt es aufs Wochenende, entfällt jene', () => {
-    const ws = setAnlassTermin(setAnlass([makeWeek()], 0, 'mem'), 0, { von: '2026-04-05' })
-    expect(istAusgefallen(eine(ws), 'we')).toBe(true) // 5.4.2026 ist ein Sonntag
-    expect(istAusgefallen(eine(ws), 'mid')).toBe(false)
+  it('er fällt nicht aus — er findet statt, und die andere Zusammenkunft auch', () => {
+    const w = am('2026-03-31')
+    expect(istAusgefallen(w, 'mid')).toBe(false)
+    expect(istAusgefallen(w, 'we')).toBe(false)
   })
 
-  /*
-    Der Fall, der die alte Regel widerlegt — und der reale: Das Mahl 2026 liegt
-    auf einem Donnerstag, die Versammlung kommt dienstags zusammen. Nach
-    Tagesgleichheit entfiele **keine**; das Arbeitsheft aber druckt für diese
-    Woche gar nichts, es gibt also nichts zu planen.
-  */
-  it('auch an einem Werktag, an dem die Versammlung gar nicht zusammenkommt', () => {
-    const ws = setAnlassTermin(setAnlass([makeWeek()], 0, 'mem'), 0, { von: '2026-04-02' })
-    expect(istAusgefallen(eine(ws), 'mid')).toBe(true) // Donnerstag
-    expect(istAusgefallen(eine(ws), 'we')).toBe(false)
-  })
-
-  it('Samstag zählt zum Wochenende', () => {
-    // Die Grenze liegt zwischen Freitag (4) und Samstag (5) — nicht bei Sonntag.
-    const ws = setAnlassTermin(setAnlass([makeWeek()], 0, 'mem'), 0, { von: '2026-04-04' })
-    expect(istAusgefallen(eine(ws), 'we')).toBe(true)
-    expect(istAusgefallen(eine(ws), 'mid')).toBe(false)
-  })
-
-  it('und Freitag noch zur Woche', () => {
-    const ws = setAnlassTermin(setAnlass([makeWeek()], 0, 'mem'), 0, { von: '2026-04-03' })
-    expect(istAusgefallen(eine(ws), 'mid')).toBe(true)
-    expect(istAusgefallen(eine(ws), 'we')).toBe(false)
-  })
-
-  it('eine Korrektur des Datums nimmt den alten Strich zurück', () => {
-    // Sonst stünden nach „erst Dienstag, dann Sonntag" beide durchgestrichen da.
+  it('eine Korrektur des Datums stellt ihn um; die erste Zusammenkunft kommt zurück', () => {
+    // Sonst stünde er nach „erst Dienstag, dann Sonntag" zweimal da.
     let ws = setAnlassTermin(setAnlass([makeWeek()], 0, 'mem'), 0, { von: '2026-03-31' })
     ws = setAnlassTermin(ws, 0, { von: '2026-04-05' })
-    expect(istAusgefallen(eine(ws), 'mid')).toBe(false)
-    expect(istAusgefallen(eine(ws), 'we')).toBe(true)
+    expect(mahlStelle(eine(ws))).toBe('we')
+    expect(eine(ws).mid).toEqual(makeWeek().mid)
   })
 
-  it('und das Aufheben des Anlasses seinen Strich', () => {
-    let ws = setAnlassTermin(setAnlass([makeWeek()], 0, 'mem'), 0, { von: '2026-03-31' })
-    ws = setAnlass(ws, 0, null)
-    expect(istAusgefallen(eine(ws), 'mid')).toBe(false)
-    expect(istAusgefallen(eine(ws), 'we')).toBe(false)
+  it('und das Aufheben des Anlasses bringt die Woche zurück, wie sie war', () => {
+    const ws = setAnlassTermin(setAnlass([makeWeek()], 0, 'mem'), 0, { von: '2026-03-31' })
+    expect(eine(setAnlass(ws, 0, null))).toEqual(makeWeek())
   })
 
   /*
-   * **Nur den eigenen Strich.** Hat der Planer die andere Zusammenkunft selbst
-   * gestrichen (Saal belegt), nimmt das Mahl diesen Strich nicht zurück —
-   * weder eine neue Uhrzeit noch ein neuer Tag in derselben Zusammenkunft
-   * noch das Aufheben des Anlasses.
+   * **Was der Planer selbst gesetzt hat, bleibt seins.** Hat er die andere
+   * Zusammenkunft gestrichen (Saal belegt), rührt das Mahl diesen Strich nicht
+   * an — weder eine neue Uhrzeit noch ein neuer Tag noch das Aufheben.
    */
-  describe('ein Strich des Planers an der anderen Zusammenkunft bleibt', () => {
-    /** Mahl am Dienstag (streicht die Woche), dazu das Wochenende vom Planer gestrichen. */
-    const mitEigenemStrich = (): Week[] => {
-      const ws = setAnlassTermin(setAnlass([makeWeek()], 0, 'mem'), 0, { von: '2026-03-31' })
-      return setAbweichung(ws, 0, 'we', { cancelled: true })
-    }
-
-    it('bei einer neuen Uhrzeit', () => {
-      const ws = setAnlassTermin(mitEigenemStrich(), 0, { zeit: '19:30' })
-      expect(istAusgefallen(eine(ws), 'we')).toBe(true)
-      expect(istAusgefallen(eine(ws), 'mid')).toBe(true)
-    })
-
-    it('bei einem neuen Ende', () => {
-      const ws = setAnlassTermin(mitEigenemStrich(), 0, { bis: '2026-04-01' })
-      expect(istAusgefallen(eine(ws), 'we')).toBe(true)
-    })
-
-    it('bei einem neuen Tag in derselben Zusammenkunft', () => {
-      const ws = setAnlassTermin(mitEigenemStrich(), 0, { von: '2026-04-02' }) // Donnerstag
-      expect(istAusgefallen(eine(ws), 'we')).toBe(true)
-      expect(istAusgefallen(eine(ws), 'mid')).toBe(true)
-    })
-
-    it('beim Aufheben des Anlasses', () => {
-      const ws = setAnlass(mitEigenemStrich(), 0, null)
-      expect(istAusgefallen(eine(ws), 'mid')).toBe(false)
-      expect(istAusgefallen(eine(ws), 'we')).toBe(true)
-    })
+  it.each([
+    ['eine neue Uhrzeit', (ws: Week[]) => setAnlassTermin(ws, 0, { zeit: '19:30' })],
+    ['ein neuer Tag in derselben Zusammenkunft', (ws: Week[]) => setAnlassTermin(ws, 0, { von: '2026-04-02' })],
+    ['das Aufheben des Anlasses', (ws: Week[]) => setAnlass(ws, 0, null)],
+  ])('%s lässt den Strich des Planers an der anderen stehen', (_was, tun) => {
+    const mahl = setAnlassTermin(setAnlass([makeWeek()], 0, 'mem'), 0, { von: '2026-03-31' })
+    const ws = tun(setAbweichung(mahl, 0, 'we', { cancelled: true, reason: 'Saal belegt' }))
+    expect(eine(ws).dev?.we).toEqual({ cancelled: true, reason: 'Saal belegt' })
   })
 
-  it('holt der Planer die verdrängte Zusammenkunft zurück, streicht eine neue Uhrzeit sie nicht wieder', () => {
-    // Der Anlass schlägt vor, die Zusammenkunft entscheidet: Nur ein neuer Tag
-    // verschiebt den Ausfall.
-    let ws = setAnlassTermin(setAnlass([makeWeek()], 0, 'mem'), 0, { von: '2026-03-31' })
-    ws = setAbweichung(ws, 0, 'mid', { cancelled: undefined })
-    ws = setAnlassTermin(ws, 0, { zeit: '19:30' })
-    expect(istAusgefallen(eine(ws), 'mid')).toBe(false)
+  it('die Verlegung der verdrängten Zusammenkunft ruht und kommt mit ihr zurück', () => {
+    let ws = setAbweichung([makeWeek()], 0, 'mid', { wd: 3, reason: 'Saal belegt' })
+    ws = setAnlassTermin(setAnlass(ws, 0, 'mem'), 0, { von: '2026-03-31', zeit: '19:45' })
+    // Solange der Abend dort steht, gilt sein Tag.
+    expect(eine(ws).dev?.mid).toEqual({ wd: 2, time: '19:45' })
+    expect(eine(setAnlass(ws, 0, null)).dev?.mid).toEqual({ wd: 3, reason: 'Saal belegt' })
+  })
+
+  /*
+   * Früher gespeicherte Wochen tragen nur den Strich: `dev[…].cancelled`,
+   * ohne Abend. Der Abend entsteht mit der ersten Angabe zu ihm (Uhrzeit, Ort),
+   * und der Strich gehört dann niemandem mehr.
+   */
+  describe('eine Woche von früher, in der die Zusammenkunft nur gestrichen ist', () => {
+    const frueher = (): Week => ({
+      ...makeWeek(),
+      anlass: { art: 'mem', von: '2026-03-31', bis: '2026-03-31' },
+      dev: { mid: { cancelled: true } },
+    })
+
+    it('bekommt ihren Abend mit der Uhrzeit, und er findet statt', () => {
+      const ws = setAnlassTermin([frueher()], 0, { zeit: '19:30' })
+      expect(mahlStelle(eine(ws))).toBe('mid')
+      expect(istAusgefallen(eine(ws), 'mid')).toBe(false)
+    })
+
+    it('und nach dem Aufheben findet die Zusammenkunft wieder statt — mit und ohne Abend', () => {
+      const ohneAbend = setAnlass([frueher()], 0, null)
+      const mitAbend = setAnlass(setAnlassTermin([frueher()], 0, { zeit: '19:30' }), 0, null)
+      for (const ws of [ohneAbend, mitAbend]) expect(istAusgefallen(eine(ws), 'mid')).toBe(false)
+    })
   })
 
   it('wechselt sauber vom Kreisaufseher herüber — der Umbau wird zurückgenommen', () => {
@@ -293,6 +280,20 @@ describe('Gedächtnismahl: erstmals einstellbar', () => {
     expect(anlassArt(eine(ws))).toBe('mem')
     expect(eine(ws).co).toBe(false)
     expect(eine(ws).we.sections.some((s) => s.label === LABEL_DIENSTVORTRAG)).toBe(false)
+  })
+
+  it('und zum Kongress hinüber: Beide Zusammenkünfte entfallen, die verdrängte ist wieder da', () => {
+    const mahl = setAnlassTermin(setAnlass([makeWeek()], 0, 'mem'), 0, { von: '2026-03-31' })
+    const w = eine(setAnlass(mahl, 0, 'kongress'))
+    expect(w.mid).toEqual(makeWeek().mid)
+    expect(istAusgefallen(w, 'mid') && istAusgefallen(w, 'we')).toBe(true)
+  })
+
+  it('nennt jw.org den Tag schon, steht er mit dem Anhaken da', () => {
+    const w: Week = { ...makeWeek(), start: '2027-03-22' }
+    const mit = eine(setAnlass([w], 0, 'mem'))
+    expect(mit.anlass).toEqual({ art: 'mem', von: '2027-03-22', bis: '2027-03-22' })
+    expect(mahlStelle(mit)).toBe('mid') // Montag
   })
 })
 
@@ -326,6 +327,12 @@ describe('Termin: „bis" wird vorbelegt', () => {
     let ws = setAnlass([makeWeek()], 0, 'mem')
     ws = setAnlassTermin(ws, 0, { von: '2026-04-01', zeit: '19:30' })
     expect(eine(ws).anlass).toEqual({ art: 'mem', von: '2026-04-01', bis: '2026-04-01', zeit: '19:30' })
+  })
+
+  it('und der Ort steht dabei, ohne Leerzeichen am Rand; leer fehlt er', () => {
+    const mit = setAnlassTermin(kongress(), 0, { ort: ' Stadthalle Nordheim ' })
+    expect(eine(mit).anlass?.ort).toBe('Stadthalle Nordheim')
+    expect(eine(setAnlassTermin(mit, 0, { ort: '  ' })).anlass).toEqual({ art: 'kongress' })
   })
 
   it('ohne Anlass gibt es nichts zu terminieren', () => {

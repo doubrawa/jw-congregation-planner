@@ -183,7 +183,9 @@ describe('Die App kürzt auf genau die Grenzen der Tabelle', () => {
   it('und sie kennt genau die Arten, die die Spalte erlaubt', () => {
     // Eine fünfte Art in der App wäre ebenso lautlos: 23514 bei jeder Meldung
     // dieser Art.
-    const t = /art\s+text not null check \(art in \(([^)]+)\)\)/.exec(SCHEMA)
+    // Dieser Art — auch die vorgemerkten Termine haben eine (`anlaesse`).
+    const tabelle = SCHEMA.slice(SCHEMA.indexOf('create table if not exists public.geraete_fehler'))
+    const t = /art\s+text not null check \(art in \(([^)]+)\)\)/.exec(tabelle)
     expect(t, 'keine check-Bedingung für art in schema.sql').not.toBeNull()
     const imSchema = t![1]!.split(',').map((s) => s.trim().replace(/^'|'$/g, ''))
     expect([...ARTEN].sort()).toEqual([...imSchema].sort())

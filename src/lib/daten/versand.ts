@@ -22,6 +22,16 @@ export function persoenlichBescheid(taskKey: string, name: string, ja: boolean):
   void run(supabase.rpc('persoenlich_bescheid', { p_task_key: taskKey, p_name: name, p_ja: ja }))
 }
 
+/**
+ * **Nachricht geschickt** (T241): Der Planer hat jemandem ohne Konto den Text
+ * mit diesen Aufgaben geteilt oder kopiert. Über `nachricht_vermerken` — aus
+ * demselben Grund wie der Haken.
+ */
+export function nachrichtVermerken(taskKeys: readonly string[], name: string): void {
+  if (!supabase) return
+  void run(supabase.rpc('nachricht_vermerken', { p_task_keys: [...taskKeys], p_name: name }))
+}
+
 /** Ergebnis eines „Plan senden"-Laufs (Edge Function `send-plan`). */
 export interface PlanVersand {
   /** Wie viele Personen eine Nachricht bekommen haben. */

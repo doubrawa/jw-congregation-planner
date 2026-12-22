@@ -11,11 +11,15 @@
  *  - **Zusätzliche Klasse**: Ist sie eingerichtet, bekommt jeder Schülerteil
  *    seine zweite Platzreihe und die Zusammenkunft ihren Ratgeber — sonst
  *    verschwände die Klasse ab dem nächsten Import.
- *  - **Gedächtnismahl**: Bringt die Woche seinen Termin mit (T65), wird der
- *    Ausfall hier abgeleitet und nicht im Import. Die Regel — Werktag trifft
- *    die Zusammenkunft unter der Woche, Wochenende die andere — steht damit an
- *    einer Stelle; ein zweites Mal in eine Edge Function geschrieben war sie
- *    schon einmal die Ursache eines Fehlers (B8/T40).
+ *  - **Gedächtnismahl**: Bringt die Woche seinen Termin mit (T65), tritt der
+ *    Abend hier an die Stelle der verdrängten Zusammenkunft und nicht im
+ *    Import. Die Regel — Werktag trifft die Zusammenkunft unter der Woche,
+ *    Wochenende die andere — steht damit an einer Stelle; ein zweites Mal in
+ *    eine Edge Function geschrieben war sie schon einmal die Ursache eines
+ *    Fehlers (B8/T40).
+ *  - **Der vorgemerkte Termin** dieser Woche (T242) — Kreisaufseher, Kongress,
+ *    Gedächtnismahl — wird ihr Anlass, samt seiner Wirkung. Vor allem, was
+ *    danach besetzt wird: In einer Kongresswoche gibt es nichts zu besetzen.
  *  - **Treffpunkte** aus dem Grundplan, samt der vorgemerkten Gruppenbesuche
  *    (T120).
  *  - **Öffentlicher Vortrag**, wenn er aus dem Vortragsplan vorgemerkt ist
@@ -34,7 +38,7 @@
  * nicht zurück.
  */
 
-import { memAusfallAbleiten, setAnlassTermin } from './anlass'
+import { setAnlassTermin } from './anlass'
 import { syncAuxSlots } from './aux-class'
 import { genFsWeek } from './fs'
 import { besucheInNeueWoche } from './gruppenbesuche'
@@ -42,6 +46,7 @@ import { regelzeit } from './meeting-dates'
 import { endeAusStartzeit } from './meeting-edit'
 import { festenWtLeiterEintragen } from './planung/automatik'
 import type { Absence, FsInstance, FsRule, Gruppenbesuch, MeetingTimes, Person, Week } from './types'
+import { anlassInNeueWoche, type VorgemerkterAnlass } from './vorgemerkte-anlaesse'
 import { vortragInNeueWoche, type VorgemerkterVortrag } from './vortragsplan'
 
 export interface NeueWocheKontext {
@@ -50,6 +55,8 @@ export interface NeueWocheKontext {
   auxClass: boolean
   fsRules: FsRule[]
   gruppenbesuche: readonly Gruppenbesuch[]
+  /** Vorgemerkte Termine der Versammlung (T242). */
+  vorgemerkteAnlaesse: readonly VorgemerkterAnlass[]
   /** Vorgemerkte öffentliche Vorträge (T122). */
   vortraege: readonly VorgemerkterVortrag[]
   persons: readonly Person[]
@@ -67,12 +74,12 @@ export function neueWocheEinordnen(roh: Week, k: NeueWocheKontext): { week: Week
   }
   let wochen = syncAuxSlots([mitEnden], k.auxClass)
   const mem = mitEnden.anlass?.art === 'mem' ? mitEnden.anlass.von : undefined
-  // Erst den Termin vervollständigen (`bis`), dann den Ausfall ableiten: Ein
-  // Termin, der schon dasteht, verschiebt beim Setzen nichts (`setAnlassTermin`).
-  if (mem) wochen = memAusfallAbleiten(setAnlassTermin(wochen, 0, { von: mem }), 0)
+  if (mem) wochen = setAnlassTermin(wochen, 0, { von: mem })
+  const mitAnlass = anlassInNeueWoche(wochen[0] ?? mitEnden, k.vorgemerkteAnlaesse)
   const fsWeek = besucheInNeueWoche(genFsWeek(roh.start, k.fsRules), roh.start, k.gruppenbesuche, k.persons)
-  // Nach dem Gedächtnismahl: Fällt es aufs Wochenende, bleibt der Vortrag weg.
-  const mitVortrag = vortragInNeueWoche(wochen[0] ?? mitEnden, k.vortraege, k.persons)
+  // Nach dem Anlass: Ist es der Kreisaufseher, ein Kongress oder das
+  // Gedächtnismahl am Wochenende, bleibt der Vortrag weg.
+  const mitVortrag = vortragInNeueWoche(mitAnlass, k.vortraege, k.persons)
   const { week } = festenWtLeiterEintragen(mitVortrag, k.persons, k.absences, k.zeiten)
   return { week, fsWeek }
 }

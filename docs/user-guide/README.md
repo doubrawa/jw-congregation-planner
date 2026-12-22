@@ -35,12 +35,13 @@ wie beim Nutzer. Mit Namen als Argumenten
 
 ### Hash der Entwicklerseite (siehe `tests/testdaten/demo-start.ts` → `parseDebugHash`)
 
-`#s=<screen>&tab=<mid|we|fs|wp|zusagen>&fb=<treffpunkte|gruppenbesuche|trolleys|grundplan>&pl=<0|1|2>&p=<personId>&me=<personId>&t=<theme>&l=<lang>&c=<congLang>`
+`#s=<screen>&tab=<mid|we|fs|wp|zusagen|edit>&w=<1…>&fb=<treffpunkte|gruppenbesuche|trolleys|grundplan>&pl=<0|1|2>&p=<personId>&me=<personId>&t=<theme>&l=<lang>&c=<congLang>`
 
 | Parameter | Bedeutung |
 | --- | --- |
 | `s`   | Bildschirm: `login`, `start`, `programm`, `aufgaben`, `freie`, `mitteilungen`, `planen`, `planung` (die Wahl, was man plant), `wochen` (die Wochen der Zusammenkünfte), `auswertung`, `personen`, `einstellungen`, `profil` |
-| `tab` | Reiter in Programm/Planen: `mid` (unter der Woche), `we` (Wochenende), `fs` (Predigtdienst), `wp` (Weitere Pläne; Pläne bringt nur die Entwicklerseite mit), `zusagen` (die Zusagen der Woche; nur beim Planen) |
+| `tab` | Reiter in Programm/Planen: `mid` (unter der Woche), `we` (Wochenende), `fs` (Predigtdienst), `wp` (Weitere Pläne; Pläne bringt nur die Entwicklerseite mit), `zusagen` (die Zusagen der Woche; nur beim Planen), `edit` („Woche einrichten“; nur beim Planen) |
+| `w`   | Die wievielte geladene Woche offen ist (`w=1` die erste); sonst die laufende. `w=4` ist die Woche mit dem Gedächtnismahl |
 | `fb`  | Reiter im Predigtdienst: `treffpunkte`, `gruppenbesuche` (Besuche des Dienstaufsehers; nur die Entwicklerseite bringt welche mit), `trolleys` (Trolleys; nur beim Ansehen; die Entwicklerseite bringt drei Trolleys und sechs Termine mit), `grundplan` (nur beim Planen) |
 | `pl`  | Rechte erzwingen: `0` = Verkündiger‑Ansicht, `1` = Admin, `2` = Planer (plant alles und pflegt die Personen wie der Admin; Einstellungen, Rechte und Konten nicht) |
 | `p`   | **Ausgewählte** Person‑Id — auf der Personen‑Seite öffnet es deren Detail |
@@ -69,7 +70,7 @@ Ende automatisch auf; du musst nichts extra tun.
 | `programm-woche.png` | `s=programm&tab=mid` | (Reserve) |
 | `programm-wochenende.png` | `s=programm&tab=we` | (Reserve) |
 | `programm-treffpunkte.png` | `s=programm&tab=fs` | planer |
-| `verkuendiger-start.png` | `s=start&pl=0&me=p9` | verkuendiger |
+| `verkuendiger-start.png` | `s=start&pl=0&me=p9` (Höhe 1270) | verkuendiger |
 | `verkuendiger-tausch.png` | `s=start&pl=0&me=p12` (Höhe 1200) | verkuendiger |
 | `verkuendiger-aufgaben.png` | `s=aufgaben&pl=0&me=p9` | verkuendiger |
 | `verkuendiger-freie-plaetze.png` | `s=freie&pl=0&me=p7` | verkuendiger |
@@ -85,6 +86,8 @@ Ende automatisch auf; du musst nichts extra tun.
 | `planer-planung.png` | `s=planung&me=p6` | planer |
 | `planer-wochen.png` | `s=wochen&me=p6` (Höhe 1300) | planer |
 | `planer-planen-woche.png` | `s=planen&tab=mid` | planer |
+| `planer-gedaechtnismahl-einrichten.png` | `s=planen&tab=edit&w=4&me=p6` (Höhe 1295) | planer |
+| `planer-gedaechtnismahl.png` | `s=planen&tab=we&w=4&me=p6` (Höhe 1880) | planer |
 | `planer-zuteilen-notiz.png` | `s=planen&tab=mid&me=p9&blatt=zuteilen` | planer |
 | `planer-notiz-hinweis.png` | `s=planen&tab=mid&blatt=notizen` | planer |
 | `planer-planen-treffpunkte.png` | `s=planen&tab=fs` | (Reserve) |

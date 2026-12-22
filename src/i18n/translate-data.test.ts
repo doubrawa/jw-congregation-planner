@@ -22,99 +22,19 @@ const CODES = APP_LANGS.map((l) => l.code).filter((c) => c !== 'de')
  * Vorgabe des Betreibers (13.8.2026), und sie hat einen Grund: Fehlende
  * Übersetzungen sind hier mehrfach erst Monate später aufgefallen (siehe der
  * Absatz oben) — was mit einem Feature nicht mitgemessen wird, wird vergessen.
- *
- * Diese Liste ist deshalb **keine Warteschlange**, sondern die Menge der
- * Zeichenketten, die aus einem *benennbaren* Grund nicht übersetzt werden
- * können. Jeder Eintrag muss seinen Grund tragen; ein Test darunter prüft das,
- * ein zweiter deckelt die Größe. Wer etwas hier parkt, statt zu messen, muss
- * es also aussprechen.
+ * Eine Liste der Ausnahmen gibt es deshalb nicht: Was im Englischen steht,
+ * steht in jeder Sprache.
  */
-type Grund =
-  /**
-   * Frei erfundener Demo-Inhalt im Stil einer jw.org-Veröffentlichung.
-   *
-   * **Nachgemessen am 13.8.2026** und dabei richtiggestellt: Diese Titel
-   * standen hier als „veröffentlichte Titel, die noch zu messen sind". Sie
-   * stehen aber nirgends. Die echte Wochenseite 14.–20. September 2026 nennt
-   * für den ersten Schätze-Punkt „Jehova belohnt Treue und Gehorsam" und als
-   * Lesestoff Jeremia 34–35; die Demo erfindet „Was wir von den Rechabitern
-   * lernen" und Jeremia 34–36. Messen lässt sich also nichts, und selbst
-   * übersetzen hieße, in 33 Sprachen Titel im Stil einer Veröffentlichung zu
-   * erfinden, die es nicht gibt.
-   *
-   * Sichtbar sind sie nur auf der Entwicklerseite, und dort nur, wenn die
-   * Versammlungssprache **nicht** Deutsch ist — sonst übersetzt `tp` den
-   * Programmtext gar nicht.
-   */
-  | 'demo-erfunden'
-  /**
-   * Fachbegriff mit festem jw.org-Wortlaut, den die App produktiv (noch) nicht
-   * erzeugt. Messbar, sobald sie es tut.
-   */
-  | 'fachbegriff-ungenutzt'
-
-const NUR_GEMESSEN_UEBERSETZBAR: Record<string, Grund> = {
-  // jw.org hat dafuer feste Wendungen (`Memorial talk`, `passing the
-  // emblems`); die App erzeugt aber kein Gedaechtnismahl-Programm - T64/T65
-  // setzen den Anlass und den Ausfall, nicht den Ablauf. Sobald sie es tut,
-  // sind beide zu messen und hier zu streichen.
-  'Gedächtnismahl-Ansprache': 'fachbegriff-ungenutzt',
-  'Symbole herumreichen': 'fachbegriff-ungenutzt',
-}
 describe('FRAG — Programm-Fragmente in jeder Sprache', () => {
   const enKeys = Object.keys(FRAG.en!).sort()
-  const ausnahmen = Object.keys(NUR_GEMESSEN_UEBERSETZBAR)
-  const pflicht = enKeys.filter((k) => !(k in NUR_GEMESSEN_UEBERSETZBAR))
 
   it('Englisch ist die Referenz und nicht leer', () => {
     expect(enKeys.length).toBeGreaterThan(50)
   })
 
-  it('die Ausnahmeliste beschreibt nur Vorhandenes', () => {
-    // Sonst bliebe ein Tippfehler darin unbemerkt und deckte still ab, was er
-    // gar nicht meint.
-    expect(ausnahmen.filter((k) => !(k in FRAG.en!))).toEqual([])
-  })
-
-  it('jede Ausnahme trägt einen Grund', () => {
-    // Der Kern der Vorgabe „nichts bleibt unübersetzt liegen": Ohne benennbaren
-    // Grund gibt es keine Ausnahme. Ein leerer oder unbekannter Wert fällt hier
-    // auf, statt als stille Warteschlange weiterzuwachsen.
-    const gruende = new Set(['demo-erfunden', 'fachbegriff-ungenutzt'])
-    const ohne = ausnahmen.filter((k) => !gruende.has(NUR_GEMESSEN_UEBERSETZBAR[k] ?? ''))
-    expect(ohne).toEqual([])
-  })
-
-  it('die Ausnahmeliste wächst nicht heimlich', () => {
-    /*
-      Eine Ausnahmeliste ohne Deckel ist keine Ausnahme mehr, sondern eine
-      Abkürzung: Wer künftig ein unübersetztes Fragment hier einträgt, statt
-      die Vorlage zu messen, ändert damit auch diese Zahl — und muss es
-      begründen. Die Prüfung darüber („beschreibt nur Vorhandenes") fängt nur
-      Tippfehler, nicht das Wachsen.
-
-      **Von 28 auf 2** am 13. August 2026: 26 der Einträge waren erfundene
-      Demo-Titel im Stil einer jw.org-Veröffentlichung. Sie heißen jetzt
-      „Demoaufgabe 1" und „Demo-Studienartikel 3" — als Platzhalter erkennbar,
-      damit kein Planer sie für sein Programm hält —, und ihre toten
-      Wörterbuch-Einträge sind mit ihnen gegangen.
-    */
-    expect(ausnahmen.length).toBe(2)
-  })
-
-  it('nichts wird „für später" geparkt — jede Ausnahme ist unerreichbar', () => {
-    /*
-      Der einzige verbliebene Grund sagt: Die App **erzeugt** diese Zeichenkette
-      gar nicht. `demo-erfunden` gibt es als Grund weiterhin, wird aber von
-      niemandem mehr gebraucht. Käme ein Grund im Sinne von „später" hinzu,
-      müsste er in `Grund` eingetragen werden — und genau das soll auffallen.
-    */
-    expect([...new Set(Object.values(NUR_GEMESSEN_UEBERSETZBAR))]).toEqual(['fachbegriff-ungenutzt'])
-  })
-
-  it.each(CODES)('%s deckt alle Pflicht-Fragmente ab', (code) => {
+  it.each(CODES)('%s deckt alle Fragmente ab', (code) => {
     const eigene = FRAG[code] ?? {}
-    const fehlend = pflicht.filter((k) => !(k in eigene))
+    const fehlend = enKeys.filter((k) => !(k in eigene))
     expect(fehlend, `${code}: ${fehlend.length} fehlend`).toEqual([])
   })
 

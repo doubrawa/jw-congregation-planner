@@ -111,6 +111,17 @@
   gap: 10px;
 }
 
+/* Das Gedächtnismahl für sich, unter der Tabelle der Monate. */
+.aw-anwesend-mahl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin: 0;
+  font-size: calc(14.5px * var(--fs));
+}
+
 .aw-anwesend-fehlt {
   display: flex;
   flex-wrap: wrap;

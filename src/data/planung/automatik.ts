@@ -13,12 +13,14 @@ import {
   isGuestRole,
   klonWoche,
   isSong,
+  istArt,
   istAusgefallen,
   MEETING_TABS,
   idAufloeser,
   serviceQualKey,
 } from '../helpers'
 import { schlussgebetVorOrt } from '../../../supabase/functions/_shared/planung.ts'
+import { reihumGeplant } from '../gedaechtnismahl'
 import { festerWtLeiter, folgtDemVorsitzIn, istWtLeiter, vorsitzPlatz, wtLeiterPlaetze } from './vorsitz'
 import { eingeteilte, lastArt, ratgeberOpts, schuelerteilOpts, waehler, type Waehler } from './waehler'
 import type { LastArt } from '../auslastung'
@@ -73,14 +75,14 @@ export type Umfang = 'tag' | 'woche'
 
 /**
  * **Die Zusammenkünfte eines Umfangs** — die gezeigte oder beide der Woche,
- * ausgefallene nie: Ihre Zuteilungen ruhen nur (`eachAssignedSlot`), zu
- * besetzen gibt es dort nichts (`autoAssignMeeting`), und wer leert, meint die
- * Abende, die stattfinden. Das Blatt zählt und der Reducer wirkt über dieselbe
- * Liste — sonst versprächen die Zahlen etwas, das der Knopf nicht tut.
+ * soweit dort reihum zugeteilt wird (`reihumGeplant`): Zu besetzen gibt es sonst
+ * nichts (`autoAssignMeeting`), und wer leert, meint die Abende, die stattfinden.
+ * Das Blatt zählt und der Reducer wirkt über dieselbe Liste — sonst versprächen
+ * die Zahlen etwas, das der Knopf nicht tut.
  */
 export function tabsImUmfang(week: Week | undefined, gezeigt: MeetingKey, umfang: Umfang): MeetingKey[] {
   const tabs = umfang === 'tag' ? [gezeigt] : MEETING_TABS
-  return tabs.filter((tab) => !istAusgefallen(week, tab))
+  return tabs.filter((tab) => reihumGeplant(week, tab))
 }
 
 /**
@@ -240,10 +242,9 @@ export function autoAssignMeeting(
   // Zeile verteilte „Automatisch zuteilen" Aufgaben für einen Abend, an dem
   // niemand zusammenkommt — und benachteiligte die Gewählten anschließend bei
   // der nächsten echten Zusammenkunft, weil sie als ausgelastet gälten.
+  // Ebenso wenig am Gedächtnismahl: Es wird von Hand geplant.
   const meeting = next[weekIndex]?.[tab]
-  if (!meeting || istAusgefallen(next[weekIndex], tab)) {
-    return { weeks, count: 0, newly: [], unfilled: 0 }
-  }
+  if (!meeting || !reihumGeplant(next[weekIndex], tab)) return { weeks, count: 0, newly: [], unfilled: 0 }
 
   const w = waehler(weeks, weekIndex, tab, meeting, persons, services, groups, abwesend)
   let unfilled = 0
@@ -271,7 +272,8 @@ export function autoAssignMeeting(
  * Blatt jemand anderen vor, als der Knopf „Automatisch" nähme.
  *
  * Leer, wo die Automatik nicht wählt — Gastredner und Kreisaufseher, die
- * Reinigung (sie rotiert über die Gruppen), eine ausgefallene Zusammenkunft.
+ * Reinigung (sie rotiert über die Gruppen), eine ausgefallene Zusammenkunft,
+ * das Gedächtnismahl.
  * Was dem Vorsitz folgt (Anfangsgebet, am Wochenende das Lesen, Vortrag des
  * Vorsitzenden, `folgtDemVorsitzIn`), bekommt der Vorsitzende, wie in
  * Schritt 4 — leer nur, solange der Vorsitz leer ist. Wer in dieser
@@ -288,7 +290,7 @@ export function rangfolgeFuer(
 ): Person[] {
   const week = weeks[sel.wi]
   const meeting = week?.[sel.tab]
-  if (!meeting || istAusgefallen(week, sel.tab)) return []
+  if (!meeting || !reihumGeplant(week, sel.tab)) return []
   const w = waehler(weeks, sel.wi, sel.tab, meeting, persons, services, groups, abwesend)
   if (sel.kind === 'ratgeber') return w.rangfolge('part', 'ratgeber', ratgeberOpts(ratgeberSlot(meeting)))
   if (sel.kind === 'helper') {
@@ -316,7 +318,8 @@ export function rangfolgeFuer(
 /**
  * **Welche Last für diesen Platz zählt** — die, nach der `rangfolgeFuer` ihn
  * besetzt (`lastArt`): bei Hilfsdiensten und Gesprächsteilen alle Aufgaben,
- * bei allen übrigen Programmpunkten nur die Programmpunkte. Danach zählt das
+ * bei allen übrigen Programmpunkten nur die Programmpunkte. Die Dienste am
+ * Gedächtnismahl zählen wie die Hilfsdienste, die sie sind. Danach zählt das
  * Zuteilungs-Blatt seine Punkte, damit sie die Reihenfolge erklären. Plätze,
  * die die Automatik nicht wählt (Gastredner, was dem Vorsitz folgt), sind
  * Programmpunkte wie andere und zählen ebenso.
@@ -326,8 +329,10 @@ export function lastArtFuer(weeks: Week[], sel: MeetingSlotSelection, persons: P
   const meeting = weeks[sel.wi]?.[sel.tab]
   if (!meeting) return lastArt('part')
   if (sel.kind === 'ratgeber') return lastArt('part', ratgeberOpts(ratgeberSlot(meeting)))
-  const item = meeting.sections[sel.si]?.items[sel.ii]
-  if (!item || isSong(item)) return lastArt('part')
+  const section = meeting.sections[sel.si]
+  const item = section?.items[sel.ii]
+  if (!section || !item || isSong(item)) return lastArt('part')
+  if (istArt(section, 'mahldienste')) return lastArt('helper')
   const slot = slotsOf(item, sel.aux === true)[sel.ni]
   return lastArt('part', slot ? schuelerteilOpts(item, slot, sel.aux === true, persons) : {})
 }

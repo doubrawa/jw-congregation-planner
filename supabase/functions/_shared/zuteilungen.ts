@@ -14,7 +14,9 @@
  */
 import {
   istAusgefallenFuer,
+  istMahlProgramm,
   type MeetingTimes,
+  ortDerZusammenkunft,
   rolleMitHerkunft,
   SKIP_ROLE,
   terminDerWoche,
@@ -139,6 +141,8 @@ export interface Week {
   we?: Meeting
   /** Abweichungen dieser Woche — verlegter Tag, andere Uhrzeit, Ausfall (T30). */
   dev?: Abweichungen
+  /** Der Anlass der Woche — gebraucht wird der Ort des Gedächtnismahls (`ortDerZusammenkunft`). */
+  anlass?: { art?: string; ort?: string }
 }
 
 export interface ServiceRow {
@@ -275,6 +279,7 @@ export function pendingOfMeeting(
 ): Pending[] {
   const out: Pending[] = []
   const sections = meeting.sections ?? []
+  const mahl = istMahlProgramm(sections)
   for (const section of sections) {
     for (const item of section.items ?? []) {
       if ('song' in item) continue
@@ -313,7 +318,7 @@ export function pendingOfMeeting(
             pid: slot.pid,
             // Dieselbe Regel wie in der Aufgabenliste des Clients: in
             // ERÖFFNUNG/ABSCHLUSS trägt die Rolle allein, sonst Titel · Rolle.
-            label: zuteilungsLabel(section.label ?? '', item.title ?? 'Zuteilung', rolleMitHerkunft(slot)),
+            label: zuteilungsLabel(section.label ?? '', item.title ?? 'Zuteilung', rolleMitHerkunft(slot), mahl),
             // Derselbe Schlüssel, unter dem auch der Client die Bestätigung ablegt.
             key,
             ...(item.num ? { num: item.num } : {}),
@@ -383,7 +388,7 @@ export function offeneDerWoche(
     if (terminVorbei(weekStart, offset, heuteUTC)) continue
     // Der Termin trägt die Verlegung bereits in sich: steht sie zur Planzeit
     // fest, nennt die Nachricht von vornherein den richtigen Tag.
-    const datum = terminText(weekStart, offset, meeting.date, zeit)
+    const datum = terminText(weekStart, offset, meeting.date, zeit, ortDerZusammenkunft(week, tab))
     for (const pend of pendingOfMeeting(weekStart, tab, meeting, services, conf)) {
       offen.push({ ...pend, eintrag: eintragVon(pend, datum) })
     }
@@ -553,8 +558,7 @@ export function fsTerminText(
   zeit: string,
   ort: string,
 ): string {
-  const termin = terminText(woche, offset, undefined, zeit)
-  return ort ? `${termin} · ${ort}` : termin
+  return terminText(woche, offset, undefined, zeit, ort)
 }
 
 /**
