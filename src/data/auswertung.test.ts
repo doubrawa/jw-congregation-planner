@@ -28,7 +28,7 @@ import { emptyQualifications, isSong, privSetzen, ROLE_OWN_SPEAKER, serviceQualK
 import { tagNach } from './meeting-dates'
 import { allePlaetze, platzKey } from './plaetze'
 import { bereichVon } from './planung/zuteilen'
-import type { Absage, FsInstance, Meeting, MeetingTimes, Person, Week } from './types'
+import type { Absage, FsInstance, Meeting, MeetingTimes, Person, WannRegel, Week } from './types'
 
 /**
  * **Die Auswertung rechnet so, wie die Automatik verteilt** (T126). Jeder Fall
@@ -573,6 +573,23 @@ describe('Wen haben wir übersehen?', () => {
     // Gegenprobe: weg nur am Wochenende — gebetet wird hier unter der Woche, er hätte drankommen können.
     const amWochenende = new Set([...Array.from({ length: 10 }, (_, i) => i + 5)].map((wi) => `x|${wi}|we`))
     expect(imGebet(sechs, amWochenende).lange.map((z) => z.pid)).toEqual(['x'])
+  })
+
+  it('Wochen, die eine Einschränkung ausschließt, zählen auch nicht — davor schon', () => {
+    const lange = (regel: WannRegel) => {
+      const grund = grundlage({
+        weeks, persons: sechs, services: DEMO_SERVICES, abwesend: KEINE_ABWESENHEIT, fenster: zeitfenster(weeks, JAHR_WOCHEN, HEUTE),
+        einschraenkungen: { wann: { x: regel }, nichtZusammen: [] },
+      })
+      return uebersehen([wartezeiten(grund, sechs, 'gebet')]).lange.map((z) => [z.pid, z.wartend])
+    }
+    // x kann seit seinem letzten Mal nur alle vier Wochen: Von den zwanzig waren fünf seine.
+    expect(lange({ wochen: { alle: 4, ab: start(20) } })).toEqual([])
+    // Erst seit vier Wochen eingeschränkt: Die sechzehn davor hat er gewartet wie jeder andere.
+    expect(lange({ wochen: { alle: 4, ab: start(4) } })).toEqual([['x', 17]])
+    // Gebetet wird hier unter der Woche. Wer nur sonntags kann, wartet darauf nicht; wer nur dienstags kann, schon.
+    expect(lange({ tab: 'we' })).toEqual([])
+    expect(lange({ tab: 'mid' })).toEqual([['x', 20]])
   })
 
   it('wer einen Bereich erst neu hat, zählt ab dem Tag — vorher konnte niemand ihn einteilen', () => {

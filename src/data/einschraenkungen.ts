@@ -1,7 +1,7 @@
 /**
  * **Woran sich „Automatisch" bei einer Person hält** (`Einschraenkungen`): nur
- * in geraden oder ungeraden Kalenderwochen, nur an einem der beiden Tage, nie
- * zusammen mit einer bestimmten anderen Person.
+ * alle so viele Wochen, nur an einem der beiden Tage, nie zusammen mit einer
+ * bestimmten anderen Person.
  *
  * Gefragt wird hier von jeder Stelle, die von selbst jemanden einteilt — der
  * Automatik der Zusammenkünfte und der Treffpunkte, dem festen Studienleiter
@@ -12,9 +12,12 @@
  * will, und wer sich selbst für einen freien Platz meldet, bekommt ihn.
  */
 
-import { kalenderwoche, montagNach } from './meeting-dates'
+import { montagNach, wochenZwischen } from './meeting-dates'
 import { rechteVon, type RechteQuelle } from './rechte'
-import type { Einschraenkungen, MeetingKey, PersonenPaar, WannRegel, WochenRegel } from './types'
+import type { Einschraenkungen, MeetingKey, PersonenPaar, WannRegel, WochenRhythmus } from './types'
+
+/** So weit reicht der Rhythmus in der App: höchstens alle acht Wochen. Die Datenbank nähme mehr. */
+export const RHYTHMUS_MAX = 8
 
 /** Niemand ist eingeschränkt — und was sieht, wer sie nicht sehen darf. */
 export const KEINE_EINSCHRAENKUNGEN: Einschraenkungen = { wann: {}, nichtZusammen: [] }
@@ -50,28 +53,42 @@ export function begrenzt(regel: WannRegel): boolean {
   return regel.wochen !== undefined || regel.tab !== undefined
 }
 
-/**
- * Passt die Woche mit diesem Montag zur Regel? Eine Woche ohne lesbares Datum
- * hat keine Nummer; dort gilt keine Regel.
- */
-export function wochePasst(regel: WochenRegel | undefined, montag: string): boolean {
-  const kw = kalenderwoche(montag)
-  if (!regel || Number.isNaN(kw)) return true
-  return (kw % 2 === 0) === (regel === 'gerade')
+/** Steht in beiden dasselbe? Ein Tipp, der nichts ändert, soll nichts speichern. */
+export function gleicheRegel(a: WannRegel | undefined, b: WannRegel): boolean {
+  return a?.tab === b.tab && a?.wochen?.alle === b.wochen?.alle && a?.wochen?.ab === b.wochen?.ab
 }
 
-/** Die nächsten `anzahl` Wochen (ihre Montage), die zur Regel passen — ab der mit dem Montag `ab`, sie eingeschlossen. */
-export function naechsteWochen(regel: WochenRegel, anzahl: number, ab: string): string[] {
-  const out: string[] = []
-  for (let montag = ab; out.length < anzahl; montag = montagNach(montag, 1)) {
-    if (wochePasst(regel, montag)) out.push(montag)
-  }
-  return out
+/**
+ * Trifft der Rhythmus die Woche mit diesem Montag? Vor seiner ersten Woche
+ * keine. Eine Woche ohne lesbares Datum lässt sich nicht zählen; dort gilt
+ * keine Regel.
+ */
+export function wochePasst(rhythmus: WochenRhythmus | undefined, montag: string): boolean {
+  if (!rhythmus) return true
+  const her = wochenZwischen(rhythmus.ab, montag)
+  return Number.isNaN(her) || (her >= 0 && her % rhythmus.alle === 0)
+}
+
+/** Die nächsten `anzahl` Wochen (ihre Montage), die der Rhythmus trifft — ab der mit dem Montag `ab`, sie eingeschlossen. */
+export function naechsteWochen(rhythmus: WochenRhythmus, anzahl: number, ab: string): string[] {
+  const erste = Math.max(0, Math.ceil(wochenZwischen(rhythmus.ab, ab) / rhythmus.alle))
+  return Array.from({ length: anzahl }, (_, i) => montagNach(rhythmus.ab, (erste + i) * rhythmus.alle))
+}
+
+/**
+ * **Rückblickend gefragt** (Auswertung): Ließen ihre Einschränkungen die Person in
+ * dieser Zusammenkunft zu? Vor der ersten Woche ihres Rhythmus galt er noch nicht.
+ * Seit wann sie nur an einem Tag kann, weiß die App nicht; dort gilt, was heute
+ * dasteht — wer nur dienstags kann, wartet nicht auf einen Sonntag.
+ */
+export function warZugelassen(e: Einschraenkungen, personId: string, montag: string, tab: MeetingKey): boolean {
+  const { wochen, tab: nurAm } = e.wann[personId] ?? {}
+  return (!wochen || montag < wochen.ab || wochePasst(wochen, montag)) && (nurAm === undefined || nurAm === tab)
 }
 
 /** Eine einzelne Einschränkung einer Person. */
 export type Einschraenkung =
-  | { art: 'wochen'; wochen: WochenRegel }
+  | { art: 'wochen'; wochen: WochenRhythmus }
   /** Sie wird nur an diesem Tag der Woche eingeteilt. */
   | { art: 'tag'; tab: MeetingKey }
   /** Nie in derselben Zusammenkunft wie diese andere Person. */

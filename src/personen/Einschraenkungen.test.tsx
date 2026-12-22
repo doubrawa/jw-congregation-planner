@@ -7,7 +7,7 @@ import { bestaetigen } from '../../tests/zwei-tipps'
 import { AppDispatchContext, AppStateContext, AppStoreContext, useStaticStore, type AppState } from '../app/context'
 import { reducer } from '../app/reducer'
 import { emptyQualifications } from '../data/helpers'
-import type { Einschraenkungen, Person } from '../data/types'
+import type { Einschraenkungen, Lang, Person } from '../data/types'
 import { APP_LANGS } from '../i18n/langs'
 import { dict, loadOverlay } from '../i18n/ui'
 import { zahlBinden } from '../i18n/zahl-binden'
@@ -16,12 +16,12 @@ import { PersonDetail } from './PersonDetail'
 /**
  * **Einschränkungen bei der Person** — Karte und Blatt.
  *
- * Der Planer stellt ein, was er sonst im Kopf hätte: nur in geraden Wochen, nur
+ * Der Planer stellt ein, was er sonst im Kopf hätte: nur alle drei Wochen, nur
  * sonntags, nie zusammen mit jemand Bestimmtem. Jeder Tipp gilt sofort; das
  * Paar steht danach bei beiden. Lesen dürfen es nur Admin und Planer — die
  * Karte steht deshalb bei niemandem sonst, auch nicht als leere.
  *
- * Gemessen wird am Montag, dem 7. September 2026 — KW 37, ungerade.
+ * Gemessen wird am Montag, dem 7. September 2026.
  */
 
 vi.mock('../lib/supabase', () => ({ supabase: null, isSupabaseConfigured: false }))
@@ -78,8 +78,14 @@ const oeffne = () => {
 const wahl = (feld: string) => blatt()!.querySelector<HTMLElement>(`[role="group"][aria-label="${feld}"]`)!
 const tippe = (feld: string, text: string) =>
   fireEvent.click([...wahl(feld).querySelectorAll('button')].find((b) => b.textContent === text)!)
-const gewaehlt = (feld: string) => wahl(feld).querySelector('[aria-pressed="true"]')?.textContent
-const dazu = () => blatt()!.querySelector<HTMLSelectElement>('select')!
+const dazu = () => blatt()!.querySelector<HTMLSelectElement>('.einschr-dazu-wahl')!
+/** Die Wochen: was zwischen − und + steht, die beiden Knöpfe und die erste Woche. */
+const takt = () => wahl(t.wochenLbl).querySelector('.plus-minus-wert')?.textContent
+const mehr = () => wahl(t.wochenLbl).querySelector<HTMLButtonElement>(`[aria-label="${t.a11yIncrease}"]`)!
+const weniger = () => wahl(t.wochenLbl).querySelector<HTMLButtonElement>(`[aria-label="${t.a11yDecrease}"]`)!
+const abWoche = () => blatt()!.querySelector<HTMLSelectElement>('.einschr-takt:not([inert]) select')
+/** Die Zeile darunter, mit gewöhnlichen Leerzeichen: `Intl` setzt um den Bis-Strich schmale. */
+const naechste = () => blatt()!.querySelector('.einschr-takt:not([inert]) > .klein-text')?.textContent?.replace(/\s/g, ' ')
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -93,9 +99,9 @@ afterEach(() => {
 
 describe('Die Karte', () => {
   it('zeigt jede Einschränkung mit dem, was der Planer dazu wissen will', () => {
-    starte({ einschraenkungen: { wann: { 'p-b': { wochen: 'gerade', tab: 'we' } }, nichtZusammen: [['p-b', 'p-c'], ['p-a', 'p-b']] } })
+    starte({ einschraenkungen: { wann: { 'p-b': { wochen: { alle: 3, ab: '2026-09-14' }, tab: 'we' } }, nichtZusammen: [['p-b', 'p-c'], ['p-a', 'p-b']] } })
     expect(zeilen()).toEqual([
-      ['Nur in geraden Wochen', zahlBinden('als Nächstes 14.–20. September')],
+      [zahlBinden('Nur alle 3 Wochen'), zahlBinden('als Nächstes 14.–20. September, dann 5.–11. Oktober')],
       ['Nur sonntags'],
       // Nach dem Namen geordnet, nicht in der Folge des Eintragens.
       ['Nicht zusammen mit Anna Alt', t.einschrNieBeide],
@@ -131,29 +137,92 @@ describe('Die Karte', () => {
 })
 
 describe('Das Blatt', () => {
-  it('die Wochen: ein Tipp gilt sofort und nennt die nächsten — „Jede" hebt ihn auf', () => {
+  it('die Wochen: + macht aus „Jede Woche" „Alle 2 Wochen" ab der laufenden — jeder Tipp gilt sofort, − führt zurück', () => {
     const { regeln } = starte()
     oeffne()
-    expect(gewaehlt(t.wochenLbl)).toBe('Jede')
-    tippe(t.wochenLbl, 'Gerade')
-    expect(regeln().wann).toEqual({ 'p-b': { wochen: 'gerade' } })
-    expect(blatt()?.textContent).toContain(zahlBinden('KW 38, 40, 42 · als Nächstes 14.–20. September'))
-    // Die laufende Woche ist ungerade: Dann fängt es mit ihr an.
-    tippe(t.wochenLbl, 'Ungerade')
-    expect(blatt()?.textContent).toContain(zahlBinden('KW 37, 39, 41 · als Nächstes 7.–13. September'))
-    tippe(t.wochenLbl, 'Jede')
+    expect([takt(), abWoche()]).toEqual(['Jede Woche', null])
+    fireEvent.click(mehr())
+    expect(regeln().wann).toEqual({ 'p-b': { wochen: { alle: 2, ab: '2026-09-07' } } })
+    expect(takt()).toBe(zahlBinden('Alle 2 Wochen'))
+    expect(naechste()).toBe('als Nächstes 7.–13. September, dann 21.–27. September')
+    fireEvent.click(mehr())
+    expect(takt()).toBe(zahlBinden('Alle 3 Wochen'))
+    expect(naechste()).toBe('als Nächstes 7.–13. September, dann 28. September – 4. Oktober')
+    fireEvent.click(weniger())
+    fireEvent.click(weniger())
     expect(regeln().wann).toEqual({})
-    expect(blatt()?.textContent).not.toContain('KW')
+    expect([takt(), abWoche()]).toEqual(['Jede Woche', null])
+  })
+
+  it('„Ab der Woche" sagt, wann es anfängt — und bleibt gemerkt, wenn jemand einmal zu oft auf − tippt', () => {
+    const { regeln } = starte()
+    oeffne()
+    fireEvent.click(mehr())
+    fireEvent.change(abWoche()!, { target: { value: '2026-09-21' } })
+    expect(regeln().wann).toEqual({ 'p-b': { wochen: { alle: 2, ab: '2026-09-21' } } })
+    expect(naechste()).toBe('als Nächstes 21.–27. September, dann 5.–11. Oktober')
+    fireEvent.click(weniger())
+    expect(regeln().wann).toEqual({})
+    fireEvent.click(mehr())
+    expect(regeln().wann).toEqual({ 'p-b': { wochen: { alle: 2, ab: '2026-09-21' } } })
+  })
+
+  it('eine erste Woche, die zurückliegt, steht trotzdem da, mit dem Jahr: Der Rhythmus läuft ja weiter', () => {
+    const { regeln } = starte({ einschraenkungen: { wann: { 'p-b': { wochen: { alle: 3, ab: '2026-07-06' } } }, nichtZusammen: [] } })
+    oeffne()
+    expect(abWoche()!.selectedOptions[0]?.textContent).toBe(zahlBinden('6.–12. Juli 2026'))
+    // Die kommenden brauchen keins: „5.–11. Juli" am Ende der Liste ist der nächste.
+    expect([...abWoche()!.options].slice(1).filter((o) => o.textContent?.includes('Juli')).map((o) => o.textContent)).toContain(zahlBinden('5.–11. Juli'))
+    // Neun Wochen später ist er wieder dran.
+    expect(naechste()).toBe('als Nächstes 7.–13. September, dann 28. September – 4. Oktober')
+    fireEvent.click(mehr())
+    expect(regeln().wann, 'die erste Woche bleibt').toEqual({ 'p-b': { wochen: { alle: 4, ab: '2026-07-06' } } })
+  })
+
+  it('bleibt das Blatt über Sonntag Mitternacht offen, beginnt ein neuer Rhythmus mit der neuen Woche', () => {
+    vi.setSystemTime(new Date(2026, 8, 13, 23, 50))
+    const { regeln } = starte()
+    oeffne()
+    vi.setSystemTime(new Date(2026, 8, 14, 0, 5))
+    fireEvent(document, new Event('visibilitychange'))
+    fireEvent.click(mehr())
+    expect(regeln().wann).toEqual({ 'p-b': { wochen: { alle: 2, ab: '2026-09-14' } } })
+  })
+
+  it('das Blatt hält den Platz für „Ab der Woche" frei: Wüchse es mit dem ersten Tipp, ginge der zweite auf + daneben', () => {
+    starte()
+    oeffne()
+    // Unsichtbar da ist schon, was der erste Tipp zeigt — nicht zu bedienen und nicht vorzulesen.
+    const zeile = () => blatt()!.querySelector<HTMLElement>('.einschr-takt')!
+    const vorher = zeile().textContent
+    expect(zeile().hasAttribute('inert')).toBe(true)
+    fireEvent.click(mehr())
+    expect(zeile().hasAttribute('inert')).toBe(false)
+    expect(zeile().textContent).toBe(vorher)
+  })
+
+  it('unter „Jede Woche" und über acht geht es nicht', () => {
+    const { regeln } = starte()
+    oeffne()
+    expect(weniger().getAttribute('aria-disabled')).toBe('true')
+    for (let i = 0; i < 12; i++) fireEvent.click(mehr())
+    expect(regeln().wann['p-b']?.wochen?.alle).toBe(8)
+    expect(mehr().getAttribute('aria-disabled')).toBe('true')
   })
 
   it('die Tage heißen wie die der Versammlung und lassen die Wochen in Ruhe', () => {
-    const { regeln } = starte({ einschraenkungen: { wann: { 'p-b': { wochen: 'gerade' } }, nichtZusammen: [] } })
+    const wochen = { alle: 2, ab: '2026-09-14' }
+    const { regeln } = starte({ einschraenkungen: { wann: { 'p-b': { wochen } }, nichtZusammen: [] } })
     oeffne()
     expect([...wahl(t.einschrTage).querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Beide', 'Dienstag', 'Sonntag'])
     tippe(t.einschrTage, 'Dienstag')
-    expect(regeln().wann).toEqual({ 'p-b': { wochen: 'gerade', tab: 'mid' } })
+    expect(regeln().wann).toEqual({ 'p-b': { wochen, tab: 'mid' } })
+    // Umgekehrt genauso.
+    fireEvent.click(mehr())
+    expect(regeln().wann).toEqual({ 'p-b': { wochen: { ...wochen, alle: 3 }, tab: 'mid' } })
+    fireEvent.click(weniger())
     tippe(t.einschrTage, 'Beide')
-    expect(regeln().wann).toEqual({ 'p-b': { wochen: 'gerade' } })
+    expect(regeln().wann).toEqual({ 'p-b': { wochen } })
   })
 
   it('„+ Person" bietet alle anderen an, alphabetisch — wer schon getrennt ist, fehlt', () => {
@@ -198,7 +267,7 @@ describe('In jeder Sprache', () => {
   it.each(APP_LANGS.map((l) => l.code))('%s: Karte und Blatt sind ganze Sätze — ohne Platzhalter, ohne deutsche Reste', async (lang) => {
     await loadOverlay(lang)
     const d = dict(lang)
-    starte({ lang, einschraenkungen: { wann: { 'p-b': { wochen: 'gerade', tab: 'mid' } }, nichtZusammen: [['p-b', 'p-c']] } })
+    starte({ lang, einschraenkungen: { wann: { 'p-b': { wochen: { alle: 2, ab: '2026-09-14' }, tab: 'mid' } }, nichtZusammen: [['p-b', 'p-c']] } })
     const k = [...document.querySelectorAll<HTMLElement>('.karte')].find((x) => x.querySelector('.karte-titel')?.textContent === d.einschraenkungen)!
     fireEvent.click(k.querySelector('button')!)
     const text = `${k.textContent} ${document.querySelector('[role="dialog"]')!.textContent}`
@@ -208,5 +277,20 @@ describe('In jeder Sprache', () => {
     // Am Zeilenanfang groß, wo die Schrift das kennt.
     const erste = k.querySelector('.einschr-regel')!.textContent!.charAt(0)
     expect(erste).toBe(erste.toLocaleUpperCase(lang))
+  })
+
+  // „2 недели", aber „5 недель"; Arabisch hat für zwei Wochen ein eigenes Wort und beugt es hier.
+  it.each<[Lang, number, string]>([
+    ['ru', 2, 'Раз в 2 недели'], ['ru', 5, 'Раз в 5 недель'],
+    ['uk', 3, 'Раз на 3 тижні'], ['uk', 8, 'Раз на 8 тижнів'],
+    ['pl', 4, 'Co 4 tygodnie'], ['pl', 5, 'Co 5 tygodni'],
+    ['ar', 2, 'كل أسبوعين'], ['ar', 3, 'كل 3 أسابيع'],
+    ['tr', 3, '3 haftada bir'], ['fr', 2, 'Toutes les 2 semaines'],
+  ])('%s, alle %i Wochen: die Mehrzahl stimmt', async (lang, alle, erwartet) => {
+    await loadOverlay(lang)
+    const d = dict(lang)
+    starte({ lang, einschraenkungen: { wann: { 'p-b': { wochen: { alle, ab: '2026-09-07' } } }, nichtZusammen: [] } })
+    fireEvent.click([...document.querySelectorAll<HTMLElement>('.karte')].find((x) => x.querySelector('.karte-titel')?.textContent === d.einschraenkungen)!.querySelector('button')!)
+    expect(document.querySelector('[role="dialog"] .plus-minus-wert')?.textContent).toBe(zahlBinden(erwartet))
   })
 })

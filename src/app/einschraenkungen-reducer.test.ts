@@ -20,20 +20,22 @@ import { reducer } from './reducer'
 
 const zustand = (over: Partial<AppState> = {}): AppState => ({ ...demoZustand(), admin: true, planerNotizen: {}, ...over })
 const nacheinander = (s: AppState, ...aktionen: AppAction[]): AppState => aktionen.reduce(reducer, s)
+/** Alle zwei Wochen, erst ab der nächsten: In der ersten Woche (7.9.2026) hält das „Automatisch" ab. */
+const AB_NAECHSTER = { alle: 2, ab: '2026-09-14' }
 
 describe('Einstellen', () => {
   it('Woche und Tag stehen nebeneinander; sind beide wieder offen, ist die Person nicht mehr eingeschränkt', () => {
-    let s = reducer(zustand(), { type: 'wannRegelSetzen', personId: 'p1', regel: { wochen: 'gerade' } })
-    s = reducer(s, { type: 'wannRegelSetzen', personId: 'p1', regel: { wochen: 'gerade', tab: 'mid' } })
-    expect(s.einschraenkungen.wann).toEqual({ p1: { wochen: 'gerade', tab: 'mid' } })
-    // „Jede" und „Beide" schreiben `undefined` — ein leerer Eintrag bliebe als Karteileiche liegen.
+    let s = reducer(zustand(), { type: 'wannRegelSetzen', personId: 'p1', regel: { wochen: AB_NAECHSTER } })
+    s = reducer(s, { type: 'wannRegelSetzen', personId: 'p1', regel: { wochen: AB_NAECHSTER, tab: 'mid' } })
+    expect(s.einschraenkungen.wann).toEqual({ p1: { wochen: AB_NAECHSTER, tab: 'mid' } })
+    // „Jede Woche" und „Beide" schreiben `undefined` — ein leerer Eintrag bliebe als Karteileiche liegen.
     s = reducer(s, { type: 'wannRegelSetzen', personId: 'p1', regel: { wochen: undefined, tab: undefined } })
     expect(s.einschraenkungen.wann).toEqual({})
   })
 
   it('dieselbe Wahl noch einmal ändert nichts — dann geht auch nichts hinaus', () => {
-    const s = reducer(zustand(), { type: 'wannRegelSetzen', personId: 'p1', regel: { wochen: 'gerade' } })
-    expect(reducer(s, { type: 'wannRegelSetzen', personId: 'p1', regel: { wochen: 'gerade' } })).toBe(s)
+    const s = reducer(zustand(), { type: 'wannRegelSetzen', personId: 'p1', regel: { wochen: AB_NAECHSTER } })
+    expect(reducer(s, { type: 'wannRegelSetzen', personId: 'p1', regel: { wochen: { ...AB_NAECHSTER } } })).toBe(s)
     const leer = zustand()
     expect(reducer(leer, { type: 'wannRegelSetzen', personId: 'p1', regel: {} })).toBe(leer)
   })
@@ -62,7 +64,7 @@ describe('Einstellen', () => {
   it('geht eine Person, gehen ihre Einschränkungen und ihre Paare — die der anderen bleiben', () => {
     const s = nacheinander(
       zustand(),
-      { type: 'wannRegelSetzen', personId: 'p1', regel: { wochen: 'gerade' } },
+      { type: 'wannRegelSetzen', personId: 'p1', regel: { wochen: AB_NAECHSTER } },
       { type: 'wannRegelSetzen', personId: 'p2', regel: { tab: 'we' } },
       { type: 'nichtZusammen', personId: 'p3', mit: 'p1', an: true },
       { type: 'nichtZusammen', personId: 'p3', mit: 'p2', an: true },
@@ -123,7 +125,7 @@ describe('„Automatisch" befolgt sie und sagt, was offen blieb', () => {
     // stünde sonst ein Grund da, den er nicht lesen darf.
     const s = zustand({ week: 0, tab: 'fs' })
     const ohneLeiter = s.fsWeeks.map((w) => w.map(({ lpid: _id, lext: _frei, ...inst }) => ({ ...inst, leader: '' })))
-    const alleEingeschraenkt = { wann: Object.fromEntries(s.persons.map((p) => [p.id, { wochen: 'gerade' as const }])), nichtZusammen: [] }
+    const alleEingeschraenkt = { wann: Object.fromEntries(s.persons.map((p) => [p.id, { wochen: AB_NAECHSTER }])), nichtZusammen: [] }
     const gruppe = s.fsWeeks[0]!.find((i) => i.grp !== null)!.grp!
     const start: AppState = { ...s, fsWeeks: ohneLeiter, einschraenkungen: alleEingeschraenkt }
     const leiter = (z: AppState) => z.fsWeeks[0]!.filter((i) => i.grp === gruppe && i.leader).length

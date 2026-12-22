@@ -27,7 +27,6 @@ import type {
   Qualifications,
   Role,
   WannRegel,
-  WochenRegel,
 } from '../data/types'
 import type { VorgemerkterAnlass } from '../data/vorgemerkte-anlaesse'
 import type { VorgemerkterVortrag } from '../data/vortragsplan'
@@ -67,7 +66,9 @@ export interface AbsenceRow {
 /** Wann „Automatisch" eine Person einteilen darf — höchstens eine Zeile je Person, nie eine leere. */
 export interface EinschraenkungRow {
   person_id: string
-  wochen: WochenRegel | null
+  /** Nur alle so viele Wochen, ab der Woche mit dem Montag `ab_woche` — beide oder keines. */
+  alle_wochen: number | null
+  ab_woche: string | null
   zusammenkunft: MeetingKey | null
 }
 
@@ -175,7 +176,10 @@ export function einschraenkungenFromRows(
 ): Einschraenkungen {
   const wann = regeln.map((r): [string, WannRegel] => [
     r.person_id,
-    { ...(r.wochen && { wochen: r.wochen }), ...(r.zusammenkunft && { tab: r.zusammenkunft }) },
+    {
+      ...(r.alle_wochen && r.ab_woche && { wochen: { alle: r.alle_wochen, ab: r.ab_woche } }),
+      ...(r.zusammenkunft && { tab: r.zusammenkunft }),
+    },
   ])
   return { wann: Object.fromEntries(wann), nichtZusammen: paare.map((p) => personenPaar(p.person_a, p.person_b)) }
 }
@@ -184,7 +188,8 @@ export function wannRegelToRow(personId: string, regel: WannRegel, congregationI
   return {
     person_id: personId,
     congregation_id: congregationId,
-    wochen: regel.wochen ?? null,
+    alle_wochen: regel.wochen?.alle ?? null,
+    ab_woche: regel.wochen?.ab ?? null,
     zusammenkunft: regel.tab ?? null,
   }
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   begrenzt,
   einschraenkungenVon,
+  gleicheRegel,
   hindernisse,
   KEINE_EINSCHRAENKUNGEN,
   naechsteWochen,
@@ -9,16 +10,17 @@ import {
   ohneEinschraenkungenVon,
   personenPaar,
   sichtbareEinschraenkungen,
+  warZugelassen,
   wochePasst,
   type ImSaal,
 } from './einschraenkungen'
-import { kalenderwoche } from './meeting-dates'
-import type { Einschraenkungen } from './types'
+import { montagNach } from './meeting-dates'
+import type { Einschraenkungen, WochenRhythmus } from './types'
 
 /**
  * **Woran sich „Automatisch" bei einer Person hält.**
  *
- * Wer in Schichten arbeitet, kann etwa nur in geraden Wochen; wer am Sonntag
+ * Wer in Schichten arbeitet, kann etwa nur alle drei Wochen; wer am Sonntag
  * arbeitet, nur unter der Woche; und bei Eltern kleiner Kinder bleibt immer
  * einer bei den Kindern — beide zugleich einzuteilen geht nicht. Hier stehen
  * die Regeln selbst; dass „Automatisch" sie befolgt, prüft
@@ -29,57 +31,75 @@ const JONAS = 'p-jonas'
 const CLARA = 'p-clara'
 const BERND = 'p-bernd'
 
+// Zwei Montage nacheinander. Jonas kann ab dem zweiten alle zwei Wochen, Bernd ab dem ersten.
+const KW37 = '2026-09-07'
+const KW38 = '2026-09-14'
+const AB37: WochenRhythmus = { alle: 2, ab: KW37 }
+const AB38: WochenRhythmus = { alle: 2, ab: KW38 }
+
 const E: Einschraenkungen = {
-  wann: { [JONAS]: { wochen: 'gerade' }, [BERND]: { wochen: 'ungerade', tab: 'mid' } },
+  wann: { [JONAS]: { wochen: AB38 }, [BERND]: { wochen: AB37, tab: 'mid' } },
   nichtZusammen: [personenPaar(JONAS, CLARA)],
 }
 
-// Montage, wie sie im Kalender stehen.
-const KW37 = '2026-09-07'
-const KW38 = '2026-09-14'
-
 const saal = (tab: ImSaal['tab'], ...eingeteilt: string[]): ImSaal => ({ tab, eingeteilt: new Set(eingeteilt) })
 
-describe('Gerade und ungerade Wochen', () => {
-  it('zählt wie der Kalender: Die Woche mit dem ersten Donnerstag des Jahres ist die KW 1', () => {
-    expect(kalenderwoche(KW37)).toBe(37)
-    expect(kalenderwoche(KW38)).toBe(38)
-    // Der 29.12.2025 ist ein Montag und gehört schon zur KW 1 von 2026.
-    expect(kalenderwoche('2025-12-29')).toBe(1)
-    // 2026 hat 53 Wochen: Der 28.12. ist noch KW 53, der 4.1.2027 dann KW 1.
-    expect(kalenderwoche('2026-12-28')).toBe(53)
-    expect(kalenderwoche('2027-01-04')).toBe(1)
-    // Über die Zeitumstellung (25.10.2026) hinweg fällt keine Woche aus.
-    expect(['2026-10-19', '2026-10-26', '2026-11-02'].map(kalenderwoche)).toEqual([43, 44, 45])
+describe('Alle so viele Wochen, ab einer bestimmten', () => {
+  // „Alle 3 Wochen ab der Woche vom 21.12.2026" — so wünscht es sich, wer im Dreierwechsel arbeitet.
+  const DREI: WochenRhythmus = { alle: 3, ab: '2026-12-21' }
+  const montage = (von: string, anzahl: number) => Array.from({ length: anzahl }, (_, i) => montagNach(von, i))
+  const treffer = (r: WochenRhythmus, von: string, anzahl: number) => montage(von, anzahl).filter((m) => wochePasst(r, m))
+
+  it('trifft die erste Woche und dann jede dritte, über den Jahreswechsel hinweg', () => {
+    expect(treffer(DREI, '2026-12-21', 10)).toEqual(['2026-12-21', '2027-01-11', '2027-02-01', '2027-02-22'])
   })
 
-  it('eine gerade Regel passt in KW 38, nicht in KW 37 — die ungerade umgekehrt, ohne Regel jede', () => {
-    expect([KW37, KW38].map((w) => wochePasst('gerade', w))).toEqual([false, true])
-    expect([KW37, KW38].map((w) => wochePasst('ungerade', w))).toEqual([true, false])
-    expect([KW37, KW38].map((w) => wochePasst(undefined, w))).toEqual([true, true])
+  it('davor trifft er keine — auch nicht die, die rückwärts gezählt passte', () => {
+    expect(treffer(DREI, '2026-10-05', 11)).toEqual([])
+    // Drei Wochen vorher: im selben Takt, aber noch nicht dran.
+    expect(wochePasst(DREI, '2026-11-30')).toBe(false)
   })
 
-  it('nennt die nächsten Wochen, die laufende eingeschlossen', () => {
-    // In der KW 38 ist die laufende Woche die erste gerade.
-    expect(naechsteWochen('gerade', 3, KW38)).toEqual(['2026-09-14', '2026-09-28', '2026-10-12'])
-    expect(naechsteWochen('ungerade', 1, KW38)).toEqual(['2026-09-21'])
+  it('zählt durch, was auch der Kalender macht: Zeitumstellung, KW 53, Schaltjahr', () => {
+    // Beide Umstellungen (25.10.2026, 28.3.2027) und der Sprung von KW 53 auf KW 1.
+    expect(treffer({ alle: 2, ab: '2026-10-12' }, '2026-10-12', 26)).toEqual(montage('2026-10-12', 26).filter((_, i) => i % 2 === 0))
+    expect(treffer({ alle: 2, ab: '2026-12-28' }, '2026-12-28', 4)).toEqual(['2026-12-28', '2027-01-11'])
+    expect(wochePasst({ alle: 4, ab: '2028-02-07' }, '2028-03-06')).toBe(true)
   })
 
-  it('auf die KW 53 folgt die KW 1: zwei ungerade Wochen nacheinander, wie im Kalender', () => {
-    expect(naechsteWochen('ungerade', 3, '2026-12-21')).toEqual(['2026-12-28', '2027-01-04', '2027-01-18'])
-    // Für die geraden heißt das: drei Wochen Abstand statt zwei.
-    expect(naechsteWochen('gerade', 2, '2026-12-21')).toEqual(['2026-12-21', '2027-01-11'])
+  it('ohne Rhythmus passt jede Woche', () => {
+    expect(montage('2026-12-21', 3).every((m) => wochePasst(undefined, m))).toBe(true)
   })
 
-  it('eine Woche ohne lesbares Datum hat keine Nummer — dort hält die Regel niemanden zurück', () => {
-    expect(wochePasst('gerade', '')).toBe(true)
+  it('nennt die nächsten Wochen, die laufende eingeschlossen — vor der ersten fängt es mit ihr an', () => {
+    expect(naechsteWochen(DREI, 2, '2026-12-21')).toEqual(['2026-12-21', '2027-01-11'])
+    expect(naechsteWochen(DREI, 2, '2026-12-28')).toEqual(['2027-01-11', '2027-02-01'])
+    expect(naechsteWochen(DREI, 2, '2026-11-09')).toEqual(['2026-12-21', '2027-01-11'])
+    // Lange danach noch dieselben, die auch `wochePasst` trifft.
+    const [spaet] = naechsteWochen(DREI, 1, '2027-12-06')
+    expect([spaet, wochePasst(DREI, spaet!)]).toEqual(['2027-12-13', true])
+  })
+
+  it('die genannten sind genau die, die „Automatisch" trifft — abgezählt für jeden Abstand und jede erste Woche', () => {
+    // Die Anzeige rechnet, „Automatisch" prüft Woche für Woche: zwei Rechnungen, die dasselbe sagen müssen.
+    const heute = '2026-12-21'
+    for (let alle = 2; alle <= 12; alle++) {
+      for (let versatz = -30; versatz <= 30; versatz++) {
+        const r = { alle, ab: montagNach(heute, versatz) }
+        expect(naechsteWochen(r, 3, heute), `alle ${alle} ab ${r.ab}`).toEqual(treffer(r, heute, 30 + 3 * alle).slice(0, 3))
+      }
+    }
+  })
+
+  it('eine Woche ohne lesbares Datum lässt sich nicht zählen — dort hält er niemanden zurück', () => {
+    expect(wochePasst(DREI, '')).toBe(true)
     expect(hindernisse(E, JONAS, '', saal('mid'))).toEqual([])
   })
 })
 
 describe('Was gegen jemanden an einem Platz spricht', () => {
-  it('nur in geraden Wochen: In der ungeraden steht der Grund da, in der geraden nichts', () => {
-    expect(hindernisse(E, JONAS, KW37, saal('mid'))).toEqual([{ art: 'wochen', wochen: 'gerade' }])
+  it('nicht in seinem Rhythmus: Dann steht der Grund da, in seiner Woche nichts', () => {
+    expect(hindernisse(E, JONAS, KW37, saal('mid'))).toEqual([{ art: 'wochen', wochen: AB38 }])
     expect(hindernisse(E, JONAS, KW38, saal('mid'))).toEqual([])
   })
 
@@ -95,24 +115,42 @@ describe('Was gegen jemanden an einem Platz spricht', () => {
   })
 
   it('mehrere Gründe stehen in fester Folge: Woche, Tag, mit wem', () => {
-    const alles: Einschraenkungen = { wann: { [JONAS]: { wochen: 'gerade', tab: 'mid' } }, nichtZusammen: [personenPaar(CLARA, JONAS)] }
+    const alles: Einschraenkungen = { wann: { [JONAS]: { wochen: AB38, tab: 'mid' } }, nichtZusammen: [personenPaar(CLARA, JONAS)] }
     expect(hindernisse(alles, JONAS, KW37, saal('we', CLARA)).map((h) => h.art)).toEqual(['wochen', 'tag', 'nichtZusammen'])
   })
 
   it('am Treffpunkt zählt nur die Woche — er hat seinen eigenen Tag und einen Leiter', () => {
-    expect(hindernisse(E, BERND, KW38)).toEqual([{ art: 'wochen', wochen: 'ungerade' }])
+    expect(hindernisse(E, BERND, KW38)).toEqual([{ art: 'wochen', wochen: AB37 }])
     expect(hindernisse(E, BERND, KW37)).toEqual([])
     expect(hindernisse({ ...E, wann: {} }, JONAS, KW37)).toEqual([])
   })
 
   it('wer schon einen Platz in der Zusammenkunft hat, ist da — ihn hält nichts mehr ab', () => {
-    const alles: Einschraenkungen = { wann: { [JONAS]: { wochen: 'gerade', tab: 'mid' } }, nichtZusammen: [personenPaar(CLARA, JONAS)] }
+    const alles: Einschraenkungen = { wann: { [JONAS]: { wochen: AB38, tab: 'mid' } }, nichtZusammen: [personenPaar(CLARA, JONAS)] }
     expect(hindernisse(alles, JONAS, KW37, saal('we', CLARA, JONAS))).toEqual([])
   })
 
   it('wer keine Einschränkung hat, wird nie zurückgehalten', () => {
     expect(hindernisse(E, 'p-frei', KW37, saal('we', JONAS, CLARA, BERND))).toEqual([])
     expect(hindernisse(KEINE_EINSCHRAENKUNGEN, JONAS, KW37, saal('we', CLARA))).toEqual([])
+  })
+})
+
+describe('Rückblickend: Ließ ihre Einschränkung sie zu?', () => {
+  const mit = (regel: Einschraenkungen['wann'][string]): Einschraenkungen => ({ wann: { [JONAS]: regel }, nichtZusammen: [] })
+
+  it('in den Wochen seines Rhythmus ja, dazwischen nein — und davor, als er noch nicht galt, ja', () => {
+    const e = mit({ wochen: { alle: 3, ab: KW38 } })
+    const wochen = [KW37, KW38, '2026-09-21', '2026-09-28', '2026-10-05']
+    expect(wochen.map((w) => warZugelassen(e, JONAS, w, 'mid'))).toEqual([true, true, false, false, true])
+    // Vorausschauend ist er vor der ersten Woche noch nicht dran.
+    expect(hindernisse(e, JONAS, KW37, saal('mid'))).not.toEqual([])
+  })
+
+  it('nur an seinem Tag — wer keine Einschränkung hat, immer', () => {
+    const e = mit({ tab: 'mid' })
+    expect([warZugelassen(e, JONAS, KW37, 'mid'), warZugelassen(e, JONAS, KW37, 'we')]).toEqual([true, false])
+    expect(warZugelassen(e, CLARA, KW37, 'we')).toBe(true)
   })
 })
 
@@ -125,24 +163,33 @@ describe('Die Einschränkungen einer Person', () => {
   })
 
   it('stehen vollständig bei der Person', () => {
-    expect(einschraenkungenVon(E, BERND)).toEqual([{ art: 'wochen', wochen: 'ungerade' }, { art: 'tag', tab: 'mid' }])
+    expect(einschraenkungenVon(E, BERND)).toEqual([{ art: 'wochen', wochen: AB37 }, { art: 'tag', tab: 'mid' }])
     expect(einschraenkungenVon(E, CLARA)).toEqual([{ art: 'nichtZusammen', personId: JONAS }])
     expect(einschraenkungenVon(E, 'p-frei')).toEqual([])
   })
 
   it('gehen mit der Person — auch jedes Paar, zu dem sie gehörte', () => {
-    expect(ohneEinschraenkungenVon(E, JONAS)).toEqual({ wann: { [BERND]: { wochen: 'ungerade', tab: 'mid' } }, nichtZusammen: [] })
+    expect(ohneEinschraenkungenVon(E, JONAS)).toEqual({ wann: { [BERND]: { wochen: AB37, tab: 'mid' } }, nichtZusammen: [] })
     // Clara hat nur das Paar, Bernd nur die Regel.
     expect(ohneEinschraenkungenVon(E, CLARA).nichtZusammen).toEqual([])
-    expect(ohneEinschraenkungenVon(E, BERND)).toEqual({ wann: { [JONAS]: { wochen: 'gerade' } }, nichtZusammen: E.nichtZusammen })
+    expect(ohneEinschraenkungenVon(E, BERND)).toEqual({ wann: { [JONAS]: { wochen: AB38 } }, nichtZusammen: E.nichtZusammen })
     // Wer keine hatte, ändert nichts — dieselbe Referenz, sonst schriebe `persist.ts`.
     expect(ohneEinschraenkungenVon(E, 'p-frei')).toBe(E)
   })
 
   it('eine Regel ohne Grenze ist keine', () => {
     expect(begrenzt({})).toBe(false)
-    expect(begrenzt({ wochen: 'gerade' })).toBe(true)
+    expect(begrenzt({ wochen: AB38 })).toBe(true)
     expect(begrenzt({ tab: 'we' })).toBe(true)
+  })
+
+  it('gleich ist, was dasselbe sagt — Zahl, erste Woche und Tag', () => {
+    expect(gleicheRegel({ wochen: AB37, tab: 'mid' }, { wochen: { ...AB37 }, tab: 'mid' })).toBe(true)
+    expect(gleicheRegel(undefined, {})).toBe(true)
+    expect(gleicheRegel({ wochen: AB37 }, { wochen: AB38 })).toBe(false)
+    expect(gleicheRegel({ wochen: AB37 }, { wochen: { ...AB37, alle: 3 } })).toBe(false)
+    expect(gleicheRegel({ wochen: AB37 }, { wochen: AB37, tab: 'mid' })).toBe(false)
+    expect(gleicheRegel({ wochen: AB37 }, {})).toBe(false)
   })
 })
 

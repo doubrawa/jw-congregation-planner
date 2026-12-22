@@ -188,6 +188,11 @@
   display: flex;
   flex-wrap: wrap;
   row-gap: 4px;
+}
+
+/* Dieselbe Leiste trägt die Zahl mit − und + als eigenes Feld (`PlusMinus`, `breit`). */
+.wahl,
+.plus-minus--breit {
   min-height: 52px;
   padding: 4px;
   border-radius: 26px;
@@ -821,6 +826,17 @@
   font-weight: 700;
 }
 
+/* ---- Ein Stück Text, das beisammenbleibt --------------------------------------- */
+
+/* Eine Woche mitten im Satz (`SatzMitWochen`), Tag und Uhrzeit hinter dem Abstand
+   („In 13 Tagen · …", `AufgabeWann`): als Ganzes in die nächste Zeile, wenn es
+   neben dem Text nicht passt. Breiter als die Zeile wird es nicht — dann bricht
+   es in sich um. */
+.am-stueck {
+  display: inline-block;
+  max-width: 100%;
+}
+
 /* ---- Eine Zahl mit − und + ---------------------------------------------------- */
 
 .plus-minus {
@@ -841,6 +857,11 @@
 .plus-minus .rund-knopf[aria-disabled='true'] {
   opacity: 0.4;
   cursor: default;
+}
+
+/* Als eigenes Feld in einem Blatt, in der Leiste des Umschalters (`.wahl`). */
+.plus-minus--breit {
+  justify-content: space-between;
 }
 
 /* ---- Spur: die Schritte eines Ablaufs ----------------------------------------- */

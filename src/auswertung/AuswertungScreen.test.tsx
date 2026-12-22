@@ -269,6 +269,14 @@ describe('Wen haben wir übersehen?', () => {
     })
   })
 
+  it('wer nur alle acht Wochen kann, gilt nicht als übersehen — gezählt sind nur seine Wochen', () => {
+    const s = mitTag()
+    const { pid } = rechnung(s).uebersehen.lange[0]!
+    const einschraenkungen = { wann: { [pid]: { wochen: { alle: 8, ab: tagNach(MONTAG, -7 * 40) } } }, nichtZusammen: [] }
+    const { container } = zeige({ ...s, einschraenkungen })
+    expect(zeilen(karte(container, t.awUebersehenTitel)).map((z) => z.name)).not.toContain(name(pid))
+  })
+
   it('ein Tipp öffnet die Person — Zurück führt zu den Fragen', () => {
     const s = mitTag()
     const { container } = zeige(s)

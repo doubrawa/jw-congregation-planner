@@ -18,6 +18,7 @@ export function PlusMinus({
   label,
   anzeige = inAnzeigeZiffern(wert),
   anzeigeSprache,
+  breit = false,
   onWert,
 }: {
   wert: number
@@ -29,13 +30,17 @@ export function PlusMinus({
   anzeige?: string
   /** Steht der Wert in einer anderen Sprache als die App (die Minuten im Programm), deren `lang`. */
   anzeigeSprache?: string
+  /** Über die ganze Breite eines Felds, wie der Umschalter (`Wahl`): die Knöpfe an den Enden. */
+  breit?: boolean
   onWert: (wert: number) => void
 }) {
   const { t } = useT()
+  // Die Leiste selbst ist getönt, dort heben sich die hellen Knöpfe ab.
+  const knopf = breit ? 'rund-knopf' : 'rund-knopf rund-knopf--feld'
   return (
-    <span className="plus-minus" role="group" aria-label={label}>
+    <span className={breit ? 'plus-minus plus-minus--breit' : 'plus-minus'} role="group" aria-label={label}>
       <GesperrterKnopf
-        className="rund-knopf rund-knopf--feld"
+        className={knopf}
         label={t.a11yDecrease}
         gesperrt={wert <= min}
         onTipp={() => onWert(wert - 1)}
@@ -46,7 +51,7 @@ export function PlusMinus({
         {anzeige}
       </span>
       <GesperrterKnopf
-        className="rund-knopf rund-knopf--feld"
+        className={knopf}
         label={t.a11yIncrease}
         gesperrt={wert >= max}
         onTipp={() => onWert(wert + 1)}

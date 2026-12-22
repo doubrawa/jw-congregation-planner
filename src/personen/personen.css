@@ -334,16 +334,23 @@
   padding: 6px 18px 16px;
 }
 
-/* Titel einer Karte mit einem Knopf daneben („Ändern"). */
+/* Titel einer Karte mit einem Knopf daneben („Ändern"). Er rückt unter den Titel,
+   wenn dessen längstes Wort nicht mehr neben ihm Platz hat: „Einschränkungen" und
+   „Hinzufügen" machten die Seite bei 320 px und Stufe 1,45 sonst 30 px zu breit. */
 .person-karte-kopf {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  column-gap: 12px;
+}
+
+.person-karte-kopf > .karte-titel {
+  flex: 1 1 0;
 }
 
 .person-aendern {
   min-height: 44px;
+  margin-inline-start: auto;
   padding-inline: 4px;
   color: var(--akzent-text);
 }
@@ -403,6 +410,46 @@
 .einschr-regel {
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+/* Die Anfangswoche gehört zur Leiste darüber und steht so nah an ihr wie eine
+   Marke an ihrem Feld (6 px statt der 14 px zwischen den Feldern). */
+.einschr-takt {
+  margin-block-start: -8px;
+}
+
+/* Die nächsten beiden Wochen brauchen mal eine Zeile, mal zwei („28. September –
+   4. Oktober"): Der Platz für zwei ist immer da, sonst rückte die Leiste von
+   einem Tipp zum nächsten um eine Zeile — bei großer Schrift unter dem Finger
+   weg. */
+.einschr-takt > .klein-text {
+  min-height: 2lh;
+}
+
+/* Ohne Rhythmus hält sie am Ende des Blatts nur den Platz frei (`WochenFeld`). */
+.einschr-takt[inert] {
+  order: 1;
+  visibility: hidden;
+}
+
+/* „Ab der Woche" und die Auswahl daneben. Sie ist so breit wie die gewählte
+   Woche und rückt darunter, wenn die nicht mehr daneben passt — abgeschnitten
+   hieße sie „28. September – 4. O…". Wer `field-sizing` nicht kennt, nimmt die
+   breiteste aller Wochen, dann steht sie immer darunter. */
+.einschr-ab {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding-block: 2px;
+  font-weight: 600;
+}
+
+.einschr-ab > .feld-wahl {
+  flex: 1 1 auto;
+  field-sizing: content;
+  width: auto;
+  max-width: 100%;
 }
 
 /* Mit wem nicht zusammen: die Namen in der Namensfarbe, so hoch wie der Knopf

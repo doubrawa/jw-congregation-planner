@@ -496,14 +496,14 @@ describe('loadCongregationData', () => {
   it('die Einschränkungen kommen je Person und als Paare — leere Spalten fehlen im Objekt', async () => {
     seedResponses({
       einschraenkungen: [{ data: [
-        { person_id: 'p1', wochen: 'gerade', zusammenkunft: null },
-        { person_id: 'p2', wochen: 'ungerade', zusammenkunft: 'mid' },
+        { person_id: 'p1', alle_wochen: 3, ab_woche: '2026-12-21', zusammenkunft: null },
+        { person_id: 'p2', alle_wochen: 2, ab_woche: '2026-09-07', zusammenkunft: 'mid' },
       ], error: null }],
       nicht_zusammen: [{ data: [{ person_a: 'p1', person_b: 'p3' }], error: null }],
     })
     const res = await loadCongregationData('u1')
     expect(res.ok && res.data.einschraenkungen).toEqual({
-      wann: { p1: { wochen: 'gerade' }, p2: { wochen: 'ungerade', tab: 'mid' } },
+      wann: { p1: { wochen: { alle: 3, ab: '2026-12-21' } }, p2: { wochen: { alle: 2, ab: '2026-09-07' }, tab: 'mid' } },
       nichtZusammen: [['p1', 'p3']],
     })
     // Nur Admin und Planer bekommen Zeilen (RLS); gefiltert wird hier nach der Versammlung.

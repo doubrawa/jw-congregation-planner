@@ -200,14 +200,16 @@ describe('Planer-Notizen: lesen und schreiben nur Admin und Planer', () => {
   lesen darf es deshalb nur, wer plant, auch die Betroffenen nicht.
 */
 describe('Einschränkungen: lesen und schreiben nur Admin und Planer', () => {
-  const REGEL_NEU = `insert into public.einschraenkungen (person_id, congregation_id, wochen, zusammenkunft) values ($1, $2, $3, $4)`
+  const REGEL_NEU = `insert into public.einschraenkungen (person_id, congregation_id, alle_wochen, ab_woche, zusammenkunft) values ($1, $2, $3, $4, $5)`
   const PAAR_NEU = `insert into public.nicht_zusammen (congregation_id, person_a, person_b) values ($1, $2, $3)`
-  const regeln = () => stand(`select person_id, wochen, zusammenkunft from public.einschraenkungen order by person_id`)
+  const regeln = () => stand(`select person_id, alle_wochen, ab_woche::text, zusammenkunft from public.einschraenkungen order by person_id`)
   const paare = () => stand(`select person_a, person_b from public.nicht_zusammen order by person_a, person_b`)
   const geordnet = (a: string, b: string): [string, string] => (a < b ? [a, b] : [b, a])
+  /** Alle 3 Wochen ab der Woche vom 21.12.2026, einem Montag. */
+  const DREI = [3, '2026-12-21', null]
 
   beforeEach(async () => {
-    await db.query(REGEL_NEU, [P_VERK, A, 'gerade', null])
+    await db.query(REGEL_NEU, [P_VERK, A, ...DREI])
     await db.query(PAAR_NEU, [A, ...geordnet(P_VERK, P_OHNE)])
   })
 
@@ -215,14 +217,14 @@ describe('Einschränkungen: lesen und schreiben nur Admin und Planer', () => {
     ['der Planer', PLANER],
     ['der Admin', ADMIN],
   ])('%s liest sie, stellt sie ein und hebt sie auf — wie die App', async (_wer, konto) => {
-    expect(await lesen(konto, `select wochen from public.einschraenkungen`)).toEqual([{ wochen: 'gerade' }])
+    expect(await lesen(konto, `select alle_wochen from public.einschraenkungen`)).toEqual([{ alle_wochen: 3 }])
     expect(await lesen(konto, `select person_a from public.nicht_zusammen`)).toHaveLength(1)
-    const upsert = `${REGEL_NEU} on conflict (person_id) do update set wochen = excluded.wochen, zusammenkunft = excluded.zusammenkunft`
-    expect(await versuch(konto, upsert, [P_OHNE, A, 'ungerade', null])).toBeNull()
-    expect(await versuch(konto, upsert, [P_OHNE, A, null, 'mid'])).toBeNull()
-    expect(await regeln()).toContainEqual({ person_id: P_OHNE, wochen: null, zusammenkunft: 'mid' })
+    const upsert = `${REGEL_NEU} on conflict (person_id) do update set alle_wochen = excluded.alle_wochen, ab_woche = excluded.ab_woche, zusammenkunft = excluded.zusammenkunft`
+    expect(await versuch(konto, upsert, [P_OHNE, A, 2, '2026-12-28', null])).toBeNull()
+    expect(await versuch(konto, upsert, [P_OHNE, A, null, null, 'mid'])).toBeNull()
+    expect(await regeln()).toContainEqual({ person_id: P_OHNE, alle_wochen: null, ab_woche: null, zusammenkunft: 'mid' })
     expect(await versuch(konto, `delete from public.einschraenkungen where person_id = $1`, [P_OHNE])).toBeNull()
-    expect(await regeln()).toEqual([{ person_id: P_VERK, wochen: 'gerade', zusammenkunft: null }])
+    expect(await regeln()).toEqual([{ person_id: P_VERK, alle_wochen: 3, ab_woche: '2026-12-21', zusammenkunft: null }])
     // Dasselbe Paar noch einmal ist kein Fehler: Zwei Planer tragen es zugleich ein.
     const paar = geordnet(P_VERK, P_OHNE)
     expect(await versuch(konto, `${PAAR_NEU} on conflict (person_a, person_b) do update set congregation_id = excluded.congregation_id`, [A, ...paar])).toBeNull()
@@ -239,10 +241,10 @@ describe('Einschränkungen: lesen und schreiben nur Admin und Planer', () => {
       expect(await lesen(konto, `select * from public.${tabelle}`), tabelle).toEqual([])
       expect(await versuch(konto, `delete from public.${tabelle}`), tabelle).toBeNull()
     }
-    expect(await versuch(konto, `update public.einschraenkungen set wochen = 'ungerade'`)).toBeNull()
-    expect(await versuch(konto, REGEL_NEU, [P_GEHILFE, A, 'gerade', null])).toBe('42501')
+    expect(await versuch(konto, `update public.einschraenkungen set alle_wochen = 4`)).toBeNull()
+    expect(await versuch(konto, REGEL_NEU, [P_GEHILFE, A, ...DREI])).toBe('42501')
     expect(await versuch(konto, PAAR_NEU, [A, ...geordnet(P_GEHILFE, P_VERK)])).toBe('42501')
-    expect(await regeln()).toEqual([{ person_id: P_VERK, wochen: 'gerade', zusammenkunft: null }])
+    expect(await regeln()).toEqual([{ person_id: P_VERK, alle_wochen: 3, ab_woche: '2026-12-21', zusammenkunft: null }])
     expect(await paare()).toHaveLength(1)
   })
 
@@ -252,15 +254,20 @@ describe('Einschränkungen: lesen und schreiben nur Admin und Planer', () => {
   })
 
   it('niemand verknüpft eine Person aus einer anderen Versammlung', async () => {
-    expect(await versuch(ADMIN, REGEL_NEU, [P_B, A, 'gerade', null])).toBe('23503')
+    expect(await versuch(ADMIN, REGEL_NEU, [P_B, A, ...DREI])).toBe('23503')
     expect(await versuch(ADMIN, PAAR_NEU, [A, ...geordnet(P_OHNE, P_B)])).toBe('23503')
     expect(await versuch(ADMIN_B, PAAR_NEU, [B, ...geordnet(P_OHNE, P_B)])).toBe('23503')
   })
 
-  it('eine Regel ohne Grenze, eine unbekannte und ein Paar mit sich selbst oder verkehrt herum weist sie ab', async () => {
-    expect(await versuch(PLANER, REGEL_NEU, [P_OHNE, A, null, null])).toBe('23514')
-    expect(await versuch(PLANER, REGEL_NEU, [P_OHNE, A, 'jede', null])).toBe('23514')
-    expect(await versuch(PLANER, REGEL_NEU, [P_OHNE, A, null, 'fs'])).toBe('23514')
+  it('eine Regel ohne Grenze, eine unmögliche und ein Paar mit sich selbst oder verkehrt herum weist sie ab', async () => {
+    expect(await versuch(PLANER, REGEL_NEU, [P_OHNE, A, null, null, null])).toBe('23514')
+    expect(await versuch(PLANER, REGEL_NEU, [P_OHNE, A, null, null, 'fs'])).toBe('23514')
+    // Ein Rhythmus braucht beides, die Zahl und die erste Woche — auch neben einem Tag.
+    expect(await versuch(PLANER, REGEL_NEU, [P_OHNE, A, 3, null, 'mid'])).toBe('23514')
+    expect(await versuch(PLANER, REGEL_NEU, [P_OHNE, A, null, '2026-12-21', 'mid'])).toBe('23514')
+    // „Jede Woche" ist keine Einschränkung, und eine Woche beginnt am Montag.
+    expect(await versuch(PLANER, REGEL_NEU, [P_OHNE, A, 1, '2026-12-21', null])).toBe('23514')
+    expect(await versuch(PLANER, REGEL_NEU, [P_OHNE, A, 3, '2026-12-22', null])).toBe('23514')
     expect(await versuch(PLANER, PAAR_NEU, [A, P_OHNE, P_OHNE])).toBe('23514')
     // Verkehrt herum stünde dasselbe Paar zweimal da, und Aufheben träfe nur eines.
     const [a, b] = geordnet(P_GEHILFE, P_OHNE)

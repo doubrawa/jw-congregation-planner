@@ -49,7 +49,7 @@ export function AufgabeTermin({ task }: { task: { date: string; lesersprache?: b
  * Dienstag, 8. September · 19:00"; ohne Kalendertag nur der Termin. Auf dem
  * Start, unter „Meine Aufgaben", im Blatt beim Öffnen und beim Tauschen.
  *
- * Der Termin bleibt beisammen (`.wann-termin`): Passt nicht alles in eine
+ * Der Termin bleibt beisammen (`.am-stueck`): Passt nicht alles in eine
  * Zeile, rückt er als Ganzes in die nächste — sonst stünde die Uhrzeit allein
  * da oder eine Zeile begänne mit dem Trennpunkt.
  *
@@ -63,7 +63,7 @@ export function AufgabeWann({ task }: { task: { date: string; at?: number | null
   return (
     <span>
       {abstand && `${abstand} · `}
-      <span className="wann-termin">
+      <span className="am-stueck">
         <AufgabeTermin task={task} />
       </span>
     </span>

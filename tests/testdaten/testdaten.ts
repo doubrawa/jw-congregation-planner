@@ -377,14 +377,19 @@ export const DEMO_PLANER_NOTIZEN: PlanerNotizen = {
 /**
  * Einschränkungen der Entwicklerseite: an Manfred (Personen-Detail im Handbuch)
  * und an drei Schwestern, die beim Zuteilen von Simons erster Schulungsaufgabe
- * in der Liste stehen — jede Art einmal: die Woche ist ungerade, der Tag ein
- * Dienstag, und Manfred hat dort den Vorsitz.
+ * in der Liste stehen — jede Art einmal: Die beiden mit einem Rhythmus können
+ * erst ab der nächsten Woche, der Tag ist ein Dienstag, und Manfred hat dort den
+ * Vorsitz.
  *
  * Nur auf der Seite (`entwicklerStart`), nicht in `demoZustand`: Die Tests der
  * Automatik messen an diesem Bestand, wie sie verteilt.
  */
 export const DEMO_EINSCHRAENKUNGEN: Einschraenkungen = {
-  wann: { p1: { wochen: 'gerade' }, p23: { wochen: 'gerade' }, p36: { tab: 'we' } },
+  wann: {
+    p1: { wochen: { alle: 3, ab: '2026-09-14' } },
+    p23: { wochen: { alle: 2, ab: '2026-09-14' } },
+    p36: { tab: 'we' },
+  },
   nichtZusammen: [['p1', 'p22']],
 }
 

@@ -1107,19 +1107,29 @@ create table if not exists public.planer_notizen (
 create index if not exists planer_notizen_congregation_idx
   on public.planer_notizen (congregation_id);
 
--- Einschränkungen: woran sich „Automatisch" bei einer Person hält — nur in
--- geraden oder ungeraden Kalenderwochen, nur unter der Woche oder nur am
--- Wochenende. Leer heißt ohne Grenze, und eine Zeile ganz ohne gibt es nicht.
--- Wer von Hand zuteilt, darf trotzdem: Hier steht eine Regel für die Automatik,
--- kein Verbot. Eigene Tabelle aus demselben Grund wie die Planer-Notiz: Warum
--- jemand nur jede zweite Woche kann, geht die Versammlung nichts an.
+-- Einschränkungen: woran sich „Automatisch" bei einer Person hält — nur alle so
+-- viele Wochen (`alle_wochen`, gezählt ab der Woche mit dem Montag `ab_woche`),
+-- nur unter der Woche oder nur am Wochenende. Leer heißt ohne Grenze, und eine
+-- Zeile ganz ohne gibt es nicht. Wer von Hand zuteilt, darf trotzdem: Hier steht
+-- eine Regel für die Automatik, kein Verbot. Eigene Tabelle aus demselben Grund
+-- wie die Planer-Notiz: Warum jemand nur jede dritte Woche kann, geht die
+-- Versammlung nichts an.
+--
+-- `wochen` (gerade oder ungerade) gilt nicht mehr; die Migration
+-- `wochen-rhythmus` hat umgerechnet, was darin stand. Stände der App von davor
+-- fragen beim Laden noch nach der Spalte und kämen ohne sie nicht hoch — sie
+-- fällt erst, wenn kein Gerät mehr einen solchen Stand hat. Mit ihr fällt still
+-- auch `einschraenkungen_nicht_leer`: Die Bedingung gehört danach neu angelegt.
 create table if not exists public.einschraenkungen (
   person_id       uuid primary key,
   congregation_id uuid not null references public.congregations (id) on delete cascade,
   wochen          text check (wochen in ('gerade', 'ungerade')),
   zusammenkunft   text check (zusammenkunft in ('mid', 'we')),
+  alle_wochen     smallint check (alle_wochen between 2 and 52),
+  ab_woche        date check (extract(isodow from ab_woche) = 1),
 
-  constraint einschraenkungen_nicht_leer check (wochen is not null or zusammenkunft is not null),
+  constraint einschraenkungen_nicht_leer check (alle_wochen is not null or zusammenkunft is not null or wochen is not null),
+  constraint einschraenkungen_rhythmus check ((alle_wochen is null) = (ab_woche is null)),
   constraint einschraenkungen_person_fk foreign key (person_id, congregation_id)
     references public.persons (id, congregation_id) on delete cascade
 );

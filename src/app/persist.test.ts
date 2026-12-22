@@ -1374,14 +1374,14 @@ describe('Personen (inkl. Debounce)', () => {
     return nachher
   }
 
-  it('wer Gerade und Ungerade nacheinander antippt, schickt nur die letzte Wahl — sonst sicherte nichts die Reihenfolge', () => {
-    let s = tue(st(), { type: 'wannRegelSetzen', personId: 'p1', regel: { wochen: 'gerade' } })
-    s = tue(s, { type: 'wannRegelSetzen', personId: 'p1', regel: { wochen: 'ungerade' } })
-    s = tue(s, { type: 'wannRegelSetzen', personId: 'p1', regel: { wochen: 'ungerade', tab: 'mid' } })
+  it('wer schnell mehrmals auf + tippt, schickt nur die letzte Wahl — sonst sicherte nichts die Reihenfolge', () => {
+    let s = tue(st(), { type: 'wannRegelSetzen', personId: 'p1', regel: { wochen: { alle: 2, ab: '2026-09-07' } } })
+    s = tue(s, { type: 'wannRegelSetzen', personId: 'p1', regel: { wochen: { alle: 3, ab: '2026-09-07' } } })
+    s = tue(s, { type: 'wannRegelSetzen', personId: 'p1', regel: { wochen: { alle: 3, ab: '2026-09-07' }, tab: 'mid' } })
     expect(saveWannRegel).not.toHaveBeenCalled()
     vi.advanceTimersByTime(600)
-    expect(saveWannRegel).toHaveBeenCalledExactlyOnceWith('c1', 'p1', { wochen: 'ungerade', tab: 'mid' })
-    // Zurück auf „Jede" und „Beide": Die leere Regel geht hinaus — die Schreibschicht löscht die Zeile.
+    expect(saveWannRegel).toHaveBeenCalledExactlyOnceWith('c1', 'p1', { wochen: { alle: 3, ab: '2026-09-07' }, tab: 'mid' })
+    // Zurück auf „Jede Woche" und „Beide": Die leere Regel geht hinaus — die Schreibschicht löscht die Zeile.
     tue(s, { type: 'wannRegelSetzen', personId: 'p1', regel: {} })
     vi.advanceTimersByTime(600)
     expect(saveWannRegel).toHaveBeenLastCalledWith('c1', 'p1', {})

@@ -280,11 +280,11 @@ ihren Raum.
 - Jede Zeile sagt, was für oder gegen die Person spricht: **rot** abwesend mit
   dem Zeitraum (antippen geht nicht, die App sagt warum), **„An diesem Tag
   schon: Mikrofone"** bei einer Doppelbelegung (das darfst du trotzdem), eine
-  [Einschränkung](#einschränkungen) wie **„Nur in geraden Wochen"** oder
-  **„Nicht zusammen mit …"** (auch das darfst du trotzdem), sonst
-  **„zuletzt vor 6 Wochen"** in diesem Aufgabenbereich (wer in den geladenen
-  Wochen gar nicht dran war, bekommt keinen Zusatz) und, was am anderen Tag der
-  Woche schon ansteht („So Saalordner"). Rechts
+  [Einschränkung](#einschränkungen) wie **„Nur alle 3 Wochen, als Nächstes
+  11.–17. Januar"** oder **„Nicht zusammen mit …"** (auch das darfst du
+  trotzdem), sonst **„zuletzt vor 6 Wochen"** in diesem Aufgabenbereich (wer in
+  den geladenen Wochen gar nicht dran war, bekommt keinen Zusatz) und, was am
+  anderen Tag der Woche schon ansteht („So Saalordner"). Rechts
   zeigt die **Auslastung**, wann die Person dran ist – für jede Zusammenkunft
   einzeln: je Woche eine kurze Strecke mit zwei Halten, links unter der Woche,
   rechts das Wochenende; die zwei Wochen davor, diese Woche in der Mitte und
@@ -940,7 +940,9 @@ Abstand („Bibellesung · üblicher Abstand: 18 Wochen", rechts die Wartezeit).
 
 - **Abwesende Wochen zählen nicht** zur Wartezeit, ebenso Wochen ohne
   Zusammenkunft und solche, in denen jemand einen festen Platz hatte (etwa die
-  Leitung des Wachtturm-Studiums).
+  Leitung des Wachtturm-Studiums). Auch was eine
+  [Einschränkung](#einschränkungen) ausschließt, zählt nicht: Wer nur alle vier
+  Wochen kann, wartet nur in diesen.
 - Wer im Bereich **schon eingeplant** ist, steht nicht da. Ebenso, wer übers
   Jahr **insgesamt mehr als seinen Teil** hat: Wer viel zu tun hat, wartet nicht
   auf ein Gebet.
@@ -961,9 +963,10 @@ Zwei Karten: die **Schulungsaufgaben** (samt dem Vortrag eines Schülers) und di
 **Bibellesung**. Oben steht, wer am längsten keinen Teil hatte – wer im Jahr noch
 keinen hatte, ganz oben, wer schon einen geplant hat, ganz unten (**geplant:
 …**). Je Zeile steht die letzte Lektion aus dem Arbeitsheft und mit wem, rechts
-die Wochen seit dem letzten Teil; abwesende Wochen zählen nicht. Hatte jemand
-dieselbe Lektion im Jahr schon einmal, steht es als Marke da („lmd Lektion 4 zum
-zweiten Mal"). Wer neu dabei ist, steht mit dem Tag da, seit dem er den Bereich
+die Wochen seit dem letzten Teil; abwesende Wochen zählen nicht, ebenso solche,
+die eine [Einschränkung](#einschränkungen) ausschließt. Hatte jemand dieselbe
+Lektion im Jahr schon einmal, steht es als Marke da („lmd Lektion 4 zum zweiten
+Mal"). Wer neu dabei ist, steht mit dem Tag da, seit dem er den Bereich
 hat. Unten: wie viele im Jahr einen Teil hatten und wie viele im Schnitt.
 
 ### Zusagen im Blick
@@ -1041,7 +1044,9 @@ Montag, wie überall in der Auswertung.
   Wochenende das Lesen des Wachtturms.
 - **Erwartet** ist, was auf eine Person käme, wenn jeder Platz gleich auf alle
   verteilt wäre, die ihn in seiner Zusammenkunft hätten haben können: die den
-  Bereich da schon hatten und da waren.
+  Bereich da schon hatten und da waren. Eine
+  [Einschränkung](#einschränkungen) ändert daran nichts – wer nur alle acht
+  Wochen kann, liegt deshalb meist darunter (**weniger**).
 - **Dabei seit** – erwartet wird erst ab der ersten Woche, in der jemand
   irgendwo eingeteilt war: Ein Zugezogener fiele sonst auf. Wer noch nie
   eingeteilt war, gilt als von Anfang an dabei.
@@ -1085,6 +1090,9 @@ Die Zahlen bleiben ein Jahr wie die Wochen (Abschnitt 11).
   unter **Noch nie dran** statt unter den Übersehenen.
 - Absagen merkt sich die App seit dem 17. Oktober 2026. Was davor abgesagt und
   schon neu besetzt war, fehlt in der Auswertung.
+- **Ohne Netz** kennt sie die [Einschränkungen](#einschränkungen) nicht: Sie
+  bleiben nicht auf dem Gerät liegen. Wer nur selten kann, steht dann vielleicht
+  unter den Übersehenen, obwohl er in jeder seiner Wochen dran war.
 
 ---
 
@@ -1131,11 +1139,11 @@ daneben.
 - **+ Treffpunkt für diese Woche** legt einen einmaligen an, etwa einen
   Pioniertag: Gruppe (oder Versammlung), Wochentag, Uhrzeit und Ort. Ohne Ort
   nimmt er euren Saal.
-- **Automatisch** besetzt die offenen Leiter – wer nur in geraden oder nur in
-  ungeraden Wochen kann ([Einschränkungen](#einschränkungen)), kommt nur in
-  diesen dran. **Rückgängig** in der Meldung danach nimmt sie wieder heraus;
-  **Plan senden** teilt die Woche mit. Beide Knöpfe stehen am Handy unten in
-  der Leiste, ab dem Tablet rechts neben der Woche.
+- **Automatisch** besetzt die offenen Leiter – wer nur alle paar Wochen kann
+  ([Einschränkungen](#einschränkungen)), kommt nur in diesen dran.
+  **Rückgängig** in der Meldung danach nimmt sie wieder heraus; **Plan senden**
+  teilt die Woche mit. Beide Knöpfe stehen am Handy unten in der Leiste, ab dem
+  Tablet rechts neben der Woche.
 
 **Gruppenaufseher** können die Treffpunkte **ihrer** Gruppe selbst planen, ohne
 Admin zu sein – Uhrzeit, Ort, Leiter, zusätzliche Treffpunkte und den Grundplan
@@ -1460,9 +1468,10 @@ Oben bei der Person – beim Admin unter der Konto-Karte – steht, woran sich
 **Automatisch** bei ihr hält. **Hinzufügen** (oder **Ändern**) öffnet ein
 Blatt; jeder Tipp darin gilt sofort:
 
-- **Wochen** – **Jede**, nur **Gerade** oder nur **Ungerade**, etwa bei
-  Schichtdienst. Gezählt werden die Kalenderwochen; darunter stehen die
-  nächsten drei und das Datum der ersten.
+- **Wochen** – **Jede Woche**, oder mit **+** nur **Alle 2 Wochen** bis **Alle 8
+  Wochen**, etwa bei Schichtdienst. **Ab der Woche** nennt die erste, in der die
+  Person kann: Von ihr an wird gezählt, davor kommt sie nicht dran. Darunter
+  stehen die nächsten beiden mit Datum – an ihnen siehst du, ob es stimmt.
 - **Tage** – **Beide** oder nur einer der beiden Tage, an denen ihr
   zusammenkommt. Wechselt eure Versammlung den Tag, geht die Einschränkung mit.
 - **Nicht zusammen mit** – **+ Person** nimmt jemanden dazu, das ✕ (mit
@@ -1470,11 +1479,6 @@ Blatt; jeder Tipp darin gilt sofort:
   Zusammenkunft ist höchstens einer von ihnen eingeteilt, etwa wenn bei Eltern
   immer einer bei den Kindern bleibt. Am anderen Tag derselben Woche kann der
   andere dran sein.
-
-> **Zum Jahreswechsel:** 2026 hat 53 Kalenderwochen. Auf die KW 53 folgt die
-> KW 1 – zwei ungerade Wochen nacheinander. Wer im Zwei-Wochen-Takt arbeitet,
-> hat danach die anderen Wochen frei; stelle dann von **Gerade** auf
-> **Ungerade** um oder umgekehrt.
 
 **Automatisch** teilt die Person nur ein, wo nichts davon dagegen spricht. Kann
 sonst niemand, bleibt der Platz offen, und das Blatt danach nennt den Grund

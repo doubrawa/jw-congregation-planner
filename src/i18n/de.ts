@@ -414,17 +414,18 @@ export const DE = {
     // Einschränkungen: woran sich „Automatisch" bei einer Person hält. Nur Admin
     // und Planer sehen sie. Die Einschränkung selbst (`einschrNur…`,
     // `einschrNichtMit`) beginnt klein: Sie steht auch hinter einem Namen
-    // („Jonas Berger: nur in geraden Wochen"); wo sie für sich steht, macht
+    // („Jonas Berger: nur alle 3 Wochen"); wo sie für sich steht, macht
     // `grossAmAnfang` sie groß. {tag} ist der Wochentag aus `Intl`, also in der
-    // Grundform (deutsch kleingeschrieben: „nur dienstags"); {a} bis {c} sind
-    // Nummern von Kalenderwochen.
+    // Grundform (deutsch kleingeschrieben: „nur dienstags"), {wochen} ebenso die
+    // Zahl mit ihrem Wort („3 Wochen"); {spanne} und {danach} sind Wochen mit
+    // Datum („11.–17. Januar").
     einschraenkungen: 'Einschränkungen',
-    einschrHint: 'Etwa nur in geraden Wochen oder nie zusammen mit einer bestimmten Person. „Automatisch“ hält sich daran. Nur Admin und Planer sehen das.',
+    einschrHint: 'Etwa nur alle zwei Wochen oder nie zusammen mit einer bestimmten Person. „Automatisch“ hält sich daran. Nur Admin und Planer sehen das.',
     einschrGilt: '„Automatisch“ hält sich daran.',
     einschrVonHand: 'Von Hand kannst du trotzdem zuteilen. Nur Admin und Planer sehen das.',
-    einschrJede: 'Jede', einschrGerade: 'Gerade', einschrUngerade: 'Ungerade',
-    einschrNurGerade: 'nur in geraden Wochen', einschrNurUngerade: 'nur in ungeraden Wochen',
-    einschrKw: 'KW {a}, {b}, {c}', einschrNaechste: 'als Nächstes {spanne}',
+    einschrJede: 'Jede Woche', einschrAlle: 'Alle {wochen}', einschrAbWoche: 'Ab der Woche',
+    einschrNurAlle: 'nur alle {wochen}', einschrNurAlleDann: 'nur alle {wochen}, als Nächstes {spanne}',
+    einschrNaechste: 'als Nächstes {spanne}, dann {danach}',
     einschrTage: 'Tage', einschrBeide: 'Beide', einschrNurTag: 'nur {tag}s',
     einschrNichtMitTitel: 'Nicht zusammen mit', einschrNichtMit: 'nicht zusammen mit {name}',
     einschrNieBeide: 'nie beide in derselben Zusammenkunft',

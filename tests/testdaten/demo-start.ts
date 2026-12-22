@@ -214,7 +214,7 @@ function mitOffenGebliebenen(s: AppState): AppState {
     // Niklas Feld (p10) ist in dieser Woche abwesend (`DEMO_ABSENCES`), Georg
     // Peters (p13) spricht am Sonntag das Schlussgebet.
     einschraenkungen: {
-      wann: { p20: { wochen: 'ungerade' }, p27: { tab: 'mid' } },
+      wann: { p20: { wochen: { alle: 2, ab: '2026-09-07' } }, p27: { tab: 'mid' } },
       nichtZusammen: [['p13', 'p21']],
     },
     planerNotizen: { p27: 'Bedient den Zoom nur, wenn jemand Erfahrenes da ist' },

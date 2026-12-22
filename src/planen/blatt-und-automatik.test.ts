@@ -7,11 +7,11 @@ import { abwesenheitenVon } from '../data/absence'
 import { syncAuxSlots } from '../data/aux-class'
 import { personenPaar } from '../data/einschraenkungen'
 import { MEETING_TABS } from '../data/helpers'
-import { tagNach } from '../data/meeting-dates'
+import { montagNach, tagNach } from '../data/meeting-dates'
 import { allePlaetze, auswahlFuer, platzKey } from '../data/plaetze'
 import { rangfolgeFuer } from '../data/planung/automatik'
 import { folgtAuswahlDemVorsitz, istAuswahlDerVorsitz } from '../data/planung/vorsitz'
-import type { PersonenPaar, WannRegel } from '../data/types'
+import type { PersonenPaar, WannRegel, WochenRhythmus } from '../data/types'
 import { dict } from '../i18n/ui'
 import { kandidaten } from './kandidaten'
 import { offenGeblieben } from './offen-geblieben'
@@ -48,19 +48,21 @@ function bestand(runde: number): AppState {
   const basis: AppState = { ...demoZustand(), admin: true, planerNotizen: {} }
   // Mal eine kleine Versammlung, in der vieles offen bleibt, mal die ganze.
   const persons = basis.persons.filter(() => zahl() < (runde % 2 ? 0.45 : 0.9))
+  const wi = runde % basis.weeks.length
+  // Erste Wochen von vier davor bis zwei danach: mal trifft es diese, mal nicht, mal fängt es erst an.
+  const takt = (): WochenRhythmus => ({ alle: eins([2, 3, 4]), ab: montagNach(basis.weeks[wi]!.start!, eins([-4, -3, -2, -1, 0, 1, 2])) })
   const wann: Record<string, WannRegel> = {}
   for (const p of persons) {
     const art = zahl()
-    if (art < 0.2) wann[p.id] = { wochen: eins(['gerade', 'ungerade'] as const) }
+    if (art < 0.2) wann[p.id] = { wochen: takt() }
     else if (art < 0.3) wann[p.id] = { tab: eins(MEETING_TABS) }
-    else if (art < 0.35) wann[p.id] = { wochen: eins(['gerade', 'ungerade'] as const), tab: eins(MEETING_TABS) }
+    else if (art < 0.35) wann[p.id] = { wochen: takt(), tab: eins(MEETING_TABS) }
   }
   const paare = new Map<string, PersonenPaar>()
   for (let i = 0; i < 12; i++) {
     const [a, b] = [eins(persons).id, eins(persons).id]
     if (a !== b) paare.set(personenPaar(a, b).join('|'), personenPaar(a, b))
   }
-  const wi = runde % basis.weeks.length
   const auxClass = runde % 3 === 0
   const weeks = structuredClone(auxClass ? syncAuxSlots(basis.weeks, true) : basis.weeks)
   const woche = weeks[wi]!

@@ -22,8 +22,8 @@ import { STANDARD_ZEITEN } from './vorgaben'
  * es eng wird. Und was der Planer von Hand gesetzt hat, bleibt stehen.
  */
 
-const KW37 = '2026-09-07' // ungerade
-const KW38 = '2026-09-14' // gerade
+const KW37 = '2026-09-07'
+const KW38 = '2026-09-14'
 
 const person = (id: string, fn: string, ...bereiche: string[]): Person => {
   const priv = emptyQualifications()
@@ -65,29 +65,29 @@ const offenePlaetze = (weeks: Week[], keys: readonly string[]) =>
     return sel && { kind: sel.kind, tab: sel.tab, was: sel.kind === 'helper' ? sel.svc : sel.priv, leer: slotValue(weeks, sel) === '' }
   })
 
-describe('Nur in geraden Wochen', () => {
-  const gerade: Einschraenkungen = { ...KEINE_EINSCHRAENKUNGEN, wann: { [ANTON.id]: { wochen: 'gerade' } } }
+describe('Nur alle drei Wochen', () => {
+  // Er kann in KW 38, dann erst wieder in KW 41.
+  const dritte: Einschraenkungen = { ...KEINE_EINSCHRAENKUNGEN, wann: { [ANTON.id]: { wochen: { alle: 3, ab: KW38 } } } }
 
-  it('in der ungeraden Woche bleibt sein Platz offen und wird gemeldet, in der geraden bekommt er ihn', () => {
-    const weeks = [woche(KW37), woche(KW38)]
-    const ungerade = auto(weeks, 0, 'mid', [ANTON, BERND], gerade)
-    expect(amDienst(ungerade.weeks[0], 'mid', 'ton')).toBeNull()
-    expect(offenePlaetze(ungerade.weeks, ungerade.offen)).toContainEqual({ kind: 'helper', tab: 'mid', was: 'ton', leer: true })
-    const gerad = auto(weeks, 1, 'mid', [ANTON, BERND], gerade)
-    expect(amDienst(gerad.weeks[1], 'mid', 'ton')).toBe('Anton Probe')
-    // Gegenprobe: Ohne die Einschränkung steht er auch in der ungeraden da.
+  it('in einer anderen Woche bleibt sein Platz offen und wird gemeldet, in seiner bekommt er ihn', () => {
+    const weeks = [KW37, KW38, '2026-09-21', '2026-09-28', '2026-10-05'].map(woche)
+    const amTon = weeks.map((_, wi) => amDienst(auto(weeks, wi, 'mid', [ANTON, BERND], dritte).weeks[wi], 'mid', 'ton'))
+    expect(amTon).toEqual([null, 'Anton Probe', null, null, 'Anton Probe'])
+    const davor = auto(weeks, 0, 'mid', [ANTON, BERND], dritte)
+    expect(offenePlaetze(davor.weeks, davor.offen)).toContainEqual({ kind: 'helper', tab: 'mid', was: 'ton', leer: true })
+    // Gegenprobe: Ohne die Einschränkung steht er auch in der ersten da.
     expect(amDienst(auto(weeks, 0, 'mid', [ANTON, BERND], KEINE_EINSCHRAENKUNGEN).weeks[0], 'mid', 'ton')).toBe('Anton Probe')
   })
 
   it('gibt es jemanden, der kann, bekommt der den Platz', () => {
     const vertretung = person('p-carl', 'Carl', 'svc:ton')
-    expect(amDienst(auto([woche(KW37)], 0, 'mid', [ANTON, vertretung], gerade).weeks[0], 'mid', 'ton')).toBe('Carl Probe')
+    expect(amDienst(auto([woche(KW37)], 0, 'mid', [ANTON, vertretung], dritte).weeks[0], 'mid', 'ton')).toBe('Carl Probe')
   })
 
   it('wen der Planer trotzdem eingeteilt hat, der bleibt stehen', () => {
     const w = woche(KW37)
     w.mid.helpers.ton = [{ name: 'Anton Probe', pid: ANTON.id }]
-    const r = auto([w], 0, 'mid', [ANTON, BERND], gerade)
+    const r = auto([w], 0, 'mid', [ANTON, BERND], dritte)
     expect(amDienst(r.weeks[0], 'mid', 'ton')).toBe('Anton Probe')
   })
 })
@@ -140,9 +140,9 @@ describe('Der Vorschlag im Zuteilen-Blatt', () => {
 
   it('nennt niemanden, den „Automatisch" hier überginge', () => {
     const carl = person('p-carl', 'Carl', 'svc:ton')
-    const gerade: Einschraenkungen = { ...KEINE_EINSCHRAENKUNGEN, wann: { [ANTON.id]: { wochen: 'gerade' } } }
-    expect(rang([woche(KW37)], [ANTON, carl], gerade)).toEqual(['Carl'])
-    expect(rang([woche(KW38)], [ANTON, carl], gerade).sort()).toEqual(['Anton', 'Carl'])
+    const ab38: Einschraenkungen = { ...KEINE_EINSCHRAENKUNGEN, wann: { [ANTON.id]: { wochen: { alle: 2, ab: KW38 } } } }
+    expect(rang([woche(KW37)], [ANTON, carl], ab38)).toEqual(['Carl'])
+    expect(rang([woche(KW38)], [ANTON, carl], ab38).sort()).toEqual(['Anton', 'Carl'])
   })
 
   it('wer auf dem Platz steht, trennt niemanden davon — er würde abgelöst', () => {
@@ -160,17 +160,17 @@ describe('Der Vorschlag im Zuteilen-Blatt', () => {
 })
 
 describe('Der feste Leiter des Wachtturm-Studiums', () => {
-  // Die Testwoche beginnt am 5.10.2026 — KW 41, ungerade.
+  // Die Testwoche beginnt am 5.10.2026; er kann in der davor und in der danach.
   const leiter: Person = { ...person('p-leiter', 'Lars', 'studium', 'wtLeiter'), role: 'aeltester' }
   const vertreter: Person = { ...person('p-vertreter', 'Volker', 'studium', 'wtVertreter'), role: 'aeltester' }
-  const nurGerade: Einschraenkungen = { ...KEINE_EINSCHRAENKUNGEN, wann: { [leiter.id]: { wochen: 'gerade' } } }
+  const nichtJetzt: Einschraenkungen = { ...KEINE_EINSCHRAENKUNGEN, wann: { [leiter.id]: { wochen: { alle: 2, ab: '2026-09-28' } } } }
   const leiterPlatz = (w: Week) =>
     w.we.sections.find((s) => istArt(s, 'wtStudium'))?.items.flatMap((i) => (isSong(i) ? [] : i.names)).find((s) => s.rolle === 'Leiter')?.name
 
   it('kann er in dieser Woche nicht, leitet sein Vertreter — beim Holen wie bei „Automatisch"', () => {
-    const geholt = festenWtLeiterEintragen(buildImportWeek(), [leiter, vertreter], [], STANDARD_ZEITEN, nurGerade)
+    const geholt = festenWtLeiterEintragen(buildImportWeek(), [leiter, vertreter], [], STANDARD_ZEITEN, nichtJetzt)
     expect(leiterPlatz(geholt.week)).toBe('Volker Probe')
-    const automatisch = autoAssignMeeting([buildImportWeek()], 0, 'we', [leiter, vertreter], [], [], 'all', KEINE_ABWESENHEIT, nurGerade)
+    const automatisch = autoAssignMeeting([buildImportWeek()], 0, 'we', [leiter, vertreter], [], [], 'all', KEINE_ABWESENHEIT, nichtJetzt)
     expect(leiterPlatz(automatisch.weeks[0]!)).toBe('Volker Probe')
     // Gegenprobe: Ohne die Einschränkung ist es der Leiter.
     expect(leiterPlatz(festenWtLeiterEintragen(buildImportWeek(), [leiter, vertreter], [], STANDARD_ZEITEN).week)).toBe('Lars Probe')
@@ -184,7 +184,7 @@ describe('Der feste Leiter des Wachtturm-Studiums', () => {
   it('die geholte Woche richtet sich nach den Einschränkungen des Bestands', () => {
     const { week } = neueWocheEinordnen(buildImportWeek(), {
       zeiten: STANDARD_ZEITEN, auxClass: false, fsRules: [], gruppenbesuche: [], vorgemerkteAnlaesse: [], vortraege: [],
-      persons: [leiter, vertreter], absences: [], einschraenkungen: nurGerade,
+      persons: [leiter, vertreter], absences: [], einschraenkungen: nichtJetzt,
     })
     expect(leiterPlatz(week)).toBe('Volker Probe')
   })
@@ -196,12 +196,12 @@ describe('Bei den Treffpunkten', () => {
   const leiten = (montag: string, e: Einschraenkungen, persons = [LEITER]) =>
     fsAutoAssign([[treffpunkt('t-sa', 6)]], 0, persons, null, [], montag, [], [montag], e)
 
-  it('gilt die Woche: In der ungeraden bleibt der Treffpunkt offen und wird genannt, in der geraden leitet er', () => {
-    const gerade: Einschraenkungen = { ...KEINE_EINSCHRAENKUNGEN, wann: { [LEITER.id]: { wochen: 'gerade' } } }
-    const ungerad = leiten(KW37, gerade)
-    expect([ungerad.fsWeeks[0]![0]!.leader, ungerad.offen]).toEqual(['', ['t-sa']])
-    const gerad = leiten(KW38, gerade)
-    expect([gerad.fsWeeks[0]![0]!.leader, gerad.offen]).toEqual(['Anton Probe', []])
+  it('gilt die Woche: In einer anderen bleibt der Treffpunkt offen und wird genannt, in seiner leitet er', () => {
+    const ab38: Einschraenkungen = { ...KEINE_EINSCHRAENKUNGEN, wann: { [LEITER.id]: { wochen: { alle: 2, ab: KW38 } } } }
+    const davor = leiten(KW37, ab38)
+    expect([davor.fsWeeks[0]![0]!.leader, davor.offen]).toEqual(['', ['t-sa']])
+    const seine = leiten(KW38, ab38)
+    expect([seine.fsWeeks[0]![0]!.leader, seine.offen]).toEqual(['Anton Probe', []])
   })
 
   it('gelten der Tag und „nicht zusammen mit" nicht — sie meinen die Zusammenkünfte', () => {

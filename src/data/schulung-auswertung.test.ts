@@ -90,6 +90,15 @@ describe('Schulungsaufgaben im Blick', () => {
     })
   })
 
+  it('wer nur alle vier Wochen kann, wartet nur in seinen — eine andere mit weniger Wochen steht dann vor ihr', () => {
+    const weeks = zehn()
+    const g = grundlage({
+      weeks, persons: alle, services: DEMO_SERVICES, abwesend: KEINE_ABWESENHEIT, fenster: zeitfenster(weeks, JAHR_WOCHEN, HEUTE),
+      einschraenkungen: { wann: { anna: { wochen: { alle: 8, ab: start(8) } } }, nichtZusammen: [] },
+    })
+    expect(schuelerListen(weeks, alle, g).schulung.map((z) => [z.pid, z.zuletzt && z.wartend])).toEqual([['carla', null], ['berta', 2], ['anna', 1]])
+  })
+
   it('die Bibellesung ist eine eigene Liste — wer nur dort dran war, steht nicht bei den Schulungsaufgaben', () => {
     const weeks = zehn()
     const g = grund(weeks, alle)

@@ -72,7 +72,7 @@ const OHNE_DATENBANK: Record<string, [() => unknown, unknown]> = {
   saveAbsence: [() => personen.saveAbsence('c1', { id: 'a1', personId: 'p1', userId: null, from: '2026-09-07', to: '2026-09-08', reason: '' }), undefined],
   deleteAbsenceRow: [() => personen.deleteAbsenceRow('a1'), undefined],
   savePlanerNotiz: [() => personen.savePlanerNotiz('c1', 'p1', 'Fährt nur mit dem Bus'), undefined],
-  saveWannRegel: [() => personen.saveWannRegel('c1', 'p1', { wochen: 'gerade' }), undefined],
+  saveWannRegel: [() => personen.saveWannRegel('c1', 'p1', { wochen: { alle: 2, ab: '2026-09-07' } }), undefined],
   saveNichtZusammen: [() => personen.saveNichtZusammen('c1', ['p1', 'p2'], true), undefined],
   notifyPlanners: [() => mitteilungen.notifyPlanners('verhindert', 'T', 'B'), undefined],
   persoenlichBescheid: [() => versand.persoenlichBescheid('k1', 'Name', true), undefined],

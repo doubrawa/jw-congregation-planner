@@ -300,8 +300,8 @@ export interface AppState {
    */
   planerNotizen: PlanerNotizen
   /**
-   * Woran sich „Automatisch" bei einer Person hält (`Einschraenkungen`): gerade
-   * oder ungerade Wochen, einer der beiden Tage, mit wem nicht zusammen. Nur
+   * Woran sich „Automatisch" bei einer Person hält (`Einschraenkungen`): alle
+   * wie viele Wochen, an welchem der beiden Tage, mit wem nicht zusammen. Nur
    * Admin und Planer bekommen Zeilen (RLS), sonst bleibt es leer.
    */
   einschraenkungen: Einschraenkungen

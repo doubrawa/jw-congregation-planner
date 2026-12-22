@@ -4,6 +4,7 @@ import { useAbwesend } from '../app/useAbwesend'
 import { ZuteilungenText } from '../aufgaben/AufgabeText'
 import { Name } from '../bausteine/Name'
 import { Punkt } from '../bausteine/Punkt'
+import { SatzMitWochen } from '../bausteine/SatzMitWochen'
 import { abwesendText } from '../components/abwesenheit-anzeige'
 import { datumsFormat } from '../components/datum-anzeige'
 import { einschraenkungSatz } from '../components/einschraenkung-anzeige'
@@ -521,11 +522,11 @@ function kandidatInfo(
   if (istEingeschraenkt(cand)) {
     return {
       text: cand.hindernisse.map((h, i) => {
-        const { vorlage, werte } = einschraenkungSatz(h, { t, state, woche: week?.start ?? '' })
+        const { vorlage, werte } = einschraenkungSatz(h, { t, state, woche: week?.start ?? '', mitNaechster: true })
         return (
           <Fragment key={i}>
             {i > 0 ? ' · ' : ''}
-            {fill(i > 0 ? vorlage : grossAmAnfang(vorlage, lang), werte)}
+            <SatzMitWochen vorlage={i > 0 ? vorlage : grossAmAnfang(vorlage, lang)} werte={werte} />
             {/* Was die andere Person hier hat: Der Planer sieht, wen er sonst umteilen müsste. */}
             {h.aufgaben && (
               <>

@@ -1,18 +1,20 @@
-import { useId } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useApp, type AppState } from '../app/context'
 import { useKalendertag } from '../app/useKalendertag'
 import { SatzMitNamen } from '../bausteine/Name'
+import { PlusMinus } from '../bausteine/PlusMinus'
+import { SatzMitWochen } from '../bausteine/SatzMitWochen'
 import { Wahl } from '../bausteine/Wahl'
 import { Zeichen } from '../bausteine/Zeichen'
-import { wochenSpanne } from '../components/datum-anzeige'
-import { einschraenkungSatz, regelTag } from '../components/einschraenkung-anzeige'
+import { AbWocheWahl } from '../components/AbWocheWahl'
+import { einschraenkungSatz, naechsteZwei, regelTag, taktWochen } from '../components/einschraenkung-anzeige'
 import { Sheet } from '../components/Sheet'
-import { einschraenkungenVon, naechsteWochen, nichtZusammenMit, type Einschraenkung } from '../data/einschraenkungen'
+import { einschraenkungenVon, nichtZusammenMit, RHYTHMUS_MAX, type Einschraenkung } from '../data/einschraenkungen'
 import { personCompare, personLabel } from '../data/helpers'
-import { kalenderwoche, montagVon } from '../data/meeting-dates'
+import { montagVon } from '../data/meeting-dates'
 import { rechteVon } from '../data/rechte'
-import type { MeetingKey, Person, WannRegel, WochenRegel } from '../data/types'
+import type { MeetingKey, Person, WannRegel, WochenRhythmus } from '../data/types'
 import { grossAmAnfang } from '../i18n/gross-am-anfang'
 import { fill, useT } from '../i18n/useT'
 import { PersonChips } from './PersonChips'
@@ -24,7 +26,7 @@ function getrennteVon({ persons, einschraenkungen, lang }: AppState, person: Per
 }
 
 /**
- * **Woran sich „Automatisch" bei dieser Person hält** — nur in geraden Wochen,
+ * **Woran sich „Automatisch" bei dieser Person hält** — nur alle drei Wochen,
  * nur an einem Tag, nie zusammen mit einer anderen. Admin und Planer lesen und
  * schreiben es, sonst niemand; die Karte steht deshalb nur bei ihnen.
  *
@@ -41,10 +43,9 @@ export function EinschraenkungenKarte({ person, onAendern }: { person: Person; o
     ...einschraenkungenVon(state.einschraenkungen, person.id).filter((e) => e.art !== 'nichtZusammen'),
     ...getrennteVon(state, person).map((p) => ({ art: 'nichtZusammen', personId: p.id }) as const),
   ]
-  const darunter = (e: Einschraenkung): string | null => {
+  const darunter = (e: Einschraenkung): ReactNode => {
     if (e.art === 'nichtZusammen') return t.einschrNieBeide
-    const [naechste] = e.art === 'wochen' ? naechsteWochen(e.wochen, 1, woche) : []
-    return naechste ? fill(t.einschrNaechste, { spanne: wochenSpanne(naechste, state.lang) }) : null
+    return e.art === 'wochen' ? <SatzMitWochen {...naechsteZwei(e.wochen, { t, state, woche })} /> : null
   }
   return (
     <section className="karte person-karte">
@@ -111,20 +112,7 @@ export function EinschraenkungenBlatt({ person, onClose }: { person: Person; onC
       onClose={onClose}
     >
       <div className="sheet-inhalt blatt-felder">
-        <div className="blatt-feld">
-          <span className="feld-marke">{t.wochenLbl}</span>
-          <Wahl<WochenRegel | 'jede'>
-            label={t.wochenLbl}
-            optionen={[
-              { wert: 'jede', text: t.einschrJede },
-              { wert: 'gerade', text: t.einschrGerade },
-              { wert: 'ungerade', text: t.einschrUngerade },
-            ]}
-            wert={regel.wochen ?? 'jede'}
-            onWahl={(w) => setze({ ...regel, wochen: w === 'jede' ? undefined : w })}
-          />
-          {regel.wochen && <WochenHinweis regel={regel.wochen} ab={woche} />}
-        </div>
+        <WochenFeld rhythmus={regel.wochen} laufend={woche} onAendern={(wochen) => setze({ ...regel, wochen })} />
         <div className="blatt-feld">
           <span className="feld-marke">{t.einschrTage}</span>
           <Wahl<MeetingKey | 'beide'>
@@ -181,18 +169,58 @@ export function EinschraenkungenBlatt({ person, onClose }: { person: Person; onC
 }
 
 /**
- * Welche Wochen das sind — ihre Nummern und die nächste mit Datum: Wer in
- * Schichten arbeitet, kennt seine Kalenderwochen, die meisten kennen sie nicht.
+ * **Alle wie viele Wochen, und ab welcher** — „Jede Woche" schränkt nichts ein.
+ * Darunter die nächsten beiden mit Datum: Ob der Rhythmus stimmt, sieht man an
+ * ihnen, nicht an der Zahl.
+ *
+ * Ohne Rhythmus sind die Anfangswoche und die nächsten beiden trotzdem da, nur
+ * unsichtbar und am Ende des Blatts. Das hängt am Handy unten: Wüchse es mit dem
+ * ersten Tipp auf +, rutschte die Leiste nach oben, und der zweite ginge daneben.
  */
-function WochenHinweis({ regel, ab }: { regel: WochenRegel; ab: string }) {
+function WochenFeld({
+  rhythmus,
+  laufend,
+  onAendern,
+}: {
+  rhythmus: WochenRhythmus | undefined
+  /** Der Montag der laufenden Woche. */
+  laufend: string
+  onAendern: (rhythmus: WochenRhythmus | undefined) => void
+}) {
   const { state } = useApp()
   const { t } = useT()
-  const [a = '', b = '', c = ''] = naechsteWochen(regel, 3, ab)
+  // Die gewählte Anfangswoche, gemerkt, solange das Blatt offen ist: Wer einmal zu
+  // oft auf − tippt, stünde sonst nach dem + wieder bei der laufenden.
+  const [gemerkt, setGemerkt] = useState<string | null>(null)
+  // Ohne Rhythmus der, den der erste Tipp auf + ergibt.
+  const takt = rhythmus ?? { alle: 2, ab: gemerkt ?? laufend }
+  const setze = (neu: WochenRhythmus) => {
+    setGemerkt(neu.ab)
+    onAendern(neu.alle > 1 ? neu : undefined)
+  }
   return (
-    <span className="klein-text">
-      {fill(t.einschrKw, { a: kalenderwoche(a), b: kalenderwoche(b), c: kalenderwoche(c) })}
-      {' · '}
-      {fill(t.einschrNaechste, { spanne: wochenSpanne(a, state.lang) })}
-    </span>
+    <>
+      <div className="blatt-feld">
+        <span className="feld-marke">{t.wochenLbl}</span>
+        <PlusMinus
+          breit
+          wert={rhythmus?.alle ?? 1}
+          min={1}
+          max={RHYTHMUS_MAX}
+          label={t.wochenLbl}
+          anzeige={rhythmus ? fill(t.einschrAlle, { wochen: taktWochen(rhythmus, state.lang) }) : t.einschrJede}
+          onWert={(alle) => setze({ ...takt, alle })}
+        />
+      </div>
+      <div className="blatt-feld einschr-takt" inert={!rhythmus}>
+        <label className="einschr-ab">
+          <span>{t.einschrAbWoche}</span>
+          <AbWocheWahl ab={takt.ab} laufend={laufend} onWahl={(ab) => setze({ ...takt, ab })} />
+        </label>
+        <span className="klein-text">
+          <SatzMitWochen {...naechsteZwei(takt, { t, state, woche: laufend })} />
+        </span>
+      </div>
+    </>
   )
 }

@@ -390,7 +390,7 @@ describe('Am Gedächtnismahl (T243)', () => {
   das, denn dann käme er auch ohne die Einschränkung nicht in Frage.
 */
 describe('Wer eingeschränkt ist', () => {
-  // Montag, 7.9.2026: KW 37, ungerade.
+  // Montag, 7.9.2026: KW 37.
   const [ANTON, BERND, CARL, DIRK] = [
     person('m1', 'Anton', 'Alt', false, 'svc:mik'),
     person('m2', 'Bernd', 'Brand', false, 'svc:mik'),
@@ -408,12 +408,15 @@ describe('Wer eingeschränkt ist', () => {
     return kandidaten(d, sel, buildAbsences(absences, [w], ZEITEN), DE, (s) => s)
   }
 
+  /** Wer in der KW 37 nicht kann: alle zwei Wochen, erst ab der nächsten. */
+  const NICHT_JETZT = { alle: 2, ab: '2026-09-14' }
+
   it('steht unter den Verfügbaren und über den Abwesenden — mit dem Grund', () => {
-    const c = liste(woche(), { wann: { m1: { wochen: 'gerade' } }, nichtZusammen: [] }, [
+    const c = liste(woche(), { wann: { m1: { wochen: NICHT_JETZT } }, nichtZusammen: [] }, [
       { id: 'a', personId: 'm2', userId: null, from: '2026-09-07', to: '2026-09-09', reason: '' },
     ])
     expect(c.map((k) => k.name).slice(-2)).toEqual(['Anton Alt', 'Bernd Brand'])
-    expect(c.find((k) => k.key === 'm1')).toMatchObject({ absent: false, vorschlag: false, hindernisse: [{ art: 'wochen', wochen: 'gerade' }] })
+    expect(c.find((k) => k.key === 'm1')).toMatchObject({ absent: false, vorschlag: false, hindernisse: [{ art: 'wochen', wochen: NICHT_JETZT }] })
     // Der Vorschlag ist nicht der Eingeschränkte.
     expect(c[0]).toMatchObject({ vorschlag: true, hindernisse: [] })
     expect(c[0]!.key).not.toBe('m1')
@@ -438,10 +441,10 @@ describe('Wer eingeschränkt ist', () => {
     const d: KandidatenDaten = {
       ...daten([woche()], leiter, absences),
       fsWeeks: [[{ id: 't1', grp: null, wd: 6, time: '09:30', place: 'Saal', leader: '' } as FsInstance]],
-      einschraenkungen: { wann: { m1: { wochen: 'gerade', tab: 'mid' } }, nichtZusammen: [['m1', 'm3']] },
+      einschraenkungen: { wann: { m1: { wochen: NICHT_JETZT, tab: 'mid' } }, nichtZusammen: [['m1', 'm3']] },
     }
     const c = kandidaten(d, { kind: 'fs', wi: 0, instId: 't1', label: '', priv: 'treffpunkt', groups: false }, buildAbsences(absences, d.weeks, ZEITEN), DE, (s) => s)
-    expect(c.map((k) => [k.key, k.hindernisse])).toEqual([['m3', []], ['m1', [{ art: 'wochen', wochen: 'gerade' }]], ['m2', []]])
+    expect(c.map((k) => [k.key, k.hindernisse])).toEqual([['m3', []], ['m1', [{ art: 'wochen', wochen: NICHT_JETZT }]], ['m2', []]])
   })
 })
 
@@ -457,7 +460,9 @@ describe('Wer nach fester Regel auf den Platz kommt', () => {
   const LARS = { ...bruder('b-lars', 'Lars'), priv: { ...priv(), wtLeiter: true } }
   const CARL = bruder('b-carl', 'Carl', 'vorsitzWe', 'vorsitzMid')
   const PAUL = bruder('b-paul', 'Paul', 'gebet', 'studium', 'leser')
-  /** Sonntag der KW 37 (ungerade): Vorsitz und Anfangsgebet, Wachtturm-Studium mit Leiter und Leser. */
+  /** Wer an diesem Sonntag nicht kann: alle zwei Wochen, erst ab der nächsten. */
+  const NICHT_JETZT = { alle: 2, ab: '2026-09-14' }
+  /** Sonntag der KW 37: Vorsitz und Anfangsgebet, Wachtturm-Studium mit Leiter und Leser. */
   const sonntag = (besetzt: { vorsitz?: Person; gebet?: Person; leser?: Person } = {}): Week => {
     const an = (p: Person | undefined) => (p ? { name: `${p.fn} ${p.ln}`, pid: p.id } : { name: '' })
     const punkt = (iid: string, names: PartItem['names']): PartItem => ({ iid, title: iid, names })
@@ -484,7 +489,7 @@ describe('Wer nach fester Regel auf den Platz kommt', () => {
   })
 
   it('ist er eingeschränkt, steht er mit seinem Grund da, statt zu fehlen', () => {
-    const c = liste(LEITER, sonntag(), { wann: { 'b-lars': { wochen: 'gerade' } }, nichtZusammen: [] })
+    const c = liste(LEITER, sonntag(), { wann: { 'b-lars': { wochen: NICHT_JETZT } }, nichtZusammen: [] })
     expect(c.map((k) => [k.name, k.vorschlag, k.hindernisse.length])).toEqual([['Paul Probe', true, 0], ['Lars Probe', false, 1]])
   })
 
@@ -497,7 +502,7 @@ describe('Wer nach fester Regel auf den Platz kommt', () => {
   })
 
   it('hat der Planer einen Eingeschränkten zum Vorsitzenden gemacht, hält ihn dort nichts mehr auf — er ist schon da', () => {
-    const c = liste(GEBET, sonntag({ vorsitz: CARL }), { wann: { 'b-carl': { wochen: 'gerade' } }, nichtZusammen: [] })
+    const c = liste(GEBET, sonntag({ vorsitz: CARL }), { wann: { 'b-carl': { wochen: NICHT_JETZT } }, nichtZusammen: [] })
     expect(c[0]).toMatchObject({ name: 'Carl Probe', vorschlag: true, hindernisse: [] })
   })
 

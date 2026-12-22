@@ -141,10 +141,10 @@ describe('Was liegen bleibt, ist beschnitten (S6)', () => {
   })
 
   it('die Einschränkungen bleiben draußen — wer mit wem nicht eingeteilt wird, geht auf dem Gerät niemanden an', () => {
-    const einschraenkungen = { wann: { p1: { wochen: 'gerade' as const } }, nichtZusammen: [['p1', 'p2'] as const] }
+    const einschraenkungen = { wann: { p1: { wochen: { alle: 2, ab: '2026-09-07' } } }, nichtZusammen: [['p1', 'p2'] as const] }
     for (const p of [{ ...mitGrund(), einschraenkungen }, { ...payload(), einschraenkungen }]) {
       saveSnapshot(p)
-      expect(localStorage.getItem('snapshot')).not.toMatch(/gerade|nichtZusammen/)
+      expect(localStorage.getItem('snapshot')).not.toMatch(/"wann"|nichtZusammen/)
       expect(readSnapshot('u1')?.payload.einschraenkungen).toBeUndefined()
       expect(p.einschraenkungen).toBe(einschraenkungen)
     }

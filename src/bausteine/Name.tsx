@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { namenSatzTeile } from '../components/namen-satz'
 import type { Lang } from '../data/types'
-import { fill } from '../i18n/useT'
+import { satzMit, type Satz } from './satz-mit'
 import './bausteine.css'
 
 /**
@@ -32,19 +32,11 @@ export function Name({ children }: { children: ReactNode }) {
 }
 
 /** Platzhalter, die einen Namen tragen: `{name}`, beim Partner-Konflikt auch `{zu}`. */
-const NAMENS_PLATZHALTER = /\{(name|zu)\}/
+const NAMENS_PLATZHALTER = /(\{(?:name|zu)\})/
 
-/**
- * **`fill` mit den Namen als `Name`**: „Angefragt bei {name}" wird zu Text und
- * Name. Zerlegt wird nur an den Namens-Platzhaltern; jedes Stück dazwischen
- * geht durch `fill` — die übrigen Platzhalter und die Regeln für Zahlen bleiben
- * also dieselben wie im ganzen Satz.
- */
-export function SatzMitNamen({ vorlage, werte }: { vorlage: string; werte: Record<string, string | number> }) {
-  // `split` mit Gruppe liefert abwechselnd Text und den Namen des Platzhalters.
-  return vorlage
-    .split(NAMENS_PLATZHALTER)
-    .map((teil, i) => (i % 2 === 0 ? fill(teil, werte) : <Name key={i}>{fill(`{${teil}}`, werte)}</Name>))
+/** **`fill` mit den Namen als `Name`**: „Angefragt bei {name}" wird zu Text und Name (`satzMit`). */
+export function SatzMitNamen(satz: Satz) {
+  return satzMit(satz, NAMENS_PLATZHALTER, (name, key) => <Name key={key}>{name}</Name>)
 }
 
 /** Mehrere Namen als ein Satz (`namenSatzTeile`) — die Namen in der Namensfarbe, die Verbindung („, ", „und") nicht. */

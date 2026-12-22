@@ -4,6 +4,7 @@ import { useAbwesend } from '../app/useAbwesend'
 import { useDienste } from '../app/useDienste'
 import { useKalendertag } from '../app/useKalendertag'
 import { SatzMitNamen } from '../bausteine/Name'
+import type { Satz } from '../bausteine/satz-mit'
 import { Saal } from '../bausteine/Saal'
 import { Spur } from '../bausteine/Spur'
 import { zusammenkunftName } from '../components/anlass-name'
@@ -190,7 +191,7 @@ export function BesetzungKarte({ tab, tpw, sprache }: { tab: MeetingKey; tpw: (s
  */
 function KonfliktSatz({ c, week, t }: { c: Conflict; week: Week; t: Dict }) {
   const tab = zusammenkunftName(week, c.tab ?? 'mid', t)
-  const satz: { vorlage: string; werte: Record<string, string | number> } =
+  const satz: Satz =
     c.kind === 'absent'
       ? { vorlage: t.konfliktAbsent, werte: { name: c.name, tab } }
       : c.kind === 'double'

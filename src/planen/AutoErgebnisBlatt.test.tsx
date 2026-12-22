@@ -43,7 +43,7 @@ const DIENSTE: Service[] = [
   { key: 'rein', name: 'Reinigung', count: 1, groups: true },
 ]
 
-/** Die Woche vom 7.9.2026 (KW 37, ungerade): am Dienstag die Bibellesung, dazu die Dienste. */
+/** Die Woche vom 7.9.2026: am Dienstag die Bibellesung, dazu die Dienste. */
 function woche(): Week {
   const lesung: PartItem = { iid: 'i-lesung', num: 3, title: 'Bibellesung', names: [{ name: '', bereichsKey: 'bibellesung' }] }
   return {
@@ -102,6 +102,9 @@ const plaetze = () =>
     gruende: [...p.querySelectorAll('.auto-gruende > li')].map((li) => li.textContent),
   }))
 const knopf = (label: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!
+/** Wer in dieser Woche nicht kann: alle zwei, und erst ab der nächsten. */
+const NICHT_JETZT = { wochen: { alle: 2, ab: '2026-09-14' } }
+
 /** Ohne die Dienste, für die hier niemand den Bereich hat: Sie stünden in jedem Fall mit da. */
 const nurTon = (over: Partial<AppState> = {}) => zustand({ services: DIENSTE.slice(0, 1), ...over })
 
@@ -114,7 +117,7 @@ describe('Was offen blieb, und warum', () => {
   it('je Platz erst die Eingeschränkten, dann die Abwesenden, dann wie viele schon dran sind', () => {
     starte(
       nurTon({
-        einschraenkungen: { wann: { 'p-a': { wochen: 'gerade' } }, nichtZusammen: [] },
+        einschraenkungen: { wann: { 'p-a': NICHT_JETZT }, nichtZusammen: [] },
         absences: [{ id: 'x', personId: 'p-c', userId: null, from: '2026-09-07', to: '2026-09-09', reason: 'Reha' }],
       }),
     )
@@ -126,7 +129,7 @@ describe('Was offen blieb, und warum', () => {
         name: 'Ton / Video',
         wann: zahlBinden('Dienstag, 8. September'),
         gruende: [
-          'Anton Alt: nur in geraden Wochen',
+          zahlBinden('Anton Alt: nur alle 2 Wochen'),
           zahlBinden('Carl Cohn: abwesend 7.–9. September'),
           zahlBinden('An diesem Tag schon eingeteilt: 1'),
         ],
@@ -178,10 +181,10 @@ describe('Was offen blieb, und warum', () => {
       { label: 'WACHTTURM-STUDIUM', kind: 'wtStudium', farbe: 'wein', items: [{ iid: 'i-wt', title: 'Studium', names: [{ name: '', rolle: 'Leiter', bereichsKey: 'studium' }] }] },
     ]
     starte(
-      zustand({ tab: 'we', weeks: [w], persons: [lars], einschraenkungen: { wann: { 'p-l': { wochen: 'gerade' } }, nichtZusammen: [] } }),
+      zustand({ tab: 'we', weeks: [w], persons: [lars], einschraenkungen: { wann: { 'p-l': NICHT_JETZT }, nichtZusammen: [] } }),
       { type: 'autoAssign', scope: 'parts' },
     )
-    expect(plaetze().map((p) => p.gruende)).toEqual([['Lars Lang: nur in geraden Wochen']])
+    expect(plaetze().map((p) => p.gruende)).toEqual([[zahlBinden('Lars Lang: nur alle 2 Wochen')]])
   })
 
   it('für die ganze Woche: je Tag erst das Programm, dann die Dienste', () => {
@@ -200,17 +203,17 @@ describe('Was offen blieb, und warum', () => {
     const treffpunkt: FsInstance = { id: 't1', grp: null, wd: 6, time: '09:30', place: 'Stadtpark', leader: '' } as FsInstance
     const leiter = person('p-l', 'Lars', 'Lang', 'treffpunkt')
     starte(
-      zustand({ tab: 'fs', persons: [leiter], fsWeeks: [[treffpunkt]], einschraenkungen: { wann: { 'p-l': { wochen: 'gerade' } }, nichtZusammen: [] } }),
+      zustand({ tab: 'fs', persons: [leiter], fsWeeks: [[treffpunkt]], einschraenkungen: { wann: { 'p-l': NICHT_JETZT }, nichtZusammen: [] } }),
       { type: 'fsAutoAssign', onlyGroup: null },
     )
     expect(plaetze()).toEqual([
-      { name: t.fsVers, wann: zahlBinden('Samstag, 12. September · 09:30 · Stadtpark'), gruende: ['Lars Lang: nur in geraden Wochen'] },
+      { name: t.fsVers, wann: zahlBinden('Samstag, 12. September · 09:30 · Stadtpark'), gruende: [zahlBinden('Lars Lang: nur alle 2 Wochen')] },
     ])
   })
 })
 
 describe('Von hier aus zuteilen', () => {
-  const start = () => nurTon({ einschraenkungen: { wann: { 'p-a': { wochen: 'gerade' }, 'p-c': { tab: 'we' } }, nichtZusammen: [] } })
+  const start = () => nurTon({ einschraenkungen: { wann: { 'p-a': NICHT_JETZT, 'p-c': { tab: 'we' } }, nichtZusammen: [] } })
   const zeileMit = (name: string) =>
     [...document.querySelectorAll<HTMLButtonElement>('.zuteilen-zeile')].find((z) => z.textContent?.startsWith(name))!
 
@@ -239,7 +242,7 @@ describe('Von hier aus zuteilen', () => {
     starte(
       zustand({
         persons: [eins, zwei], services: DIENSTE.slice(1, 2),
-        einschraenkungen: { wann: { 'p-a': { wochen: 'gerade' }, 'p-c': { wochen: 'gerade' } }, nichtZusammen: [] },
+        einschraenkungen: { wann: { 'p-a': NICHT_JETZT, 'p-c': NICHT_JETZT }, nichtZusammen: [] },
       }),
       { type: 'autoAssign', scope: 'helpers' },
     )
@@ -248,7 +251,7 @@ describe('Von hier aus zuteilen', () => {
     act(() => zuteilen.focus())
     fireEvent.click(zuteilen)
     fireEvent.click(zeileMit('Anton Alt'))
-    expect(plaetze()).toMatchObject([{ name: 'Mikrofone', gruende: ['Carl Cohn: nur in geraden Wochen', zahlBinden('An diesem Tag schon eingeteilt: 1')] }])
+    expect(plaetze()).toMatchObject([{ name: 'Mikrofone', gruende: [zahlBinden('Carl Cohn: nur alle 2 Wochen'), zahlBinden('An diesem Tag schon eingeteilt: 1')] }])
     // Wer mit der Tastatur zuteilt, ist wieder an der Zeile und nicht am Anfang des Blatts.
     expect(document.activeElement).toBe(knopf(`Mikrofone: ${t.spurZuteilen}`))
   })
@@ -333,7 +336,7 @@ describe('Beim Gruppenaufseher', () => {
     const treffpunkt: FsInstance = { id: 't1', grp: 'g1', wd: 6, time: '09:30', place: 'Stadtpark', leader: '' } as FsInstance
     const s = zustand({
       tab: 'fs', admin: false, zuteiler: false, personId: 'p-ov', persons: [aufseher], groups, fsWeeks: [[treffpunkt]],
-      einschraenkungen: { wann: { 'p-ov': { wochen: 'gerade' } }, nichtZusammen: [] }, planerNotizen: { 'p-ov': 'geheim' },
+      einschraenkungen: { wann: { 'p-ov': NICHT_JETZT }, nichtZusammen: [] }, planerNotizen: { 'p-ov': 'geheim' },
     })
     // Seine Automatik kennt die Einschränkung nicht: Er steht als Leiter da, und nichts wird vorgelegt.
     const nach = reducer(s, { type: 'fsAutoAssign', onlyGroup: 'g1' })

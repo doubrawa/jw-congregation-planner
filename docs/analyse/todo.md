@@ -13016,8 +13016,8 @@ Planer richtete es hinterher von Hand.
 **Bewusst nicht:** Wer sich selbst für einen freien Platz meldet oder als Ersatz
 einspringt, den hält eine Einschränkung nicht auf. Und auf die KW 53 folgt die
 KW 1 — zwei ungerade Wochen nacheinander, zum ersten Mal beim Jahreswechsel
-2026/27; das Handbuch sagt es. Die Auswertung kennt die Einschränkungen nicht.
-Gemessen an einem Jahr Automatik mit 16 Leuten: Wer nur jede zweite Woche kann,
+2026/27; das Handbuch sagt es. Die Auswertung kennt die Einschränkungen nicht
+(seit T245 doch). Gemessen an einem Jahr Automatik mit 16 Leuten: Wer nur jede zweite Woche kann,
 kam 10- bis 12-mal dran (erwartet 12) und galt an keinem der 27 Montage als
 „übersehen".
 
@@ -13070,6 +13070,83 @@ kamen durch, alle 51 Gegenproben gingen durch, zum ersten Mal auch (138)–(143)
 Mitglied und Gruppenaufseher sehen keine Einschränkung, auch nicht die eigene;
 ändern können sie nur, die planen. Offen ist der Blick am echten Gerät.
 
+## Aufgenommen am 22. Dezember 2026, abends — Ein Rhythmus statt gerade und ungerade (T245)
+
+Nach dem Ausrollen von T244 der Betreiber: „außer geraden und ungeraden wochen
+soll auch ein anderer rythmus definiert werden können. also z.b. alle 3 wochen
+ab der woche vom 21.12.2026". Er wollte zuerst sehen, wie das aussehen könnte.
+
+### T245 · Alle so viele Wochen, ab einer bestimmten 🔧 ✅ umgesetzt (22. Dezember 2026)
+
+**Entschieden (Betreiber):**
+- „gerade und ungerade kann man ja dann streichen und nur rhythmus machen" —
+  alle zwei Wochen ab der passenden ist dasselbe.
+- Von zwei Entwürfen den **mit der Anfangswoche**, nicht den, in dem man die
+  möglichen Wochen antippt. „Zwei von drei Wochen" lässt sich damit nicht
+  einstellen.
+
+**Umgesetzt:**
+- **Im Blatt** eine Leiste mit − und +, von „Jede Woche" (keine Einschränkung)
+  bis „Alle 8 Wochen". Darunter **Ab der Woche** und die nächsten beiden mit
+  Datum: An ihnen sieht man, ob es stimmt (`personen/Einschraenkungen.tsx`).
+- **Gezählt wird von der Anfangswoche an**, davor kommt die Person nicht dran
+  (`wochePasst` in `data/einschraenkungen.ts`). Das läuft über den Jahreswechsel
+  durch: Mit der Kalenderwoche fällt der Bruch zwischen KW 53 und KW 1 weg, den
+  T244 im Handbuch erklären musste.
+- **Beim Zuteilen** steht dabei, wann die Person wieder kann: „Nur alle 3
+  Wochen, als Nächstes 11.–17. Januar". Eine Woche bricht mitten im Satz nicht
+  mehr hinter ihrem Strich um (`bausteine/SatzMitWochen.tsx`).
+- **Das Blatt bleibt beim Tippen stehen.** Es hängt am Handy unten; die Zeile
+  „Ab der Woche" hätte die Leiste beim ersten + um 84 px nach oben geschoben, und
+  der zweite Tipp wäre danebengegangen. Sie ist deshalb von Anfang an da, nur
+  unsichtbar.
+- **Datenbank:** `alle_wochen` und `ab_woche` (ein Montag), beide oder keines.
+  Migration `20261222200000_wochen-rhythmus.sql`; sie rechnet um, was schon
+  eingestellt ist. In der Produktion war das am 22. Dezember noch nichts.
+
+### Review vor dem Commit (`/simplify`, `/code-review max`)
+
+Der Rhythmus reicht weiter als die geraden und ungeraden Wochen davor. **Was T244
+für „jede zweite Woche" gemessen hatte, galt für „alle vier Wochen" nicht mehr** —
+der wichtigste Fund kam aus derselben Messung, neu gefahren.
+
+- **„Wen haben wir übersehen?"** nannte, wer nur alle vier oder mehr Wochen kann,
+  auch wenn er an jedem möglichen Termin eingeteilt war (16 Leute, ein Jahr
+  Automatik: an 13 von 30 Montagen). Als Warten zählen jetzt nur die Wochen, in
+  denen die Einschränkung ihn zuließ (`warZugelassen`), ebenso in den Listen der
+  Schulungsaufgaben. Was „üblich" ist, bleibt für alle gleich viel.
+- **Eine Anfangswoche, die vorbei ist,** stand ohne Jahr da: „21.–27. Dezember"
+  las sich ein Jahr später wie der kommende.
+- **Das Blatt rückte beim Tippen** noch um eine Zeile, wo die nächsten beiden
+  Wochen mal in eine, mal in zwei Zeilen passen. Der Platz für zwei ist jetzt
+  immer da.
+- **Aus T244, dabei gefunden:** Bei 320 px und größter Schrift ließ sich die
+  Seite einer Person ohne Einschränkung zur Seite schieben, und das Blatt öffnete
+  sich 80 px unter dem Bildschirmrand — „Einschränkungen" und „Hinzufügen" passen
+  dort nicht nebeneinander. Die Laufzeit-Messung kannte nur Personen mit
+  Einschränkung; sie lädt jetzt auch eine ohne.
+- **Kleineres:** Ein Komma konnte allein in die nächste Zeile rutschen. Blieb das
+  Blatt über Sonntag Mitternacht offen, begann ein neuer Rhythmus mit der
+  vergangenen Woche. Eine Probe suchte noch nach dem Wort „gerade".
+
+**So gelassen:** Ohne Netz kennt die Auswertung die Einschränkungen nicht, denn
+auf dem Gerät bleibt nichts davon liegen; das Handbuch sagt es.
+
+Am Endstand geprüft: alle 9371 Tests, Typen, Lint und Bau; die Laufzeit-Messung
+der betroffenen Ansichten mit axe, 354 Läufe ohne Befund; im Browser das Blatt in
+zwölf Sprachen, am Handy und am breiten Bildschirm, dazu in Firefox; das Jahr
+Automatik mit 8, 12 und 16 Leuten, niemand mit seltenem Rhythmus gilt mehr als
+übersehen; die Umrechnung der Migration für jeden Tag von November 2026 bis März
+2027.
+
+**Offen: die alte Spalte `wochen` löschen.** Sie ist leer und gilt nicht mehr.
+Ein Gerät mit einem Stand der App von davor fragt beim Laden aber noch nach ihr
+und käme ohne sie nicht hoch. Sie fällt mit einer eigenen Migration, wenn kein
+Gerät mehr einen solchen Stand hat — mit dem nächsten Ausrollen danach. Diese
+Migration rechnet zuerst noch einmal um (ein altes Gerät kann inzwischen
+„Gerade" gespeichert haben) und legt danach `einschraenkungen_nicht_leer` neu an:
+Postgres nimmt die Bedingung mit der Spalte still mit.
+
 ## Was bewusst offen bleibt
 
 | Punkt | Warum |
@@ -13112,9 +13189,9 @@ Phase 8 ☑☑☑☑☑☑☑☑☑☑ · Phase 9 ☑☑☑☑ · Nachgetragen �
 1. November ☑ · 6. November ☑☑ · 7. November ☑☑☑☑☑☑☑ · 8. November ☑ ·
 13. November ☑☑☑☑☑☑☑☑☑☑ · 18. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 22. November ☑☑☑ · 25. November ☑ ·
 28. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 30. November ☑ · 1. Dezember ☑ · 2. Dezember ☑☑☑☑☑☑☑☑☑☑ ·
-20. Dezember ☑☑☑☑ · 22. Dezember ☑☑☑☑
+20. Dezember ☑☑☑☑ · 22. Dezember ☑☑☑☑☑
 
-**Alle 244 Aufgaben sind abgearbeitet** — erledigt, entschieden oder mit
+**Alle 245 Aufgaben sind abgearbeitet** — erledigt, entschieden oder mit
 Begründung als „kein Mangel" zurückgewiesen: die 184 mit eigenem Kopf,
 T185–T201 aus dem Impeccable-Audit vom 18. November, die nur als Tabelle
 stehen (alle vier Pakete umgesetzt und ausgerollt), T202–T203 vom
@@ -13154,7 +13231,10 @@ allem auf die Teilen-Auswahl. Am selben Abend **T244**: Einschränkungen an
 der Person, an die sich „Automatisch" hält, und danach das Blatt „Offen
 geblieben" mit den Gründen — ausgerollt (`f45b130b`) und live geprüft, die
 volle Laufzeit-Messung ohne Befund, die Mitgliedsrechte-Probe live grün; offen
-ist nur der Blick am echten Gerät.
+ist nur der Blick am echten Gerät. Noch am selben Abend **T245**: statt gerader
+und ungerader Wochen ein Rhythmus, „alle 3 Wochen ab der Woche vom 21.
+Dezember" — umgesetzt und nachgeprüft (neun Funde behoben), noch nicht
+ausgerollt; danach fällt mit einer eigenen Migration die alte Spalte.
 **T226** vom 1. Dezember: die Auswertung neu gedacht, sieben Fragen statt
 Kennzahlen — am selben Tag ausgerollt (`1af351c0`), die Mitgliedsrechte-Probe
 ist live grün; nach dem ersten Blick auf die echten Daten stehen „Noch nie dran"
@@ -13664,7 +13744,7 @@ Produktion nur gelesen):
 | | Punkt | Was fehlt |
 | --- | --- | --- |
 | **Livegang** | den Tag nennt der Betreiber | Aus der Zeile „Livegang" vom 8. November ist nichts als erledigt vermerkt: eine Kopie der Sicherung vor der Beta außer Haus, das Zurücksetzen einmal an der Testversammlung üben, die NWS-Exporte ab Januar, Abwesenheiten und Vortragsplan, die Rollen, Einladen in Wellen, täglich sichern statt wöchentlich. **Dazu gemessen:** Am 17. und 18. Dezember sind in der App die Wochen vom 18. Januar bis zum 22. Februar geplant worden (103 Plätze) — das Zurücksetzen auf den Stand vor der Beta nähme sie mit. In den Wochen vom 4. und vom 11. Januar steht je eine Zuteilung |
-| **Gerät** | am echten Gerät ansehen (Betreiber) | Zuerst die Teilen-Auswahl (T241) und das Kalender-Abo am iPhone (T204). Dazu die Einschränkungen samt „Offen geblieben" (T244), das Symbol der installierten App (T205), „Rückgängig" gegen die Datenbank des Betriebs (T206–T224), der Push einer Absage (T175), das Nachladen bei der Rückkehr (T180) und die Zahl am Symbol (T184) |
+| **Gerät** | am echten Gerät ansehen (Betreiber) | Zuerst die Teilen-Auswahl (T241) und das Kalender-Abo am iPhone (T204). Dazu die Einschränkungen samt „Offen geblieben" (T244, der Rhythmus T245), das Symbol der installierten App (T205), „Rückgängig" gegen die Datenbank des Betriebs (T206–T224), der Push einer Absage (T175), das Nachladen bei der Rückkehr (T180) und die Zahl am Symbol (T184) |
 
 **Betrieb, gemessen vor dem Ausrollen von T244:** Auf GitHub steht nur `main`
 (`a63685cc`), keine PR, kein Issue; live läuft `shell-a63685c`. Die

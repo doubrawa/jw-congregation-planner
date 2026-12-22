@@ -10,6 +10,7 @@ import { tageSpanne } from '../components/datum-anzeige'
 import { useBackDismiss } from '../components/useBackDismiss'
 import { TABLET_BREITE, useMedia } from '../components/useMedia'
 import { auswerten, gruppenbesuchStand, type Auswertung } from '../data/auswertung'
+import { sichtbareEinschraenkungen } from '../data/einschraenkungen'
 import { currentWeekIndex, fromIso, tagNach } from '../data/meeting-dates'
 import { SCHUL_LISTEN, schuelerListen } from '../data/schulung-auswertung'
 import { zusagenImBlick } from '../data/zusagen'
@@ -54,7 +55,11 @@ export function AuswertungScreen() {
   const zeiten = state.congregation.times
   // Die Hilfsdienste in der Folge, in der die Zusagen sie aufzählen — alphabetisch wie überall.
   const dienste = useDienste()
-  const a = useMemo(() => auswerten({ weeks, fsWeeks, persons, services, abwesend, absagen, heute }), [weeks, fsWeeks, persons, services, abwesend, absagen, heute])
+  const einschraenkungen = sichtbareEinschraenkungen(state)
+  const a = useMemo(
+    () => auswerten({ weeks, fsWeeks, persons, services, abwesend, absagen, einschraenkungen, heute }),
+    [weeks, fsWeeks, persons, services, abwesend, absagen, einschraenkungen, heute],
+  )
   const k = useMemo(
     () => kontextBauen({ a, t, tu, tp, lang, persons, services, groups, personOeffnen: setPerson }),
     [a, persons, services, groups, lang, t, tu, tp],

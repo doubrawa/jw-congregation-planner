@@ -52,6 +52,9 @@ export const ZUSTAENDE = [
   's=auswertung&me=p6&uhr=2026-10-12',
   's=personen',
   's=personen&p=p1',
+  // p9 hat weder Einschränkung noch Notiz: Die Karten bieten „Hinzufügen" an, das
+  // längere Wort neben ihrem Titel.
+  's=personen&p=p9',
   's=personen&konto=1',
   's=personen&p=p1&konto=1',
   's=einstellungen',
@@ -88,6 +91,13 @@ export const BLATT_ZUSTAENDE = [
   { name: 'Planer-Notizen', zustand: 's=planen&tab=mid&blatt=notizen', warten: '.notiz-hinweis-liste' },
   { name: 'Offen geblieben', zustand: 's=planen&tab=mid&blatt=offen', warten: '.auto-offen' },
   { name: 'Einschränkungen', zustand: 's=personen&p=p1', klicks: ['.person-karte:has(.einschr-liste) .person-aendern'], warten: '.einschr-paare' },
+  // Ohne Rhythmus steht seine Zeile unsichtbar am Ende des Blatts (`WochenFeld`).
+  {
+    name: 'Noch keine Einschränkung',
+    zustand: 's=personen&p=p9',
+    klicks: ['.person-karte .person-aendern'],
+    warten: '.blatt-felder:has(> .einschr-takt[inert])',
+  },
   { name: 'Woche einrichten', zustand: 's=planen&tab=mid', klicks: ['.woche-einrichten-knopf'], warten: '.einrichten-karte' },
   { name: 'Programm', zustand: 's=planen&tab=mid', klicks: ['.woche-einrichten-knopf', '.einrichten-verweis'], warten: '.sheet-inhalt.programm' },
   // Termine vormerken (T242): das Blatt mit der Liste, dann das Formular des Kongresses mit den meisten Feldern.

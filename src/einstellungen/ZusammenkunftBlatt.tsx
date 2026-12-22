@@ -2,10 +2,10 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useApp } from '../app/context'
 import { BlattFeld } from '../bausteine/BlattFeld'
+import { AbWocheWahl } from '../components/AbWocheWahl'
 import { EntfernenKnopf } from '../components/EntfernenKnopf'
 import { Sheet } from '../components/Sheet'
-import { wochenSpanne } from '../components/datum-anzeige'
-import { montagNach, regelzeit, wirktAb } from '../data/meeting-dates'
+import { regelzeit, wirktAb } from '../data/meeting-dates'
 import type { MeetingKey, MeetingTime } from '../data/types'
 import { kommendeWechsel, ohneWechsel, zeitAb, type Regelzeit } from '../data/zeit-wechsel'
 import { inAnzeigeZiffern } from '../i18n/anzeige-ziffern'
@@ -13,13 +13,6 @@ import { useT } from '../i18n/useT'
 import { WochentagFeld } from '../planen/TreffpunktFelder'
 import { wechselText } from './einstellungen-anzeige'
 import { timeOptions } from './meeting-times'
-
-/**
- * Wie viele Wochen zur Wahl stehen: die laufende und die 51 danach. Ein Jahr
- * reicht für den Wechsel zum Jahresanfang, und keine Spanne steht zweimal da —
- * „9.–15. November" hieße nach 52 Wochen fast genauso.
- */
-const WOCHEN_ZUR_WAHL = 52
 
 /**
  * **Wann eine Zusammenkunft ist** (T121, Zeilen „Unter der Woche" und „Am
@@ -71,13 +64,7 @@ export function ZusammenkunftBlatt({ welche, titel, onClose }: { welche: Meeting
           </select>
         </BlattFeld>
         <BlattFeld marke={t.zeitGiltAbWoche}>
-          <select className="feld-wahl" value={ab} onChange={(e) => setAb(e.target.value)}>
-            {Array.from({ length: WOCHEN_ZUR_WAHL }, (_, i) => montagNach(laufend, i)).map((montag) => (
-              <option key={montag} value={montag}>
-                {montag === laufend ? `${wochenSpanne(montag, state.lang)} · ${t.aktuelleWoche}` : wochenSpanne(montag, state.lang)}
-              </option>
-            ))}
-          </select>
+          <AbWocheWahl ab={ab} laufend={laufend} laufendeHeisst={t.aktuelleWoche} onWahl={setAb} />
         </BlattFeld>
         <p className="klein-text">{t.zeitGiltAbHinweis}</p>
         {geplant.length > 0 && (

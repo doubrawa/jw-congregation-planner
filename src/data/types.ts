@@ -487,15 +487,21 @@ export type PlanerNotizen = Readonly<Record<string, string>>
 /** So lang darf eine Planer-Notiz sein — dieselbe Grenze prüft die Datenbank. */
 export const PLANER_NOTIZ_MAX = 500
 
-/** Nur die geraden oder nur die ungeraden Kalenderwochen. */
-export type WochenRegel = 'gerade' | 'ungerade'
+/**
+ * **Nur alle so viele Wochen** (`alle`, mindestens zwei), gezählt ab der Woche
+ * mit dem Montag `ab` — davor noch gar nicht.
+ */
+export interface WochenRhythmus {
+  alle: number
+  ab: string
+}
 
 /**
  * Wann „Automatisch" eine Person einteilen darf. Was fehlt, begrenzt nicht:
  * ohne `wochen` in jeder Woche, ohne `tab` an beiden Tagen.
  */
 export interface WannRegel {
-  wochen?: WochenRegel
+  wochen?: WochenRhythmus
   /** Nur die Zusammenkunft unter der Woche oder nur die am Wochenende. */
   tab?: MeetingKey
 }

@@ -1031,8 +1031,9 @@ manuell änderbar); niemand bekommt **Hilfsdienst und Programmpunkt am selben
 Tag**; die Verteilung bleibt über eine mitlaufende **Strichliste** ausgeglichen;
 der **Wachtturm-Studium-Leiter** ist fest (Aufgabenbereich der Person), sein
 **Vertreter** springt bei Abwesenheit ein; die **Einschränkungen** einer Person
-(nur gerade oder ungerade Wochen, nur ein Tag, nie zusammen mit einer anderen;
-T244, `src/data/einschraenkungen.ts`) hält sie ein; nicht besetzbare Slots
+(nur alle 2 bis 8 Wochen ab einer bestimmten, nur ein Tag, nie zusammen mit
+einer anderen; T244 und T245, `src/data/einschraenkungen.ts`) hält sie ein;
+nicht besetzbare Slots
 (z. B. alle Qualifizierten abwesend) bleiben **offen**, und das Blatt danach
 nennt je Platz den Grund; das **Gedächtnismahl** lässt sie aus, der Abend wird
 von Hand geplant (T243). Die Strichliste zählt nur ein **gleitendes Fenster**

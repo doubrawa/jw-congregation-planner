@@ -5,7 +5,7 @@
  */
 
 import { kontoGehtMit } from '../eigene-person'
-import { begrenzt, nichtZusammenMit, ohneEinschraenkungenVon, personenPaar } from '../../data/einschraenkungen'
+import { begrenzt, gleicheRegel, nichtZusammenMit, ohneEinschraenkungenVon, personenPaar } from '../../data/einschraenkungen'
 import { fsDropPersonPid, fsRenameLeader } from '../../data/fs'
 import { aemterBeenden, bereicheSeit, bereicheWegMerken, displayName, linkFamily, neuWennGeaendert, unlinkFamily } from '../../data/helpers'
 import { isoDay } from '../../data/meeting-dates'
@@ -156,7 +156,7 @@ export function personen(state: AppState, action: PersonenAktion): AppState {
     case 'wannRegelSetzen': {
       const { einschraenkungen } = state
       const alt = einschraenkungen.wann[action.personId]
-      if (alt?.wochen === action.regel.wochen && alt?.tab === action.regel.tab) return state
+      if (gleicheRegel(alt, action.regel)) return state
       const wann = begrenzt(action.regel)
         ? { ...einschraenkungen.wann, [action.personId]: action.regel }
         : ohneEintraege(einschraenkungen.wann, [action.personId])

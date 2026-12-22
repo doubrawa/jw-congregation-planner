@@ -392,9 +392,9 @@ function personSofort(congId: string, person: Person, vorher: Person | undefined
 }
 
 /**
- * Wann „Automatisch" jemanden einteilen darf — gebündelt je Person: Gerade und
- * Ungerade stehen nebeneinander, und wer beide nacheinander antippt, schickte
- * sonst zwei Anfragen, deren Reihenfolge nichts sichert.
+ * Wann „Automatisch" jemanden einteilen darf — gebündelt je Person: Bis „Alle 4
+ * Wochen" sind es drei Tipps auf +. Jeder schickte sonst eine eigene Anfrage, und
+ * deren Reihenfolge sichert nichts.
  */
 const wannRegelSaves = createDebouncedWriter<string, { congId: string; regel: WannRegel }>(
   SAVE_DELAY,

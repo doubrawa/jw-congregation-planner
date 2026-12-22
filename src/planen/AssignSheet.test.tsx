@@ -1071,13 +1071,15 @@ describe('Der feste Studienleiter ohne „Studium leiten"', () => {
   Person. Gesperrt ist sie nicht: Der Planer weiß, wann es doch geht.
 */
 describe('Einschränkungen beim Zuteilen', () => {
-  // Woche vom 7.9.2026: KW 37, ungerade; Dienstag und Sonntag.
+  // Woche vom 7.9.2026, Dienstag und Sonntag. Wer nicht kann: alle zwei Wochen, erst ab der nächsten.
+  const NICHT_JETZT = { alle: 2, ab: '2026-09-14' }
   const zurueck = (r: HTMLElement) => r.classList.contains('is-eingeschraenkt')
 
   it('nennt den Grund am Zeilenanfang groß und lässt sich trotzdem zuteilen', () => {
-    const { container, dispatch } = zeige(SEL_SCHUELER, { einschraenkungen: { wann: { 'p-b': { wochen: 'gerade', tab: 'we' } }, nichtZusammen: [] } })
+    const { container, dispatch } = zeige(SEL_SCHUELER, { einschraenkungen: { wann: { 'p-b': { wochen: NICHT_JETZT, tab: 'we' } }, nichtZusammen: [] } })
     const bernd = zeile(container, 'Bernd Brand')
-    expect(info(bernd).textContent).toBe('Nur in geraden Wochen · nur sonntags')
+    // Beim Rhythmus steht dabei, wann er wieder kann — das rechnet sich niemand im Kopf aus.
+    expect(info(bernd).textContent).toBe(zahlBinden('Nur alle 2 Wochen, als Nächstes 14.–20. September · nur sonntags'))
     expect(info(bernd).className).toContain('is-eingeschraenkt')
     expect(zurueck(bernd)).toBe(true)
     // Gegenprobe: Anton hat keine.
@@ -1099,17 +1101,17 @@ describe('Einschränkungen beim Zuteilen', () => {
   it('der Abwesende bleibt abwesend, auch wenn er eingeschränkt ist', () => {
     const { container } = zeige(SEL_SCHUELER, {
       absences: [{ id: 'a', personId: 'p-b', userId: null, from: '2026-09-07', to: '2026-09-09', reason: '' }],
-      einschraenkungen: { wann: { 'p-b': { wochen: 'gerade' } }, nichtZusammen: [] },
+      einschraenkungen: { wann: { 'p-b': { wochen: NICHT_JETZT } }, nichtZusammen: [] },
     })
     const bernd = zeile(container, 'Bernd Brand')
     expect(info(bernd).className).toContain('is-problem')
     expect(zurueck(bernd)).toBe(false)
-    expect(info(bernd).textContent).not.toContain('geraden')
+    expect(info(bernd).textContent).not.toContain('Wochen')
   })
 
   it('in der Ansicht als Gruppenaufseher steht keine da — er liest sie nicht', () => {
     const groups: Group[] = [{ id: 'g1', name: 'Gruppe 1', overseerId: 'p-a', assistantId: null }]
-    const einschraenkungen = { wann: { 'p-b': { wochen: 'gerade' as const } }, nichtZusammen: [] }
+    const einschraenkungen = { wann: { 'p-b': { wochen: NICHT_JETZT } }, nichtZusammen: [] }
     const { container } = zeige(SEL_SCHUELER, { groups, einschraenkungen, ansicht: { stufe: 'gruppenaufseher', gruppe: 'g1' } })
     expect(container.querySelectorAll('.is-eingeschraenkt')).toHaveLength(0)
   })

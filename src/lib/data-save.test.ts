@@ -287,10 +287,10 @@ describe('Insert-Schreiber', () => {
   })
 
   it('saveWannRegel → eine Zeile je Person; was nicht begrenzt ist, steht als leer darin', () => {
-    saveWannRegel('c1', 'p1', { wochen: 'gerade' })
+    saveWannRegel('c1', 'p1', { wochen: { alle: 3, ab: '2026-12-21' } })
     expect(chain.from).toHaveBeenCalledWith('einschraenkungen')
     expect(chain.upsert).toHaveBeenCalledExactlyOnceWith(
-      { person_id: 'p1', congregation_id: 'c1', wochen: 'gerade', zusammenkunft: null },
+      { person_id: 'p1', congregation_id: 'c1', alle_wochen: 3, ab_woche: '2026-12-21', zusammenkunft: null },
       { onConflict: 'person_id' },
     )
     expect(chain.delete).not.toHaveBeenCalled()

@@ -7,7 +7,8 @@
  * Gerechnet über dieselbe Grundlage wie die übrige Auswertung (`grundlage`):
  * ihr Jahr, und nur die Wochen, in denen jemand eingeteilt werden konnte —
  * abwesende Wochen zählen nicht als Warten (Betreiber: „abwesenheiten sollten
- * nicht als unregelmäßigkeit gelten").
+ * nicht als unregelmäßigkeit gelten"), ebenso wenig die, die eine Einschränkung
+ * ausschließt.
  */
 
 import { wartezeitSeit, type Grundlage } from './auswertung'

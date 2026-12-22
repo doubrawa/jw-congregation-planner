@@ -60,13 +60,14 @@
 
 import { schluesselTeile } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
 import { istAbwesend, type AbsenceSet } from './absence'
+import { KEINE_EINSCHRAENKUNGEN, warZugelassen } from './einschraenkungen'
 import { reihumGeplant } from './gedaechtnismahl'
 import { idAufloeser, isQualified, isSpeakerRole, istArt, istAusgefallen, MEETING_TABS, qualifiziertSeit } from './helpers'
 import { meetingOffset, montagVon, tagNach, versatzAbMontag, wochenZwischen } from './meeting-dates'
 import { allePlaetze, platzKey, platzMitZusage, type Platz } from './plaetze'
 import { folgtDemVorsitzIn, vorsitzPlatz } from './planung/vorsitz'
 import { bereichVon } from './planung/zuteilen'
-import type { Absage, FsInstance, Group, Gruppenbesuch, MeetingKey, MeetingTimes, Person, Service, Week } from './types'
+import type { Absage, Einschraenkungen, FsInstance, Group, Gruppenbesuch, MeetingKey, MeetingTimes, Person, Service, Week } from './types'
 
 /**
  * **Die Auswertung blickt ein Jahr zurück** — immer. Bis zum 31.10.2026 gab es
@@ -174,8 +175,8 @@ export interface Grundlage {
   erwartet: Erwartung
   /**
    * Je Person die Zusammenkünfte (`montag|tab`), in denen sie eingeteilt werden
-   * konnte: da, schon dabei, ohne festen Platz. Nur diese Wochen zählen zur
-   * Wartezeit.
+   * konnte: da, schon dabei, ohne festen Platz, von keiner Einschränkung
+   * ausgeschlossen. Nur diese Wochen zählen zur Wartezeit.
    */
   einteilbar: ReadonlyMap<string, ReadonlySet<string>>
   /** Die Montage der Wochen im Zeitraum, in denen wenigstens eine Zusammenkunft stattfand. */
@@ -307,8 +308,10 @@ export function grundlage(eingabe: {
   fenster: Zeitfenster
   /** Absagen (T126) — wer welchen Platz abgesagt hat, auch wenn er neu besetzt ist. */
   absagen?: readonly Absage[]
+  /** Wer nur alle vier Wochen kann, wartet in den drei dazwischen nicht. */
+  einschraenkungen?: Einschraenkungen
 }): Grundlage {
-  const { weeks, persons, services, abwesend, fenster } = eingabe
+  const { weeks, persons, services, abwesend, fenster, einschraenkungen = KEINE_EINSCHRAENKUNGEN } = eingabe
   const liste = eingabe.absagen ?? []
   const wer = idAufloeser(persons)
   const bekannt = new Set(persons.map((p) => p.id))
@@ -380,7 +383,11 @@ export function grundlage(eingabe: {
         if (ab !== undefined && week.start < ab) continue
         verfuegbar.set(p.id, (verfuegbar.get(p.id) ?? 0) + 1)
         if (fest.has(p.id)) continue
+        // Erwartet wird von einem Eingeschränkten so viel wie von jedem: In seinen
+        // Wochen holt die Automatik bei ihm nach. Zählten hier nur sie, wäre er
+        // damit „zu oft" dran.
         frei.push(p)
+        if (!warZugelassen(einschraenkungen, p.id, week.start, tab)) continue
         const menge = einteilbar.get(p.id) ?? new Set<string>()
         menge.add(`${week.start}|${tab}`)
         einteilbar.set(p.id, menge)
@@ -615,7 +622,8 @@ export interface Warten {
   wochen: number | null
   /**
    * Die Wochen der Wartezeit, in denen die Person nicht eingeteilt werden
-   * konnte: abwesend, keine Zusammenkunft, ein fester Platz, noch nicht dabei.
+   * konnte: abwesend, keine Zusammenkunft, ein fester Platz, noch nicht dabei,
+   * eine Einschränkung.
    */
   nichtEinteilbar: number
   /**
@@ -663,7 +671,8 @@ export const LANGE_AB = 2
  * Woche; ohne ein letztes Mal seit `anfang`, dessen Woche mitzählt. Kam der
  * Bereich später dazu (`seit`, ein Tag), erst ab dessen Woche — in ihr hätte man
  * drankommen können. Wochen, in denen die Person nicht eingeteilt werden konnte
- * (`einteilbar`: abwesend, keine Zusammenkunft, ein fester Platz), zählen nicht.
+ * (`einteilbar`: abwesend, keine Zusammenkunft, ein fester Platz, eine
+ * Einschränkung), zählen nicht.
  */
 export function wartezeitSeit(
   g: Grundlage,
@@ -1078,6 +1087,7 @@ export function auswerten(eingabe: {
   services: readonly Service[]
   abwesend: AbsenceSet
   absagen?: readonly Absage[]
+  einschraenkungen?: Einschraenkungen
   heute: string
 }): Auswertung {
   const { persons } = eingabe

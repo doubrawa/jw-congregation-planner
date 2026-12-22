@@ -181,14 +181,6 @@
   padding-inline-start: 26px;
 }
 
-/* Tag und Uhrzeit hinter dem Abstand („In 13 Tagen · …", `AufgabeWann`): als
-   Ganzes in die nächste Zeile, wenn es neben dem Abstand nicht passt. Breiter
-   als die Zeile wird es nicht — dann bricht es in sich um. */
-.wann-termin {
-  display: inline-block;
-  max-width: 100%;
-}
-
 .aufgaben-zeile-titel {
   font-size: calc(16px * var(--fs));
   font-weight: 600;

@@ -181,7 +181,7 @@ async function einordnungFuer(rest, cong) {
     // Seitenweise: Über 1000 Zeilen schnitte PostgREST still ab, und der feste
     // Studienleiter käme in eine Woche, in der er fehlt.
     alleZeilen(rest, `absences?select=*&${meine}&order=from_date,id`),
-    rest(`einschraenkungen?select=person_id,wochen,zusammenkunft&${meine}`),
+    rest(`einschraenkungen?select=person_id,alle_wochen,ab_woche,zusammenkunft&${meine}`),
     rest(`nicht_zusammen?select=person_a,person_b&${meine}`),
   ])
   const kontext = {

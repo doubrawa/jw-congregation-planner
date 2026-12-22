@@ -1945,13 +1945,13 @@ async function einschraenkungProben(k) {
   /** Die Regel einer Person, wie der Admin sie sieht. */
   const regelVon = async (pid) => {
     const r = await lies(planer, regeln)
-    return { status: r.status, wochen: zeilenVon(r).find((z) => z.person_id === pid)?.wochen }
+    return { status: r.status, alle: zeilenVon(r).find((z) => z.person_id === pid)?.alle_wochen }
   }
-  const eine = (pid, wochen) => ({ person_id: pid, congregation_id: versammlung, wochen, zusammenkunft: null })
+  const eine = (pid, alle) => ({ person_id: pid, congregation_id: versammlung, alle_wochen: alle, ab_woche: ersterMontagAb('2099-01-01'), zusammenkunft: null })
   try {
-    const s1 = await planer.rest('einschraenkungen', 'POST', eine(mitglied.pid, 'gerade'), 'return=minimal')
+    const s1 = await planer.rest('einschraenkungen', 'POST', eine(mitglied.pid, 2), 'return=minimal')
     const s2 = await planer.rest('nicht_zusammen', 'POST', { congregation_id: versammlung, person_a, person_b }, 'return=minimal')
-    const da = (await regelVon(mitglied.pid)).wochen === 'gerade' && zeilenVon(await lies(planer, paar)).length === 1
+    const da = (await regelVon(mitglied.pid)).alle === 2 && zeilenVon(await lies(planer, paar)).length === 1
     const anlage = da ? { ok: true } : { ok: false, grund: `Anlage als Admin scheiterte (HTTP ${s1.status}, ${s2.status})` }
     const sicht = (wer, wo) => async () => {
       const r = await lies(wer, wo)
@@ -1962,9 +1962,9 @@ async function einschraenkungProben(k) {
     await leseVersuch(k, 139, 'Mitglied: sehen, mit wem es nicht zusammen darf', anlage, sicht(mitglied, paar), false, geheim)
     await leseVersuch(k, 140, 'Gruppenaufseher: dasselbe Paar, zu dem er gehört', anlage, sicht(aufseher, paar), false, geheim)
 
-    const s141 = await mitglied.rest('einschraenkungen', 'POST', eine(aufseher.pid, 'gerade'), 'return=minimal')
+    const s141 = await mitglied.rest('einschraenkungen', 'POST', eine(aufseher.pid, 2), 'return=minimal')
     const l141 = await regelVon(aufseher.pid)
-    const e141 = bewerteVersuch(s141.status, l141.wochen === 'gerade', false, { leseStatus: l141.status })
+    const e141 = bewerteVersuch(s141.status, l141.alle === 2, false, { leseStatus: l141.status })
     k.ergebnis(141, 'Mitglied: eine Einschränkung schreiben', e141, e141.durch ? 'AUCH DAS! — ein Mitglied schränkt andere ein' : 'abgewiesen — einschränken nur Admin und Planer')
 
     if (!anlage.ok) {
@@ -1972,9 +1972,9 @@ async function einschraenkungProben(k) {
       k.kaputt(143, 'Planer: das Paar aufheben', anlage.grund, true)
       return
     }
-    const s142 = await zuteiler.rest('einschraenkungen?on_conflict=person_id', 'POST', eine(mitglied.pid, 'ungerade'), UPSERT)
+    const s142 = await zuteiler.rest('einschraenkungen?on_conflict=person_id', 'POST', eine(mitglied.pid, 3), UPSERT)
     const l142 = await regelVon(mitglied.pid)
-    const e142 = bewerteVersuch(s142.status, l142.wochen === 'ungerade', true, { leseStatus: l142.status })
+    const e142 = bewerteVersuch(s142.status, l142.alle === 3, true, { leseStatus: l142.status })
     k.ergebnis(142, 'Planer: eine Einschränkung ändern (Upsert wie die App)', e142, e142.durch ? 'der Weg steht offen' : 'ZU STRENG — der Planer kann nichts einstellen')
     const s143 = await zuteiler.rest(paar, 'DELETE', undefined, 'return=minimal')
     const l143 = await lies(planer, paar)

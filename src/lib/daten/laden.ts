@@ -475,7 +475,7 @@ export async function loadCongregationData(userId: string): Promise<LoadResult> 
     // (RLS). Eine je Person mit Notiz — weit unter der Zeilengrenze.
     supabase.from('planer_notizen').select('person_id, notiz').eq('congregation_id', congregationId),
     // Einschränkungen: ebenso — eine Zeile je Person, die eine hat, und eine je Paar.
-    supabase.from('einschraenkungen').select('person_id, wochen, zusammenkunft').eq('congregation_id', congregationId),
+    supabase.from('einschraenkungen').select('person_id, alle_wochen, ab_woche, zusammenkunft').eq('congregation_id', congregationId),
     supabase.from('nicht_zusammen').select('person_a, person_b').eq('congregation_id', congregationId),
   ])
 
