@@ -1,7 +1,7 @@
 /**
  * **Zeilen der Datenbank ↔ App-Objekte** — für die Tabellen, die auch die
- * Wartungsskripte lesen: Personen, Abwesenheiten, Grundplan-Regeln,
- * Gruppenbesuche, vorgemerkte Vorträge und Termine.
+ * Wartungsskripte lesen: Personen, Abwesenheiten, Einschränkungen,
+ * Grundplan-Regeln, Gruppenbesuche, vorgemerkte Vorträge und Termine.
  *
  * Eine eigene Datei ohne Supabase-Client (5.10.2026): `daten/` hängt an
  * `supabase.ts` und damit an `import.meta.env` — außerhalb von Vite lädt es
@@ -11,11 +11,24 @@
  */
 
 import { ROLE_ORDER } from '../data/constants'
+import { personenPaar } from '../data/einschraenkungen'
 import { normalizePriv } from '../data/namensbindung'
 import { kurzeZeit } from '../../supabase/functions/_shared/planung.ts'
 import type { AnwesendFeld, Anwesenheit } from '../data/anwesenheit'
 import type { TauschAnfrage } from '../data/tausch'
-import type { Absence, AnlassArt, FsRule, Gruppenbesuch, MeetingKey, Person, Qualifications, Role } from '../data/types'
+import type {
+  Absence,
+  AnlassArt,
+  Einschraenkungen,
+  FsRule,
+  Gruppenbesuch,
+  MeetingKey,
+  Person,
+  Qualifications,
+  Role,
+  WannRegel,
+  WochenRegel,
+} from '../data/types'
 import type { VorgemerkterAnlass } from '../data/vorgemerkte-anlaesse'
 import type { VorgemerkterVortrag } from '../data/vortragsplan'
 
@@ -49,6 +62,19 @@ export interface AbsenceRow {
   from_date: string
   to_date: string
   reason: string
+}
+
+/** Wann „Automatisch" eine Person einteilen darf — höchstens eine Zeile je Person, nie eine leere. */
+export interface EinschraenkungRow {
+  person_id: string
+  wochen: WochenRegel | null
+  zusammenkunft: MeetingKey | null
+}
+
+/** Zwei Personen, die „Automatisch" nie zusammen einteilt — die kleinere Id zuerst. */
+export interface NichtZusammenRow {
+  person_a: string
+  person_b: string
 }
 
 /** Eine Grundplan-Regel der Treffpunkte — seit T105 eine Zeile statt JSONB. */
@@ -139,6 +165,27 @@ export function absenceFromRow(r: AbsenceRow): Absence {
     from: r.from_date,
     to: r.to_date,
     reason: r.reason,
+  }
+}
+
+/** Beide Tabellen zusammen, wie die App sie führt. */
+export function einschraenkungenFromRows(
+  regeln: readonly EinschraenkungRow[],
+  paare: readonly NichtZusammenRow[],
+): Einschraenkungen {
+  const wann = regeln.map((r): [string, WannRegel] => [
+    r.person_id,
+    { ...(r.wochen && { wochen: r.wochen }), ...(r.zusammenkunft && { tab: r.zusammenkunft }) },
+  ])
+  return { wann: Object.fromEntries(wann), nichtZusammen: paare.map((p) => personenPaar(p.person_a, p.person_b)) }
+}
+
+export function wannRegelToRow(personId: string, regel: WannRegel, congregationId: string) {
+  return {
+    person_id: personId,
+    congregation_id: congregationId,
+    wochen: regel.wochen ?? null,
+    zusammenkunft: regel.tab ?? null,
   }
 }
 

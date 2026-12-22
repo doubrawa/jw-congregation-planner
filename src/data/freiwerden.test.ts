@@ -123,6 +123,42 @@ describe('Welche künftigen Plätze nicht mehr passen', () => {
     expect(keys(stand(), ANTON, ANTON)).toEqual([])
   })
 
+  it('wer etwas dazubekommt, verliert nichts — auch nicht, wofür ihm der Bereich schon vorher fehlte', () => {
+    // Aus einem Import steht Anton am Mikrofon, ohne den Bereich zu haben.
+    const importiert = { ...ohne(ANTON, 'svc:mikro'), priv: { ...ANTON.priv, 'svc:mikro': false, 'svc:ordner': false, treffpunkt: false } }
+    const s = stand({ persons: [importiert, BERTA, DORA] })
+    expect(keys(s, importiert, { ...importiert, priv: { ...importiert.priv, bibellesung: true } })).toEqual([])
+    // Gegenprobe: Was ihm die Änderung wirklich nimmt, steht da.
+    expect(keys(s, importiert, ohne(importiert, 'gebet'))).toEqual([punktKey(DIESE, 'we', 'i-gebet', 0, false)])
+    // Und geht die Person, ist es weiter jeder künftige Platz.
+    expect(keys(s, importiert, null)).toContain(helferKey(DIESE, 'we', 'mikro', 0))
+    expect(keys(s, importiert, null)).toContain(fsTaskKey(DIESE, 'f-sa'))
+  })
+
+  it('der feste Studienleiter behält sein Studium, der Vorsitzende sein Anfangsgebet — beide ohne den Bereich', () => {
+    const lars = person('p-lars', 'Lars', { wtLeiter: true }, { role: 'aeltester' })
+    const carl = person('p-carl', 'Carl', { vorsitzWe: true }, { role: 'aeltester' })
+    const sonntag: Meeting = {
+      ...leer(),
+      sections: [
+        { label: 'ERÖFFNUNG', kind: 'eroeffnung', farbe: 'neutral', items: [{ iid: 'i-auf', title: 'Lied · Gebet', names: [{ ...an(carl), rolle: 'Vorsitz', bereichsKey: 'vorsitzWe' }, { ...an(carl), rolle: 'Gebet', bereichsKey: 'gebet' }] }] },
+        { label: 'WACHTTURM-STUDIUM', kind: 'wtStudium', farbe: 'wein', items: [{ iid: 'i-wt', title: 'Studium', names: [{ ...an(lars), rolle: 'Leiter', bereichsKey: 'studium' }] }] },
+      ],
+    }
+    const s = stand({ weeks: [woche(DIESE, leer(), sonntag)], fsWeeks: [[]], persons: [lars, carl] })
+    const mit = (p: Person, key: string): Person => ({ ...p, priv: { ...p.priv, [key]: true } })
+    expect(keys(s, lars, mit(lars, 'svc:mikro'))).toEqual([])
+    expect(keys(s, carl, mit(carl, 'svc:mikro'))).toEqual([])
+    // Gegenprobe: Ist er nicht mehr der feste Leiter, wird sein Platz frei.
+    expect(keys(s, lars, ohne(lars, 'wtLeiter'))).toEqual([punktKey(DIESE, 'we', 'i-wt', 0, false)])
+    // Und das Gebet hatte er nur mit dem Vorsitz: Geht der, geht es mit — außer er darf selbst beten.
+    const [vorsitz, gebet] = [0, 1].map((ni) => punktKey(DIESE, 'we', 'i-auf', ni, false))
+    expect(keys(s, carl, ohne(carl, 'vorsitzWe'))).toEqual([vorsitz, gebet])
+    const betet = mit(carl, 'gebet')
+    const t = stand({ weeks: s.weeks, fsWeeks: [[]], persons: [lars, betet] })
+    expect(keys(t, betet, ohne(betet, 'vorsitzWe'))).toEqual([vorsitz])
+  })
+
   it('Vergangenes bleibt, wie es war — auch der Dienstag dieser Woche', () => {
     const k = keys(stand(), ANTON, ohne(ANTON, 'svc:mikro'))
     expect(k).not.toContain(helferKey(VORBEI, 'mid', 'mikro', 0))

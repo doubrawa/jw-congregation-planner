@@ -17,6 +17,7 @@
 import { ratgeberSlot, slotsOf } from '../aux-class'
 import { isQualified, isSong, passtZumPaar } from '../helpers'
 import type { Person, SlotSelection, Week } from '../types'
+import { nachFesterRegel } from './vorsitz'
 
 /** Was die Regel aus dem Zustand braucht. */
 export interface EignungsDaten {
@@ -35,7 +36,9 @@ export interface EignungsDaten {
  *    Nutzen. Am Platz steht weiter `vortrag`; entschieden wird am Redner-Platz
  *    (`sel.guest` = `isSpeakerRole`). Die Plätze des Kreisaufsehers fragt das
  *    Blatt gar nicht erst (`kreisaufseherPlatz` in `kandidaten`).
- *  - **Sonst** der Bereich des Platzes, wo er einen nennt, und das Geschlecht:
+ *  - **Sonst** der Bereich des Platzes, wo er einen nennt — oder eine feste
+ *    Regel, nach der die Automatik ihn dorthin setzt (`nachFesterRegel`: der
+ *    feste Studienleiter, der Vorsitzende am Anfangsgebet) —, und das Geschlecht:
  *    Plätze nur für Brüder (Vortrag eines Schülers, Ratgeber), und Führer und
  *    Partner eines Gesprächs passen zueinander — gleiches Geschlecht oder
  *    derselbe Haushalt, gemessen am Führer **desselben Raums**.
@@ -46,10 +49,12 @@ export interface EignungsDaten {
 export function passtAufPlatz(daten: EignungsDaten, sel: SlotSelection): (p: Person) => boolean {
   if (sel.kind === 'fs') return leitetTreffpunkte
   if (sel.groups) return () => false
+  const meeting = daten.weeks[sel.wi]?.[sel.tab]
+  const festeRegel = meeting ? nachFesterRegel(meeting, sel) : () => false
   const darf =
     sel.kind === 'part' && sel.guest
       ? (p: Person) => p.role === 'aeltester' || p.role === 'dienstamtgehilfe'
-      : (p: Person) => !sel.priv || isQualified(p, sel.priv)
+      : (p: Person) => !sel.priv || isQualified(p, sel.priv) || festeRegel(p)
   const geschlechtOk = geschlechtsPruefung(daten, sel)
   return (p) => darf(p) && geschlechtOk(p)
 }

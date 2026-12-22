@@ -163,6 +163,18 @@ export function wochenZwischen(a: string, b: string): number {
 }
 
 /**
+ * **Die Nummer der Kalenderwoche** zu ihrem Montag (ISO 8601: Die Woche gehört
+ * zu dem Jahr, in dem ihr Donnerstag liegt). Ein Jahr hat 52 oder 53 Wochen,
+ * und nach der 53. kommt die 1. — zwei ungerade nacheinander. Ohne lesbares
+ * Datum `NaN`.
+ */
+export function kalenderwoche(montag: string): number {
+  const donnerstag = Date.parse(montag) + 3 * 864e5
+  const jahresanfang = Date.UTC(new Date(donnerstag).getUTCFullYear(), 0, 1)
+  return Math.floor((donnerstag - jahresanfang) / (7 * 864e5)) + 1
+}
+
+/**
  * Der Tag `tage` Tage nach `datum` (ISO), über UTC gerechnet — ohne
  * Sommerzeitsprung. Stand bis zum 3.10.2026 als Abschrift in den Weiteren
  * Plänen und als `setDate`-Rechnung in den Gruppenbesuchen.

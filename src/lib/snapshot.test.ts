@@ -139,6 +139,16 @@ describe('Was liegen bleibt, ist beschnitten (S6)', () => {
       expect(p.planerNotizen).toEqual({ p1: 'Schichtdienst' })
     }
   })
+
+  it('die Einschränkungen bleiben draußen — wer mit wem nicht eingeteilt wird, geht auf dem Gerät niemanden an', () => {
+    const einschraenkungen = { wann: { p1: { wochen: 'gerade' as const } }, nichtZusammen: [['p1', 'p2'] as const] }
+    for (const p of [{ ...mitGrund(), einschraenkungen }, { ...payload(), einschraenkungen }]) {
+      saveSnapshot(p)
+      expect(localStorage.getItem('snapshot')).not.toMatch(/gerade|nichtZusammen/)
+      expect(readSnapshot('u1')?.payload.einschraenkungen).toBeUndefined()
+      expect(p.einschraenkungen).toBe(einschraenkungen)
+    }
+  })
 })
 
 describe('Eine Aufnahme läuft ab (S6)', () => {

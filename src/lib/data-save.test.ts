@@ -43,7 +43,9 @@ import {
   saveFamily,
   deleteHouseholdRow,
   planerNotizenAus,
+  saveNichtZusammen,
   savePlanerNotiz,
+  saveWannRegel,
 } from './daten/personen'
 import { saveFsRules, saveTrolleys } from './daten/predigtdienst'
 import { setKonfliktMelder, setSchreibfehlerMelder } from './daten/schreibweg'
@@ -282,6 +284,37 @@ describe('Insert-Schreiber', () => {
     expect(chain.delete).toHaveBeenCalledOnce()
     expect(chain.eq).toHaveBeenCalledWith('person_id', 'p1')
     expect(chain.upsert).not.toHaveBeenCalled()
+  })
+
+  it('saveWannRegel → eine Zeile je Person; was nicht begrenzt ist, steht als leer darin', () => {
+    saveWannRegel('c1', 'p1', { wochen: 'gerade' })
+    expect(chain.from).toHaveBeenCalledWith('einschraenkungen')
+    expect(chain.upsert).toHaveBeenCalledExactlyOnceWith(
+      { person_id: 'p1', congregation_id: 'c1', wochen: 'gerade', zusammenkunft: null },
+      { onConflict: 'person_id' },
+    )
+    expect(chain.delete).not.toHaveBeenCalled()
+  })
+
+  it('saveWannRegel ohne Grenze → die Zeile geht (die Datenbank kennt keine leere)', () => {
+    saveWannRegel('c1', 'p1', {})
+    expect(chain.from).toHaveBeenCalledWith('einschraenkungen')
+    expect(chain.delete).toHaveBeenCalledOnce()
+    expect(chain.eq).toHaveBeenCalledExactlyOnceWith('person_id', 'p1')
+    expect(chain.upsert).not.toHaveBeenCalled()
+  })
+
+  it('saveNichtZusammen → das Paar anlegen, gelöscht wird genau dieses eine', () => {
+    saveNichtZusammen('c1', ['p1', 'p2'], true)
+    expect(chain.from).toHaveBeenCalledWith('nicht_zusammen')
+    expect(chain.upsert).toHaveBeenCalledExactlyOnceWith(
+      { congregation_id: 'c1', person_a: 'p1', person_b: 'p2' },
+      { onConflict: 'person_a,person_b' },
+    )
+    saveNichtZusammen('c1', ['p1', 'p2'], false)
+    expect(chain.delete).toHaveBeenCalledOnce()
+    // Mit nur einer der beiden Bedingungen gingen alle Paare dieser Person.
+    expect(chain.eq?.mock.calls).toEqual([['person_a', 'p1'], ['person_b', 'p2']])
   })
 
   it('planerNotizenAus → Person-Id auf Notiz; ohne Zeilen keine', () => {

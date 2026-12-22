@@ -1,11 +1,12 @@
 /**
- * Personen, Haushalte, Abwesenheiten und Planer-Notizen schreiben — und welche
- * Spalten von `persons` und `absences` die App lesen darf.
+ * Personen, Haushalte, Abwesenheiten, Planer-Notizen und Einschränkungen
+ * schreiben — und welche Spalten von `persons` und `absences` die App lesen darf.
  */
 
-import type { Absence, Person, PlanerNotizen } from '../../data/types'
+import { begrenzt } from '../../data/einschraenkungen'
+import type { Absence, Person, PersonenPaar, PlanerNotizen, WannRegel } from '../../data/types'
 import { supabase } from '../supabase'
-import { personToRow } from '../zeilen'
+import { personToRow, wannRegelToRow } from '../zeilen'
 import { run, zeileSchreiben } from './schreibweg'
 
 /**
@@ -139,5 +140,30 @@ export function savePlanerNotiz(congregationId: string, personId: string, notiz:
     notiz
       ? supabase.from('planer_notizen').upsert({ person_id: personId, congregation_id: congregationId, notiz }, { onConflict: 'person_id' })
       : supabase.from('planer_notizen').delete().eq('person_id', personId),
+  )
+}
+
+/**
+ * Wann „Automatisch" eine Person einteilen darf — eine Regel ohne Grenze
+ * entfernt die Zeile: Die Datenbank kennt keine leere.
+ */
+export function saveWannRegel(congregationId: string, personId: string, regel: WannRegel): void {
+  if (!supabase) return
+  void run(
+    begrenzt(regel)
+      ? supabase.from('einschraenkungen').upsert(wannRegelToRow(personId, regel, congregationId), { onConflict: 'person_id' })
+      : supabase.from('einschraenkungen').delete().eq('person_id', personId),
+  )
+}
+
+/** Zwei Personen nie zusammen einteilen (`an`) — oder die Trennung aufheben. */
+export function saveNichtZusammen(congregationId: string, [person_a, person_b]: PersonenPaar, an: boolean): void {
+  if (!supabase) return
+  void run(
+    an
+      ? supabase
+          .from('nicht_zusammen')
+          .upsert({ congregation_id: congregationId, person_a, person_b }, { onConflict: 'person_a,person_b' })
+      : supabase.from('nicht_zusammen').delete().eq('person_a', person_a).eq('person_b', person_b),
   )
 }

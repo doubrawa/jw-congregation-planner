@@ -1,7 +1,7 @@
 import { schluesselTeile } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
 import { isoVonKalendertag } from '../data/meeting-dates'
 import type { Lang, MyTask } from '../data/types'
-import { LOCALES } from '../i18n/langs'
+import { grossAmAnfang } from '../i18n/gross-am-anfang'
 import { relativeDayLabel } from '../i18n/relative-time'
 
 /**
@@ -15,10 +15,7 @@ import { relativeDayLabel } from '../i18n/relative-time'
  * (`AufgabeWann`): jeder Teil in seiner Sprache.
  */
 export function abstandVorn(at: number | null | undefined, lang: Lang, jetzt?: number): string {
-  const abstand = relativeDayLabel(at, lang, jetzt)
-  // „morgen" steht hier am Satzanfang. Wo eine Schrift keine Großbuchstaben
-  // kennt, ändert das nichts.
-  return abstand && abstand.charAt(0).toLocaleUpperCase(LOCALES[lang]) + abstand.slice(1)
+  return grossAmAnfang(relativeDayLabel(at, lang, jetzt), lang)
 }
 
 /**

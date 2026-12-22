@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildImportWeek } from '../../tests/testdaten/testdaten'
 import { buildAbsences } from './absence'
+import { KEINE_EINSCHRAENKUNGEN } from './einschraenkungen'
 import { emptyQualifications, isSong, istArt, ROLE_GUEST_SPEAKER, ROLE_OWN_SPEAKER } from './helpers'
 import { neueWocheEinordnen } from './neue-woche'
 import { autoAssignMeeting, festenWtLeiterEintragen } from './planung/automatik'
@@ -188,6 +189,7 @@ describe('Über neueWocheEinordnen — dieselbe Einordnung für den Knopf und da
       vortraege,
       persons: ALLE,
       absences,
+      einschraenkungen: KEINE_EINSCHRAENKUNGEN,
     }).week
 
   it('die geholte Woche bringt den Leiter mit; fehlt er, den Vertreter', () => {

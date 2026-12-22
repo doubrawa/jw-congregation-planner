@@ -177,9 +177,9 @@ describe('Ein Gastredner heißt zufällig wie ein Bruder von uns', () => {
     // Vorsitz blieb offen, obwohl er der einzige Kandidat war. Ohne Fehler,
     // ohne Hinweis: der Platz sah einfach aus wie nicht besetzbar.
     const vorsitzender: Person = { ...person, priv: { ...emptyQualifications(), vorsitzWe: true } }
-    const { weeks, unfilled } = autoAssignMeeting(gast(), 0, 'we', [vorsitzender], [])
+    const { weeks, offen } = autoAssignMeeting(gast(), 0, 'we', [vorsitzender], [])
     expect(vorsitzSlot(weeks[0]!).name).toBe('M. Hartmann')
-    expect(unfilled).toBe(0)
+    expect(offen).toEqual([])
   })
 })
 

@@ -17,6 +17,7 @@ import type {
   Absence,
   Congregation,
   ConfirmationMap,
+  Einschraenkungen,
   FsInstance,
   FsRule,
   Group,
@@ -56,6 +57,9 @@ import {
   type VortragRow,
   anlassFromRow,
   vortragFromRow,
+  type EinschraenkungRow,
+  type NichtZusammenRow,
+  einschraenkungenFromRows,
 } from '../zeilen'
 import type { VorgemerkterAnlass } from '../../data/vorgemerkte-anlaesse'
 import type { VorgemerkterVortrag } from '../../data/vortragsplan'
@@ -216,6 +220,8 @@ export interface CongregationData {
   absences: Absence[]
   /** Die Planer-Notizen — nur Admin und Planer bekommen Zeilen (RLS). */
   planerNotizen: PlanerNotizen
+  /** Woran sich „Automatisch" bei einer Person hält — ebenso. */
+  einschraenkungen: Einschraenkungen
   /** Absagen des letzten Jahres — nur Admin und Planer bekommen Zeilen (RLS). */
   absagen: Absage[]
   /** Die Anwesenden je Zusammenkunft, ein Jahr wie die Wochen. */
@@ -293,7 +299,7 @@ export async function loadCongregationData(userId: string): Promise<LoadResult> 
     .gte('start', verteilungAb)
     .order('start', { ascending: false })
 
-  const [cong, persons, services, groups, weeks, absences, gruende, notifs, confs, members, linkRows, fsRulesRows, fsWeeksRows, sentLogRows, besuchRows, vortragRows, anlassRows, trolleyRows, trolleyTerminRows, planRows, planEintragRows, absageRows, anwesenheitRows, tauschRows, abgelehntRows, notizRows] = await Promise.all([
+  const [cong, persons, services, groups, weeks, absences, gruende, notifs, confs, members, linkRows, fsRulesRows, fsWeeksRows, sentLogRows, besuchRows, vortragRows, anlassRows, trolleyRows, trolleyTerminRows, planRows, planEintragRows, absageRows, anwesenheitRows, tauschRows, abgelehntRows, notizRows, einschraenkungRows, nichtZusammenRows] = await Promise.all([
     supabase.from('congregations').select(CONG_SPALTEN.join(', ')).eq('id', congregationId).maybeSingle(),
     supabase.from('persons').select(PERSON_SPALTEN).eq('congregation_id', congregationId).order('created_at'),
     supabase.from('services').select('*').eq('congregation_id', congregationId).order('position'),
@@ -468,11 +474,16 @@ export async function loadCongregationData(userId: string): Promise<LoadResult> 
     // Planer-Notizen: Ein Mitglied ohne Zuteilungsrecht bekommt keine Zeile
     // (RLS). Eine je Person mit Notiz — weit unter der Zeilengrenze.
     supabase.from('planer_notizen').select('person_id, notiz').eq('congregation_id', congregationId),
+    // Einschränkungen: ebenso — eine Zeile je Person, die eine hat, und eine je Paar.
+    supabase.from('einschraenkungen').select('person_id, wochen, zusammenkunft').eq('congregation_id', congregationId),
+    supabase.from('nicht_zusammen').select('person_a, person_b').eq('congregation_id', congregationId),
   ])
 
   // Geprüft werden die Abfragen, ohne die die App nicht arbeitet — auch
   // fs_rules/fs_weeks: Fehlten sie in der Liste, bliebe ein Ladefehler dort
-  // stumm, und die Treffpunkte kämen einfach leer an.
+  // stumm, und die Treffpunkte kämen einfach leer an. Ebenso die
+  // Einschränkungen: „Automatisch" teilte sonst ein, als gäbe es keine, und
+  // niemand sähe, warum.
   //
   // Das Versand-Tagebuch steht **nicht** in dieser Liste, und zwar mit Absicht:
   // Fehlt die Tabelle, bleibt die Anzeige „benachrichtigt am" leer — das ist
@@ -483,8 +494,10 @@ export async function loadCongregationData(userId: string): Promise<LoadResult> 
   // `schema.sql` nicht lief, hat die Tabelle noch nicht. Die App bleibt dann
   // benutzbar, nur ohne Besuche — gespeichert werden können sie erst nach dem
   // Schema (dann meldet der Schreibfehler-Toast).
-  const firstErr = [cong, persons, services, groups, weeks, absences, notifs, confs, members, fsRulesRows, fsWeeksRows]
-    .find((r) => r.error)?.error
+  const firstErr = [
+    cong, persons, services, groups, weeks, absences, notifs, confs, members, fsRulesRows, fsWeeksRows,
+    einschraenkungRows, nichtZusammenRows,
+  ].find((r) => r.error)?.error
   if (firstErr) return { ok: false, reason: 'error', message: firstErr.message }
   // Die Gründe nicht: Geschrieben wird eine Abwesenheit nur neu, nie
   // zurück — ohne sie fehlt bloß ein Satz in der Liste.
@@ -614,6 +627,10 @@ export async function loadCongregationData(userId: string): Promise<LoadResult> 
     absences: (absences.data ?? []).map((r) => absenceFromRow({ ...r, reason: grundVon.get(r.id) ?? '' })),
     absagen: absageRows.data.map(absageFromRow),
     planerNotizen: planerNotizenAus((notizRows.data ?? []) as PlanerNotizRow[]),
+    einschraenkungen: einschraenkungenFromRows(
+      (einschraenkungRows.data ?? []) as EinschraenkungRow[],
+      (nichtZusammenRows.data ?? []) as NichtZusammenRow[],
+    ),
     anwesenheit: ((anwesenheitRows.data ?? []) as AnwesenheitRow[]).map(anwesenheitFromRow),
     tauschAnfragen: ((tauschRows.data ?? []) as TauschAnfrageRow[]).map(tauschAnfrageFromRow),
     abgelehnteGesuche: ((abgelehntRows.data ?? []) as { task_key: string; abgesagt_von: string }[]).map((r) =>

@@ -4,7 +4,7 @@
  */
 
 import { slotsOf } from '../aux-class'
-import { dieselbePerson, istArt, isSong } from '../helpers'
+import { dieselbePerson, gehoertZu, istArt, isSong } from '../helpers'
 import { folgtDemVorsitz } from '../../../supabase/functions/_shared/planung.ts'
 import type { Meeting, Person, Section, SlotAssignment, SlotSelection } from '../types'
 
@@ -69,6 +69,23 @@ function programmplatzDerAuswahl(
   const item = section?.items[sel.ii]
   if (!section || !item || isSong(item)) return undefined
   return { section, slot: slotsOf(item, sel.aux === true)[sel.ni] }
+}
+
+/**
+ * **Wer nach fester Regel auf den ausgewählten Platz kommt**, gleich welche
+ * Aufgabenbereiche er hat: der feste Leiter des Wachtturm-Studiums und sein
+ * Vertreter (`festerWtLeiter`), und der Vorsitzende dort, wo der Platz ihm folgt
+ * — Anfangsgebet, am Wochenende das Lesen, Vortrag des Vorsitzenden. So setzt
+ * sie die Automatik; für `passtAufPlatz` passen sie dort deshalb wie jemand mit
+ * dem Bereich.
+ */
+export function nachFesterRegel(meeting: Meeting, sel: SlotSelection): (p: Person) => boolean {
+  const auswahl = programmplatzDerAuswahl(meeting, sel)
+  if (!auswahl?.slot) return () => false
+  const { section, slot } = auswahl
+  if (istWtLeiter(section, slot)) return (p) => Boolean(p.priv.wtLeiter || p.priv.wtVertreter)
+  const vorsitz = folgtDemVorsitzIn(meeting, section, slot) ? vorsitzPlatz(meeting) : undefined
+  return (p) => gehoertZu(vorsitz, p)
 }
 
 /** Folgt der ausgewählte Platz dem Vorsitz (`folgtDemVorsitzIn`)? */

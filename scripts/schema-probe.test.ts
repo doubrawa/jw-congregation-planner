@@ -393,12 +393,12 @@ const LAEUFE: Record<string, Lauf[]> = {
         },
       },
       // Eingeordnet wie in der App (5.10.2026): Grundplan, Gruppenbesuche,
-      // vorgemerkte Termine (T242) und Vorträge (T122), Personen und Abwesenheiten (der feste
-      // Studienleiter, 18.10.2026) gelesen, die Treffpunkte der neuen Wochen
-      // mitgeschrieben.
+      // vorgemerkte Termine (T242) und Vorträge (T122), Personen, Abwesenheiten und
+      // Einschränkungen (der feste Studienleiter) gelesen, die Treffpunkte der
+      // neuen Wochen mitgeschrieben.
       erwartet: [
         'GET congregations', 'GET weeks', 'GET fs_rules', 'GET gruppenbesuche', 'GET anlaesse', 'GET vortraege', 'GET persons',
-        'GET absences', 'GET fs_weeks', 'POST weeks', 'POST fs_weeks',
+        'GET absences', 'GET einschraenkungen', 'GET nicht_zusammen', 'GET fs_weeks', 'POST weeks', 'POST fs_weeks',
       ],
     },
   ],
@@ -1478,9 +1478,11 @@ describe('Die RLS-Proben zählen eine kaputte Anfrage nicht als Abweisung', () =
     expect(tabellen.weeks![0]!.data).toEqual(vorher.weeks![0]!.data)
     expect(tabellen.members!.find((m) => m.user_id === U3)!.admin).toBe(false)
     expect(tabellen.congregations).toEqual(vorher.congregations)
-    // Auch die Person aus (127) ist weg, und die Notizen aus (128)–(131).
+    // Auch die Person aus (127) ist weg, die Notizen aus (128)–(131) und die
+    // Einschränkungen aus (138)–(143).
     expect(tabellen.persons!.filter((p) => String(p.fn).startsWith('PROBE-'))).toEqual([])
     expect((tabellen.planer_notizen ?? []).filter((z) => String(z.notiz).startsWith('PROBE-'))).toEqual([])
+    expect([tabellen.einschraenkungen ?? [], tabellen.nicht_zusammen ?? []]).toEqual([[], []])
     // Was die Probe anlegte, ist weg: die Treffpunkt-Woche und jede Zeile mit Kennzeichen.
     expect(tabellen.fs_weeks ?? []).toEqual([])
     for (const t of ['fs_rules', 'gruppenbesuche', 'plaene', 'plan_eintraege', 'vortraege', 'anlaesse']) {
@@ -1502,6 +1504,9 @@ describe('Die RLS-Proben zählen eine kaputte Anfrage nicht als Abweisung', () =
     expect(text).toMatch(/· \(132\) Planer: die Konten der Versammlung sehen\n.*SICHTBAR \(HTTP 200; \d+ Konten\) — sichtbar/)
     expect(text).toMatch(/\(130\) Mitglied: eine Planer-Notiz schreiben\n.*ANGEKOMMEN \(HTTP 201\) — AUCH DAS!/)
     expect(text).toMatch(/· \(131\) Planer: die Notiz ändern \(Upsert wie die App\)\n.*ANGEKOMMEN \(HTTP 201\) — der Weg steht offen/)
+    expect(text).toMatch(/\(141\) Mitglied: eine Einschränkung schreiben\n.*ANGEKOMMEN \(HTTP 201\) — AUCH DAS!/)
+    expect(text).toMatch(/· \(142\) Planer: eine Einschränkung ändern \(Upsert wie die App\)\n.*ANGEKOMMEN \(HTTP 201\) — der Weg steht offen/)
+    expect(text).toMatch(/· \(143\) Planer: das Paar aufheben\n.*ANGEKOMMEN \(HTTP \d+\) — der Weg steht offen/)
     expect(text).toMatch(/\(47\) Gruppenaufseher: den Ort eines Treffpunkts der eigenen Gruppe ändern\n.*GEÄNDERT \(HTTP 201\) — der Weg steht offen/)
     expect(text).toMatch(/· \(69\) Planer: einen vorgemerkten Vortrag sehen\n.*SICHTBAR \(HTTP 200\) — er übernimmt den Vortragsplan/)
     expect(text).toMatch(/· \(70\) Planer: einen Vortrag vormerken \(Upsert wie die App\)\n.*ANGEKOMMEN \(HTTP 201\) — der Weg steht offen\n.*\(Zeile wieder gelöscht\)/)

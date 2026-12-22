@@ -12859,7 +12859,8 @@ ausgelieferte CSS trägt die neuen Maße (`--last-punkt` 7 px, der Ring 2 px mit
 
 Auf die Frage „gibt es noch features die fehlen" lagen acht Vorschläge vor;
 der Betreiber: „1-3 machen und vorschlag zeigen wie 4 aussehen könnte". Nr. 4
-(Einschränkungen an der Person, die „Automatisch" versteht) ist nur entworfen.
+(Einschränkungen an der Person, die „Automatisch" versteht) kam am selben Tag
+nach dem Entwurf dazu: T244.
 
 ### T241 · Die fertige Nachricht für Leute ohne Konto 🔧
 
@@ -12971,6 +12972,95 @@ Vorgemerkte Termine sehen alle, vormerken und „Nachricht geschickt" vermerken
 dürfen nur Admin und Planer. Offen ist der Blick am echten Gerät, vor allem auf
 die Teilen-Auswahl (T241).
 
+## Aufgenommen am 22. Dezember 2026 — Einschränkungen, die „Automatisch" versteht (T244)
+
+Nr. 4 der acht Vorschläge vom selben Tag. Der Entwurf zeigte vier Ansichten; der
+Betreiber: „ja entwurf so umsetzen".
+
+### T244 · Einschränkungen an der Person 🏗
+
+„Schichtdienst, nur in geraden Wochen" stand als Planer-Notiz da — freier Text,
+den die Automatik nicht liest. Sie teilte ein, als stünde nichts da, und der
+Planer richtete es hinterher von Hand.
+
+**Entschieden (Betreiber):**
+- **Kein „Höchstens alle n Wochen"**, das im Entwurf stand: „entferne das mit dem
+  "höchstens alle" - durch die sortierung beim zuteilungsvorschlägen kann der
+  planer selber entsprechend auswählen".
+- **Die Treffpunkte halten sich an die Wochen**, nicht an Tag und „Nicht zusammen
+  mit": Ein Treffpunkt hat seinen eigenen Tag und einen Leiter.
+
+**Umgesetzt:**
+- **Bei der Person** die Karte **Einschränkungen**: nur gerade oder ungerade
+  Kalenderwochen, nur einer der beiden Tage, nie zusammen mit einer bestimmten
+  anderen Person. Ein Paar gilt für beide und steht bei beiden. Ein Tipp gilt
+  sofort (`personen/Einschraenkungen.tsx`).
+- **„Automatisch" hält sich daran** (`data/einschraenkungen.ts`, gefragt vom
+  Wähler der Zusammenkünfte, von den Treffpunkten und vom festen Studienleiter
+  beim Holen). Kann niemand sonst, bleibt der Platz offen.
+- **Danach das Blatt „Offen geblieben"** (`planen/AutoErgebnisBlatt.tsx`, statt
+  des Hinweises auf die Planer-Notizen, die jetzt darin stehen): je Platz, wen es
+  übergangen hat und warum, und „Zuteilen". Die Meldung „niemand Passendes frei"
+  ist damit weg — sie sagte dasselbe ohne die Gründe.
+- **Beim Zuteilen** steht der Grund in der Zeile, blass und weiter unten;
+  zuteilen lässt sich die Person trotzdem. Was gegen jemanden an einem Platz
+  spricht, rechnet für die Zeile wie für das Blatt danach eine Stelle
+  (`planen/umstaende.ts`).
+- **Datenbank:** `einschraenkungen` (je Person eine Zeile) und `nicht_zusammen`
+  (je Paar eine, die kleinere Id zuerst). Lesen und schreiben nur Admin und
+  Planer — auch nicht, wen es betrifft: Dass zwei nie zusammen eingeteilt werden,
+  ist das Persönlichste im Bestand. Auf dem Gerät bleibt nichts davon liegen.
+  Migration `20261222150000_einschraenkungen.sql`, in der Mitgliedsrechte-Probe
+  die Fälle (138)–(143).
+
+**Bewusst nicht:** Wer sich selbst für einen freien Platz meldet oder als Ersatz
+einspringt, den hält eine Einschränkung nicht auf. Und auf die KW 53 folgt die
+KW 1 — zwei ungerade Wochen nacheinander, zum ersten Mal beim Jahreswechsel
+2026/27; das Handbuch sagt es. Die Auswertung kennt die Einschränkungen nicht.
+Gemessen an einem Jahr Automatik mit 16 Leuten: Wer nur jede zweite Woche kann,
+kam 10- bis 12-mal dran (erwartet 12) und galt an keinem der 27 Montage als
+„übersehen".
+
+### Review vor dem Commit (`/simplify`, `/code-review max`)
+
+Geprüft wurden T244 und die Korrekturen, die am Vormittag nach dem Review von
+T241–T243 entstanden waren. Das Zuteilen-Blatt sagt, was gegen jemanden spricht;
+die Automatik entscheidet es beim Wählen. **Das sind zwei Rechnungen, und sie
+gingen auseinander.** Gefunden hat es ein Vergleich an 4400 Plätzen mit
+gewürfelten Einschränkungen und Abwesenheiten; er läuft jetzt als Probe mit
+(`planen/blatt-und-automatik.test.ts`).
+
+- **Fester Studienleiter ohne „Studium leiten":** War er eingeschränkt, hieß es
+  „Dafür kommt niemand infrage", und das Zuteilen-Blatt war leer. Wer nach fester
+  Regel auf einen Platz kommt, passt jetzt dorthin (`nachFesterRegel`) — auch der
+  Vorsitzende an Anfangsgebet und Lesen.
+- **„Nicht zusammen mit … ()":** Am Vorsitz und an den Plätzen, die ihm folgen,
+  blieb die Klammer leer.
+- **Ein eingeschränkter Vorsitzender** stand am Anfangsgebet als „Vorschlag" und
+  zugleich blass da. Wer in der Zusammenkunft schon einen Platz hat, den hält
+  nichts mehr ab.
+- **Älter, dabei gefunden:** Bekam der feste Studienleiter oder der Vorsitzende
+  einen Bereich dazu, fragte die App, ob sein Platz frei werden soll — gefragt
+  wird nur noch, was die Änderung wirklich nimmt (geht der Vorsitz, geht mit, was
+  ihm folgt). Beim Vorsitzenden stand sein
+  eigenes Lesen als „An diesem Tag schon", und als „Vorschlag" auch ein
+  Abwesender. Im Blatt „Automatisch" wanderte die Vorwahl nicht mit, wenn man auf
+  „Ganze Woche" ging: „Zuteilen" blieb gesperrt, oder ein Bereich blieb still
+  liegen.
+- **Kleineres:** Zusagen eines gestrichenen Dienstes blieben stehen, wenn seine
+  Zusammenkunft gerade für das Gedächtnismahl ruhte; „×2" stand auf Persisch in
+  westlichen Ziffern; die Auswahl „+ Person" hieß für die Sprachsteuerung anders,
+  als sie aussieht; drei Stellen im Handbuch.
+
+**So gelassen:** Wer für einen Dienst eingeteilt war, den der Planer streicht,
+während die Zusammenkunft ruht (Gedächtnismahl oder Ausfall), bekommt keine
+Rücknahme. Was ruht, meldet nichts.
+
+Am Endstand geprüft: alle 9331 Tests, Typen, Lint und Bau; die volle
+Laufzeit-Messung mit axe, 864 Läufe ohne Befund; im Browser das Blatt „Offen
+geblieben" bis zum letzten Platz, samt Zurück. Nach dem Ausrollen zu messen: die
+Fälle (138)–(143) der Mitgliedsrechte-Probe.
+
 ## Was bewusst offen bleibt
 
 | Punkt | Warum |
@@ -13013,9 +13103,9 @@ Phase 8 ☑☑☑☑☑☑☑☑☑☑ · Phase 9 ☑☑☑☑ · Nachgetragen �
 1. November ☑ · 6. November ☑☑ · 7. November ☑☑☑☑☑☑☑ · 8. November ☑ ·
 13. November ☑☑☑☑☑☑☑☑☑☑ · 18. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 22. November ☑☑☑ · 25. November ☑ ·
 28. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 30. November ☑ · 1. Dezember ☑ · 2. Dezember ☑☑☑☑☑☑☑☑☑☑ ·
-20. Dezember ☑☑☑☑ · 22. Dezember ☑☑☑
+20. Dezember ☑☑☑☑ · 22. Dezember ☑☑☑☑
 
-**Alle 243 Aufgaben sind abgearbeitet** — erledigt, entschieden oder mit
+**Alle 244 Aufgaben sind abgearbeitet** — erledigt, entschieden oder mit
 Begründung als „kein Mangel" zurückgewiesen: die 184 mit eigenem Kopf,
 T185–T201 aus dem Impeccable-Audit vom 18. November, die nur als Tabelle
 stehen (alle vier Pakete umgesetzt und ausgerollt), T202–T203 vom
@@ -13051,7 +13141,9 @@ Zuletzt **T241–T243** vom 22. Dezember: die fertige Nachricht für Leute ohne
 Konto, Termine vormerken, das Gedächtnismahl planen — am selben Tag ausgerollt
 (`3f565987`) und live geprüft, die volle Laufzeit-Messung ohne Befund, die
 Mitgliedsrechte-Probe live grün; offen ist nur der Blick am echten Gerät, vor
-allem auf die Teilen-Auswahl.
+allem auf die Teilen-Auswahl. Am selben Tag umgesetzt **T244**: Einschränkungen an
+der Person, an die sich „Automatisch" hält, und danach das Blatt „Offen
+geblieben" mit den Gründen.
 **T226** vom 1. Dezember: die Auswertung neu gedacht, sieben Fragen statt
 Kennzahlen — am selben Tag ausgerollt (`1af351c0`), die Mitgliedsrechte-Probe
 ist live grün; nach dem ersten Blick auf die echten Daten stehen „Noch nie dran"
@@ -13554,6 +13646,30 @@ zurückgenommen und der Testlauf wiederholt wurde.
 > Testbestand nach dieser Runde: **1708** in 88 Dateien, grün (15.8., 19:34).
 
 ### Was offen ist und warum
+
+**Stand 22. Dezember 2026, abends** (alle sieben Schritte gemessen, in der
+Produktion nur gelesen):
+
+| | Punkt | Was fehlt |
+| --- | --- | --- |
+| **T244** | Rechte in der Produktion messen | Die Einschränkungen sind fertig, geprüft und am selben Abend auf `main` gepusht. Die Fälle (138)–(143) der Mitgliedsrechte-Probe gehen erst nach dem Ausrollen; gegen PGlite misst dieselben Rechte `supabase/planer-personen-rechte.test.ts` |
+| **Livegang** | den Tag nennt der Betreiber | Aus der Zeile „Livegang" vom 8. November ist nichts als erledigt vermerkt: eine Kopie der Sicherung vor der Beta außer Haus, das Zurücksetzen einmal an der Testversammlung üben, die NWS-Exporte ab Januar, Abwesenheiten und Vortragsplan, die Rollen, Einladen in Wellen, täglich sichern statt wöchentlich. **Dazu gemessen:** Am 17. und 18. Dezember sind in der App die Wochen vom 18. Januar bis zum 22. Februar geplant worden (103 Plätze) — das Zurücksetzen auf den Stand vor der Beta nähme sie mit. In den Wochen vom 4. und vom 11. Januar steht je eine Zuteilung |
+| **Gerät** | am echten Gerät ansehen (Betreiber) | Zuerst die Teilen-Auswahl (T241) und das Kalender-Abo am iPhone (T204). Dazu das Symbol der installierten App (T205), „Rückgängig" gegen die Datenbank des Betriebs (T206–T224), der Push einer Absage (T175), das Nachladen bei der Rückkehr (T180) und die Zahl am Symbol (T184) |
+| **Werkzeuge** | `npm audit`: drei Befunde, keiner in der App | `ws` (über happy-dom) und `parse5` (über jsdom) hoch, `semver` (über coverage-v8) mittel. Alle drei behebt `npm audit fix` ohne neue Hauptversion |
+
+**Betrieb, gemessen vor dem Ausrollen von T244:** Auf GitHub steht nur `main`
+(`a63685cc`), keine PR, kein Issue; live läuft `shell-a63685c`. Die
+Erinnerungen (14 Läufe) und das Aufräumen (2) hatten in 14 Tagen keinen
+Fehlschlag, die Sicherung lief zuletzt am 21. Dezember, von den Geräten kam
+kein Fehler. Registrieren ist gesperrt, das Zertifikat gilt bis zum 17.
+Februar, die Domain bis zum 20. September 2027. Die echte Versammlung hat 5
+Konten und die Wochen bis zum 29. März 2027; „Plan senden" lief zuletzt am 30.
+November.
+
+**Nachgesehen, was am 19. November offen blieb:** Eine „Erinnerung: Zuteilung
+bestätigen" ging bis heute nicht hinaus, und das ist richtig so. Wer ein Konto
+hatte, hatte geantwortet, bevor sie fällig war; die sechs Aufgaben ohne Antwort
+gehören zu einem Konto, das erst danach entstand.
 
 **Stand 19. November 2026, abends — Prüfung vor dem Livegang** (alle sieben
 Schritte gemessen, nicht abgeschrieben):

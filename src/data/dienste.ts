@@ -73,7 +73,9 @@ function ohneDienst(weeks: Week[], key: string): Week[] {
 /**
  * Die Bestätigungs-Schlüssel der Plätze eines gelöschten Dienstes — über die
  * geladenen Wochen, beide Zusammenkünfte und alle Positionen, die dort besetzt
- * waren.
+ * waren. Steht an einer Stelle das Gedächtnismahl, sind es die der Zusammenkunft,
+ * die dafür beiseiteliegt: Ihre Zusagen ruhen mit ihr, und der Dienst geht auch
+ * dort (`dienstAusWochenEntfernen`).
  *
  * Gesucht wird in den **Wochen**, nicht in den Bestätigungen: Ein Schlüssel
  * entsteht aus Woche, Zusammenkunft, Dienst und Platznummer — wer ihn aus der
@@ -84,7 +86,8 @@ export function dienstZusagenKeys(weeks: Week[], key: string): string[] {
   const out: string[] = []
   for (const week of weeks) {
     for (const tab of MEETING_TABS) {
-      const arr = week[tab].helpers[key]
+      const meeting = (week.memData?.tab === tab ? week.memData.verdraengt : undefined) ?? week[tab]
+      const arr = meeting.helpers[key]
       if (!arr) continue
       arr.forEach((_slot, pos) => out.push(helferKey(week.start, tab, key, pos)))
     }

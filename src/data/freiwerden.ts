@@ -33,7 +33,7 @@ import { allePlaetze, auswahlFuer, platzKey } from './plaetze'
 import { eachAssignedSlot, zusageStatus } from './planung/aufgaben'
 import { leitetTreffpunkte, passtAufPlatz } from './planung/eignung'
 import { assignSlot } from './planung/zuteilen'
-import type { ConfirmationMap, FsInstance, MeetingTimes, MyTask, Person, Service, Week } from './types'
+import type { ConfirmationMap, FsInstance, MeetingSlotSelection, MeetingTimes, MyTask, Person, Service, Week } from './types'
 
 /** Was beide Schritte aus dem Zustand lesen. */
 export interface PlatzStand {
@@ -54,12 +54,19 @@ export interface KuenftigerPlatz {
 
 /**
  * Die künftigen Plätze von `vorher`, an die die Person **nach der Änderung**
- * nicht mehr passt — Zusammenkünfte und Treffpunkte, nach Termin.
+ * nicht mehr passt — Zusammenkünfte und Treffpunkte, nach Termin. *Nicht mehr*:
+ * Passte sie schon davor nicht (aus einem Import, oder der Bereich ging früher),
+ * nimmt ihr die Änderung dort nichts, und die App fragt nicht danach.
  *
  * `nachher` ist die Person mit der Änderung; `null` heißt, sie wird entfernt,
- * und dann ist es jeder künftige Platz. Gefragt wird mit dem Personenbestand
- * danach: Ob ein Gesprächspartner zu seinem Führer passt, hängt am Geschlecht
- * beider.
+ * und dann ist es jeder künftige Platz. Gefragt wird je mit dem Personenbestand
+ * davor und danach: Ob ein Gesprächspartner zu seinem Führer passt, hängt am
+ * Geschlecht beider.
+ *
+ * **Geht der Vorsitz, geht mit, was ihm folgt** (`nachFesterRegel`): Das
+ * Anfangsgebet hatte er als Vorsitzender, nicht aus eigenem Recht. Solange er im
+ * Plan noch den Vorsitz hat, passt er dorthin — deshalb ein zweiter Blick auf
+ * die Wochen, wie sie nach dem Freigeben aussehen.
  */
 export function nichtMehrPassend(
   stand: PlatzStand,
@@ -71,19 +78,29 @@ export function nichtMehrPassend(
   const persons = nachher
     ? stand.persons.map((p) => (p.id === vorher.id ? nachher : p))
     : stand.persons.filter((p) => p.id !== vorher.id)
-  const daten = { weeks: stand.weeks, persons }
-  const out: KuenftigerPlatz[] = []
-
-  eachAssignedSlot(stand.weeks, stand.services, zeiten, (slot, key, task, { wi, tab, platz }) => {
-    if (!gehoertZu(slot, vorher)) return
-    const week = stand.weeks[wi]
-    if (!week || istVorbei(meetingDateMs(week, tab, zeiten), heute)) return
-    if (nachher && passtAufPlatz(daten, auswahlFuer(platz, wi, tab))(nachher)) return
-    out.push({ key, aufgabe: { ...task(), status: zusageStatus(stand.confirmations, key) } })
-  })
+  const davor = { weeks: stand.weeks, persons: stand.persons }
+  /** Nimmt die Änderung der Person diesen Platz, wenn die Wochen danach `weeks` sind? Wer entfernt wird, verliert jeden. */
+  const verliert = (sel: MeetingSlotSelection, weeks: Week[]): boolean =>
+    !nachher || (passtAufPlatz(davor, sel)(vorher) && !passtAufPlatz({ weeks, persons }, sel)(nachher))
+  const verloren = (weeks: Week[]): KuenftigerPlatz[] => {
+    const plaetze: KuenftigerPlatz[] = []
+    eachAssignedSlot(stand.weeks, stand.services, zeiten, (slot, key, task, { wi, tab, platz }) => {
+      if (!gehoertZu(slot, vorher)) return
+      const week = stand.weeks[wi]
+      if (!week || istVorbei(meetingDateMs(week, tab, zeiten), heute)) return
+      if (!verliert(auswahlFuer(platz, wi, tab), weeks)) return
+      plaetze.push({ key, aufgabe: { ...task(), status: zusageStatus(stand.confirmations, key) } })
+    })
+    return plaetze
+  }
+  const zuerst = verloren(stand.weeks)
+  const out =
+    nachher && zuerst.length > 0
+      ? verloren(plaetzeFreigeben(stand, vorher, new Set(zuerst.map((p) => p.key))).weeks)
+      : zuerst
 
   // Treffpunkte: Leiten darf, wer den Bereich hat — an jedem Treffpunkt gleich.
-  if (!nachher || !leitetTreffpunkte(nachher)) {
+  if (!nachher || (leitetTreffpunkte(vorher) && !leitetTreffpunkte(nachher))) {
     stand.fsWeeks.forEach((insts, wi) => {
       const kennung = stand.weeks[wi]?.start ?? ''
       for (const inst of insts) {

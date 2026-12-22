@@ -1048,3 +1048,69 @@ describe('Planer-Notiz beim Zuteilen', () => {
     expect(container.querySelectorAll('.zuteilen-notiz')).toHaveLength(0)
   })
 })
+
+describe('Der feste Studienleiter ohne „Studium leiten"', () => {
+  it('steht als Vorschlag da — „Mit diesem Aufgabenbereich" zählt ihn nicht mit', () => {
+    const lars: Person = { ...person('p-l', 'Lars', 'Lang'), role: 'aeltester', priv: { ...emptyQualifications(), wtLeiter: true } }
+    const otto: Person = { ...person('p-o', 'Otto', 'Ober', 'studium'), role: 'aeltester' }
+    const w = woche('2026-09-07')
+    w.we.sections = [
+      { label: 'WACHTTURM-STUDIUM', kind: 'wtStudium', farbe: 'wein', items: [{ iid: 'i-wt', title: 'Studium', names: [{ name: '', rolle: 'Leiter', bereichsKey: 'studium' }] }] },
+    ]
+    const sel: SlotSelection = { kind: 'part', wi: 0, tab: 'we', si: 0, ii: 0, ni: 0, label: 'Studium', labelRolle: 'Leiter', priv: 'studium', groups: false }
+    const { container } = zeige(sel, { weeks: [w], persons: [lars, otto] })
+    expect(zeilen(container).map(nameVon)).toEqual(['Lars Lang', 'Otto Ober'])
+    expect(zeile(container, 'Lars Lang').querySelector('.zuteilen-vorschlag')).not.toBeNull()
+    expect(container.querySelector('.zuteilen-zaehler')?.textContent).toContain(fill(t.mitBereichN, { n: 1 }))
+  })
+})
+
+/*
+  **Eine Einschränkung beim Zuteilen**: Sie steht in der Zeile, im Ton von „An
+  diesem Tag schon", und der Name tritt zurück — „Automatisch" überginge die
+  Person. Gesperrt ist sie nicht: Der Planer weiß, wann es doch geht.
+*/
+describe('Einschränkungen beim Zuteilen', () => {
+  // Woche vom 7.9.2026: KW 37, ungerade; Dienstag und Sonntag.
+  const zurueck = (r: HTMLElement) => r.classList.contains('is-eingeschraenkt')
+
+  it('nennt den Grund am Zeilenanfang groß und lässt sich trotzdem zuteilen', () => {
+    const { container, dispatch } = zeige(SEL_SCHUELER, { einschraenkungen: { wann: { 'p-b': { wochen: 'gerade', tab: 'we' } }, nichtZusammen: [] } })
+    const bernd = zeile(container, 'Bernd Brand')
+    expect(info(bernd).textContent).toBe('Nur in geraden Wochen · nur sonntags')
+    expect(info(bernd).className).toContain('is-eingeschraenkt')
+    expect(zurueck(bernd)).toBe(true)
+    // Gegenprobe: Anton hat keine.
+    expect(zurueck(zeile(container, 'Anton Alt'))).toBe(false)
+    fireEvent.click(bernd)
+    expect(dispatch).toHaveBeenCalledWith({ type: 'assign', name: 'Bernd Brand', pid: 'p-b' })
+  })
+
+  it('nicht zusammen mit: Name und Aufgabe der anderen Person — so sieht der Planer, wen er sonst umteilen müsste', () => {
+    const w = woche('2026-09-07')
+    w.mid.helpers.mik = [{ name: 'Anton Alt', pid: 'p-a' }, { name: '' }]
+    const { container } = zeige(SEL_SCHUELER, { weeks: [w], einschraenkungen: { wann: {}, nichtZusammen: [['p-a', 'p-b']] } })
+    expect(info(zeile(container, 'Bernd Brand')).textContent).toBe('Nicht zusammen mit Anton Alt (Mikrofone)')
+    // Anton selbst steht an dem Abend schon im Plan; das ist bei ihm der Grund.
+    expect(info(zeile(container, 'Anton Alt')).textContent).toBe('An diesem Tag schon: Mikrofone')
+    expect(zurueck(zeile(container, 'Anton Alt'))).toBe(false)
+  })
+
+  it('der Abwesende bleibt abwesend, auch wenn er eingeschränkt ist', () => {
+    const { container } = zeige(SEL_SCHUELER, {
+      absences: [{ id: 'a', personId: 'p-b', userId: null, from: '2026-09-07', to: '2026-09-09', reason: '' }],
+      einschraenkungen: { wann: { 'p-b': { wochen: 'gerade' } }, nichtZusammen: [] },
+    })
+    const bernd = zeile(container, 'Bernd Brand')
+    expect(info(bernd).className).toContain('is-problem')
+    expect(zurueck(bernd)).toBe(false)
+    expect(info(bernd).textContent).not.toContain('geraden')
+  })
+
+  it('in der Ansicht als Gruppenaufseher steht keine da — er liest sie nicht', () => {
+    const groups: Group[] = [{ id: 'g1', name: 'Gruppe 1', overseerId: 'p-a', assistantId: null }]
+    const einschraenkungen = { wann: { 'p-b': { wochen: 'gerade' as const } }, nichtZusammen: [] }
+    const { container } = zeige(SEL_SCHUELER, { groups, einschraenkungen, ansicht: { stufe: 'gruppenaufseher', gruppe: 'g1' } })
+    expect(container.querySelectorAll('.is-eingeschraenkt')).toHaveLength(0)
+  })
+})

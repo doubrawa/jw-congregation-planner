@@ -10,6 +10,7 @@
  */
 import { STANDARD_ERINNERUNGEN, STANDARD_ZEITEN } from '../data/vorgaben'
 import { asFontScale, asTheme, DEFAULT_FONT_SCALE, DEFAULT_THEME, type FontScale } from '../data/constants'
+import { KEINE_EINSCHRAENKUNGEN } from '../data/einschraenkungen'
 import { APP_LANGS } from '../i18n/langs'
 import { gemerkt } from '../lib/geraetespeicher'
 import type { Lang, Theme } from '../data/types'
@@ -79,7 +80,8 @@ export function leererZustand({ theme, fontScale, lang }: Vorlieben): AppState {
     planEintraege: [],
     absences: [],
     planerNotizen: {},
-    notizHinweis: null,
+    einschraenkungen: KEINE_EINSCHRAENKUNGEN,
+    autoErgebnis: null,
     absagen: [],
     anwesenheit: [],
     tauschAnfragen: [],

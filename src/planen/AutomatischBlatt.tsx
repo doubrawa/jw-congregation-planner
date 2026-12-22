@@ -54,7 +54,11 @@ function scopeVon(gewaehlt: ReadonlySet<Bereich>): AssignScope | null {
  * werden nur offene Plätze; zurück geht es über „Rückgängig" in der Meldung
  * danach (`autoZurueck`) — ein „Leeren" neben „Zuteilen" gibt es nicht.
  *
- * Vorgewählt sind die Bereiche, in denen am gezeigten Tag etwas offen ist.
+ * Vorgewählt sind die Bereiche, in denen im gewählten Umfang etwas offen ist —
+ * bis der Planer selbst wählt. Gälte beim Wechsel auf „Ganze Woche" weiter die
+ * Vorwahl des Tages, bliebe am anderen Tag ein Bereich liegen, und das Blatt
+ * danach sagte es nicht: Es nennt nur, was im gewählten Bereich offen blieb.
+ *
  * Die Zahlen und der Knopf rechnen über dieselben Zusammenkünfte
  * (`tabsImUmfang`) wie der Reducer — eine ausgefallene zählt nicht mit.
  */
@@ -64,22 +68,21 @@ export function AutomatischBlatt({ onClose }: { onClose: () => void }) {
   const week = state.weeks[state.week]
   const tab = mtab(state.tab)
   const [umfang, setUmfang] = useState<Umfang>('tag')
-  const [gewaehlt, setGewaehlt] = useState<ReadonlySet<Bereich>>(() => {
-    if (!week) return new Set()
-    const amTag = standImUmfang(week, tab, 'tag', state.services)
-    return new Set(BEREICHE.filter((b) => amTag[b].besetzt < amTag[b].gesamt))
-  })
+  /** Was der Planer angetippt hat; `null`, solange die Vorwahl gilt. */
+  const [eigeneWahl, setEigeneWahl] = useState<ReadonlySet<Bereich> | null>(null)
   if (!week) return null
 
-  const scope = scopeVon(gewaehlt)
   const stand = standImUmfang(week, tab, umfang, state.services)
-  const offen = BEREICHE.some((b) => gewaehlt.has(b) && stand[b].besetzt < stand[b].gesamt)
+  const mitOffenen = new Set(BEREICHE.filter((b) => stand[b].besetzt < stand[b].gesamt))
+  const gewaehlt = eigeneWahl ?? mitOffenen
+  const scope = scopeVon(gewaehlt)
+  const offen = BEREICHE.some((b) => gewaehlt.has(b) && mitOffenen.has(b))
   const tagName = datumsFormat(state.lang, 'wochentag').format(meetingDate(week, tab, state.congregation.times))
   const bereichName = (b: Bereich): string => (b === 'parts' ? t.autoAufgaben : t.hilfsdienste)
 
   const umschalten = (b: Bereich): void => {
-    setGewaehlt((alt) => {
-      const neu = new Set(alt)
+    setEigeneWahl((alt) => {
+      const neu = new Set(alt ?? mitOffenen)
       if (neu.has(b)) neu.delete(b)
       else neu.add(b)
       return neu
@@ -89,7 +92,7 @@ export function AutomatischBlatt({ onClose }: { onClose: () => void }) {
   return (
     <Sheet label={t.autoTitel} title={t.autoTitel} onClose={onClose}>
       <div className="sheet-inhalt automatisch">
-        <p className="klein-text">{t.autoHinweis}</p>
+        <p className="klein-text">{t.autoHinweisPlaner}</p>
         <div className="auto-bereiche">
           {BEREICHE.map((b) => (
             <label key={b} className="auto-bereich">

@@ -5,6 +5,7 @@
  */
 
 import { syncAuxSlots } from '../../data/aux-class'
+import { KEINE_EINSCHRAENKUNGEN } from '../../data/einschraenkungen'
 import { currentWeekIndex, wirktAb } from '../../data/meeting-dates'
 import { leererZustand } from '../init'
 import type { Notification } from '../../data/types'
@@ -173,6 +174,8 @@ export function sitzung(state: AppState, action: SitzungAktion): AppState {
         absences: p.absences,
         // Die Momentaufnahme trägt keine Planer-Notizen (`lib/snapshot.ts`).
         planerNotizen: p.planerNotizen ?? {},
+        // Und keine Einschränkungen: Offline teilt niemand zu.
+        einschraenkungen: p.einschraenkungen ?? KEINE_EINSCHRAENKUNGEN,
         // Ältere Momentaufnahmen kennen die Absagen nicht.
         absagen: p.absagen ?? [],
         // Ebenso die Anwesenden und die Tausch-Anfragen.

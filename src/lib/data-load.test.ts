@@ -493,6 +493,33 @@ describe('loadCongregationData', () => {
     expect(res).toMatchObject({ ok: false, reason: 'error', message: 'persons kaputt' })
   })
 
+  it('die Einschränkungen kommen je Person und als Paare — leere Spalten fehlen im Objekt', async () => {
+    seedResponses({
+      einschraenkungen: [{ data: [
+        { person_id: 'p1', wochen: 'gerade', zusammenkunft: null },
+        { person_id: 'p2', wochen: 'ungerade', zusammenkunft: 'mid' },
+      ], error: null }],
+      nicht_zusammen: [{ data: [{ person_a: 'p1', person_b: 'p3' }], error: null }],
+    })
+    const res = await loadCongregationData('u1')
+    expect(res.ok && res.data.einschraenkungen).toEqual({
+      wann: { p1: { wochen: 'gerade' }, p2: { wochen: 'ungerade', tab: 'mid' } },
+      nichtZusammen: [['p1', 'p3']],
+    })
+    // Nur Admin und Planer bekommen Zeilen (RLS); gefiltert wird hier nach der Versammlung.
+    for (const tabelle of ['einschraenkungen', 'nicht_zusammen']) {
+      expect(store.filter, tabelle).toContainEqual([tabelle, 'eq', 'congregation_id', 'c1'])
+    }
+  })
+
+  it.each(['einschraenkungen', 'nicht_zusammen'])(
+    'fehlen die Zeilen aus %s, lädt die App nicht — sonst teilte „Automatisch" ein, als gäbe es keine',
+    async (tabelle) => {
+      seedResponses({ [tabelle]: [{ data: null, error: { message: 'abgebrochen' } }] })
+      expect(await loadCongregationData('u1')).toMatchObject({ ok: false, reason: 'error', message: 'abgebrochen' })
+    },
+  )
+
   it('leere Versammlung (keine Personen/Wochen) → empty', async () => {
     seedResponses({ persons: [{ data: [], error: null }], weeks: [{ data: [], error: null }] })
     const res = await loadCongregationData('u1')

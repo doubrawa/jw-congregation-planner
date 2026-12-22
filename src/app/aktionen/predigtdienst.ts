@@ -4,7 +4,8 @@
  */
 
 import { wirktAb } from '../../data/meeting-dates'
-import { fsAddInst, fsAutoAssign, fsRegelAussetzen, fsRemoveInst, fsUpdateInst, regenFsWeeks } from '../../data/fs'
+import { sichtbareEinschraenkungen } from '../../data/einschraenkungen'
+import { fsAddInst, fsAutoAssign, fsRegelAussetzen, fsRemoveInst, fsTaskKey, fsUpdateInst, regenFsWeeks } from '../../data/fs'
 import { besuchAustragen, besuchEintragen, besuchsLage, besuchStand, nachWoche } from '../../data/gruppenbesuche'
 import { neuBesetzteTreffpunkte } from '../../data/planung/auto-zurueck'
 import { termineSortiert } from '../../data/trolleys'
@@ -46,25 +47,22 @@ type PredigtdienstAktion = Extract<
 export function predigtdienst(state: AppState, action: PredigtdienstAktion): AppState {
   switch (action.type) {
     case 'fsAutoAssign': {
-      const { fsWeeks, count, unfilled } = fsAutoAssign(
+      const kennung = state.weeks[state.week]?.start ?? ''
+      const { fsWeeks, offen } = fsAutoAssign(
         state.fsWeeks,
         state.week,
         state.persons,
         action.onlyGroup,
         state.absences,
-        state.weeks[state.week]?.start ?? '',
+        kennung,
         state.groups,
         state.weeks.map((w) => w.start),
+        sichtbareEinschraenkungen(state),
       )
-      // Wie bei den Zusammenkünften: Blieb etwas offen, weil niemand frei war,
-      // ist das nicht „keine offenen".
-      if (count === 0) {
-        return { ...state, toast: toastKey(state, unfilled > 0 ? 'toastKeinePassende' : 'toastKeineOffen') }
-      }
       // „Rückgängig" nimmt genau die eben gesetzten Leiter zurück (`autoZurueck`).
-      const gesetzt = neuBesetzteTreffpunkte(state.fsWeeks, fsWeeks, state.week, state.weeks[state.week]?.start ?? '')
-      const { toast, notizHinweis } = nachAutomatik(state, gesetzt, count)
-      return { ...state, fsWeeks, toast, notizHinweis }
+      const gesetzt = neuBesetzteTreffpunkte(state.fsWeeks, fsWeeks, state.week, kennung)
+      const { toast, autoErgebnis } = nachAutomatik(state, gesetzt, offen.map((id) => fsTaskKey(kennung, id)))
+      return { ...state, fsWeeks, toast, autoErgebnis }
     }
     case 'fsInstUpdate':
       return { ...state, fsWeeks: fsUpdateInst(state.fsWeeks, action.wi, action.id, action.patch) }

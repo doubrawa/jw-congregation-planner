@@ -185,6 +185,12 @@
   padding-top: 16px;
 }
 
+/* Unter einem Inhalt, der selbst aus Zeilen mit Linien besteht oder scrollt:
+   Eine Linie trennt den Fuß davon. */
+.sheet-fuss-linie {
+  border-top: 1px solid var(--linie);
+}
+
 /* Das Blatt „Abwesenheit eintragen". */
 .abw-grund {
   display: flex;

@@ -536,7 +536,7 @@
 }
 
 /* Was für oder gegen die Person spricht. Rot: abwesend; im Ton des zweiten
-   Abschnitts: an diesem Tag schon dran. */
+   Abschnitts: an diesem Tag schon dran oder eine Einschränkung. */
 .zuteilen-info {
   color: var(--text3);
   font-size: calc(13.5px * var(--fs));
@@ -547,7 +547,8 @@
   font-weight: 500;
 }
 
-.zuteilen-info.is-doppelt {
+.zuteilen-info.is-doppelt,
+.zuteilen-info.is-eingeschraenkt {
   color: var(--sek2);
 }
 
@@ -583,6 +584,75 @@
   -webkit-line-clamp: 2;
   line-clamp: 2;
   overflow: hidden;
+}
+
+/* Nach „Automatisch": die Plätze, die offen geblieben sind — je Platz, was und
+   wann, daneben „Zuteilen", darunter wen es übergangen hat und warum. */
+.auto-offen,
+.auto-gruende {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.auto-platz {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block: 14px;
+  border-top: 1px solid var(--linie);
+}
+
+.auto-platz-kopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.auto-platz-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.auto-platz-name {
+  font-size: calc(16px * var(--fs));
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.auto-gruende {
+  color: var(--text2);
+  font-size: calc(14.5px * var(--fs));
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+/* Um wen es geht, vorn in der Zeile — nicht der Name in seinem Grund. */
+.auto-gruende > li > .name {
+  font-weight: 600;
+}
+
+/* „Planer-Notizen beachten" unter den offenen Plätzen — ohne sie der Titel des
+   Blatts. Die Überschrift trägt die Linie, die erste Zeile darunter keine. */
+.auto-abschnitt {
+  padding-block-start: 14px;
+  border-top: 1px solid var(--linie);
+  color: var(--text2);
+  font-size: calc(14px * var(--fs));
+  font-weight: 600;
+}
+
+.auto-abschnitt + .notiz-hinweis-liste > :first-child {
+  border-top: 0;
+  padding-block-start: 4px;
+}
+
+.klein-text + .notiz-hinweis-liste {
+  margin-block-start: 10px;
 }
 
 /* Nach „Automatisch": je Person Name und Notiz — hier ganz, nicht gekürzt. */
@@ -698,8 +768,9 @@
   font-size: calc(13.5px * var(--fs));
 }
 
-/* Abwesend: der Name tritt zurück, der Grund steht rot darunter. */
-.zuteilen-zeile.is-abwesend .zuteilen-name {
+/* Abwesend, oder „Automatisch" überginge sie: Der Name tritt zurück, der Grund
+   steht darunter in seiner Farbe. */
+.zuteilen-zeile:is(.is-abwesend, .is-eingeschraenkt) .zuteilen-name {
   color: var(--text3);
 }
 
@@ -792,8 +863,8 @@
   box-shadow: inset 0 0 0 1.5px var(--umriss);
 }
 
-.zuteilen-zeile.is-abwesend .zuteilen-last-halt.is-voll .zuteilen-last-knoten,
-.zuteilen-zeile.is-abwesend .zuteilen-last-punkt {
+.zuteilen-zeile:is(.is-abwesend, .is-eingeschraenkt) .zuteilen-last-halt.is-voll .zuteilen-last-knoten,
+.zuteilen-zeile:is(.is-abwesend, .is-eingeschraenkt) .zuteilen-last-punkt {
   background: var(--text3);
 }
 

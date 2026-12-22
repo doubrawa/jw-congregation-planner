@@ -21,6 +21,7 @@ import type { Tausch, TauschAnfrage } from '../data/tausch'
 import type { FontScale } from '../data/constants'
 import type { OffenerPlatz } from '../data/offene-plaetze'
 import type { AssignScope, Umfang } from '../data/planung/automatik'
+import type { AutoErgebnis } from '../data/planung/auto-ergebnis'
 import type { AutoGesetzt } from '../data/planung/auto-zurueck'
 import type { VorgemerkterAnlass } from '../data/vorgemerkte-anlaesse'
 import type { VorgemerkterVortrag, Vortragsplan } from '../data/vortragsplan'
@@ -37,6 +38,7 @@ import type {
   Congregation,
   ConfirmationMap,
   FsBereich,
+  Einschraenkungen,
   FsInstance,
   FsRule,
   Group,
@@ -65,6 +67,7 @@ import type {
   Termin,
   Thema,
   Theme,
+  WannRegel,
   Week,
   WeekVariant,
 } from '../data/types'
@@ -132,6 +135,8 @@ export interface HydratePayload {
   absences: Absence[]
   /** Planer-Notizen — nur Admin und Planer bekommen Zeilen. Fehlt in der Momentaufnahme (`lib/snapshot.ts`). */
   planerNotizen?: PlanerNotizen
+  /** Einschränkungen für „Automatisch" — ebenso. */
+  einschraenkungen?: Einschraenkungen
   /** Absagen (T126) — nur Admin und Planer bekommen Zeilen. Fehlt in einer Momentaufnahme von davor. */
   absagen?: Absage[]
   /** Anwesende je Zusammenkunft (T152). Fehlt in einer Momentaufnahme von davor. */
@@ -295,12 +300,17 @@ export interface AppState {
    */
   planerNotizen: PlanerNotizen
   /**
-   * Nach „Automatisch": die eben eingeteilten Personen mit Planer-Notiz, in
-   * der Folge ihrer ersten Plätze. Die Automatik kann freien Text nicht
-   * auswerten — das Blatt `NotizHinweisBlatt` legt sie dem Planer vor, bis er
-   * es schließt. `null`: nichts vorzulegen.
+   * Woran sich „Automatisch" bei einer Person hält (`Einschraenkungen`): gerade
+   * oder ungerade Wochen, einer der beiden Tage, mit wem nicht zusammen. Nur
+   * Admin und Planer bekommen Zeilen (RLS), sonst bleibt es leer.
    */
-  notizHinweis: readonly string[] | null
+  einschraenkungen: Einschraenkungen
+  /**
+   * Was nach „Automatisch" anzusehen ist: offen gebliebene Plätze und
+   * Eingeteilte mit Planer-Notiz. Das Blatt `AutoErgebnisBlatt` legt es dem
+   * Planer vor, bis er es schließt. `null`: nichts vorzulegen.
+   */
+  autoErgebnis: AutoErgebnis | null
   /**
    * Absagen des letzten Jahres (T126): wer welchen Platz abgesagt hat, auch
    * wenn er längst neu besetzt ist. Nur für die Auswertung; ein Mitglied ohne
@@ -597,6 +607,10 @@ export type AppAction =
   | { type: 'updatePerson'; id: string; patch: Partial<Person> } // speichert automatisch (debounced)
   // Die Planer-Notiz einer Person setzen; leer entfernt sie.
   | { type: 'planerNotizSetzen'; personId: string; notiz: string }
+  // Wann „Automatisch" eine Person einteilen darf; eine leere Regel hebt sie auf.
+  | { type: 'wannRegelSetzen'; personId: string; regel: WannRegel }
+  // Zwei Personen nie zusammen einteilen (`an`) oder die Trennung aufheben.
+  | { type: 'nichtZusammen'; personId: string; mit: string; an: boolean }
   /**
    * Löst Gruppen-, Konto- und Code-Referenzen. `freigeben`: diese künftigen
    * Plätze der Person werden offen (T182) — sonst bleibt ihr Name dort stehen.
@@ -642,8 +656,8 @@ export type AppAction =
   // Treffpunkte): die eben besetzten Plätze wieder offen, wo noch dieselbe
   // Zuteilung steht.
   | { type: 'autoZurueck'; gesetzt: readonly AutoGesetzt[] }
-  // Das Blatt mit den Planer-Notizen nach „Automatisch" schließen.
-  | { type: 'notizHinweisWeg' }
+  // Das Blatt nach „Automatisch" (offene Plätze, Planer-Notizen) schließen.
+  | { type: 'autoErgebnisWeg' }
   // Treffpunkte (Wochen-Bearbeitung im Planen-Tab)
   | { type: 'fsAutoAssign'; onlyGroup: string | null } // Treffpunkt-Leiter der aktuellen Woche automatisch besetzen
   | { type: 'fsInstUpdate'; wi: number; id: string; patch: Partial<Pick<FsInstance, 'time' | 'place'>> }

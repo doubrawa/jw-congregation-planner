@@ -7,6 +7,7 @@ import { clearSnapshot, readSnapshot, saveSnapshot } from '../lib/snapshot'
 import type { AppAction } from './context'
 import { ausstehendesSchreiben } from './persist'
 import { sitzungBeendet } from './sitzung'
+import { KEINE_EINSCHRAENKUNGEN } from '../data/einschraenkungen'
 import { STANDARD_ZEITEN } from '../data/vorgaben'
 
 vi.mock('../lib/daten/laden', () => ({ loadCongregationData: vi.fn() }))
@@ -44,6 +45,7 @@ const emptyData: CongregationData = {
   planEintraege: [],
   absences: [],
   planerNotizen: {},
+  einschraenkungen: KEINE_EINSCHRAENKUNGEN,
   absagen: [],
   anwesenheit: [],
   tauschAnfragen: [],

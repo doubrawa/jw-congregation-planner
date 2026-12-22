@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { setAnlass, setAnlassTermin } from './anlass'
+import { KEINE_EINSCHRAENKUNGEN } from './einschraenkungen'
 import { emptyQualifications, ROLE_GUEST_SPEAKER, ROLE_OWN_SPEAKER } from './helpers'
 import { montagNach, tagNach } from './meeting-dates'
 import { openingSongNr, TALK_PLACEHOLDER } from './meeting-edit'
@@ -331,6 +332,7 @@ describe('Eine später angelegte Woche bekommt ihren vorgemerkten Vortrag', () =
       vortraege: [vorgemerkt],
       persons: PERSONEN,
       absences: [],
+      einschraenkungen: KEINE_EINSCHRAENKUNGEN,
     })
     expect(vortragDerWoche(week)).toEqual({ redner: 'Peter Beispiel', versammlung: '', eigener: true, pid: 'p1', thema: 'Demo-Thema 2', lied: '27' })
   })

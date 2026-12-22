@@ -1,18 +1,19 @@
 /**
- * Personen und ihre Familien, Abwesenheiten und Planer-Notizen, die Konten der
- * Versammlung und ihre Anmelde-Links — und alles, was mit einer gelöschten
- * Person geht.
+ * Personen und ihre Familien, Abwesenheiten, Planer-Notizen und
+ * Einschränkungen, die Konten der Versammlung und ihre Anmelde-Links — und
+ * alles, was mit einer gelöschten Person geht.
  */
 
 import { kontoGehtMit } from '../eigene-person'
+import { begrenzt, nichtZusammenMit, ohneEinschraenkungenVon, personenPaar } from '../../data/einschraenkungen'
 import { fsDropPersonPid, fsRenameLeader } from '../../data/fs'
 import { aemterBeenden, bereicheSeit, bereicheWegMerken, displayName, linkFamily, neuWennGeaendert, unlinkFamily } from '../../data/helpers'
 import { isoDay } from '../../data/meeting-dates'
 import { dropPersonPid, renameInWeeks } from '../../data/namensbindung'
 import { tagebuchUmbenannt } from '../../data/planung/schluessel'
-import { PLANER_NOTIZ_MAX, type Person, type PlanerNotizen } from '../../data/types'
+import { PLANER_NOTIZ_MAX, type Person } from '../../data/types'
 import type { AppAction, AppState } from '../context'
-import { mitFreienPlaetzen, toastKey } from './gemeinsam'
+import { mitFreienPlaetzen, ohneEintraege, toastKey } from './gemeinsam'
 
 /**
  * Ändern sich die Bereiche einer Person, zieht ihr Tag mit (`bereicheSeit`,
@@ -105,16 +106,11 @@ function ohnePerson(state: AppState, id: string): AppState {
       .map((m) => (m.personId === id ? { ...m, personId: null } : m)),
     // Ihr Anmelde-Link geht mit ihr (`on delete cascade`).
     anmeldeLinks: state.anmeldeLinks.filter((l) => l.personId !== id),
-    // Ebenso ihre Planer-Notiz.
-    planerNotizen: ohneSchluessel(state.planerNotizen, id),
+    // Ebenso ihre Planer-Notiz und ihre Einschränkungen — auch jedes Paar, zu
+    // dem sie gehört.
+    planerNotizen: ohneEintraege(state.planerNotizen, [id]),
+    einschraenkungen: ohneEinschraenkungenVon(state.einschraenkungen, id),
   }
-}
-
-/** Die Notizen ohne die von `id` — dieselbe Referenz, wenn es keine gab. */
-function ohneSchluessel(notizen: PlanerNotizen, id: string): PlanerNotizen {
-  if (!(id in notizen)) return notizen
-  const { [id]: _weg, ...rest } = notizen
-  return rest
 }
 
 /**
@@ -140,6 +136,8 @@ type PersonenAktion = Extract<
       | 'linksAusgestellt'
       | 'setFamily'
       | 'planerNotizSetzen'
+      | 'wannRegelSetzen'
+      | 'nichtZusammen'
   }
 >
 
@@ -152,8 +150,27 @@ export function personen(state: AppState, action: PersonenAktion): AppState {
         ...state,
         planerNotizen: notiz
           ? { ...state.planerNotizen, [action.personId]: notiz }
-          : ohneSchluessel(state.planerNotizen, action.personId),
+          : ohneEintraege(state.planerNotizen, [action.personId]),
       }
+    }
+    case 'wannRegelSetzen': {
+      const { einschraenkungen } = state
+      const alt = einschraenkungen.wann[action.personId]
+      if (alt?.wochen === action.regel.wochen && alt?.tab === action.regel.tab) return state
+      const wann = begrenzt(action.regel)
+        ? { ...einschraenkungen.wann, [action.personId]: action.regel }
+        : ohneEintraege(einschraenkungen.wann, [action.personId])
+      return { ...state, einschraenkungen: { ...einschraenkungen, wann } }
+    }
+    case 'nichtZusammen': {
+      const { einschraenkungen } = state
+      const paar = personenPaar(action.personId, action.mit)
+      const getrennt = nichtZusammenMit(einschraenkungen, action.personId).includes(action.mit)
+      if (action.personId === action.mit || getrennt === action.an) return state
+      const nichtZusammen = action.an
+        ? [...einschraenkungen.nichtZusammen, paar]
+        : einschraenkungen.nichtZusammen.filter(([a, b]) => a !== paar[0] || b !== paar[1])
+      return { ...state, einschraenkungen: { ...einschraenkungen, nichtZusammen } }
     }
     case 'addAbsence':
       return {

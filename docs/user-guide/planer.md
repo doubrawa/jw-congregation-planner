@@ -32,6 +32,7 @@ Versammlungseinstellungen pflegen.
 5. [Treffpunkte planen](#5-treffpunkte-planen)
    – [Weitere Pläne](#5a-weitere-pläne)
 6. [Personen verwalten](#6-personen-verwalten)
+   – [Einschränkungen](#einschränkungen)
    – [Planer-Notiz](#planer-notiz)
 7. [Einstellungen](#7-einstellungen)
    – [Zusätzliche Klasse](#7a-zusätzliche-klasse)
@@ -149,11 +150,11 @@ Es gibt zwei Rechte, die du bei einer Person in der Karte **Rechte** vergibst:
 **Darf planen** (der Planer) und **Admin**. Der Planer plant alles: Er holt
 das Programm, richtet die Wochen ein, teilt zu und sendet, und er pflegt
 Treffpunkte, Gruppenbesuche und Weitere Pläne. Dazu pflegt er die
-**Personen**: anlegen, ändern, ihre Aufgabenbereiche, Abwesenheiten und
-[Planer-Notizen](#planer-notiz). Der Admin verwaltet zusätzlich Rechte,
-Konten, Anmelde-Links und Einstellungen. Ein Admin hat das Planer-Recht
-ohnehin – bei ihm steht der Schalter **Darf planen** an und lässt sich nicht
-umlegen.
+**Personen**: anlegen, ändern, ihre Aufgabenbereiche, Abwesenheiten,
+[Einschränkungen](#einschränkungen) und [Planer-Notizen](#planer-notiz). Der
+Admin verwaltet zusätzlich Rechte, Konten, Anmelde-Links und Einstellungen. Ein
+Admin hat das Planer-Recht ohnehin – bei ihm steht der Schalter **Darf planen**
+an und lässt sich nicht umlegen.
 
 | | Verkündiger | Gruppenaufseher und Gehilfe | Planer | Admin |
 | --- | --- | --- | --- | --- |
@@ -171,7 +172,7 @@ umlegen.
 | Programm holen, **Woche einrichten** (Anlass, Sonderwoche, Termine), Punkte unter „Unser Leben als Christ" anlegen, umbenennen, verschieben, Minuten | – | – | ✓ | ✓ |
 | **Auswertung** der Zuteilungen ansehen | – | – | ✓ | ✓ |
 | Die App mit anderen Rechten ansehen (im Profil) | – | – | – | ✓ |
-| Personen anlegen und ändern, Aufgabenbereiche, Abwesenheiten anderer, **Planer-Notizen** | – | – | ✓ | ✓ |
+| Personen anlegen und ändern, Aufgabenbereiche, Abwesenheiten anderer, **Einschränkungen** und **Planer-Notizen** | – | – | ✓ | ✓ |
 | Eine Person entfernen | – | – | ohne Konto | ✓ |
 | Rechte vergeben, Konten, Anmelde-Links, Einstellungen mit Trolleys | – | – | – | ✓ |
 
@@ -278,7 +279,9 @@ ihren Raum.
   übrigen folgen in derselben Reihenfolge.
 - Jede Zeile sagt, was für oder gegen die Person spricht: **rot** abwesend mit
   dem Zeitraum (antippen geht nicht, die App sagt warum), **„An diesem Tag
-  schon: Mikrofone"** bei einer Doppelbelegung (das darfst du trotzdem), sonst
+  schon: Mikrofone"** bei einer Doppelbelegung (das darfst du trotzdem), eine
+  [Einschränkung](#einschränkungen) wie **„Nur in geraden Wochen"** oder
+  **„Nicht zusammen mit …"** (auch das darfst du trotzdem), sonst
   **„zuletzt vor 6 Wochen"** in diesem Aufgabenbereich (wer in den geladenen
   Wochen gar nicht dran war, bekommt keinen Zusatz) und, was am anderen Tag der
   Woche schon ansteht („So Saalordner"). Rechts
@@ -293,13 +296,14 @@ ihren Raum.
   Programmpunkten nur die Programmpunkte – und den Vorsitz samt dem, was ihm
   folgt (Anfangsgebet, am Wochenende das Lesen, Vortrag des Vorsitzenden), als
   eine. Eine gestrichelte Strecke heißt: Für diese Woche ist kein Programm in
-  der App; ein leerer Ring: Diese Zusammenkunft fällt aus. Abwesende stehen am
-  Ende.
+  der App; ein leerer Ring: Diese Zusammenkunft fällt aus. Wen **Automatisch**
+  wegen einer Einschränkung überginge, steht blass weiter unten, Abwesende
+  stehen am Ende.
 - Hat jemand eine [Planer-Notiz](#planer-notiz), steht sie mit einem
   Zettel-Zeichen unter seiner Zeile, höchstens zwei Zeilen lang – etwa
-  „Schichtdienst, nur in geraden Wochen". Ist der Platz besetzt, steht die
-  Notiz dessen, der ihn hat, auch oben. Sie ist ein Hinweis, keine Sperre:
-  Zuteilen kannst du trotzdem.
+  „Kommt mit dem Bus, unter der Woche erst kurz nach Beginn". Ist der Platz
+  besetzt, steht die Notiz dessen, der ihn hat, auch oben. Sie ist ein Hinweis,
+  keine Sperre: Zuteilen kannst du trotzdem.
 
 ![Zuteilen mit Planer-Notiz](screenshots/planer-zuteilen-notiz.png)
 - **Am Computer** (breites Fenster) öffnet sich kein Blatt: Das Zuteilen steht
@@ -380,8 +384,8 @@ Knöpfen bleibt beim Scrollen oben stehen – auch unten bei den Hilfsdiensten
 ist **Plan senden** gleich da. **Automatisch** öffnet ein Blatt:
 
 - **Die Bereiche:** **Aufgaben im Programm** und **Hilfsdienste**, je mit ihrer
-  Besetzung („Besetzung: 5/8"). Vorgewählt ist, wo am gezeigten Tag etwas offen
-  ist; mit den Kästchen wählst du um.
+  Besetzung („Besetzung: 5/8"). Vorgewählt ist, wo im gewählten Umfang etwas
+  offen ist; mit den Kästchen wählst du um.
 - **Der Umfang:** **Nur Dienstag** (der Tag, den du gerade planst — bei euch
   vielleicht ein anderer) oder **Ganze Woche**, dann beide Zusammenkünfte. Eine
   ausgefallene Zusammenkunft zählt nicht mit, der Abend des
@@ -394,24 +398,33 @@ ist **Plan senden** gleich da. **Automatisch** öffnet ein Blatt:
   inzwischen von Hand anders besetzt hast. Einzelne Plätze nimmst du im
   Zuteilen-Blatt mit **Entfernen** heraus; ein Leeren ganzer Wochen gibt es
   nicht.
+- **Blieb etwas offen**, sagt es danach das Blatt **Offen geblieben**: je Platz,
+  wen die Automatik übergangen hat und warum – eingeschränkt („Karl Richter:
+  nur dienstags"), abwesend, oder wie viele an dem Tag schon eingeteilt sind.
+  Hat niemand den Aufgabenbereich, steht das da. **Zuteilen** führt gleich zum
+  Platz; am Handy kommst du danach zur Liste zurück, und der besetzte Platz
+  fehlt darin.
 - **[Planer-Notizen](#planer-notiz) kann die Automatik nicht lesen.** Hat sie
-  jemanden eingeteilt, der eine trägt, öffnet sich danach das Blatt
-  **Planer-Notizen beachten**: je Person ihr Name und ihre ganze Notiz. Prüfe,
-  ob es passt – einen Platz änderst du im Plan, alles nimmt **Rückgängig** in
-  der Meldung darunter zurück. **Fertig** schließt das Blatt. Dasselbe gilt
-  für **Automatisch** bei den Treffpunkten.
+  jemanden eingeteilt, der eine trägt, steht er mit seiner ganzen Notiz unter
+  **Planer-Notizen beachten** – im selben Blatt, und wenn alles besetzt ist,
+  als eigenes. Prüfe, ob es passt – einen Platz änderst du im Plan, alles nimmt
+  **Rückgängig** in der Meldung oben zurück. **Fertig** schließt das Blatt.
 
-![Planer-Notizen nach Automatisch](screenshots/planer-notiz-hinweis.png)
+Dasselbe Blatt gibt es nach **Automatisch** bei den Treffpunkten.
+
+![Offen geblieben nach Automatisch](screenshots/planer-offen-geblieben.png)
 
 Die Automatik wählt bevorzugt Personen mit der **geringsten Auslastung**, lässt
-Abwesende aus und vergibt niemanden doppelt am selben Tag. Ausnahmen: Der
-Vorsitz spricht das Anfangsgebet, liest am Wochenende den **Wachtturm** und hält
-den **Vortrag des Vorsitzenden**, wo das Arbeitsheft einen nennt – diese Plätze
-folgen ihm (von Hand änderbar). Für die Auslastung sind sie mit dem Vorsitz
-**eine** Aufgabe, solange er sie selbst hat; übernimmt sie ein anderer, zählen
-sie bei ihm. Im Zuteilen-Blatt des Vorsitzes stehen sie deshalb auch nicht als
-„An diesem Tag schon". Leitet er das Wachtturm-Studium selbst, liest ein
-anderer – den wählt die Automatik wie für jeden Platz.
+Abwesende aus, hält sich an die [Einschränkungen](#einschränkungen) und vergibt
+niemanden doppelt am selben Tag. Kann deshalb niemand, bleibt der Platz offen.
+Ausnahmen: Der Vorsitz spricht das Anfangsgebet, liest am Wochenende den
+**Wachtturm** und hält den **Vortrag des Vorsitzenden**, wo das Arbeitsheft
+einen nennt – diese Plätze folgen ihm (von Hand änderbar). Für die Auslastung
+sind sie mit dem Vorsitz **eine** Aufgabe, solange er sie selbst hat; übernimmt
+sie ein anderer, zählen sie bei ihm. Im Zuteilen-Blatt des Vorsitzes stehen
+sie deshalb auch nicht als „An diesem Tag schon". Leitet er das
+Wachtturm-Studium selbst, liest ein anderer – den wählt die Automatik wie für
+jeden Platz.
 Und den Leiter des Wachtturm-Studiums bestimmen **feste Rollen**, wenn dafür
 welche vergeben sind – meist steht er schon seit dem Holen in der Woche (siehe
 [Aufgabenbereiche](#aufgabenbereiche)). Externe Redner
@@ -1118,10 +1131,11 @@ daneben.
 - **+ Treffpunkt für diese Woche** legt einen einmaligen an, etwa einen
   Pioniertag: Gruppe (oder Versammlung), Wochentag, Uhrzeit und Ort. Ohne Ort
   nimmt er euren Saal.
-- **Automatisch** besetzt die offenen Leiter – **Rückgängig** in der Meldung
-  danach nimmt sie wieder heraus; **Plan senden** teilt die Woche mit. Beide
-  Knöpfe stehen am Handy unten in der Leiste, ab dem Tablet rechts neben der
-  Woche.
+- **Automatisch** besetzt die offenen Leiter – wer nur in geraden oder nur in
+  ungeraden Wochen kann ([Einschränkungen](#einschränkungen)), kommt nur in
+  diesen dran. **Rückgängig** in der Meldung danach nimmt sie wieder heraus;
+  **Plan senden** teilt die Woche mit. Beide Knöpfe stehen am Handy unten in
+  der Leiste, ab dem Tablet rechts neben der Woche.
 
 **Gruppenaufseher** können die Treffpunkte **ihrer** Gruppe selbst planen, ohne
 Admin zu sein – Uhrzeit, Ort, Leiter, zusätzliche Treffpunkte und den Grundplan
@@ -1415,6 +1429,8 @@ Oben stehen Name, Gruppe und Rolle, daneben der **Stift** für
 - **Meldet sich ein Gerät bei einem schon bestehenden Konto an**, erfährt das
   Konto davon: als Mitteilung **Neue Anmeldung** und per Push auf seinen
   anderen Geräten. So bleibt auch ein neu ausgestellter Link nicht unbemerkt.
+- **Einschränkungen** – woran sich **Automatisch** bei dieser Person hält
+  (siehe [Einschränkungen](#einschränkungen)).
 - **Planer-Notiz** – ein freier Hinweis fürs Zuteilen (siehe
   [Planer-Notiz](#planer-notiz)).
 - **Aufgabenbereiche** – als Chips, was die Person übernehmen darf, nach
@@ -1438,14 +1454,53 @@ lassen** – ihr Name bleibt dort als Text stehen, wie bisher. Beides entfernt
 die Person; **Abbrechen** lässt alles, wie es ist. Eine Nachricht bekommt sie
 dabei nicht mehr.
 
+### Einschränkungen
+
+Oben bei der Person – beim Admin unter der Konto-Karte – steht, woran sich
+**Automatisch** bei ihr hält. **Hinzufügen** (oder **Ändern**) öffnet ein
+Blatt; jeder Tipp darin gilt sofort:
+
+- **Wochen** – **Jede**, nur **Gerade** oder nur **Ungerade**, etwa bei
+  Schichtdienst. Gezählt werden die Kalenderwochen; darunter stehen die
+  nächsten drei und das Datum der ersten.
+- **Tage** – **Beide** oder nur einer der beiden Tage, an denen ihr
+  zusammenkommt. Wechselt eure Versammlung den Tag, geht die Einschränkung mit.
+- **Nicht zusammen mit** – **+ Person** nimmt jemanden dazu, das ✕ (mit
+  Rückfrage) wieder heraus. Das gilt für beide und steht bei beiden: In einer
+  Zusammenkunft ist höchstens einer von ihnen eingeteilt, etwa wenn bei Eltern
+  immer einer bei den Kindern bleibt. Am anderen Tag derselben Woche kann der
+  andere dran sein.
+
+> **Zum Jahreswechsel:** 2026 hat 53 Kalenderwochen. Auf die KW 53 folgt die
+> KW 1 – zwei ungerade Wochen nacheinander. Wer im Zwei-Wochen-Takt arbeitet,
+> hat danach die anderen Wochen frei; stelle dann von **Gerade** auf
+> **Ungerade** um oder umgekehrt.
+
+**Automatisch** teilt die Person nur ein, wo nichts davon dagegen spricht. Kann
+sonst niemand, bleibt der Platz offen, und das Blatt danach nennt den Grund
+(Abschnitt 3). Beim [Zuteilen](#2-planen-zuteilungen-vornehmen) steht der Grund
+in der Zeile. **Von Hand kannst du trotzdem zuteilen**, und wer schon eingeteilt
+ist, bleibt stehen. Kann der feste Leiter des Wachtturm-Studiums in einer Woche
+nicht, trägt die App seinen Vertreter ein. Bei den Treffpunkten zählen nur die
+Wochen – der Treffpunkt hat seinen eigenen Tag.
+
+Wer sich selbst für einen freien Platz meldet oder als Ersatz einspringt, den
+hält eine Einschränkung nicht auf. Auch die Reinigung und die Weiteren Pläne
+richten sich nicht danach: Dort gehen ganze Gruppen reihum, und eine einzelne
+Person trägst du selbst ein.
+
+Die Einschränkungen sehen **nur Admin und Planer** – die Person selbst nicht,
+auch nicht, mit wem sie nicht zusammen eingeteilt wird, und ein
+Gruppenaufseher nicht. Was sich so nicht einstellen lässt, gehört in die
+Planer-Notiz.
+
 ### Planer-Notiz
 
-Oben bei der Person – beim Admin unter der Konto-Karte – steht die
-**Planer-Notiz**: ein freier Hinweis fürs Zuteilen, etwa „Schichtdienst, nur in
-geraden Wochen" oder „Kommt mit dem Bus, unter der Woche erst kurz nach
-Beginn". **Hinzufügen** (oder **Ändern**, wenn schon eine dasteht) öffnet ein
-Blatt mit einem Textfeld für bis zu 500 Zeichen. Die Notiz gilt, wenn du das
-Blatt schließt (**Fertig**) – beim Tippen steht so kein halber Satz beim
+Unter den Einschränkungen steht die **Planer-Notiz**: ein freier Hinweis fürs
+Zuteilen, etwa „Kommt mit dem Bus, unter der Woche erst kurz nach Beginn" oder
+„Hilft gern beim Ton, aber nicht allein". **Hinzufügen** (oder **Ändern**, wenn
+schon eine dasteht) öffnet ein Blatt mit einem Textfeld für bis zu 500 Zeichen.
+Die Notiz gilt, wenn du das Blatt schließt (**Fertig**) – beim Tippen steht so kein halber Satz beim
 Zuteilen. Leerst du das Feld, ist die Notiz fort.
 
 Die Notiz sehen **nur Admin und Planer** – die Person selbst nicht, auch kein
@@ -1573,8 +1628,9 @@ Rollen in ihrer Folge.
   Den Leiter-Platz des Wachtturm-Studiums bekommt der feste Leiter von selbst:
   Schon beim **Holen** einer Woche steht er darin (siehe
   [Programm holen](#8-programm-holen)), und das automatische Zuteilen nimmt ihn
-  ebenso zuerst. Ist er am Tag der Zusammenkunft abwesend oder schon
-  eingeteilt – etwa mit dem öffentlichen Vortrag –, kommt sein Vertreter.
+  ebenso zuerst. Ist er am Tag der Zusammenkunft abwesend, durch eine
+  [Einschränkung](#einschränkungen) verhindert oder schon eingeteilt – etwa mit
+  dem öffentlichen Vortrag –, kommt sein Vertreter.
   Fehlen beide, bleibt der Platz beim Holen offen, und die Automatik verteilt
   ihn wie jeden anderen unter allen mit dem Bereich **Studium leiten**.
 
@@ -1602,9 +1658,11 @@ Das Blatt **Plätze freigeben?** nennt diese Plätze, dann wählst du:
 - **Abbrechen** – nichts ändert sich.
 
 Was nicht mehr passt, entscheidet dieselbe Regel wie die Auswahl beim Zuteilen:
-der Bereich, die Rolle und das Geschlecht. Vergangenes bleibt, wie es war, und
-eine ausgefallene Zusammenkunft lässt die App unberührt. Wer einen Bereich
-dazubekommt, verliert nichts – dann kommt keine Frage.
+der Bereich, die Rolle und das Geschlecht. Mit dem Vorsitz gehen auch die Plätze,
+die ihm folgen (Anfangsgebet, am Wochenende das Lesen) – außer die Person darf
+sie auch ohne ihn. Vergangenes bleibt, wie es war, und eine ausgefallene
+Zusammenkunft lässt die App unberührt. Wer einen Bereich dazubekommt, verliert
+nichts – dann kommt keine Frage.
 
 ### Rechte
 
@@ -2145,10 +2203,10 @@ Programmsprache später nach und ist sie anders aufgebaut, erscheint der Kasten
 ebenso. Bei einer gewöhnlichen Woche erscheint er nicht.
 
 Mit beiden Arten zu übernehmen steht der **feste Leiter des Wachtturm-Studiums**
-gleich in der Woche – ist er am Tag der Zusammenkunft abwesend oder schon
-eingeteilt (etwa mit dem öffentlichen Vortrag aus dem Vortragsplan), sein
-Vertreter. Kann keiner von beiden oder ist keine feste Rolle vergeben, bleibt
-der Platz offen (siehe [Aufgabenbereiche](#aufgabenbereiche)).
+gleich in der Woche – ist er am Tag der Zusammenkunft abwesend, eingeschränkt
+oder schon eingeteilt (etwa mit dem öffentlichen Vortrag aus dem Vortragsplan),
+sein Vertreter. Kann keiner von beiden oder ist keine feste Rolle vergeben,
+bleibt der Platz offen (siehe [Aufgabenbereiche](#aufgabenbereiche)).
 
 Jedes Holen bringt genau eine weitere Woche, und es läuft nicht von selbst.
 Liegt die zuletzt geholte Woche schon zurück, beginnt es bei der laufenden –
@@ -2352,9 +2410,9 @@ nur die eigenen. Den **Grund** einer Abwesenheit sieht nur, wem sie gehört,
 und der Admin; Planer brauchen für die Planung nur den Zeitraum. E‑Mail‑Adressen
 speichert die App gar nicht.
 
-Personen und ihre Planer-Notizen, Gruppen, Dienste, der Grundplan der
-Treffpunkte, die Trolleys und die Konten haben kein Alter. Sie bleiben, bis du
-sie änderst oder entfernst.
+Personen mit ihren Einschränkungen und Planer-Notizen, Gruppen, Dienste, der
+Grundplan der Treffpunkte, die Trolleys und die Konten haben kein Alter. Sie
+bleiben, bis du sie änderst oder entfernst.
 
 Beim Blättern reicht die App deshalb höchstens ein Jahr zurück. Auch ein Import
 aus New World Scheduler übernimmt nichts, was älter ist.

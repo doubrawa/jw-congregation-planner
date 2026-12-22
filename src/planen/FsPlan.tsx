@@ -5,7 +5,7 @@ import { Zeichen } from '../bausteine/Zeichen'
 import { BesuchsMarke } from '../components/BesuchsMarke'
 import { EntfernenKnopf } from '../components/EntfernenKnopf'
 import { Sheet } from '../components/Sheet'
-import { treffpunktTagLabel, treffpunktTitel } from '../components/treffpunkt-beschriftung'
+import { treffpunktAuswahl, treffpunktTagLabel, treffpunktTitel } from '../components/treffpunkt-beschriftung'
 import { fsInGruppe, fsKonfliktVon, fsWeekConflicts, nachWochentag, NEUER_TREFFPUNKT } from '../data/fs'
 import { rechteVon, treffpunktGruppe } from '../data/rechte'
 import type { FsInstance } from '../data/types'
@@ -57,11 +57,7 @@ export function FsPlan() {
   )
   const titel = (inst: FsInstance): string => treffpunktTitel(inst, state.groups, i18n)
 
-  const openLeader = (inst: FsInstance) =>
-    dispatch({
-      type: 'openSlot',
-      sel: { kind: 'fs', wi, instId: inst.id, label: titel(inst), priv: 'treffpunkt', groups: false },
-    })
+  const openLeader = (inst: FsInstance) => dispatch({ type: 'openSlot', sel: treffpunktAuswahl(inst, wi, state.groups, i18n) })
 
   return (
     <>

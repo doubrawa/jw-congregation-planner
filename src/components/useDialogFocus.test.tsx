@@ -182,4 +182,39 @@ describe('Beim Schließen kehrt der Fokus zurück', () => {
     rerender(<Buehne offen={false} kinder={DREI} />)
     expect(document.activeElement).toBe(ausloeser)
   })
+
+  /*
+    Zwei Blätter übereinander: „Zuteilen" an einem offenen Platz öffnet das
+    Zuteilen darüber. Ist der Platz besetzt, fällt seine Zeile samt Knopf aus
+    der Liste — und der Fokus landete auf der Seite hinter dem Blatt, aus dem
+    die Tab-Taste dann hinausführt.
+  */
+  function Gestapelt({ oben, zeile }: { oben: boolean; zeile: boolean }) {
+    return (
+      <>
+        <Dialog kinder={<>{zeile && <button type="button" className="zuteilen">Zuteilen</button>}<button type="button">Fertig</button></>} />
+        {oben && <Dialog kinder={DREI} />}
+      </>
+    )
+  }
+  const gestapelt = () => {
+    const wurzel = document.body.appendChild(document.createElement('div'))
+    const { rerender, container } = render(<Gestapelt oben={false} zeile />, { container: wurzel })
+    container.querySelector<HTMLElement>('.zuteilen')!.focus()
+    rerender(<Gestapelt oben zeile />)
+    expect(document.activeElement).toBe(container.querySelector('.a'))
+    return { rerender, container }
+  }
+
+  it('gibt es den Knopf darunter nicht mehr, geht er an das Blatt darunter', () => {
+    const { rerender, container } = gestapelt()
+    rerender(<Gestapelt oben={false} zeile={false} />)
+    expect(document.activeElement).toBe(container.querySelector('.dlg'))
+  })
+
+  it('steht der Knopf noch da, geht er an den Knopf — wer nichts gewählt hat, ist wieder an seiner Zeile', () => {
+    const { rerender, container } = gestapelt()
+    rerender(<Gestapelt oben={false} zeile />)
+    expect(document.activeElement).toBe(container.querySelector('.zuteilen'))
+  })
 })

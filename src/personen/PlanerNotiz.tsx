@@ -10,9 +10,9 @@ import { useT } from '../i18n/useT'
 
 /**
  * **Die Planer-Notiz einer Person** — ein freier Hinweis, den das Zuteilen
- * unter ihrem Namen zeigt („Schichtdienst, nur in geraden Wochen"). Admin und
- * Planer lesen und schreiben sie, sonst niemand (`planer_notizen`); die Karte
- * steht deshalb nur bei ihnen.
+ * unter ihrem Namen zeigt („Fährt nur mit dem Bus"). Admin und Planer lesen und
+ * schreiben sie, sonst niemand (`planer_notizen`); die Karte steht deshalb nur
+ * bei ihnen.
  *
  * Offline fehlt sie ganz: Die Momentaufnahme trägt keine Notizen
  * (`lib/snapshot.ts`), und die Karte sagte sonst „Hinzufügen", als hätte die

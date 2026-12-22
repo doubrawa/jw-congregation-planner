@@ -104,11 +104,12 @@ export function assignmentsInMeeting(
   // Folgt der bearbeitete Platz dem Vorsitz (Anfangsgebet, Vortrag des
   // Vorsitzenden), ist der Vorsitz desselben Mannes kein Doppel, sondern der
   // Grund — sonst stünde der Richtige als „heute schon Vorsitz" weiter unten
-  // in der Liste. Umgekehrt ist beim Vorsitz selbst, was ihm folgt, kein
-  // Doppel: Mit dem Vorsitz ist es eine Aufgabe (`aufgabenIn` in
+  // in der Liste. Ebenso, was ihm sonst noch folgt: Am Anfangsgebet ist das
+  // Lesen des Vorsitzenden keins. Umgekehrt ist beim Vorsitz selbst, was ihm
+  // folgt, kein Doppel: Mit dem Vorsitz ist es eine Aufgabe (`aufgabenIn` in
   // `auslastung.ts`) — auch bei dem, der das Gebet hat und Vorsitzender würde.
   const vorsitz = folgtAuswahlDemVorsitz(meeting, exclude) ? vorsitzPlatz(meeting) : undefined
-  const beimVorsitz = istAuswahlDerVorsitz(meeting, exclude)
+  const mitVorsitz = istAuswahlDerVorsitz(meeting, exclude) || gehoertZu(vorsitz, person)
   // Programm (beide Räume) und Ratgeber in einem Durchlauf: die Plätze der
   // Zusätzlichen Klasse sind gleichwertige Zuteilungen. Ohne sie bliebe der
   // Hinweis „heute schon zugeteilt" aus, das Dashboard zeigte „frei" für
@@ -124,7 +125,7 @@ export function assignmentsInMeeting(
       continue
     }
     if (platz.slot === vorsitz) continue
-    if (beimVorsitz && folgtDemVorsitzIn(meeting, platz.section, platz.slot)) continue
+    if (mitVorsitz && folgtDemVorsitzIn(meeting, platz.section, platz.slot)) continue
     const { slot, si, item, ii, ni, aux } = platz
     if (
       exclude?.kind === 'part' &&

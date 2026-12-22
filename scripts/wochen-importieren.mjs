@@ -160,9 +160,9 @@ export function nurNeue(vorhandeneStarts, wochen) {
 
 /**
  * Die Einordnung der App, bestückt mit dieser Versammlung: Grundplan,
- * Gruppenbesuche, vorgemerkte Termine und Vorträge, Personen und Abwesenheiten gelesen und
- * umgesetzt wie beim Laden der App (`src/lib/zeilen.ts`), dieselbe Reihenfolge
- * wie dort.
+ * Gruppenbesuche, vorgemerkte Termine und Vorträge, Personen, Abwesenheiten und
+ * Einschränkungen gelesen und umgesetzt wie beim Laden der App
+ * (`src/lib/zeilen.ts`), dieselbe Reihenfolge wie dort.
  */
 async function einordnungFuer(rest, cong) {
   appCodeBereit()
@@ -172,7 +172,7 @@ async function einordnungFuer(rest, cong) {
     import('../supabase/functions/_shared/planung.ts'),
   ])
   const meine = `congregation_id=eq.${cong.id}`
-  const [regeln, besuche, anlaesse, vortraege, personen, abwesenheiten] = await Promise.all([
+  const [regeln, besuche, anlaesse, vortraege, personen, abwesenheiten, wann, paare] = await Promise.all([
     rest(`fs_rules?select=*&${meine}&order=created_at`),
     rest(`gruppenbesuche?select=id,woche,grp,person_id&${meine}&order=woche`),
     rest(`anlaesse?select=id,woche,art,von,bis,zeit,ort&${meine}&order=woche`),
@@ -181,6 +181,8 @@ async function einordnungFuer(rest, cong) {
     // Seitenweise: Über 1000 Zeilen schnitte PostgREST still ab, und der feste
     // Studienleiter käme in eine Woche, in der er fehlt.
     alleZeilen(rest, `absences?select=*&${meine}&order=from_date,id`),
+    rest(`einschraenkungen?select=person_id,wochen,zusammenkunft&${meine}`),
+    rest(`nicht_zusammen?select=person_a,person_b&${meine}`),
   ])
   const kontext = {
     zeiten: zeitenAus(cong),
@@ -191,6 +193,7 @@ async function einordnungFuer(rest, cong) {
     vortraege: vortraege.map(zeilen.vortragFromRow),
     persons: personen.map(zeilen.personFromRow),
     absences: abwesenheiten.map(zeilen.absenceFromRow),
+    einschraenkungen: zeilen.einschraenkungenFromRows(wann, paare),
   }
   return (roh) => neueWocheEinordnen(roh, kontext)
 }

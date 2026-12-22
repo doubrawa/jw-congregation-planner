@@ -1,5 +1,5 @@
 import { fsTag } from '../data/fs'
-import type { FsInstance, Group } from '../data/types'
+import type { FsInstance, Group, SlotSelection } from '../data/types'
 import type { Dict } from '../i18n/ui'
 import type { I18n } from '../i18n/useT'
 import { gebundenesDatum } from './datum-anzeige'
@@ -37,6 +37,16 @@ export function treffpunktTitel(
   if (inst.grp == null) return i18n.t.fsVers
   const gruppe = groups.find((g) => g.id === inst.grp)
   return gruppe ? i18n.tu(gruppe.name) : i18n.t.gruppeLbl
+}
+
+/** Die Auswahl für den Leiter eines Treffpunkts — das Gegenstück zu `auswahlFuer` bei den Zusammenkünften. */
+export function treffpunktAuswahl(
+  inst: FsInstance,
+  wi: number,
+  groups: readonly Group[],
+  i18n: Pick<I18n, 't' | 'tu'>,
+): Extract<SlotSelection, { kind: 'fs' }> {
+  return { kind: 'fs', wi, instId: inst.id, label: treffpunktTitel(inst, groups, i18n), priv: 'treffpunkt', groups: false }
 }
 
 /** Die Worte der Häufigkeiten einer Regel (`FsRule.monthly`): jede Woche, der n-te Wochentag im Monat. */

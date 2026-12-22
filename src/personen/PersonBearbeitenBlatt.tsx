@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom'
 import { useApp } from '../app/context'
 import { BlattFeld } from '../bausteine/BlattFeld'
 import { Wahl } from '../bausteine/Wahl'
-import { EntfernenKnopf } from '../components/EntfernenKnopf'
 import { Sheet } from '../components/Sheet'
 import { useUebernehmen } from '../components/useUebernehmen'
 import { ROLE_ORDER } from '../data/constants'
@@ -11,6 +10,7 @@ import { familyMembers, isNameless, namensDublette, personCompare, personLabel }
 import type { Person, Role } from '../data/types'
 import { ROLE_KEY } from '../i18n/ui'
 import { fill, useT } from '../i18n/useT'
+import { PersonChips } from './PersonChips'
 import { useAendernMitPlaetzen } from './useAendernMitPlaetzen'
 
 /**
@@ -155,20 +155,10 @@ export function PersonBearbeitenBlatt({ person, onClose }: { person: Person; onC
             </BlattFeld>
             <div className="blatt-feld">
               <span className="feld-marke">{t.familieLabel}</span>
-              {familie.length > 0 && (
-                <div className="person-familie">
-                  {familie.map((m) => (
-                    <span key={m.id} className="person-familie-chip" dir="auto">
-                      {personLabel(m)}
-                      <EntfernenKnopf
-                        className="person-familie-weg"
-                        frage={t.entfernenSicher}
-                        onEntfernen={() => dispatch({ type: 'setFamily', id: person.id, memberId: m.id, add: false })}
-                      />
-                    </span>
-                  ))}
-                </div>
-              )}
+              <PersonChips
+                personen={familie}
+                onEntfernen={(m) => dispatch({ type: 'setFamily', id: person.id, memberId: m.id, add: false })}
+              />
               <select
                 className="feld-wahl"
                 aria-label={t.familieHinzu}

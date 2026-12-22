@@ -157,7 +157,7 @@ describe('Auto-Zuteilung mit Zusätzlicher Klasse (10 Wochen)', () => {
     klassenPlatz.pid = nurEine.id
     expect(hauptsaalPlatz.name, 'der Hauptsaal-Platz muss offen sein').toBe('')
 
-    const { weeks: fertig, unfilled } = autoAssignMeeting(
+    const { weeks: fertig, offen } = autoAssignMeeting(
       weeks2, 0, 'mid', [nurEine], DEMO_SERVICES, [], 'parts',
     )
 
@@ -169,7 +169,7 @@ describe('Auto-Zuteilung mit Zusätzlicher Klasse (10 Wochen)', () => {
       stellen.push(aux ? 'Klasse' : 'Saal')
     }
     expect(stellen, stellen.join(' + ')).toEqual(['Klasse'])
-    expect(unfilled, 'nicht besetzbare Plätze').toBeGreaterThan(0)
+    expect(offen.length, 'nicht besetzbare Plätze').toBeGreaterThan(0)
   })
 
   it('der Gesprächspartner passt zum Führer DESSELBEN Raums', () => {

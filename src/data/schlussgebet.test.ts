@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildDemoWeeks, DEMO_GROUPS, DEMO_PERSONS, DEMO_SERVICES } from '../../tests/testdaten/testdaten'
 import { bedarfJeBereich } from './bedarf'
+import { KEINE_EINSCHRAENKUNGEN } from './einschraenkungen'
 import { istArt } from './helpers'
 import { allePlaetze, platzMitZusage } from './plaetze'
 import { autoAssignMeeting, rangfolgeFuer, zuteilbarePlaetze } from './planung/automatik'
@@ -84,7 +85,7 @@ describe('Niemand wird dafür eingeteilt', () => {
   it('die Automatik lässt es leer und zählt es nicht als unbesetzbar', () => {
     const ergebnis = autoAssignMeeting(ohneSchlussgebet('we'), 0, 'we', DEMO_PERSONS, DEMO_SERVICES, DEMO_GROUPS)
     expect(schlussgebet(ergebnis.weeks[0]!.we).name).toBe('')
-    expect(ergebnis.unfilled).toBe(0)
+    expect(ergebnis.offen).toEqual([])
   })
 
   it('unter der Woche besetzt sie es', () => {
@@ -96,7 +97,7 @@ describe('Niemand wird dafür eingeteilt', () => {
     const rang = (tab: MeetingKey) => {
       const weeks = ohneSchlussgebet(tab)
       const sel: MeetingSlotSelection = { kind: 'part', wi: 0, tab, si: abschluss(weeks[0]![tab]).si, ii: 0, ni: 0, priv: 'gebet', label: '', groups: false }
-      return rangfolgeFuer(weeks, sel, DEMO_PERSONS, DEMO_SERVICES, DEMO_GROUPS, new Set())
+      return rangfolgeFuer(weeks, sel, DEMO_PERSONS, DEMO_SERVICES, DEMO_GROUPS, new Set(), KEINE_EINSCHRAENKUNGEN)
     }
     expect(rang('we')).toEqual([])
     expect(rang('mid').length).toBeGreaterThan(0)

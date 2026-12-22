@@ -12,14 +12,14 @@ import { isViewAction } from './readonly'
 import { reducer } from './reducer'
 
 /**
- * **Die Planer-Notiz im Zustand** — und der Hinweis nach „Automatisch".
+ * **Die Planer-Notiz im Zustand** — und was „Automatisch" davon vorlegt.
  *
- * Eine Notiz ist freier Text („Schichtdienst, nur in geraden Wochen"). Die
- * Automatik kann sie nicht lesen und teilt ein, als stünde sie nicht da; die
- * App legt deshalb danach vor, wen sie eben eingeteilt hat, der eine trägt.
- * Ohne das Vorlegen sähe der Planer die Notiz erst, wenn er den Platz
- * zufällig öffnet — oder gar nicht, und der Bruder mit Schichtdienst stünde
- * in der ungeraden Woche im Plan.
+ * Eine Notiz ist freier Text („Kommt unter der Woche erst kurz nach Beginn").
+ * Die Automatik kann sie nicht lesen und teilt ein, als stünde sie nicht da;
+ * die App legt deshalb danach vor, wen sie eben eingeteilt hat, der eine trägt.
+ * Ohne das Vorlegen sähe der Planer die Notiz erst, wenn er den Platz zufällig
+ * öffnet — oder gar nicht, und wer erst nach Beginn kommt, stünde als
+ * Eingangsordner im Plan.
  */
 
 // Ohne die Notizen der Entwicklerseite: Jeder Fall setzt seine eigenen.
@@ -89,9 +89,9 @@ describe('Die Notiz setzen', () => {
     expect(notizText('y'.repeat(PLANER_NOTIZ_MAX))).toHaveLength(PLANER_NOTIZ_MAX)
   })
 
-  it('offline ist das Setzen gesperrt, das Schließen des Hinweises nicht', () => {
+  it('offline ist das Setzen gesperrt, das Schließen des Blatts nach „Automatisch" nicht', () => {
     expect(isViewAction('planerNotizSetzen')).toBe(false)
-    expect(isViewAction('notizHinweisWeg')).toBe(true)
+    expect(isViewAction('autoErgebnisWeg')).toBe(true)
   })
 })
 
@@ -117,32 +117,32 @@ describe('Nach „Automatisch": wer eine Notiz trägt, kommt vor den Planer', ()
     const niemand = leer().persons.find((p) => !eingeteilte(probe).includes(p.id))!.id
     const s = { ...leer(), planerNotizen: { [a!]: 'A', [b!]: 'B', [niemand]: 'nicht eingeteilt' } }
     const nach = reducer(s, { type: 'autoAssign', scope: 'all', umfang: 'woche' })
-    expect([...(nach.notizHinweis ?? [])].sort()).toEqual([a, b].sort())
+    expect([...(nach.autoErgebnis?.mitNotiz ?? [])].sort()).toEqual([a, b].sort())
   })
 
-  it('Gegenprobe: ohne Notiz unter den Eingeteilten bleibt der Hinweis aus', () => {
+  it('Gegenprobe: ohne Notiz unter den Eingeteilten nennt es niemanden', () => {
     const nach = reducer(leer(), { type: 'autoAssign', scope: 'all', umfang: 'woche' })
     expect(eingeteilte(nach).length).toBeGreaterThan(0)
-    expect(nach.notizHinweis).toBeNull()
+    expect(nach.autoErgebnis?.mitNotiz ?? []).toEqual([])
   })
 
-  it('„Rückgängig" räumt ihn ab — die Einteilung, auf die er wies, ist fort', () => {
+  it('„Rückgängig" räumt es ab — die Einteilung, von der es handelt, ist fort', () => {
     const probe = reducer(leer(), { type: 'autoAssign', scope: 'parts' })
     const [a] = eingeteilte(probe)
     const nach = reducer({ ...leer(), planerNotizen: { [a!]: 'A' } }, { type: 'autoAssign', scope: 'parts' })
-    expect(nach.notizHinweis).toEqual([a])
+    expect(nach.autoErgebnis?.mitNotiz).toEqual([a])
     const aktion = nach.toast?.handlung?.aktion
     expect(aktion?.type).toBe('autoZurueck')
-    expect(reducer(nach, aktion!).notizHinweis).toBeNull()
+    expect(reducer(nach, aktion!).autoErgebnis).toBeNull()
   })
 
-  it('Schließen und jeder Wechsel des Bildschirms räumen ihn ab', () => {
-    const s = { ...leer(), notizHinweis: ['p-x'] }
-    expect(reducer(s, { type: 'notizHinweisWeg' }).notizHinweis).toBeNull()
-    expect(reducer(s, { type: 'navigate', screen: 'start' }).notizHinweis).toBeNull()
-    // Ohne Hinweis ändert Schließen nichts.
+  it('Schließen und jeder Wechsel des Bildschirms räumen es ab', () => {
+    const s = { ...leer(), autoErgebnis: { woche: '2026-09-07', besetzt: 1, offen: [], mitNotiz: ['p-x'] } }
+    expect(reducer(s, { type: 'autoErgebnisWeg' }).autoErgebnis).toBeNull()
+    expect(reducer(s, { type: 'navigate', screen: 'start' }).autoErgebnis).toBeNull()
+    // Ist nichts vorgelegt, ändert Schließen nichts.
     const ohne = leer()
-    expect(reducer(ohne, { type: 'notizHinweisWeg' })).toBe(ohne)
+    expect(reducer(ohne, { type: 'autoErgebnisWeg' })).toBe(ohne)
   })
 
   it('auch die Treffpunkt-Automatik legt vor', () => {
@@ -150,7 +150,7 @@ describe('Nach „Automatisch": wer eine Notiz trägt, kommt vor den Planer', ()
     const leiter = leiterDerWoche(reducer(leer, { type: 'fsAutoAssign', onlyGroup: null }))
     expect(leiter.length, 'die Treffpunkt-Automatik hat niemanden eingeteilt').toBeGreaterThan(0)
     const nach = reducer({ ...leer, planerNotizen: { [leiter[0]!]: 'Leitet nur samstags' } }, { type: 'fsAutoAssign', onlyGroup: null })
-    expect(nach.notizHinweis).toEqual([leiter[0]])
+    expect(nach.autoErgebnis?.mitNotiz).toEqual([leiter[0]])
   })
 
   it('in der Ansicht als Gruppenaufseher nicht — er liest keine Notizen', () => {
@@ -161,9 +161,9 @@ describe('Nach „Automatisch": wer eine Notiz trägt, kommt vor den Planer', ()
       { ...leer, planerNotizen: notizen, ansicht: { stufe: 'gruppenaufseher', gruppe } },
       { type: 'fsAutoAssign', onlyGroup: gruppe },
     )
-    // Eingeteilt hat sie jemanden mit Notiz — sonst bliebe der Hinweis aus dem falschen Grund aus.
+    // Eingeteilt hat sie jemanden mit Notiz — sonst fehlte er aus dem falschen Grund.
     expect(leiterDerWoche(nach).filter((id) => notizen[id]).length).toBeGreaterThan(0)
-    expect(nach.notizHinweis).toBeNull()
+    expect(nach.autoErgebnis?.mitNotiz ?? []).toEqual([])
   })
 })
 
@@ -177,7 +177,7 @@ describe('eingeteiltMitNotiz', () => {
       { key: 'k5', name: 'C', pid: 'p-c' },
     ]
     expect(eingeteiltMitNotiz(gesetzt, { 'p-a': 'a', 'p-b': 'b' })).toEqual(['p-b', 'p-a'])
-    expect(eingeteiltMitNotiz(gesetzt, { 'p-z': 'z' })).toBeNull()
-    expect(eingeteiltMitNotiz([], { 'p-a': 'a' })).toBeNull()
+    expect(eingeteiltMitNotiz(gesetzt, { 'p-z': 'z' })).toEqual([])
+    expect(eingeteiltMitNotiz([], { 'p-a': 'a' })).toEqual([])
   })
 })

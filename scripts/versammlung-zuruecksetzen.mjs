@@ -197,6 +197,9 @@ export const LEEREN = [
   // Und die Planer-Notizen — sie hängen an den Personen, die hier gehen
   // (eine Kaskade nähme sie ohnehin mit), und gelten dem alten Bestand.
   'planer_notizen',
+  // Und die Einschränkungen für „Automatisch" — aus demselben Grund.
+  'einschraenkungen',
+  'nicht_zusammen',
   // Fehlermeldungen von den Geräten (T171): Sie zeigen auf einen Bildschirm in
   // einem Bestand, den dieses Skript gerade wegräumt. Ein Fehler von vorher
   // sagt über den neuen Stand nichts.

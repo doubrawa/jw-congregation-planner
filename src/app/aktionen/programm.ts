@@ -91,6 +91,7 @@ export function programm(state: AppState, action: ProgrammAktion): AppState {
         vortraege: state.vortraege,
         persons: state.persons,
         absences: state.absences,
+        einschraenkungen: state.einschraenkungen,
       })
       return {
         ...state,

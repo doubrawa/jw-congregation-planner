@@ -34,7 +34,7 @@ import { AlleGelesen } from '../mitteilungen/AlleGelesen'
 import { MitteilungenScreen } from '../mitteilungen/MitteilungenScreen'
 import { PersonenScreen } from '../personen/PersonenScreen'
 import { AssignSheet } from '../planen/AssignSheet'
-import { NotizHinweisBlatt } from '../planen/NotizHinweisBlatt'
+import { AutoErgebnisBlatt } from '../planen/AutoErgebnisBlatt'
 import { PlanenScreen } from '../planen/PlanenScreen'
 import { PlanungScreen, PlanungWochenScreen } from '../planen/PlanungScreen'
 import { unteransichtDesPlans, zuteilenInSpalte } from '../planen/planen-raster'
@@ -431,8 +431,10 @@ export function AppShell() {
             mitten in derselben Taste einen frischen `CloseWatcher` — der die
             Taste ein zweites Mal verarbeitete und es gleich mit schloss.
           */}
-          {zuteilenBlatt && blatt(<AssignSheet sel={zuteilenBlatt} />)}
-          {state.notizHinweis && blatt(<NotizHinweisBlatt personen={state.notizHinweis} />)}
+          {/* Darüber das Zuteilen: „Zuteilen" an einem offen gebliebenen Platz kommt danach hierher zurück. */}
+          {state.autoErgebnis &&
+            blatt(<AutoErgebnisBlatt ergebnis={state.autoErgebnis} inSpalte={zuteilenInSpalte(state, desktop)} />)}
+          {zuteilenBlatt && blatt(<AssignSheet sel={zuteilenBlatt} oben={state.autoErgebnis !== null} />)}
           {state.langSheetOpen && blatt(<LanguageSheet />)}
           {state.svcSheet && blatt(<HilfsdienstBlatt svcKey={state.svcSheet} />)}
           {state.s89 && blatt(<S89Sheet payload={state.s89} />)}

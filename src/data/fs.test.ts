@@ -312,8 +312,7 @@ describe('fsAutoAssign (Treffpunkt-Leiter automatisch)', () => {
   it('besetzt offene Leiter ausgewogen mit qualifizierten Personen', () => {
     const week = [inst({ id: 'a', wd: 1 }), inst({ id: 'b', wd: 3 })]
     const persons = [tpLeader({ id: 'p1', fn: 'Anton' }), tpLeader({ id: 'p2', fn: 'Bernd' })]
-    const { fsWeeks, count } = fsAutoAssign([week], 0, persons)
-    expect(count).toBe(2)
+    const { fsWeeks } = fsAutoAssign([week], 0, persons)
     const leaders = fsWeeks[0]!.map((i) => i.leader)
     expect(leaders.every(Boolean)).toBe(true)
     expect(new Set(leaders).size).toBe(2) // Lastausgleich → zwei verschiedene
@@ -377,8 +376,7 @@ describe('fsAutoAssign (Treffpunkt-Leiter automatisch)', () => {
 
   it('lässt bereits gesetzte Leiter unangetastet; ohne Kandidaten bleibt offen', () => {
     const week = [inst({ id: 'a', wd: 1, leader: 'Fix Belegt' }), inst({ id: 'b', wd: 3 })]
-    const { fsWeeks, count } = fsAutoAssign([week], 0, []) // keine qualifizierten Kandidaten
-    expect(count).toBe(0)
+    const { fsWeeks } = fsAutoAssign([week], 0, []) // keine qualifizierten Kandidaten
     expect(fsWeeks[0]![0]!.leader).toBe('Fix Belegt')
     expect(fsWeeks[0]![1]!.leader).toBe('')
   })
@@ -386,8 +384,7 @@ describe('fsAutoAssign (Treffpunkt-Leiter automatisch)', () => {
   it('onlyGroup besetzt nur Treffpunkte der Gruppe', () => {
     const week = [inst({ id: 'a', grp: null, wd: 1 }), inst({ id: 'b', grp: 'g1', wd: 3 })]
     const persons = [tpLeader({ id: 'p1', fn: 'Anton' })]
-    const { fsWeeks, count } = fsAutoAssign([week], 0, persons, 'g1')
-    expect(count).toBe(1)
+    const { fsWeeks } = fsAutoAssign([week], 0, persons, 'g1')
     expect(fsWeeks[0]!.find((i) => i.grp == null)?.leader).toBe('')
     expect(fsWeeks[0]!.find((i) => i.grp === 'g1')?.leader).toBe('Anton Muster')
   })
@@ -407,8 +404,7 @@ describe('Treffpunkt-Leiter automatisch zurücknehmen', () => {
 
   it('leert die eben gesetzten Leiter — ein schon gesetzter bleibt', () => {
     const vorher = [[inst({ id: 'a', wd: 1, leader: 'Fix Belegt' }), inst({ id: 'b', wd: 3 })]]
-    const { fsWeeks: nachher, count } = fsAutoAssign(vorher, 0, [tpLeader({ id: 'p1', fn: 'Anton' })])
-    expect(count).toBe(1)
+    const { fsWeeks: nachher } = fsAutoAssign(vorher, 0, [tpLeader({ id: 'p1', fn: 'Anton' })])
     const { fsWeeks, frei } = zuruecknehmen(vorher, nachher)
     expect(frei).toEqual([fsTaskKey(KENNUNG, 'b')])
     expect(fsWeeks[0]!.map((i) => i.leader)).toEqual(['Fix Belegt', ''])

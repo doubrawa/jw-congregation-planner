@@ -15,14 +15,16 @@ import { AutomatikFuss } from './AutomatischBlatt'
 export function TreffpunkteAutomatikBlatt({ onClose }: { onClose: () => void }) {
   const { state, dispatch } = useApp()
   const { t } = useT()
-  const onlyGroup = treffpunktGruppe(rechteVon(state))
+  const rechte = rechteVon(state)
+  const onlyGroup = treffpunktGruppe(rechte)
   const treffpunkte = (state.fsWeeks[state.week] ?? []).filter((i) => fsInGruppe(i, onlyGroup))
   const besetzt = treffpunkte.filter((i) => i.leader).length
 
   return (
     <Sheet label={t.autoTitel} title={t.autoTitel} onClose={onClose}>
       <div className="sheet-inhalt automatisch">
-        <p className="klein-text">{t.autoHinweis}</p>
+        {/* Der Gruppenaufseher sieht keine Einschränkungen, also wirken bei ihm auch keine. */}
+        <p className="klein-text">{rechte.zuteilen ? t.autoHinweisPlaner : t.autoHinweis}</p>
         <div className="auto-bereiche">
           <div className="auto-bereich">
             <span className="auto-bereich-text">

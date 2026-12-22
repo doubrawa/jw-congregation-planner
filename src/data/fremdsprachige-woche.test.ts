@@ -640,7 +640,7 @@ describe('Auto-Zuteilung arbeitet auf jeder Sprachfassung gleich', () => {
     for (const code of FREMD) {
       const eigen = autoAssignMeeting([wocheIn(code)], 0, 'mid', KANDIDATEN, DIENSTE)
       expect(eigen.count, `${code}: ${eigen.count} statt ${deutsch.count}`).toBe(deutsch.count)
-      expect(eigen.unfilled, code).toBe(deutsch.unfilled)
+      expect(eigen.offen, code).toEqual(deutsch.offen)
     }
   })
 })

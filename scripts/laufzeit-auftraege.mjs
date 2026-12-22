@@ -86,6 +86,8 @@ export const BLATT_ZUSTAENDE = [
   { name: 'Sprache', zustand: 's=einstellungen&blatt=sprache', warten: '.lang-list' },
   { name: 'Übernehmen', zustand: 's=freie&pl=0&me=p9&blatt=uebernehmen', warten: '.sheet-inhalt.uebernehmen' },
   { name: 'Planer-Notizen', zustand: 's=planen&tab=mid&blatt=notizen', warten: '.notiz-hinweis-liste' },
+  { name: 'Offen geblieben', zustand: 's=planen&tab=mid&blatt=offen', warten: '.auto-offen' },
+  { name: 'Einschränkungen', zustand: 's=personen&p=p1', klicks: ['.person-karte:has(.einschr-liste) .person-aendern'], warten: '.einschr-paare' },
   { name: 'Woche einrichten', zustand: 's=planen&tab=mid', klicks: ['.woche-einrichten-knopf'], warten: '.einrichten-karte' },
   { name: 'Programm', zustand: 's=planen&tab=mid', klicks: ['.woche-einrichten-knopf', '.einrichten-verweis'], warten: '.sheet-inhalt.programm' },
   // Termine vormerken (T242): das Blatt mit der Liste, dann das Formular des Kongresses mit den meisten Feldern.

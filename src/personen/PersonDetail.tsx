@@ -14,6 +14,7 @@ import { ROLE_KEY } from '../i18n/ui'
 import { fill, useT } from '../i18n/useT'
 import { BereicheBlatt } from './BereicheBlatt'
 import { bereicheDerPerson, bereichsGruppen } from './bereiche'
+import { EinschraenkungenBlatt, EinschraenkungenKarte } from './Einschraenkungen'
 import { FreiwerdenBlatt } from './FreiwerdenBlatt'
 import { KontoCard } from './KontoCard'
 import { PersonBearbeitenBlatt } from './PersonBearbeitenBlatt'
@@ -24,10 +25,11 @@ import { RechteKarte } from './PrivToggle'
 /**
  * **Eine Person** (T121, Entwurf `GPerson`): oben Name, Gruppe und Rolle, der
  * Stift öffnet „Person bearbeiten". Darunter das Konto als Spur, die
- * Planer-Notiz, die Aufgabenbereiche als Chips („Ändern" öffnet die Schalter),
- * die Zeitleiste (mit der Zahl der letzten Wochen, seit T136 statt der Karte
- * „Auslastung"), die Abwesenheiten und die Rechte — zuletzt „Person entfernen".
- * Konto und Rechte zeigt sie nur dem Admin; der Planer pflegt alles andere.
+ * Einschränkungen für „Automatisch", die Planer-Notiz, die Aufgabenbereiche als
+ * Chips („Ändern" öffnet die Schalter), die Zeitleiste mit der Zahl der
+ * Aufgaben in den letzten Wochen, die Abwesenheiten und die Rechte — zuletzt
+ * „Person entfernen". Konto und Rechte zeigt sie nur dem Admin; der Planer
+ * pflegt alles andere.
  *
  * Am Handy eine Unteransicht der Liste mit Zurück; am Desktop steht sie rechts
  * neben der Liste (`spalte`), dann ohne Zurück.
@@ -35,7 +37,7 @@ import { RechteKarte } from './PrivToggle'
 export function PersonDetail({ person, spalte = false }: { person: Person; spalte?: boolean }) {
   const { state, dispatch } = useApp()
   const { t, tu } = useT()
-  const [blatt, setBlatt] = useState<'bearbeiten' | 'bereiche' | 'entfernen' | 'notiz' | null>(null)
+  const [blatt, setBlatt] = useState<'bearbeiten' | 'bereiche' | 'einschraenkungen' | 'entfernen' | 'notiz' | null>(null)
   const update = (patch: Partial<Person>) => dispatch({ type: 'updatePerson', id: person.id, patch })
   // Konto, Anmelde-Link und Rechte verwaltet der Admin; der Planer pflegt die
   // Person ohne sie.
@@ -75,6 +77,7 @@ export function PersonDetail({ person, spalte = false }: { person: Person; spalt
       </div>
 
       {admin && istAngemeldet(state) && <KontoCard person={person} />}
+      <EinschraenkungenKarte person={person} onAendern={() => setBlatt('einschraenkungen')} />
       <PlanerNotizKarte person={person} onAendern={() => setBlatt('notiz')} />
       <BereicheKarte person={person} onAendern={() => setBlatt('bereiche')} />
       <PersonTimeline person={person} />
@@ -103,6 +106,7 @@ export function PersonDetail({ person, spalte = false }: { person: Person; spalt
 
       {blatt === 'bearbeiten' && <PersonBearbeitenBlatt person={person} onClose={() => setBlatt(null)} />}
       {blatt === 'bereiche' && <BereicheBlatt person={person} onClose={() => setBlatt(null)} />}
+      {blatt === 'einschraenkungen' && <EinschraenkungenBlatt person={person} onClose={() => setBlatt(null)} />}
       {blatt === 'notiz' && <PlanerNotizBlatt person={person} onClose={() => setBlatt(null)} />}
       {blatt === 'entfernen' && (
         <FreiwerdenBlatt

@@ -30,6 +30,7 @@ import { STANDARD_ZEITEN } from '../../src/data/vorgaben'
 import { ersteZahl } from '../../src/data/ziffern'
 import type {
   Absence,
+  Einschraenkungen,
   FsInstance,
   FsRule,
   Congregation,
@@ -369,8 +370,22 @@ export const DEMO_ABSENCES: Absence[] = [
  * Handbuch die Notiz ohne Blättern. Ausgedacht wie die Personen selbst.
  */
 export const DEMO_PLANER_NOTIZEN: PlanerNotizen = {
-  p1: 'Schichtdienst, nur in geraden Wochen',
+  p1: 'Springt gern auch kurzfristig ein',
   p50: 'Kommt mit dem Bus, unter der Woche erst kurz nach Beginn',
+}
+
+/**
+ * Einschränkungen der Entwicklerseite: an Manfred (Personen-Detail im Handbuch)
+ * und an drei Schwestern, die beim Zuteilen von Simons erster Schulungsaufgabe
+ * in der Liste stehen — jede Art einmal: die Woche ist ungerade, der Tag ein
+ * Dienstag, und Manfred hat dort den Vorsitz.
+ *
+ * Nur auf der Seite (`entwicklerStart`), nicht in `demoZustand`: Die Tests der
+ * Automatik messen an diesem Bestand, wie sie verteilt.
+ */
+export const DEMO_EINSCHRAENKUNGEN: Einschraenkungen = {
+  wann: { p1: { wochen: 'gerade' }, p23: { wochen: 'gerade' }, p36: { tab: 'we' } },
+  nichtZusammen: [['p1', 'p22']],
 }
 
 /**

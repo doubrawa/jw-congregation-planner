@@ -383,6 +383,84 @@
   overflow-wrap: anywhere;
 }
 
+/* ---- Einschränkungen für „Automatisch" ----------------------------------------------- */
+
+.einschr-liste {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.einschr-zeile {
+  display: flex;
+  flex-direction: column;
+  padding-block: 9px;
+  border-top: 1px solid var(--linie);
+}
+
+.einschr-regel {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Mit wem nicht zusammen: die Namen in der Namensfarbe, so hoch wie der Knopf
+   dahinter — beide stehen in einer Reihe. */
+.einschr-paare .person-familie {
+  gap: 8px;
+}
+
+.einschr-paare .person-familie-chip {
+  min-height: 44px;
+  padding-inline: 16px 6px;
+  border-radius: 22px;
+  color: var(--name);
+  font-size: calc(14.5px * var(--fs));
+}
+
+.einschr-dazu {
+  position: relative;
+  gap: 6px;
+  padding-inline-start: 10px;
+}
+
+.einschr-dazu .zeichen {
+  width: 20px;
+  height: 20px;
+}
+
+/* Die Auswahl des Geräts liegt durchsichtig über dem Knopf: Ein Tipp öffnet sie,
+   der Rahmen für den Fokus sitzt am Knopf. Farben und Schrift gelten der Liste,
+   die am Desktop aufklappt; unter 16 px zoomt Safari am iPhone beim Antippen. */
+.einschr-dazu-wahl {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background-color: var(--karte);
+  color: var(--text);
+  font-size: calc(16px * var(--fs));
+  opacity: 0;
+  cursor: pointer;
+}
+
+.einschr-dazu:focus-within {
+  outline: 2px solid var(--akzent-text);
+  outline-offset: 2px;
+}
+
+/* Der Satz neben „Fertig" — er bricht um, der Knopf bleibt, wie er ist. Wird es
+   zu eng, rückt der Knopf darunter. */
+.einschr-fuss {
+  align-items: center;
+  margin-block-start: 18px;
+}
+
+.einschr-fuss > p {
+  flex: 1 1 12em;
+}
+
 /* ---- Planer-Notiz ------------------------------------------------------------------ */
 
 /* Wie getippt: Zeilenumbrüche bleiben, lange Wörter brechen statt hinauszuragen. */
@@ -588,7 +666,8 @@
   align-items: center;
   gap: 6px;
   min-height: 36px;
-  padding: 2px 4px 2px 12px;
+  padding-block: 2px;
+  padding-inline: 12px 4px;
   border: 1px solid var(--linie);
   border-radius: 18px;
   background: var(--feld);

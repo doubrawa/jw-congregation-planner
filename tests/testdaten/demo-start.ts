@@ -19,9 +19,10 @@
  */
 import type { AppState } from '../../src/app/context'
 import { initialState } from '../../src/app/init'
-import { aufgabenAbgeleitet } from '../../src/app/reducer'
+import { aufgabenAbgeleitet, reducer } from '../../src/app/reducer'
 import { asFontScale, asTheme, type FontScale } from '../../src/data/constants'
 import { fsLeiterBinden } from '../../src/data/fs'
+import { serviceQualKey } from '../../src/data/helpers'
 import { pidsNachtragen } from '../../src/data/namensbindung'
 import { platzAuswahl } from '../../src/data/offene-plaetze'
 import { offeneMeldungen } from '../../src/data/plan-versand'
@@ -36,6 +37,7 @@ import {
   CONGREGATION,
   DEMO_ABSENCES,
   DEMO_ANWESENHEIT,
+  DEMO_EINSCHRAENKUNGEN,
   DEMO_FS_RULES,
   DEMO_GROUPS,
   DEMO_GRUPPENBESUCHE,
@@ -154,7 +156,7 @@ export interface DebugHash {
  * Planer-Notizen. Blätter mit eigenem Zustand im Baustein (Programm,
  * Plan senden, Drucken) öffnet die Messung per Klick.
  */
-export const BLAETTER = ['aufgabe', 'absage', 'tausch', 's89', 'zuteilen', 'sprache', 'uebernehmen', 'notizen'] as const
+export const BLAETTER = ['aufgabe', 'absage', 'tausch', 's89', 'zuteilen', 'sprache', 'uebernehmen', 'notizen', 'offen'] as const
 export type Blatt = (typeof BLAETTER)[number]
 
 function blattOeffnen(s: AppState, blatt: Blatt): AppState {
@@ -181,10 +183,43 @@ function blattOeffnen(s: AppState, blatt: Blatt): AppState {
       const uebernehmen = req ? { art: 'gesuch' as const, key: req.key } : platz ? { art: 'platz' as const, key: platz.key } : null
       return { ...s, uebernehmen }
     }
-    case 'notizen':
-      // Der Hinweis nach „Automatisch“: alle mit Planer-Notiz.
-      return { ...s, notizHinweis: Object.keys(s.planerNotizen) }
+    case 'notizen': {
+      // Nach „Automatisch“, alles besetzt: alle mit Planer-Notiz.
+      const mitNotiz = Object.keys(s.planerNotizen)
+      return { ...s, autoErgebnis: { woche: s.weeks[0]?.start ?? '', besetzt: mitNotiz.length, offen: [], mitNotiz } }
+    }
+    case 'offen':
+      return mitOffenGebliebenen(s)
   }
+}
+
+/**
+ * **Nach „Automatisch“, und etwas blieb offen** — wie in einer kleinen
+ * Versammlung: In der zweiten Woche bedienen nur drei den Zoom und einer macht
+ * den Rundgang. Am Dienstag geht es auf, am Sonntag fehlen beide, aus vier
+ * verschiedenen Gründen. Zugeteilt hat die Automatik der App.
+ */
+function mitOffenGebliebenen(s: AppState): AppState {
+  const nur: Record<string, string[]> = {
+    [serviceQualKey('zoom')]: ['p10', 'p20', 'p27'],
+    [serviceQualKey('rund')]: ['p21'],
+  }
+  const klein: AppState = {
+    ...s,
+    week: 1,
+    persons: s.persons.map((p) => ({
+      ...p,
+      priv: { ...p.priv, ...Object.fromEntries(Object.entries(nur).map(([bereich, wer]) => [bereich, wer.includes(p.id)])) },
+    })),
+    // Niklas Feld (p10) ist in dieser Woche abwesend (`DEMO_ABSENCES`), Georg
+    // Peters (p13) spricht am Sonntag das Schlussgebet.
+    einschraenkungen: {
+      wann: { p20: { wochen: 'ungerade' }, p27: { tab: 'mid' } },
+      nichtZusammen: [['p13', 'p21']],
+    },
+    planerNotizen: { p27: 'Bedient den Zoom nur, wenn jemand Erfahrenes da ist' },
+  }
+  return { ...reducer(klein, { type: 'autoAssign', umfang: 'woche' }), toast: null }
 }
 
 export function parseDebugHash(hash: string, jetzt = Date.now()): DebugHash | null {
@@ -315,6 +350,7 @@ export function entwicklerStart(hash: string = location.hash): AppState {
     // Predigtdienstes vom Kalender abhängig. Die Seite hat ihre gestellte.
     gruppenbesuche: DEMO_GRUPPENBESUCHE,
     vorgemerkteAnlaesse: DEMO_VORGEMERKTE_ANLAESSE,
+    einschraenkungen: DEMO_EINSCHRAENKUNGEN,
     // Trolleys (T121) ebenso nur hier — samt dem Aufgabenbereich derer, die
     // mit ihm gehen dürfen.
     trolleys: DEMO_TROLLEYS,

@@ -78,6 +78,8 @@ const OHNE_FRIST: Record<string, string> = {
   trolleys: 'die Trolleys selbst — ihre Termine haben eine Frist',
   kalender_abos: 'das Kalender-Abo einer Person — höchstens eines je Person; es geht mit ihr oder mit „Abo beenden"',
   planer_notizen: 'die Planer-Notiz einer Person — höchstens eine je Person; sie geht mit ihr oder wenn ein Planer sie leert',
+  einschraenkungen: 'woran sich „Automatisch" bei einer Person hält — höchstens eine Zeile je Person; sie geht mit ihr oder wenn ein Planer sie aufhebt',
+  nicht_zusammen: 'zwei Personen, die „Automatisch" nicht zusammen einteilt — das Paar geht mit einer von beiden oder wenn ein Planer es trennt',
 }
 
 describe('Aufräumen in der Datenbank', () => {

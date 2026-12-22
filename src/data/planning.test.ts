@@ -281,14 +281,14 @@ describe('Auto-Zuteilung', () => {
     expect(gruppe(weeks.slice(1), 0)).toBe(gruppe(weeks, 1))
   })
 
-  it('zählt offen gebliebene, nicht besetzbare Slots als unfilled (≠ „keine offen“)', () => {
+  it('nennt offen gebliebene, nicht besetzbare Slots (≠ „keine offen“)', () => {
     const weeks = buildDemoWeeks()
     weeks[0]!.mid.helpers.zoom = [{ name: '' }] // Zoom-Ordner offen
-    // Ohne verfügbare Person kann nichts besetzt werden: count 0, aber unfilled > 0
+    // Ohne verfügbare Person kann nichts besetzt werden: count 0, aber offene Plätze
     // (damit die UI „keine passende Person“ statt „keine offenen Zuteilungen“ zeigt).
-    const { count, unfilled } = autoAssignMeeting(weeks, 0, 'mid', [], DEMO_SERVICES)
+    const { count, offen } = autoAssignMeeting(weeks, 0, 'mid', [], DEMO_SERVICES)
     expect(count).toBe(0)
-    expect(unfilled).toBeGreaterThan(0)
+    expect(offen.length).toBeGreaterThan(0)
   })
 })
 
@@ -914,7 +914,7 @@ describe('Auto-Zuteilung: jeder Platz eines Hilfsdienstes', () => {
     const res = autoAssignMeeting([buildImportWeek()], 0, 'mid', helfer(2), DIENSTE, [], 'helpers')
     const mik = res.weeks[0]!.mid.helpers.mik ?? []
     expect(mik.filter((s) => s.name).length).toBe(2)
-    expect(res.unfilled).toBeGreaterThan(0)
+    expect(res.offen.length).toBeGreaterThan(0)
   })
 })
 

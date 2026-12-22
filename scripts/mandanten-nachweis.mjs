@@ -90,6 +90,9 @@ export const RLS_TABELLEN = [
   { name: 'anlaesse', spalte: 'congregation_id' },
   // Planer-Notizen: ebenso nur Admin und Planer.
   { name: 'planer_notizen', spalte: 'congregation_id' },
+  // Einschränkungen für „Automatisch" und getrennte Paare: ebenso.
+  { name: 'einschraenkungen', spalte: 'congregation_id' },
+  { name: 'nicht_zusammen', spalte: 'congregation_id' },
   // Trolleys (T121): Termine liest die Versammlung; geschrieben werden sie nur
   // über die Edge Function `trolley`.
   { name: 'trolleys', spalte: 'congregation_id' },

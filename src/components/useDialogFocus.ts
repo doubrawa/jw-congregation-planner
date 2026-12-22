@@ -8,6 +8,10 @@ const FOCUSABLE =
  * Fokus beim Öffnen in den Dialog, hält ihn per Tab-Falle darin und gibt ihn
  * beim Schließen an das zuvor fokussierte Element zurück. Escape/Backdrop-Klick
  * regeln die Komponenten selbst weiter.
+ *
+ * Lag der Dialog über einem anderen und ist der Knopf dort verschwunden, weil
+ * seine Zeile erledigt ist (der offene Platz nach „Automatisch"), geht der Fokus
+ * an diesen anderen — sonst stünde er auf der Seite dahinter.
  */
 export function useDialogFocus(ref: RefObject<HTMLElement | null>, active = true): void {
   useEffect(() => {
@@ -47,7 +51,16 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, active = true
     node.addEventListener('keydown', onKey)
     return () => {
       node.removeEventListener('keydown', onKey)
-      prev?.focus?.()
+      if (prev?.isConnected) prev.focus()
+      else fokusAufOffenenDialog()
     }
   }, [ref, active])
+}
+
+/** Der oberste noch offene Dialog — er selbst, damit ein Vorleseprogramm ansagt, wo man wieder ist. */
+function fokusAufOffenenDialog(): void {
+  const dialog = [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].at(-1)
+  if (!dialog) return
+  dialog.tabIndex = -1
+  dialog.focus()
 }

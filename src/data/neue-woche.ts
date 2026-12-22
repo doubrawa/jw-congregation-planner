@@ -25,9 +25,9 @@
  *  - **Öffentlicher Vortrag**, wenn er aus dem Vortragsplan vorgemerkt ist
  *    (T122): Das Planungsprogramm plant Monate voraus, die Woche kommt erst
  *    mit ihrem Programm.
- *  - **Der feste Leiter des Wachtturm-Studiums** (18.10.2026), bei Abwesenheit
- *    sein Vertreter (`festenWtLeiterEintragen`) — nach dem Vortrag: Hält der
- *    Leiter ihn selbst, leitet der Vertreter.
+ *  - **Der feste Leiter des Wachtturm-Studiums**, bei Abwesenheit oder einer
+ *    Einschränkung sein Vertreter (`festenWtLeiterEintragen`) — nach dem
+ *    Vortrag: Hält der Leiter ihn selbst, leitet der Vertreter.
  *
  * Eine Funktion für den Knopf in der App (`addImportedWeek`) und das Skript
  * `scripts/wochen-importieren.mjs` — Gleichstand durch Bauart, nicht durch
@@ -45,7 +45,7 @@ import { besucheInNeueWoche } from './gruppenbesuche'
 import { regelzeit } from './meeting-dates'
 import { endeAusStartzeit } from './meeting-edit'
 import { festenWtLeiterEintragen } from './planung/automatik'
-import type { Absence, FsInstance, FsRule, Gruppenbesuch, MeetingTimes, Person, Week } from './types'
+import type { Absence, Einschraenkungen, FsInstance, FsRule, Gruppenbesuch, MeetingTimes, Person, Week } from './types'
 import { anlassInNeueWoche, type VorgemerkterAnlass } from './vorgemerkte-anlaesse'
 import { vortragInNeueWoche, type VorgemerkterVortrag } from './vortragsplan'
 
@@ -62,6 +62,8 @@ export interface NeueWocheKontext {
   persons: readonly Person[]
   /** Wer wann fehlt — der feste Studienleiter kommt nur in die Woche, wenn er da ist. */
   absences: readonly Absence[]
+  /** … und wenn „Automatisch" ihn in dieser Woche einteilen darf. */
+  einschraenkungen: Einschraenkungen
 }
 
 /** Die Woche, wie die Versammlung sie speichert, und ihre Treffpunkte. */
@@ -80,6 +82,6 @@ export function neueWocheEinordnen(roh: Week, k: NeueWocheKontext): { week: Week
   // Nach dem Anlass: Ist es der Kreisaufseher, ein Kongress oder das
   // Gedächtnismahl am Wochenende, bleibt der Vortrag weg.
   const mitVortrag = vortragInNeueWoche(mitAnlass, k.vortraege, k.persons)
-  const { week } = festenWtLeiterEintragen(mitVortrag, k.persons, k.absences, k.zeiten)
+  const { week } = festenWtLeiterEintragen(mitVortrag, k.persons, k.absences, k.zeiten, k.einschraenkungen)
   return { week, fsWeek }
 }

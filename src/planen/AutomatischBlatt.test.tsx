@@ -144,6 +144,24 @@ describe('Was das Blatt schickt', () => {
     expect(kaestchen().map((k) => k.checked)).toEqual([false, true])
   })
 
+  it('„Ganze Woche" wählt mit vor, was nur am anderen Tag offen ist — sonst bliebe es liegen, ohne dass es jemand merkt', () => {
+    const { dispatch } = zeige({ weeks: [aufgabenVoll()] })
+    fireEvent.click(knopf(t.ganzeWoche))
+    expect(kaestchen().map((k) => k.checked)).toEqual([true, true])
+    fireEvent.click(zuteilen())
+    expect(dispatch).toHaveBeenCalledWith({ type: 'autoAssign', scope: 'all', umfang: 'woche' })
+  })
+
+  it('zurück auf den Tag, gilt wieder dessen Vorwahl; was der Planer selbst abwählt, bleibt in jedem Umfang ab', () => {
+    zeige({ weeks: [aufgabenVoll()] })
+    fireEvent.click(knopf(t.ganzeWoche))
+    fireEvent.click(knopf(t.autoNurTag.replace('{tag}', 'Dienstag')))
+    expect(kaestchen().map((k) => k.checked)).toEqual([false, true])
+    fireEvent.click(kaestchen()[1]!)
+    fireEvent.click(knopf(t.ganzeWoche))
+    expect(kaestchen().map((k) => k.checked)).toEqual([false, false])
+  })
+
   it('ist im gewählten Bereich nichts offen, ist „Zuteilen" gesperrt', () => {
     zeige({ weeks: [aufgabenVoll()] })
     fireEvent.click(kaestchen()[0]!)

@@ -12,33 +12,22 @@
  * Rein: keine Hooks, kein Dispatch. Die Texte kommen als Wörterbuch herein.
  */
 
-import type { AppState } from '../app/context'
 import { diensteDerSprache } from '../app/useDienste'
-import { abwesenheitAm, istAbwesend, type AbsenceSet } from '../data/absence'
-import { fsLeiterZuteilung, fsTag } from '../data/fs'
-import { treffpunktTitel } from '../components/treffpunkt-beschriftung'
-import {
-  displayName,
-  gehoertZu,
-  idAufloeser,
-  istAusgefallen,
-  personCompare,
-  reinigungsGruppen,
-  ROLE_CIRCUIT,
-} from '../data/helpers'
+import type { AbsenceSet } from '../data/absence'
+import { displayName, idAufloeser, istAusgefallen, personCompare, reinigungsGruppen, ROLE_CIRCUIT } from '../data/helpers'
 import { fensterJeWoche, lastJeZusammenkunft, type LastInZusammenkunft } from '../data/auslastung'
 import { istSymbolePlatz } from '../data/gedaechtnismahl'
-import { meetingDate } from '../data/meeting-dates'
 import { platzDerAuswahl } from '../data/plaetze'
 import { lastArtFuer, rangfolgeFuer } from '../data/planung/automatik'
 import { passtAufPlatz } from '../data/planung/eignung'
 import { assignmentsInMeeting, zuletztImBereich } from '../data/planung/zuteilen'
-import type { Absence, MeetingAssignment, MeetingKey, Person, SlotSelection } from '../data/types'
-import { ziffernDerSprache } from '../i18n/anzeige-ziffern'
+import type { MeetingAssignment, MeetingKey, SlotSelection } from '../data/types'
 import { ROLE_KEY, type Dict } from '../i18n/ui'
 import { fill } from '../i18n/useT'
+import { istEingeschraenkt, umstaendeAmPlatz, type Umstaende, type UmstandsDaten } from './umstaende'
 
-export interface Candidate {
+/** Eine Zeile der Liste: wer, und was für oder gegen ihn spricht (`Umstaende`). */
+export interface Candidate extends Umstaende {
   key: string
   /** Anzeigename (Gruppen: übersetzt). */
   name: string
@@ -49,11 +38,6 @@ export interface Candidate {
    * Stellung, bei Gruppen Aufseher und Mitglieder.
    */
   sub: string
-  /** Schon an diesem Tag zugeteilt — Hinweis auf Doppelbelegung. */
-  today: MeetingAssignment[]
-  absent: boolean
-  /** Die Abwesenheit, die den Termin trifft — für „abwesend 7.–11. September". */
-  abwesenheit?: Absence
   /**
    * Die Last je Zusammenkunft des Lastfensters (`lastJeZusammenkunft`: zwei
    * Wochen davor, die geplante, zwei danach, je Woche unter der Woche und
@@ -77,20 +61,8 @@ export interface Candidate {
   andererTag?: { tab: MeetingKey; aufgaben: MeetingAssignment[] }
 }
 
-/**
- * Was die Kandidatenliste aus dem Zustand braucht (erleichtert das Testen) —
- * und genau das, woran das Blatt sie neu rechnet (`AssignSheet`). Hing sie am
- * ganzen Zustand, rechnete sie bei jedem Toast und jedem Farbschema-Wechsel
- * neu (Review, Planen #2, 16.10.2026).
- */
-export type KandidatenDaten = Pick<
-  AppState,
-  // `lang` gehört dazu, seit die Liste in der Sprache des Lesers sortiert
-  // (`personCompare`) — sie steht im Zuteilungs-Sheet und wird dort gesucht.
-  // `congregation` für den Tag der Zusammenkunft, an dem eine Abwesenheit
-  // gemessen wird.
-  'weeks' | 'persons' | 'groups' | 'services' | 'fsWeeks' | 'absences' | 'lang' | 'congregation'
->
+/** Was die Kandidatenliste aus dem Zustand braucht — genau das, woran das Blatt sie neu rechnet (`useUmstandsDaten`). */
+export type KandidatenDaten = UmstandsDaten
 
 export function kandidaten(
   state: KandidatenDaten,
@@ -99,10 +71,10 @@ export function kandidaten(
   t: Dict,
   tu: (s: string) => string,
 ): Candidate[] {
-  if (sel.kind === 'fs') return fsKandidaten(state, sel, t, tu)
+  if (sel.kind === 'fs') return fsKandidaten(state, sel, abwesend, t, tu)
   if (sel.groups) return gruppenKandidaten(state, t, tu)
   if (kreisaufseherPlatz(state, sel)) return []
-  return personenKandidaten(state, sel, abwesend, t)
+  return personenKandidaten(state, sel, abwesend, t, tu)
 }
 
 /**
@@ -123,33 +95,18 @@ function kreisaufseherPlatz(state: KandidatenDaten, sel: Exclude<SlotSelection, 
 }
 
 /**
- * Treffpunkt-Leiter: treffpunkt-qualifiziert; „schon heute" ist ein anderer
- * Treffpunkt am selben Wochentag, den die Person bereits leitet.
+ * Treffpunkt-Leiter: wer Treffpunkte leitet, alphabetisch — danach, wen
+ * „Automatisch" in dieser Woche überginge, zuletzt die Abwesenden.
  */
 function fsKandidaten(
   state: KandidatenDaten,
   sel: Extract<SlotSelection, { kind: 'fs' }>,
+  abwesend: AbsenceSet,
   t: Dict,
   tu: (s: string) => string,
 ): Candidate[] {
-  const inst = state.fsWeeks[sel.wi]?.find((i) => i.id === sel.instId)
-  // Derselbe Montag, mit dem `fsWeekConflicts` rechnet: der der Woche selbst.
-  // Über eine Rechnung aus der Ordnungszahl widersprachen sich Konfliktbanner
-  // und Kandidatenblatt bei einer Lücke im Bestand um sieben Tage.
-  const tag = inst ? fsTag(state.weeks[sel.wi]?.start ?? '', inst.wd) : null
-  const schonHeute = (person: Person): MeetingAssignment[] => {
-    if (!inst) return []
-    const out: MeetingAssignment[] = []
-    for (const o of state.fsWeeks[sel.wi] ?? []) {
-      if (o.id === sel.instId || o.wd !== inst.wd) continue
-      // Über `gehoertZu`, Id vor Name: Ein Gleichnamiger leitet nicht, was der
-      // andere leitet — und ein Freitext-Leiter (`lext`) ist nicht diese
-      // Person, er heißt nur so (`fsLeiterZuteilung`).
-      if (!gehoertZu(fsLeiterZuteilung(o), person)) continue
-      out.push({ text: `${ziffernDerSprache(o.time, state.lang)} · ${treffpunktTitel(o, state.groups, { t, tu })}`, lang: 'u' })
-    }
-    return out
-  }
+  const umstaende = umstaendeAmPlatz(state, sel, abwesend, { t, tu })
+  const stufe = (c: Candidate): number => (c.absent ? 2 : istEingeschraenkt(c) ? 1 : 0)
   // **Erst filtern, dann sortieren.** Umgekehrt vergleicht `personCompare` —
   // und mit ihm `localeCompare` — auch alle, die gleich wegfallen; bei 300
   // Personen und einer Handvoll Treffpunkt-Leitern ist das die überwiegende
@@ -160,20 +117,9 @@ function fsKandidaten(
     .sort((a, b) => personCompare(a, b, state.lang))
     .map((p): Candidate => {
       const name = displayName(p)
-      // Am Tag DIESES Treffpunkts, nicht in der ganzen Woche.
-      const abwesenheit = tag ? abwesenheitAm(state.absences, p.id, tag) : undefined
-      return {
-        key: p.id,
-        name,
-        assignName: name,
-        sub: t[ROLE_KEY[p.role]],
-        today: schonHeute(p),
-        absent: abwesenheit !== undefined,
-        abwesenheit,
-        vorschlag: false,
-      }
+      return { key: p.id, name, assignName: name, sub: t[ROLE_KEY[p.role]], ...umstaende(p), vorschlag: false }
     })
-    .sort((a, b) => Number(a.absent) - Number(b.absent))
+    .sort((a, b) => stufe(a) - stufe(b))
 }
 
 /**
@@ -199,6 +145,7 @@ function gruppenKandidaten(
     sub: sub(group.id, group.overseerId),
     today: [],
     absent: false,
+    hindernisse: [],
     vorschlag: false,
   }))
 }
@@ -208,6 +155,7 @@ function personenKandidaten(
   sel: Exclude<SlotSelection, { kind: 'fs' }>,
   abwesend: AbsenceSet,
   t: Dict,
+  tu: (s: string) => string,
 ): Candidate[] {
   // Wer überhaupt in Frage kommt — dieselbe Regel, nach der beim Ändern einer
   // Person ihre künftigen Plätze frei werden (`passtAufPlatz`, T182).
@@ -223,22 +171,25 @@ function personenKandidaten(
   // Wen „Automatisch" hier nähme, in seiner Reihenfolge (T121, Phase 5d): Die
   // erste ist der Vorschlag, die übrigen stehen in derselben Ordnung darunter.
   const rang = new Map(
-    rangfolgeFuer(state.weeks, sel, state.persons, state.services, state.groups, abwesend).map((p, i) => [p.id, i]),
+    rangfolgeFuer(state.weeks, sel, state.persons, state.services, state.groups, abwesend, state.einschraenkungen).map(
+      (p, i) => [p.id, i],
+    ),
   )
   const zuletzt = sel.priv ? zuletztImBereich(state.weeks, sel.wi, sel.priv, state.services, idAufloeser(state.persons)) : null
   // Was jemand am anderen Tag dieser Woche schon hat — sofern er stattfindet.
   const andererTab: MeetingKey = sel.tab === 'mid' ? 'we' : 'mid'
   const anderes = week && !istAusgefallen(week, andererTab) ? week[andererTab] : undefined
-  // Der Tag, an dem `abwesend` misst (`buildAbsences`) — für den Zeitraum dazu.
-  const termin = week ? meetingDate(week, sel.tab, state.congregation.times) : undefined
-  // „An diesem Tag schon: …" nennt mehrere Hilfsdienste alphabetisch.
+  // „So. Mikrofone, Saalordner" nennt mehrere Hilfsdienste alphabetisch.
   const dienste = diensteDerSprache(state.services, state.lang)
+  const umstaende = umstaendeAmPlatz(state, sel, abwesend, { t, tu })
   /**
    * Die Stufen der Liste: erst, wen die Automatik nähme, dann wer sonst frei
-   * ist, dann wer an diesem Tag schon dran ist, zuletzt die Abwesenden —
-   * innerhalb einer Stufe in der Rangfolge der Automatik, sonst alphabetisch.
+   * ist, dann wer an diesem Tag schon dran ist, dann wen sie einer Einschränkung
+   * wegen überginge, zuletzt die Abwesenden — innerhalb einer Stufe in der
+   * Rangfolge der Automatik, sonst alphabetisch.
    */
-  const stufe = (c: Candidate): number => (c.absent ? 3 : c.today.length > 0 ? 2 : rang.has(c.key) ? 0 : 1)
+  const stufe = (c: Candidate): number =>
+    c.absent ? 4 : istEingeschraenkt(c) ? 3 : c.today.length > 0 ? 2 : rang.has(c.key) ? 0 : 1
   // Die Symbole reichen möglichst Älteste und Dienstamtgehilfen herum (jw.org,
   // „Unser Königreichsdienst“ 3/1989) — sie stehen in ihrer Stufe vorn.
   const symbole = meeting ? istSymbolePlatz(meeting, sel) : false
@@ -252,18 +203,18 @@ function personenKandidaten(
     .sort((a, b) => personCompare(a, b, state.lang))
     .map((p): Candidate => {
       const name = displayName(p)
-      const absent = istAbwesend(abwesend, p.id, sel.wi, sel.tab)
       const dort = anderes ? assignmentsInMeeting(anderes, p, dienste) : []
+      const u = umstaende(p)
       return {
         key: p.id,
         name,
         assignName: name,
         sub: t[ROLE_KEY[p.role]],
-        today: meeting ? assignmentsInMeeting(meeting, p, dienste, sel) : [],
-        absent,
-        abwesenheit: absent && termin ? abwesenheitAm(state.absences, p.id, termin) : undefined,
+        ...u,
         lastJeZusammenkunft: lastJeZusammenkunft(fenster, p, art, state.services),
-        vorschlag: rang.get(p.id) === 0,
+        // Ein Vorsitzender, der inzwischen abwesend ist, hat zwar noch den
+        // Vorsitz, und das Anfangsgebet folgte ihm — vorschlagen kann ihn niemand.
+        vorschlag: rang.get(p.id) === 0 && !u.absent,
         zuletzt: zuletzt ? (zuletzt.get(p.id) ?? null) : undefined,
         andererTag: dort.length > 0 ? { tab: andererTab, aufgaben: dort } : undefined,
       }

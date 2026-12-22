@@ -6,6 +6,7 @@
  */
 
 import { abwesenheitenVon } from '../../data/absence'
+import { sichtbareEinschraenkungen } from '../../data/einschraenkungen'
 import { fsSetLeader } from '../../data/fs'
 import { mtab } from '../../data/helpers'
 import { naechsterOffenerPlatz } from '../../data/plaetze'
@@ -54,7 +55,7 @@ type ZuteilenAktion = Extract<
       | 'assign'
       | 'autoAssign'
       | 'autoZurueck'
-      | 'notizHinweisWeg'
+      | 'autoErgebnisWeg'
       | 'vortragsplanUebernehmen'
       | 'plaetzeFreigeben'
   }
@@ -124,29 +125,24 @@ export function zuteilen(state: AppState, action: ZuteilenAktion): AppState {
       // Nacheinander, nicht nebeneinander: Die zweite Zusammenkunft sieht, wen
       // die erste schon eingeteilt hat — die Auslastung zählt sie mit.
       let weeks = state.weeks
-      let count = 0
-      let unfilled = 0
+      const offen: string[] = []
+      const regeln = sichtbareEinschraenkungen(state)
       for (const tab of umfangTabs(state, action.umfang)) {
-        const r = autoAssignMeeting(weeks, state.week, tab, state.persons, state.services, state.groups, action.scope, abwesend)
+        const r = autoAssignMeeting(
+          weeks, state.week, tab, state.persons, state.services, state.groups, action.scope, abwesend, regeln,
+        )
         weeks = r.weeks
-        count += r.count
-        unfilled += r.unfilled
-      }
-      if (count === 0) {
-        // Offen gebliebene, aber nicht besetzbare Slots (keine passende/freie
-        // Person) klar von „nichts offen“ unterscheiden.
-        const key = unfilled > 0 ? 'toastKeinePassende' : 'toastKeineOffen'
-        return { ...state, toast: toastKey(state, key) }
+        offen.push(...r.offen)
       }
       // „Rückgängig" nimmt genau die eben besetzten Plätze zurück.
       const gesetzt = neuBesetztePlaetze(state.weeks, weeks, state.week, umfangTabs(state, action.umfang), state.services)
-      const { toast, notizHinweis } = nachAutomatik(state, gesetzt, count)
+      const { toast, autoErgebnis } = nachAutomatik(state, gesetzt, offen)
       return {
         ...state,
         weeks,
         confirmations: dropConfirmations(state.confirmations, geaenderteSlotsIm(state, weeks, action.umfang)),
         toast,
-        notizHinweis,
+        autoErgebnis,
       }
     }
     case 'autoZurueck': {
@@ -160,12 +156,12 @@ export function zuteilen(state: AppState, action: ZuteilenAktion): AppState {
         fsWeeks,
         confirmations: dropConfirmations(state.confirmations, frei),
         toast: toastKey(state, 'toastAutoZurueck', { n: frei.length }),
-        // Zurückgenommen ist, worauf die Notizen hinwiesen.
-        notizHinweis: null,
+        // Zurückgenommen ist, wovon das Ergebnis handelte.
+        autoErgebnis: null,
       }
     }
-    case 'notizHinweisWeg':
-      return state.notizHinweis === null ? state : { ...state, notizHinweis: null }
+    case 'autoErgebnisWeg':
+      return state.autoErgebnis === null ? state : { ...state, autoErgebnis: null }
     case 'vortragsplanUebernehmen': {
       // Neu gerechnet mit dem Stand von jetzt — die Vorschau kann ein anderer
       // Planer inzwischen überholt haben (`data/vortragsplan.ts`).

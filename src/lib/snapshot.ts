@@ -29,13 +29,11 @@
  *    Netz war, dem nützt ein Stand von damals ohnehin nichts — er sieht dann
  *    den Fehlerbildschirm mit „Neu laden" statt eines Programms, das nicht mehr
  *    gilt.
- *  - **Der Abwesenheitsgrund und die Planer-Notizen bleiben draußen.** Es
- *    sind die beiden Freitexte im Bestand, die Persönliches über jemanden
- *    enthalten können („Reha", „Schichtdienst") — also das, was am wenigsten
- *    hier liegen sollte, und zugleich das, was offline niemand braucht: Planen
- *    geht offline nicht. (Hier standen bis zum 25.10.2026 auch die
- *    Telefonnummer und bis zum 31.10.2026 die E-Mail-Adresse — beide sind mit
- *    ihren Feldern entfallen.)
+ *  - **Der Abwesenheitsgrund, die Planer-Notizen und die Einschränkungen
+ *    bleiben draußen.** Sie sagen Persönliches über jemanden („Reha",
+ *    „Schichtdienst", nie zusammen mit einer anderen Person) — also das, was am
+ *    wenigsten hier liegen sollte, und zugleich das, was offline niemand
+ *    braucht: Planen geht offline nicht.
  *
  * Verschlüsselung löst das ausdrücklich **nicht** — der Schlüssel müsste auf
  * demselben Gerät liegen und wäre genauso lesbar.
@@ -76,10 +74,11 @@ interface Envelope {
 }
 
 /**
- * Die Aufnahme ohne die Abwesenheitsgründe und ohne die Planer-Notizen (S6).
+ * Die Aufnahme ohne die Abwesenheitsgründe, die Planer-Notizen und die
+ * Einschränkungen (S6).
  *
  * Kopiert, statt zu ändern: Dieselbe Nutzlast geht gleich danach in den
- * Zustand (`hydrate` in hydrate.ts) — dort **mit** beidem, denn dort ist sie
+ * Zustand (`hydrate` in hydrate.ts) — dort **mit** allem, denn dort ist sie
  * frisch aus der Datenbank und die Ansicht zeigt es. Nur was liegen bleibt,
  * wird beschnitten.
  *
@@ -87,7 +86,7 @@ interface Envelope {
  * „ohne Angabe", die Zeitleiste nur „abwesend", und ohne Notiz steht keine da.
  */
 function ohneVertrauliches(payload: HydratePayload): HydratePayload {
-  const { planerNotizen: _notizen, ...rest } = payload
+  const { planerNotizen: _notizen, einschraenkungen: _einschraenkungen, ...rest } = payload
   if (!payload.absences.some((a) => a.reason)) return rest
   const absences: Absence[] = payload.absences.map((a) => (a.reason ? { ...a, reason: '' } : a))
   return { ...rest, absences }

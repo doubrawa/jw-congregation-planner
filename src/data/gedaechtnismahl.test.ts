@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { offeneDerWoche } from '../../supabase/functions/_shared/zuteilungen.ts'
 import { STANDARD_ZEITEN } from './vorgaben'
+import { KEINE_EINSCHRAENKUNGEN } from './einschraenkungen'
 import { buildAbsences } from './absence'
 import { setAnlass, setAnlassTermin } from './anlass'
 import { anwesenheitJeMonat, mahlAnwesenheit, type Anwesenheit } from './anwesenheit'
@@ -294,10 +295,10 @@ describe('Geplant wird von Hand', () => {
   it('und es gibt keinen Vorschlag', () => {
     const ws = mitMahl()
     const sel = { kind: 'part', wi: 0, tab: 'mid', ...stelle(ws, 'Gebet für das Brot'), ni: 0, label: '', priv: 'gebet', groups: false } as const
-    expect(rangfolgeFuer(ws, sel, [TIMO, GERD], [MIK], [], abwesend)).toEqual([])
+    expect(rangfolgeFuer(ws, sel, [TIMO, GERD], [MIK], [], abwesend, KEINE_EINSCHRAENKUNGEN)).toEqual([])
     // Gegenprobe: am Wochenende derselben Woche schon.
     const we = { ...sel, tab: 'we', si: 0, ii: 0, priv: 'vorsitzWe' } as const
-    expect(rangfolgeFuer(ws, we, [TIMO, GERD], [MIK], [], abwesend).map((p) => p.id)).toEqual(['p-timo'])
+    expect(rangfolgeFuer(ws, we, [TIMO, GERD], [MIK], [], abwesend, KEINE_EINSCHRAENKUNGEN).map((p) => p.id)).toEqual(['p-timo'])
   })
 })
 

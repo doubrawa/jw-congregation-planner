@@ -1030,13 +1030,16 @@ dafür nie neu aufgesetzt.
 manuell änderbar); niemand bekommt **Hilfsdienst und Programmpunkt am selben
 Tag**; die Verteilung bleibt über eine mitlaufende **Strichliste** ausgeglichen;
 der **Wachtturm-Studium-Leiter** ist fest (Aufgabenbereich der Person), sein
-**Vertreter** springt bei Abwesenheit ein; nicht besetzbare Slots (z. B. alle
-Qualifizierten abwesend) bleiben **offen**; das **Gedächtnismahl** lässt sie
-aus, der Abend wird von Hand geplant (T243). Die Strichliste zählt nur ein
-**gleitendes Fenster** (2 Wochen davor + 2 danach, `LOAD_RADIUS` in
-`src/data/auslastung.ts` — dieselben fünf Wochen, die das Zuteilen-Blatt
-zeigt), damit uralte Einteilungen nicht ewig nachwirken; bei Gleichstand
-kommt zuerst, wer am längsten nicht dran war. **Aufgaben** werden dabei unabhängig von den
+**Vertreter** springt bei Abwesenheit ein; die **Einschränkungen** einer Person
+(nur gerade oder ungerade Wochen, nur ein Tag, nie zusammen mit einer anderen;
+T244, `src/data/einschraenkungen.ts`) hält sie ein; nicht besetzbare Slots
+(z. B. alle Qualifizierten abwesend) bleiben **offen**, und das Blatt danach
+nennt je Platz den Grund; das **Gedächtnismahl** lässt sie aus, der Abend wird
+von Hand geplant (T243). Die Strichliste zählt nur ein **gleitendes Fenster**
+(2 Wochen davor + 2 danach, `LOAD_RADIUS` in `src/data/auslastung.ts` —
+dieselben fünf Wochen, die das Zuteilen-Blatt zeigt), damit uralte
+Einteilungen nicht ewig nachwirken; bei Gleichstand kommt zuerst, wer am
+längsten nicht dran war. **Aufgaben** werden dabei unabhängig von den
 Hilfsdiensten verteilt (bleiben regelmäßig), **Hilfsdienste** dagegen nach der
 Gesamtlast — wer viele Aufgaben hat, bekommt weniger Hilfsdienste, aber nicht
 umgekehrt. Die Regeln sind in

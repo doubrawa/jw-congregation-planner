@@ -1,10 +1,11 @@
 /**
  * Die Planer-Notizen beim automatischen Zuteilen.
  *
- * Eine Notiz ist freier Text („Schichtdienst, nur in geraden Wochen") — die
- * Automatik kann sie nicht auswerten und teilt ein, als stünde sie nicht da.
- * Deshalb legt die App danach vor, wen sie eben eingeteilt hat, der eine
- * Notiz trägt; entscheiden muss der Planer.
+ * Eine Notiz ist freier Text („Fährt nur mit dem Bus") — die Automatik kann sie
+ * nicht auswerten und teilt ein, als stünde sie nicht da. Deshalb legt die App
+ * danach vor, wen sie eben eingeteilt hat, der eine Notiz trägt; entscheiden
+ * muss der Planer. Was sie auswerten kann, sind Einschränkungen
+ * (`einschraenkungen.ts`).
  */
 
 import type { AutoGesetzt } from './planung/auto-zurueck'
@@ -26,13 +27,11 @@ export function sichtbareNotizen(s: RechteQuelle & { planerNotizen: PlanerNotize
 
 /**
  * Die Personen mit Notiz unter dem, was die Automatik eben gesetzt hat — jede
- * einmal, in der Folge ihres ersten Platzes. `null`, wenn keine dabei ist:
- * Dann gibt es nichts vorzulegen.
+ * einmal, in der Folge ihres ersten Platzes.
  *
  * Nur über die Person-Id: Ein Platz ohne Id (eine Gruppe in der Reinigung)
  * gehört keiner Person und trägt keine Notiz.
  */
-export function eingeteiltMitNotiz(gesetzt: readonly AutoGesetzt[], notizen: PlanerNotizen): string[] | null {
-  const ids = [...new Set(gesetzt.flatMap((g) => (g.pid && notizen[g.pid] ? [g.pid] : [])))]
-  return ids.length > 0 ? ids : null
+export function eingeteiltMitNotiz(gesetzt: readonly AutoGesetzt[], notizen: PlanerNotizen): string[] {
+  return [...new Set(gesetzt.flatMap((g) => (g.pid && notizen[g.pid] ? [g.pid] : [])))]
 }

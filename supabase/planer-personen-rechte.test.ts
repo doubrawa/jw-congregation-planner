@@ -193,6 +193,92 @@ describe('Planer-Notizen: lesen und schreiben nur Admin und Planer', () => {
   })
 })
 
+/*
+  **Die Einschränkungen** stehen in zwei Tabellen: wann jemand eingeteilt wird
+  (eine Zeile je Person), und mit wem nicht zusammen (eine Zeile je Paar). Dass
+  zwei nie zusammen eingeteilt werden sollen, ist das Persönlichste im Bestand —
+  lesen darf es deshalb nur, wer plant, auch die Betroffenen nicht.
+*/
+describe('Einschränkungen: lesen und schreiben nur Admin und Planer', () => {
+  const REGEL_NEU = `insert into public.einschraenkungen (person_id, congregation_id, wochen, zusammenkunft) values ($1, $2, $3, $4)`
+  const PAAR_NEU = `insert into public.nicht_zusammen (congregation_id, person_a, person_b) values ($1, $2, $3)`
+  const regeln = () => stand(`select person_id, wochen, zusammenkunft from public.einschraenkungen order by person_id`)
+  const paare = () => stand(`select person_a, person_b from public.nicht_zusammen order by person_a, person_b`)
+  const geordnet = (a: string, b: string): [string, string] => (a < b ? [a, b] : [b, a])
+
+  beforeEach(async () => {
+    await db.query(REGEL_NEU, [P_VERK, A, 'gerade', null])
+    await db.query(PAAR_NEU, [A, ...geordnet(P_VERK, P_OHNE)])
+  })
+
+  it.each([
+    ['der Planer', PLANER],
+    ['der Admin', ADMIN],
+  ])('%s liest sie, stellt sie ein und hebt sie auf — wie die App', async (_wer, konto) => {
+    expect(await lesen(konto, `select wochen from public.einschraenkungen`)).toEqual([{ wochen: 'gerade' }])
+    expect(await lesen(konto, `select person_a from public.nicht_zusammen`)).toHaveLength(1)
+    const upsert = `${REGEL_NEU} on conflict (person_id) do update set wochen = excluded.wochen, zusammenkunft = excluded.zusammenkunft`
+    expect(await versuch(konto, upsert, [P_OHNE, A, 'ungerade', null])).toBeNull()
+    expect(await versuch(konto, upsert, [P_OHNE, A, null, 'mid'])).toBeNull()
+    expect(await regeln()).toContainEqual({ person_id: P_OHNE, wochen: null, zusammenkunft: 'mid' })
+    expect(await versuch(konto, `delete from public.einschraenkungen where person_id = $1`, [P_OHNE])).toBeNull()
+    expect(await regeln()).toEqual([{ person_id: P_VERK, wochen: 'gerade', zusammenkunft: null }])
+    // Dasselbe Paar noch einmal ist kein Fehler: Zwei Planer tragen es zugleich ein.
+    const paar = geordnet(P_VERK, P_OHNE)
+    expect(await versuch(konto, `${PAAR_NEU} on conflict (person_a, person_b) do update set congregation_id = excluded.congregation_id`, [A, ...paar])).toBeNull()
+    expect(await versuch(konto, `delete from public.nicht_zusammen where person_a = $1 and person_b = $2`, paar)).toBeNull()
+    expect(await paare()).toEqual([])
+  })
+
+  it.each([
+    ['der Verkündiger, den es betrifft', VERKUENDIGER],
+    ['der Gruppenaufseher', AUFSEHER],
+    ['der Admin einer anderen Versammlung', ADMIN_B],
+  ])('%s sieht nichts davon und ändert nichts daran', async (_wer, konto) => {
+    for (const tabelle of ['einschraenkungen', 'nicht_zusammen']) {
+      expect(await lesen(konto, `select * from public.${tabelle}`), tabelle).toEqual([])
+      expect(await versuch(konto, `delete from public.${tabelle}`), tabelle).toBeNull()
+    }
+    expect(await versuch(konto, `update public.einschraenkungen set wochen = 'ungerade'`)).toBeNull()
+    expect(await versuch(konto, REGEL_NEU, [P_GEHILFE, A, 'gerade', null])).toBe('42501')
+    expect(await versuch(konto, PAAR_NEU, [A, ...geordnet(P_GEHILFE, P_VERK)])).toBe('42501')
+    expect(await regeln()).toEqual([{ person_id: P_VERK, wochen: 'gerade', zusammenkunft: null }])
+    expect(await paare()).toHaveLength(1)
+  })
+
+  it('ohne Anmeldung gibt es nicht einmal das Recht zu lesen', async () => {
+    expect(await versuch(null, `select * from public.einschraenkungen`)).toBe('42501')
+    expect(await versuch(null, `select * from public.nicht_zusammen`)).toBe('42501')
+  })
+
+  it('niemand verknüpft eine Person aus einer anderen Versammlung', async () => {
+    expect(await versuch(ADMIN, REGEL_NEU, [P_B, A, 'gerade', null])).toBe('23503')
+    expect(await versuch(ADMIN, PAAR_NEU, [A, ...geordnet(P_OHNE, P_B)])).toBe('23503')
+    expect(await versuch(ADMIN_B, PAAR_NEU, [B, ...geordnet(P_OHNE, P_B)])).toBe('23503')
+  })
+
+  it('eine Regel ohne Grenze, eine unbekannte und ein Paar mit sich selbst oder verkehrt herum weist sie ab', async () => {
+    expect(await versuch(PLANER, REGEL_NEU, [P_OHNE, A, null, null])).toBe('23514')
+    expect(await versuch(PLANER, REGEL_NEU, [P_OHNE, A, 'jede', null])).toBe('23514')
+    expect(await versuch(PLANER, REGEL_NEU, [P_OHNE, A, null, 'fs'])).toBe('23514')
+    expect(await versuch(PLANER, PAAR_NEU, [A, P_OHNE, P_OHNE])).toBe('23514')
+    // Verkehrt herum stünde dasselbe Paar zweimal da, und Aufheben träfe nur eines.
+    const [a, b] = geordnet(P_GEHILFE, P_OHNE)
+    expect(await versuch(PLANER, PAAR_NEU, [A, b, a])).toBe('23514')
+    expect(await versuch(PLANER, PAAR_NEU, [A, a, b])).toBeNull()
+  })
+
+  it('mit der Person gehen ihre Einschränkungen und ihre Paare — auf welcher Seite sie auch steht', async () => {
+    await db.query(PAAR_NEU, [A, ...geordnet(P_GEHILFE, P_VORGEMERKT)])
+    await db.query(PAAR_NEU, [A, ...geordnet(P_VERK, P_VORGEMERKT)])
+    await db.exec('set role postgres')
+    await db.query(`delete from public.persons where id = $1`, [P_VERK])
+    expect(await regeln()).toEqual([])
+    const [a, b] = geordnet(P_GEHILFE, P_VORGEMERKT)
+    expect(await paare()).toEqual([{ person_a: a, person_b: b }])
+  })
+})
+
 describe('Der Planer pflegt die Personen', () => {
   it('legt eine Person an, ändert ihre Bereiche, ihre Familie und ihre Abwesenheiten', async () => {
     expect(await versuch(PLANER, `insert into public.persons (id, congregation_id, fn, ln) values ($1, $2, 'Nina', 'Neu')`, [P_NEU, A])).toBeNull()

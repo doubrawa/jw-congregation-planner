@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { KEINE_ABWESENHEIT, buildAbsences } from '../data/absence'
+import { KEINE_EINSCHRAENKUNGEN } from '../data/einschraenkungen'
 import { setAnlass, setAnlassTermin } from '../data/anlass'
 import { mahlDienstHinzu } from '../data/gedaechtnismahl'
 import { syncAuxSlots } from '../data/aux-class'
@@ -7,7 +8,7 @@ import { emptyQualifications } from '../data/helpers'
 import { ziffernDerSprache } from '../i18n/anzeige-ziffern'
 import { DE } from '../i18n/de'
 import { kandidaten, type KandidatenDaten } from './kandidaten'
-import type { Absence, PartItem, Person, Qualifications, Service, SlotSelection, Week } from '../data/types'
+import type { Absence, FsInstance, PartItem, Person, Qualifications, Service, SlotSelection, Week } from '../data/types'
 import { privSetzen } from '../data/helpers'
 import { zahlBinden } from '../i18n/zahl-binden'
 
@@ -70,6 +71,7 @@ function daten(weeks: Week[], persons = PERSONEN, absences: Absence[] = []): Kan
     services: DIENSTE,
     fsWeeks: [],
     absences,
+    einschraenkungen: KEINE_EINSCHRAENKUNGEN,
     congregation: { name: 'Test', hall: 'Saal', times: ZEITEN },
   }
 }
@@ -378,6 +380,137 @@ describe('Am Gedächtnismahl (T243)', () => {
 
   it('ein Dienst des Abends steht allen offen, alphabetisch', () => {
     expect(liste(platz('HILFSDIENSTE', 'Türordner')).map((c) => c.name)).toEqual(['Anton Alt', 'Bernd Brand', 'Clara Cohn', 'Emil Ernst'])
+  })
+})
+
+/*
+  **Einschränkungen in der Liste**: Wen „Automatisch" überginge, steht unter
+  allen, die sie nähme — aber über den Abwesenden, denn wählen lässt er sich.
+  Warum, sagt die Zeile; ist jemand abwesend oder an dem Tag schon dran, zählt
+  das, denn dann käme er auch ohne die Einschränkung nicht in Frage.
+*/
+describe('Wer eingeschränkt ist', () => {
+  // Montag, 7.9.2026: KW 37, ungerade.
+  const [ANTON, BERND, CARL, DIRK] = [
+    person('m1', 'Anton', 'Alt', false, 'svc:mik'),
+    person('m2', 'Bernd', 'Brand', false, 'svc:mik'),
+    person('m3', 'Carl', 'Cohn', false, 'svc:mik'),
+    person('m4', 'Dirk', 'Dietz', false, 'svc:mik'),
+  ] as const
+  const MIK: SlotSelection = { kind: 'helper', wi: 0, tab: 'mid', svc: 'mik', pos: 0, label: '', priv: 'svc:mik', groups: false }
+  const woche = (mik: { name: string; pid?: string }[] = []): Week => ({
+    range: '', book: '', start: '2026-09-07',
+    mid: { date: '', end: '', sections: [], helpers: { mik } },
+    we: { date: '', end: '', sections: [], helpers: {} },
+  })
+  const liste = (w: Week, einschraenkungen: KandidatenDaten['einschraenkungen'], absences: Absence[] = [], sel = MIK) => {
+    const d = { ...daten([w], [ANTON, BERND, CARL, DIRK], absences), einschraenkungen }
+    return kandidaten(d, sel, buildAbsences(absences, [w], ZEITEN), DE, (s) => s)
+  }
+
+  it('steht unter den Verfügbaren und über den Abwesenden — mit dem Grund', () => {
+    const c = liste(woche(), { wann: { m1: { wochen: 'gerade' } }, nichtZusammen: [] }, [
+      { id: 'a', personId: 'm2', userId: null, from: '2026-09-07', to: '2026-09-09', reason: '' },
+    ])
+    expect(c.map((k) => k.name).slice(-2)).toEqual(['Anton Alt', 'Bernd Brand'])
+    expect(c.find((k) => k.key === 'm1')).toMatchObject({ absent: false, vorschlag: false, hindernisse: [{ art: 'wochen', wochen: 'gerade' }] })
+    // Der Vorschlag ist nicht der Eingeschränkte.
+    expect(c[0]).toMatchObject({ vorschlag: true, hindernisse: [] })
+    expect(c[0]!.key).not.toBe('m1')
+  })
+
+  it('auch der andere Tag und eine getrennte Person sind Gründe — bei ihr steht, was sie hier schon hat', () => {
+    const c = liste(woche([{ name: '' }, { name: 'Dirk Dietz', pid: 'm4' }]), { wann: { m1: { tab: 'we' } }, nichtZusammen: [['m3', 'm4']] })
+    expect(c.find((k) => k.key === 'm1')?.hindernisse).toEqual([{ art: 'tag', tab: 'we' }])
+    expect(c.find((k) => k.key === 'm3')?.hindernisse).toMatchObject([{ art: 'nichtZusammen', personId: 'm4', aufgaben: [{ text: 'Mikrofone' }] }])
+    // Dirk ist an dem Abend schon dran: Er steht über den Eingeschränkten.
+    expect(c.map((k) => k.key)).toEqual(['m2', 'm4', 'm1', 'm3'])
+  })
+
+  it('wer auf dem Platz steht, trennt niemanden davon — er würde abgelöst', () => {
+    const c = liste(woche([{ name: 'Dirk Dietz', pid: 'm4' }]), { wann: {}, nichtZusammen: [['m3', 'm4']] })
+    expect(c.find((k) => k.key === 'm3')?.hindernisse).toEqual([])
+  })
+
+  it('am Treffpunkt zählt nur die Woche, und er steht über den Abwesenden', () => {
+    const leiter = [ANTON, BERND, CARL].map((p) => ({ ...p, priv: priv('treffpunkt') }))
+    const absences: Absence[] = [{ id: 'a', personId: 'm2', userId: null, from: '2026-09-07', to: '2026-09-13', reason: '' }]
+    const d: KandidatenDaten = {
+      ...daten([woche()], leiter, absences),
+      fsWeeks: [[{ id: 't1', grp: null, wd: 6, time: '09:30', place: 'Saal', leader: '' } as FsInstance]],
+      einschraenkungen: { wann: { m1: { wochen: 'gerade', tab: 'mid' } }, nichtZusammen: [['m1', 'm3']] },
+    }
+    const c = kandidaten(d, { kind: 'fs', wi: 0, instId: 't1', label: '', priv: 'treffpunkt', groups: false }, buildAbsences(absences, d.weeks, ZEITEN), DE, (s) => s)
+    expect(c.map((k) => [k.key, k.hindernisse])).toEqual([['m3', []], ['m1', [{ art: 'wochen', wochen: 'gerade' }]], ['m2', []]])
+  })
+})
+
+/*
+  **Wer nach fester Regel auf einen Platz kommt**, steht dort zur Wahl, auch ohne
+  den Aufgabenbereich: der feste Studienleiter, und der Vorsitzende an allem, was
+  ihm folgt. „Automatisch" setzt beide dorthin. Fehlten sie im Blatt, gäbe es
+  dort keinen Vorschlag — und blieb der Platz wegen einer Einschränkung offen,
+  hieß es danach „Dafür kommt niemand infrage".
+*/
+describe('Wer nach fester Regel auf den Platz kommt', () => {
+  const bruder = (id: string, fn: string, ...bereiche: string[]): Person => ({ ...person(id, fn, 'Probe', false), priv: priv(...bereiche), role: 'aeltester' })
+  const LARS = { ...bruder('b-lars', 'Lars'), priv: { ...priv(), wtLeiter: true } }
+  const CARL = bruder('b-carl', 'Carl', 'vorsitzWe', 'vorsitzMid')
+  const PAUL = bruder('b-paul', 'Paul', 'gebet', 'studium', 'leser')
+  /** Sonntag der KW 37 (ungerade): Vorsitz und Anfangsgebet, Wachtturm-Studium mit Leiter und Leser. */
+  const sonntag = (besetzt: { vorsitz?: Person; gebet?: Person; leser?: Person } = {}): Week => {
+    const an = (p: Person | undefined) => (p ? { name: `${p.fn} ${p.ln}`, pid: p.id } : { name: '' })
+    const punkt = (iid: string, names: PartItem['names']): PartItem => ({ iid, title: iid, names })
+    return {
+      range: '', book: '', start: '2026-09-07',
+      mid: { date: '', end: '', sections: [], helpers: {} },
+      we: {
+        date: '', end: '', helpers: {},
+        sections: [
+          { label: 'ERÖFFNUNG', kind: 'eroeffnung', farbe: 'neutral', items: [punkt('i-auf', [{ ...an(besetzt.vorsitz), rolle: 'Vorsitz', bereichsKey: 'vorsitzWe' }, { ...an(besetzt.gebet), rolle: 'Gebet', bereichsKey: 'gebet' }])] },
+          { label: 'WACHTTURM-STUDIUM', kind: 'wtStudium', farbe: 'wein', items: [punkt('i-wt', [{ name: '', rolle: 'Leiter', bereichsKey: 'studium' }, { ...an(besetzt.leser), rolle: 'Leser', bereichsKey: 'leser' }])] },
+        ],
+      },
+    }
+  }
+  const platz = (si: number, ni: number, p: string): SlotSelection => ({ kind: 'part', wi: 0, tab: 'we', si, ii: 0, ni, label: '', priv: p, groups: false })
+  const [VORSITZ, GEBET, LEITER, LESER] = [platz(0, 0, 'vorsitzWe'), platz(0, 1, 'gebet'), platz(1, 0, 'studium'), platz(1, 1, 'leser')]
+  const liste = (sel: SlotSelection, w: Week, einschraenkungen: KandidatenDaten['einschraenkungen'] = KEINE_EINSCHRAENKUNGEN, absences: Absence[] = []) =>
+    kandidaten({ ...daten([w], [LARS, CARL, PAUL], absences), einschraenkungen }, sel, buildAbsences(absences, [w], ZEITEN), DE, (s) => s)
+
+  it('der feste Studienleiter ohne „Studium leiten" ist an seinem Platz der Vorschlag — an keinem anderen steht er', () => {
+    expect(liste(LEITER, sonntag()).map((k) => [k.name, k.vorschlag])).toEqual([['Lars Probe', true], ['Paul Probe', false]])
+    expect(liste(LESER, sonntag()).map((k) => k.name)).not.toContain('Lars Probe')
+  })
+
+  it('ist er eingeschränkt, steht er mit seinem Grund da, statt zu fehlen', () => {
+    const c = liste(LEITER, sonntag(), { wann: { 'b-lars': { wochen: 'gerade' } }, nichtZusammen: [] })
+    expect(c.map((k) => [k.name, k.vorschlag, k.hindernisse.length])).toEqual([['Paul Probe', true, 0], ['Lars Probe', false, 1]])
+  })
+
+  it('der Vorsitzende ist am Anfangsgebet und beim Lesen der Vorschlag — auch ohne diese Bereiche, und keins davon zählt ihm als Doppel', () => {
+    const w = sonntag({ vorsitz: CARL, leser: CARL })
+    expect(liste(GEBET, w)[0]).toMatchObject({ name: 'Carl Probe', vorschlag: true, today: [] })
+    expect(liste(LESER, sonntag({ vorsitz: CARL, gebet: CARL }))[0]).toMatchObject({ name: 'Carl Probe', vorschlag: true, today: [] })
+    // Wer nur betet, ist nicht der Vorsitzende: Beim Lesen wäre es sein zweiter Platz.
+    expect(liste(LESER, sonntag({ gebet: PAUL })).find((k) => k.key === 'b-paul')?.today).toHaveLength(1)
+  })
+
+  it('hat der Planer einen Eingeschränkten zum Vorsitzenden gemacht, hält ihn dort nichts mehr auf — er ist schon da', () => {
+    const c = liste(GEBET, sonntag({ vorsitz: CARL }), { wann: { 'b-carl': { wochen: 'gerade' } }, nichtZusammen: [] })
+    expect(c[0]).toMatchObject({ name: 'Carl Probe', vorschlag: true, hindernisse: [] })
+  })
+
+  it('ist der Vorsitzende inzwischen abwesend, schlägt ihn das Blatt für nichts mehr vor', () => {
+    const weg: Absence[] = [{ id: 'a', personId: 'b-carl', userId: null, from: '2026-09-12', to: '2026-09-14', reason: '' }]
+    expect(liste(GEBET, sonntag({ vorsitz: CARL }), KEINE_EINSCHRAENKUNGEN, weg).filter((k) => k.vorschlag)).toEqual([])
+  })
+
+  it('„nicht zusammen mit" sagt auch am Vorsitz und am Gebet, was der andere hat', () => {
+    const getrennt = { wann: {}, nichtZusammen: [['b-carl', 'b-paul']] as const }
+    const grund = (sel: SlotSelection, w: Week, wer: string) => liste(sel, w, getrennt).find((k) => k.key === wer)?.hindernisse
+    expect(grund(GEBET, sonntag({ vorsitz: CARL }), 'b-paul')).toEqual([{ art: 'nichtZusammen', personId: 'b-carl', aufgaben: [{ text: 'Vorsitz', lang: 'u' }] }])
+    expect(grund(VORSITZ, sonntag({ gebet: PAUL }), 'b-carl')).toEqual([{ art: 'nichtZusammen', personId: 'b-paul', aufgaben: [{ text: 'Gebet', lang: 'u' }] }])
   })
 })
 

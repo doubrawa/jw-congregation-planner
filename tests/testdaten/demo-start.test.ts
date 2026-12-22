@@ -128,7 +128,8 @@ describe('entwicklerStart – was der Hash der Entwicklerseite verlangt', () => 
     zuteilen: (s) => s.slotSel,
     sprache: (s) => s.langSheetOpen,
     uebernehmen: (s) => s.uebernehmen,
-    notizen: (s) => s.notizHinweis,
+    notizen: (s) => s.autoErgebnis,
+    offen: (s) => s.autoErgebnis?.offen.length,
   }
   /** Die Hashes, mit denen die Laufzeit-Messung die Blätter öffnet (`scripts/laufzeit-auftraege.mjs`). */
   const HASH: Record<Blatt, string> = {
@@ -140,6 +141,7 @@ describe('entwicklerStart – was der Hash der Entwicklerseite verlangt', () => 
     sprache: '#s=einstellungen',
     uebernehmen: '#s=freie&pl=0&me=p9',
     notizen: '#s=planen&tab=mid',
+    offen: '#s=planen&tab=mid',
   }
 
   it.each(BLAETTER)('blatt=%s öffnet sein Blatt — mit dem Bestand und der Uhr der Seite (T173)', (blatt) => {

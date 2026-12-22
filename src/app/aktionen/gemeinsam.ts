@@ -7,7 +7,8 @@
 
 import { plaetzeFreigeben } from '../../data/freiwerden'
 import { naechsteZusammenkunft } from '../../data/meeting-dates'
-import { eingeteiltMitNotiz, sichtbareNotizen } from '../../data/planer-notizen'
+import { sichtbareNotizen } from '../../data/planer-notizen'
+import { autoErgebnis } from '../../data/planung/auto-ergebnis'
 import type { AutoGesetzt } from '../../data/planung/auto-zurueck'
 import { dict, type Dict } from '../../i18n/ui'
 import { fill } from '../../i18n/useT'
@@ -38,10 +39,14 @@ export function mitRueckgaengig(state: AppState, toast: AppState['toast'], aktio
 }
 
 /**
- * Was „Automatisch" zurücklässt, wenn es etwas gesetzt hat — bei den
- * Zusammenkünften wie bei den Treffpunkten: die Meldung, deren „Rückgängig"
- * genau diese Plätze zurücknimmt, und die Eingeteilten mit Planer-Notiz. Die
- * Automatik liest keinen freien Text; ob es passt, entscheidet der Planer.
+ * Was „Automatisch" zurücklässt — bei den Zusammenkünften wie bei den
+ * Treffpunkten: die Meldung, deren „Rückgängig" genau die besetzten Plätze
+ * zurücknimmt, und was der Planer danach ansehen sollte (`autoErgebnis`): die
+ * Plätze in `offen`, für die sich niemand fand, und die Eingeteilten mit
+ * Planer-Notiz.
+ *
+ * Hat es nichts besetzt, gibt es nichts zurückzunehmen. Dann sagt die Meldung
+ * nur, wenn schon alles besetzt war — sonst sagt es das Blatt, mit den Gründen.
  *
  * Gibt die Teile zurück, der Reducer-Fall setzt sie selbst — so lesen die
  * Quelltext-Wachen weiter ab, was ein Fall schreibt.
@@ -49,11 +54,15 @@ export function mitRueckgaengig(state: AppState, toast: AppState['toast'], aktio
 export function nachAutomatik(
   state: AppState,
   gesetzt: readonly AutoGesetzt[],
-  anzahl: number,
-): Pick<AppState, 'toast' | 'notizHinweis'> {
+  offen: readonly string[],
+): Pick<AppState, 'toast' | 'autoErgebnis'> {
+  const nichtsZuTun = offen.length > 0 ? null : toastKey(state, 'toastKeineOffen')
   return {
-    toast: mitRueckgaengig(state, toastKey(state, 'toastAutoN', { n: anzahl }), { type: 'autoZurueck', gesetzt }),
-    notizHinweis: eingeteiltMitNotiz(gesetzt, sichtbareNotizen(state)),
+    toast:
+      gesetzt.length > 0
+        ? mitRueckgaengig(state, toastKey(state, 'toastAutoN', { n: gesetzt.length }), { type: 'autoZurueck', gesetzt })
+        : nichtsZuTun,
+    autoErgebnis: autoErgebnis(state.weeks[state.week]?.start ?? '', gesetzt, offen, sichtbareNotizen(state)),
   }
 }
 

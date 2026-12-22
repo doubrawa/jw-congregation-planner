@@ -57,7 +57,9 @@ vi.mock('../lib/daten/personen', async (importActual) => ({
   saveFamily: vi.fn(),
   savePerson: vi.fn(),
   savePersonGroup: vi.fn(),
+  saveNichtZusammen: vi.fn(),
   savePlanerNotiz: vi.fn(),
+  saveWannRegel: vi.fn(),
 }))
 vi.mock('../lib/daten/plaene', async (importActual) => ({
   ...(await importActual<typeof import('../lib/daten/plaene')>()),
@@ -119,9 +121,11 @@ import {
   deletePersonRow,
   saveAbsence,
   saveFamily,
+  saveNichtZusammen,
   savePerson,
   savePersonGroup,
   savePlanerNotiz,
+  saveWannRegel,
 } from '../lib/daten/personen'
 import { savePlaene, savePlanEintraege } from '../lib/daten/plaene'
 import { saveFsRules, saveGruppenbesuche, saveTrolleys } from '../lib/daten/predigtdienst'
@@ -146,6 +150,7 @@ import {
 } from '../lib/daten/zusagen'
 import { reducerFaelle, setztFeld } from './quelltext-proben'
 import { renameInWeeks } from '../data/namensbindung'
+import { KEINE_EINSCHRAENKUNGEN } from '../data/einschraenkungen'
 import { STANDARD_ZEITEN } from '../data/vorgaben'
 import { reducer } from './reducer'
 import { vortragSetzen } from '../data/vortragsplan'
@@ -182,6 +187,8 @@ function st(over: Partial<AppState> = {}): AppState {
     progLangs: [],
     plaene: [],
     planEintraege: [],
+    planerNotizen: {},
+    einschraenkungen: KEINE_EINSCHRAENKUNGEN,
     ...over,
   } as unknown as AppState
 }
@@ -1358,6 +1365,50 @@ describe('Personen (inkl. Debounce)', () => {
     const aktion = { type: 'planerNotizSetzen', personId: 'p1', notiz: 'alt ' } as const
     persist(vorher, reducer(vorher, aktion), aktion)
     expect(savePlanerNotiz).not.toHaveBeenCalled()
+  })
+
+  /** Ausführen wie die App: erst der Reducer, dann das Speichern. */
+  function tue(vorher: AppState, aktion: AppAction): AppState {
+    const nachher = reducer(vorher, aktion)
+    persist(vorher, nachher, aktion)
+    return nachher
+  }
+
+  it('wer Gerade und Ungerade nacheinander antippt, schickt nur die letzte Wahl — sonst sicherte nichts die Reihenfolge', () => {
+    let s = tue(st(), { type: 'wannRegelSetzen', personId: 'p1', regel: { wochen: 'gerade' } })
+    s = tue(s, { type: 'wannRegelSetzen', personId: 'p1', regel: { wochen: 'ungerade' } })
+    s = tue(s, { type: 'wannRegelSetzen', personId: 'p1', regel: { wochen: 'ungerade', tab: 'mid' } })
+    expect(saveWannRegel).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(600)
+    expect(saveWannRegel).toHaveBeenCalledExactlyOnceWith('c1', 'p1', { wochen: 'ungerade', tab: 'mid' })
+    // Zurück auf „Jede" und „Beide": Die leere Regel geht hinaus — die Schreibschicht löscht die Zeile.
+    tue(s, { type: 'wannRegelSetzen', personId: 'p1', regel: {} })
+    vi.advanceTimersByTime(600)
+    expect(saveWannRegel).toHaveBeenLastCalledWith('c1', 'p1', {})
+    expect(savePerson).not.toHaveBeenCalled()
+  })
+
+  it('beim Verlassen der Ansicht geht die Wahl sofort hinaus', () => {
+    const s = tue(st(), { type: 'wannRegelSetzen', personId: 'p1', regel: { tab: 'we' } })
+    persist(s, s, { type: 'navigate', screen: 'start' })
+    expect(saveWannRegel).toHaveBeenCalledExactlyOnceWith('c1', 'p1', { tab: 'we' })
+  })
+
+  it('wird die Person entfernt, geht ihre wartende Wahl nicht mehr hinaus — die Zeile zeigte ins Leere', () => {
+    const s = tue(st(), { type: 'wannRegelSetzen', personId: 'p1', regel: { tab: 'we' } })
+    persist(s, s, { type: 'removePerson', id: 'p1' })
+    vi.advanceTimersByTime(600)
+    expect(saveWannRegel).not.toHaveBeenCalled()
+  })
+
+  it('ein Paar geht sofort hinaus, in fester Folge — egal, bei wem man es einträgt', () => {
+    let s = tue(st(), { type: 'nichtZusammen', personId: 'p2', mit: 'p1', an: true })
+    expect(saveNichtZusammen).toHaveBeenCalledExactlyOnceWith('c1', ['p1', 'p2'], true)
+    s = tue(s, { type: 'nichtZusammen', personId: 'p1', mit: 'p2', an: false })
+    expect(saveNichtZusammen).toHaveBeenLastCalledWith('c1', ['p1', 'p2'], false)
+    // Was schon so ist, schreibt nichts.
+    tue(s, { type: 'nichtZusammen', personId: 'p1', mit: 'p2', an: false })
+    expect(saveNichtZusammen).toHaveBeenCalledTimes(2)
   })
 
   it('ein Gruppenwechsel schreibt nur die Person — das Amt in der alten Gruppe beendet die Datenbank', () => {

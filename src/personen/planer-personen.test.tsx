@@ -15,7 +15,6 @@ import { emptyQualifications } from '../data/helpers'
 import { darfAbwesenheitBearbeiten, darfPersonEntfernen } from '../data/rechte'
 import type { Member, Person } from '../data/types'
 import { dict } from '../i18n/ui'
-import { NotizHinweisBlatt } from '../planen/NotizHinweisBlatt'
 
 /**
  * **Der Planer pflegt die Personen** — und die Planer-Notiz.
@@ -221,37 +220,5 @@ describe('Wer welche Person entfernen und wessen Abwesenheiten er pflegen darf',
     expect(darfAbwesenheitBearbeiten(quelle({ admin: true, zuteiler: false }), ANNA.id)).toBe(true)
     expect(darfAbwesenheitBearbeiten(quelle({ admin: false, zuteiler: false }, BERND.id), ANNA.id)).toBe(false)
     expect(darfAbwesenheitBearbeiten(quelle({ admin: false, zuteiler: false }, BERND.id), BERND.id)).toBe(true)
-  })
-})
-
-describe('Nach „Automatisch": das Blatt mit den Notizen', () => {
-  it('nennt je Person Name und ganze Notiz — „Fertig" schließt es', () => {
-    const { dispatch } = zeige(
-      { ...PLANER, planerNotizen: { [ANNA.id]: 'nur gerade Wochen', [BERND.id]: 'nicht vor 10 Uhr' } },
-      <NotizHinweisBlatt personen={[BERND.id, ANNA.id]} />,
-    )
-    const blatt = document.querySelector<HTMLElement>(`[role="dialog"][aria-label="${t.notizHinweisTitel}"]`)!
-    expect(blatt.textContent).toContain(t.notizHinweisText)
-    const zeilen = [...blatt.querySelectorAll('.notiz-hinweis-zeile')].map((z) => [
-      z.querySelector('.notiz-hinweis-name')?.textContent,
-      z.querySelector('.zuteilen-notiz-text')?.textContent,
-    ])
-    expect(zeilen).toEqual([
-      ['Bernd Brand', `${t.planerNotiz}: nicht vor 10 Uhr`],
-      ['Anna Alt', `${t.planerNotiz}: nur gerade Wochen`],
-    ])
-    // Hier ganz — gekürzt wird nur im Zuteilen-Blatt.
-    expect(blatt.querySelectorAll('.is-gekuerzt')).toHaveLength(0)
-    fireEvent.click(knopf(blatt, t.fertig)!)
-    expect(dispatch).toHaveBeenCalledWith({ type: 'notizHinweisWeg' })
-  })
-
-  it('wer inzwischen keine Notiz mehr hat oder fort ist, fällt heraus — bleibt niemand, steht kein Blatt da', () => {
-    zeige({ ...PLANER, planerNotizen: { [ANNA.id]: 'nur gerade Wochen' } }, <NotizHinweisBlatt personen={['p-fort', BERND.id, ANNA.id]} />)
-    const namen = [...document.querySelectorAll('.notiz-hinweis-name')].map((n) => n.textContent)
-    expect(namen).toEqual(['Anna Alt'])
-    cleanup()
-    zeige({ ...PLANER, planerNotizen: {} }, <NotizHinweisBlatt personen={[ANNA.id]} />)
-    expect(document.querySelector('[role="dialog"]')).toBeNull()
   })
 })

@@ -15,6 +15,7 @@ import type { Conflict, ConflictKind } from '../data/planung/konflikte'
 import { openSlotLabels } from '../data/planung/offen'
 import { besetztVon, besetzung, saalLagen, type PlatzLage } from '../data/saal'
 import type { MeetingKey, Week } from '../data/types'
+import { inAnzeigeZiffern } from '../i18n/anzeige-ziffern'
 import type { Dict } from '../i18n/ui'
 import { besetzungText, fill, useT } from '../i18n/useT'
 import { bereichsName } from '../personen/priv-label'
@@ -169,7 +170,7 @@ export function BesetzungKarte({ tab, tpw, sprache }: { tab: MeetingKey; tpw: (s
                       {i > 0 && ', '}
                       {slot.lang === 'u' ? tu(slot.text) : <span lang={sprache}>{tpw(slot.text)}</span>}
                       {slot.rolle && ` · ${tu(slot.rolle)}`}
-                      {slot.n > 1 && ` ×${slot.n}`}
+                      {slot.n > 1 && ` ×${inAnzeigeZiffern(slot.n)}`}
                     </Fragment>
                   ))}
                 </span>

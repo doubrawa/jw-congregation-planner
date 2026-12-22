@@ -1090,11 +1090,11 @@ create index if not exists kalender_abos_congregation_idx
   on public.kalender_abos (congregation_id);
 
 -- Die Planer-Notiz: ein freier Hinweis an einer Person, den das Zuteilen unter
--- ihrem Namen zeigt („Schichtdienst, nur in geraden Wochen"). Lesen und
--- schreiben dürfen nur Admin und Planer (unten) — die Person selbst und die
--- übrige Versammlung nicht. Deshalb eine eigene Tabelle statt einer Spalte an
--- `persons`: Die liest die ganze Versammlung, und eine Richtlinie wählt Zeilen,
--- keine Spalten. Eine leere Notiz ist keine Zeile.
+-- ihrem Namen zeigt („Fährt nur mit dem Bus"). Lesen und schreiben dürfen nur
+-- Admin und Planer (unten) — die Person selbst und die übrige Versammlung
+-- nicht. Deshalb eine eigene Tabelle statt einer Spalte an `persons`: Die liest
+-- die ganze Versammlung, und eine Richtlinie wählt Zeilen, keine Spalten. Eine
+-- leere Notiz ist keine Zeile.
 create table if not exists public.planer_notizen (
   person_id       uuid primary key,
   congregation_id uuid not null references public.congregations (id) on delete cascade,
@@ -1106,6 +1106,49 @@ create table if not exists public.planer_notizen (
 
 create index if not exists planer_notizen_congregation_idx
   on public.planer_notizen (congregation_id);
+
+-- Einschränkungen: woran sich „Automatisch" bei einer Person hält — nur in
+-- geraden oder ungeraden Kalenderwochen, nur unter der Woche oder nur am
+-- Wochenende. Leer heißt ohne Grenze, und eine Zeile ganz ohne gibt es nicht.
+-- Wer von Hand zuteilt, darf trotzdem: Hier steht eine Regel für die Automatik,
+-- kein Verbot. Eigene Tabelle aus demselben Grund wie die Planer-Notiz: Warum
+-- jemand nur jede zweite Woche kann, geht die Versammlung nichts an.
+create table if not exists public.einschraenkungen (
+  person_id       uuid primary key,
+  congregation_id uuid not null references public.congregations (id) on delete cascade,
+  wochen          text check (wochen in ('gerade', 'ungerade')),
+  zusammenkunft   text check (zusammenkunft in ('mid', 'we')),
+
+  constraint einschraenkungen_nicht_leer check (wochen is not null or zusammenkunft is not null),
+  constraint einschraenkungen_person_fk foreign key (person_id, congregation_id)
+    references public.persons (id, congregation_id) on delete cascade
+);
+
+create index if not exists einschraenkungen_congregation_idx
+  on public.einschraenkungen (congregation_id);
+
+-- Zwei Personen, von denen „Automatisch" in einer Zusammenkunft höchstens eine
+-- einteilt — Eltern, von denen einer bei den Kindern bleibt. Die Regel
+-- gilt für beide und steht einmal da, die kleinere Kennung zuerst: Zweimal
+-- gespeichert (A mit B, B mit A), bliebe beim Entfernen die andere Hälfte
+-- stehen. Geht eine der beiden Personen, geht das Paar mit ihr.
+create table if not exists public.nicht_zusammen (
+  congregation_id uuid not null references public.congregations (id) on delete cascade,
+  person_a        uuid not null,
+  person_b        uuid not null,
+
+  primary key (person_a, person_b),
+  constraint nicht_zusammen_geordnet check (person_a < person_b),
+  constraint nicht_zusammen_a_fk foreign key (person_a, congregation_id)
+    references public.persons (id, congregation_id) on delete cascade,
+  constraint nicht_zusammen_b_fk foreign key (person_b, congregation_id)
+    references public.persons (id, congregation_id) on delete cascade
+);
+
+create index if not exists nicht_zusammen_congregation_idx
+  on public.nicht_zusammen (congregation_id);
+create index if not exists nicht_zusammen_b_idx
+  on public.nicht_zusammen (person_b);
 
 -- Fehlgeschlagene Anmeldeversuche mit einem Code — die Bremse gegen Raten
 -- (`anmelden`): je Absender und insgesamt eine Grenze je Stunde. Nur die
@@ -2196,6 +2239,26 @@ revoke all on public.planer_notizen from anon;
 
 drop policy if exists planer_notizen_zuteilen on public.planer_notizen;
 create policy planer_notizen_zuteilen on public.planer_notizen
+  for all
+  using (congregation_id = public.my_congregation_id() and public.darf_zuteilen())
+  with check (congregation_id = public.my_congregation_id() and public.darf_zuteilen());
+
+-- Einschränkungen und getrennte Paare: ebenso nur Admin und Planer, je eine
+-- Regel und keine zweite.
+alter table public.einschraenkungen enable row level security;
+revoke all on public.einschraenkungen from anon;
+
+drop policy if exists einschraenkungen_zuteilen on public.einschraenkungen;
+create policy einschraenkungen_zuteilen on public.einschraenkungen
+  for all
+  using (congregation_id = public.my_congregation_id() and public.darf_zuteilen())
+  with check (congregation_id = public.my_congregation_id() and public.darf_zuteilen());
+
+alter table public.nicht_zusammen enable row level security;
+revoke all on public.nicht_zusammen from anon;
+
+drop policy if exists nicht_zusammen_zuteilen on public.nicht_zusammen;
+create policy nicht_zusammen_zuteilen on public.nicht_zusammen
   for all
   using (congregation_id = public.my_congregation_id() and public.darf_zuteilen())
   with check (congregation_id = public.my_congregation_id() and public.darf_zuteilen());

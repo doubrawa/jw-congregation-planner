@@ -5,27 +5,29 @@ import { ZuteilungenText } from '../aufgaben/AufgabeText'
 import { Name } from '../bausteine/Name'
 import { Punkt } from '../bausteine/Punkt'
 import { abwesendText } from '../components/abwesenheit-anzeige'
-import { datumsFormat, gebundenesDatum } from '../components/datum-anzeige'
+import { datumsFormat } from '../components/datum-anzeige'
+import { einschraenkungSatz } from '../components/einschraenkung-anzeige'
 import { EntfernenKnopf } from '../components/EntfernenKnopf'
 import { Sheet } from '../components/Sheet'
 import { nameTrifft } from '../components/suche'
 import { LOAD_WEEKS } from '../data/auslastung'
-import { dauerAbtrennen, herkunftVon, isSong, MEETING_TABS, ROLE_GUEST_SPEAKER, ROLE_OWN_SPEAKER, rolleBasis, titelSprache } from '../data/helpers'
+import { herkunftVon, isQualified, MEETING_TABS, ROLE_GUEST_SPEAKER, ROLE_OWN_SPEAKER, rolleBasis } from '../data/helpers'
 import { meetingDate } from '../data/meeting-dates'
 import { platzDerAuswahl } from '../data/plaetze'
 import { buildS89ForSlot } from '../data/planung/s89'
 import { sichtbareNotizen } from '../data/planer-notizen'
 import { rechteVon } from '../data/rechte'
 import type { MeetingKey, S89Payload, SlotAssignment, SlotSelection, Week } from '../data/types'
-import { inAnzeigeZiffern } from '../i18n/anzeige-ziffern'
-import { versammlungsSprache } from '../i18n/langs'
+import { grossAmAnfang } from '../i18n/gross-am-anfang'
 import { wochenHer } from '../i18n/relative-time'
-import { fill, platzName, useProgWeek, useT, type I18n } from '../i18n/useT'
-import { zahlBinden } from '../i18n/zahl-binden'
+import { fill, platzName, useT, type I18n } from '../i18n/useT'
 import { kandidaten, type Candidate } from './kandidaten'
 import { NotizZeile } from './NotizZeile'
 import { auswahlImPlan } from './planen-raster'
+import { istEingeschraenkt } from './umstaende'
 import { useAktuellerPlatz, type AktuellerPlatz } from './useAktuellerPlatz'
+import { useUmstandsDaten } from './useUmstandsDaten'
+import { useZuteilenKopf } from './useZuteilenKopf'
 import '../components/overlays.css'
 import './planen.css'
 
@@ -36,17 +38,22 @@ import './planen.css'
  *
  * Zuerst steht der **Vorschlag**: die Person, die „Automatisch" hier nähme
  * (`rangfolgeFuer`), die übrigen in derselben Ordnung. Jede Zeile sagt, was
- * für oder gegen die Person spricht — abwesend, an diesem Tag schon dran,
- * sonst wann zuletzt in diesem Bereich —, darunter ihre Planer-Notiz, rechts
- * die Auslastung je Zusammenkunft. Abwesende stehen am Ende und lassen sich
- * nicht wählen.
+ * für oder gegen die Person spricht — abwesend, an diesem Tag schon dran, eine
+ * Einschränkung, sonst wann zuletzt in diesem Bereich —, darunter ihre
+ * Planer-Notiz, rechts die Auslastung je Zusammenkunft. Wen „Automatisch"
+ * überginge, steht weiter unten, lässt sich aber wählen; Abwesende stehen am
+ * Ende und lassen sich nicht wählen.
+ *
+ * `oben`: über einem anderen Blatt — dem nach „Automatisch", in dem der Platz
+ * als offen steht.
  */
-export function AssignSheet({ sel }: { sel: SlotSelection }) {
+export function AssignSheet({ sel, oben = false }: { sel: SlotSelection; oben?: boolean }) {
   const { dispatch } = useApp()
   const kopf = useZuteilenKopf(sel)
   const close = () => dispatch({ type: 'closeSlot' })
   return (
     <Sheet
+      variante={oben ? 'oben' : 'normal'}
       label={kopf.label}
       eyebrow={kopf.abschnitt && <AbschnittMarke {...kopf.abschnitt} />}
       title={kopf.titel}
@@ -107,91 +114,6 @@ function AbschnittMarke({ name, farbe, sprache }: { name: string; farbe?: string
       {name}
     </div>
   )
-}
-
-interface Kopf {
-  /** Was ein Vorleseprogramm ansagt: Punkt und Rolle. */
-  label: string
-  titel: ReactNode
-  /** Tag und Dauer (die in der Sprache des Programms), beim Treffpunkt Zeit und Ort. */
-  sub: ReactNode
-  /** Der Abschnitt über dem Titel, in seiner Farbe und Sprache — nur bei Programmpunkten. */
-  abschnitt?: { name: string; farbe?: string; sprache?: string }
-}
-
-/**
- * Der Kopf des Blatts: der Abschnitt, der Punkt mit seiner Nummer, der Tag und
- * die Dauer. Titel und Abschnitt in der Sprache des Programms (`useProgWeek`,
- * wie im Plan), Rolle und Raum in der des Lesers.
- */
-function useZuteilenKopf(sel: SlotSelection): Kopf {
-  const { state } = useApp()
-  const { t, tp, tu } = useT()
-  const rawWeek = state.weeks[sel.wi]
-  const { week, tpw, sprache } = useProgWeek(rawWeek)
-  // Den Raum nennen — sonst sieht man beim Zuteilen nicht, ob man gerade den
-  // Hauptsaal oder die Zusätzliche Klasse besetzt.
-  const raum = sel.kind === 'part' && sel.aux ? t.auxKlasse : ''
-  const rolle = [sel.labelRolle ? tu(sel.labelRolle) : '', raum].filter(Boolean).join(' · ')
-  const mitRolle = (titel: string) => [titel, rolle].filter(Boolean).join(' · ')
-
-  if (sel.kind === 'fs') {
-    const inst = state.fsWeeks[sel.wi]?.find((i) => i.id === sel.instId)
-    const label = mitRolle(tu(sel.label))
-    // Der Ort ist frei und darf fehlen — dann nur die Zeit, ohne Punkt am Ende.
-    return { label, titel: label, sub: inst ? [inAnzeigeZiffern(inst.time), tu(inst.place).trim()].filter(Boolean).join(' · ') : '' }
-  }
-
-  const datum = rawWeek ? gebundenesDatum(meetingDate(rawWeek, sel.tab, state.congregation.times), state.lang, 'tag') : ''
-  if (sel.kind !== 'part') {
-    const label = sel.kind === 'ratgeber' ? `${t.auxKlasse} · ${t.auxRatgeber}` : mitRolle(tu(sel.label))
-    return {
-      label,
-      titel: label,
-      sub: datum,
-      abschnitt: sel.kind === 'helper' ? { name: t.hilfsdienste } : undefined,
-    }
-  }
-
-  // Ein Dienst am Gedächtnismahl steht im Programm, heißt aber wie die
-  // Hilfsdienste in der Sprache des Lesers.
-  const rohAbschnitt = rawWeek?.[sel.tab].sections[sel.si]
-  if (rohAbschnitt && titelSprache(rohAbschnitt) === 'u') {
-    const label = tu(sel.label)
-    return { label, titel: label, sub: datum, abschnitt: { name: t.hilfsdienste } }
-  }
-
-  const section = week?.[sel.tab].sections[sel.si]
-  const roh = section?.items[sel.ii]
-  const item = roh && !isSong(roh) ? roh : undefined
-  const punkt = item ? tpw(item.title) : tp(sel.label)
-  const label = mitRolle(punkt)
-  const dauer = item ? dauerAbtrennen(item.meta ?? '', item.mins).dauer : null
-  // Auch die Dauer bleibt bei ihrer Zahl („3 Min.", T128) — und in der Sprache des Programms.
-  const dauerText = dauer ? zahlBinden(tpw(dauer)) : ''
-  return {
-    label,
-    // Der Titel trennt (`.sheet-title`): der Punkt nach der Sprache des
-    // Programms, die Rolle dahinter — der Rest der Beschriftung — in der des
-    // Lesers (T128). Ohne Punkt im Programm kommt der Titel über `tp`, also
-    // in der Sprache der Versammlung.
-    titel: (
-      <>
-        {item?.num != null && <span className="prog-num">{tpw(String(item.num))} </span>}
-        <span lang={item ? sprache : versammlungsSprache(state.congLang)}>{punkt}</span>
-        {label.slice(punkt.length)}
-      </>
-    ),
-    sub: dauerText ? (
-      <>
-        {datum && `${datum} · `}
-        <span lang={sprache}>{dauerText}</span>
-      </>
-    ) : (
-      datum
-    ),
-    abschnitt: section ? { name: tpw(section.label), farbe: section.farbe, sprache } : undefined,
-  }
 }
 
 /**
@@ -287,26 +209,24 @@ function ZuteilenInhalt({
 
   /*
    * **Gemerkt, nicht bei jedem Render neu.** Die Liste rechnet je Kandidat
-   * Auslastung, Rangfolge und „zuletzt" über die geladenen Wochen — bei 300
-   * Personen weit über hunderttausend Schritte. Ohne `useMemo` liefe das bei
-   * jedem Buchstaben in der Suche und in den Freitext-Feldern.
-   *
-   * Neu gerechnet wird nur, wenn sich eines der Felder ändert, die sie liest
-   * (`KandidatenDaten`) — nicht bei jedem Toast. Fehlt hier ein Feld, das dazu
-   * kommt, meldet es der Typ.
+   * Auslastung, Rangfolge und „zuletzt" über die geladenen Wochen. Ohne
+   * `useMemo` liefe das bei jedem Buchstaben in der Suche und in den
+   * Freitext-Feldern — und nicht nur, wenn sich etwas ändert, das sie liest
+   * (`useUmstandsDaten`).
    */
-  const { weeks, persons, groups, services, fsWeeks, absences, lang, congregation } = state
-  const candidates = useMemo(
-    () => kandidaten({ weeks, persons, groups, services, fsWeeks, absences, lang, congregation }, sel, abwesend, t, tu),
-    [weeks, persons, groups, services, fsWeeks, absences, lang, congregation, sel, abwesend, t, tu],
-  )
+  const daten = useUmstandsDaten()
+  const candidates = useMemo(() => kandidaten(daten, sel, abwesend, t, tu), [daten, sel, abwesend, t, tu])
   const gefiltert = suche.trim() ? candidates.filter((c) => nameTrifft(c.name, suche.trim())) : candidates
   const personen = !sel.groups && candidates.length > 0
   const notizen = sichtbareNotizen(state)
-  // Gezählt wird, wer den Bereich hat — am Redner-Platz stehen statt dessen
-  // die Ältesten und Dienstamtgehilfen (`kandidaten`), dort fehlt die Zahl.
-  // Ebenso, wo der Platz keinen Bereich verlangt (Dienste am Gedächtnismahl).
-  const mitBereich = personen && !guest && Boolean(sel.priv)
+  // Gezählt wird, wer den Bereich hat — nicht, wer nach fester Regel mit zur
+  // Wahl steht (`nachFesterRegel`: der Vorsitzende am Anfangsgebet). Am
+  // Redner-Platz stehen statt dessen die Ältesten und Dienstamtgehilfen
+  // (`kandidaten`), dort fehlt die Zahl. Ebenso, wo der Platz keinen Bereich
+  // verlangt (Dienste am Gedächtnismahl).
+  const zurWahl = new Set(candidates.map((c) => c.key))
+  const { priv } = sel
+  const mitBereich = personen && !guest && priv ? state.persons.filter((p) => zurWahl.has(p.id) && isQualified(p, priv)).length : null
   const mitLast = candidates.some((c) => c.lastJeZusammenkunft !== undefined)
 
   /*
@@ -408,9 +328,9 @@ function ZuteilenInhalt({
         </div>
       )}
 
-      {(mitBereich || mitLast) && (
+      {(mitBereich !== null || mitLast) && (
         <div className="zuteilen-zaehler">
-          <span>{mitBereich ? fill(t.mitBereichN, { n: candidates.length }) : ''}</span>
+          <span>{mitBereich !== null ? fill(t.mitBereichN, { n: mitBereich }) : ''}</span>
           {mitLast && <span>{fill(t.aufgabenInWochen, { w: LOAD_WEEKS })}</span>}
         </div>
       )}
@@ -565,22 +485,25 @@ function AktuellKarte({
 const INFO_KLASSE = {
   problem: 'zuteilen-info is-problem',
   doppelt: 'zuteilen-info is-doppelt',
+  eingeschraenkt: 'zuteilen-info is-eingeschraenkt',
   leise: 'zuteilen-info',
 } as const
 
 /**
  * Was eine Zeile über die Person sagt — das Dringendste zuerst: abwesend
- * (mit Zeitraum), an diesem Tag schon dran, sonst wann zuletzt in diesem
- * Bereich und was am anderen Tag der Woche schon ansteht („So. Saalordner").
+ * (mit Zeitraum), an diesem Tag schon dran, eine Einschränkung, sonst wann
+ * zuletzt in diesem Bereich und was am anderen Tag der Woche schon ansteht
+ * („So. Saalordner").
  * Wo es davon nichts gibt (Gruppen, Treffpunkte), die Stellung.
  */
 function kandidatInfo(
   cand: Candidate,
   week: Week | undefined,
   i18n: I18n,
-  { lang, congregation }: Pick<AppState, 'lang' | 'congregation'>,
+  state: Pick<AppState, 'lang' | 'congregation' | 'persons'>,
 ): { text: ReactNode; ton: keyof typeof INFO_KLASSE } {
   const { t } = i18n
+  const { lang, congregation } = state
   if (cand.absent) {
     return { text: cand.abwesenheit ? abwesendText(cand.abwesenheit, t, lang) : t.abwesendChip, ton: 'problem' }
   }
@@ -593,6 +516,27 @@ function kandidatInfo(
         </>
       ),
       ton: 'doppelt',
+    }
+  }
+  if (istEingeschraenkt(cand)) {
+    return {
+      text: cand.hindernisse.map((h, i) => {
+        const { vorlage, werte } = einschraenkungSatz(h, { t, state, woche: week?.start ?? '' })
+        return (
+          <Fragment key={i}>
+            {i > 0 ? ' · ' : ''}
+            {fill(i > 0 ? vorlage : grossAmAnfang(vorlage, lang), werte)}
+            {/* Was die andere Person hier hat: Der Planer sieht, wen er sonst umteilen müsste. */}
+            {h.aufgaben && (
+              <>
+                {' ('}
+                <ZuteilungenText liste={h.aufgaben} />)
+              </>
+            )}
+          </Fragment>
+        )
+      }),
+      ton: 'eingeschraenkt',
     }
   }
   // Wer in den geladenen Wochen gar nicht dran war, bekommt keinen Zusatz
@@ -642,8 +586,10 @@ function KandidatZeile({
   const { state } = useApp()
   const { t } = i18n
   const info = kandidatInfo(cand, week, i18n, state)
+  // Tritt zurück: wer nicht kann, und wen „Automatisch" überginge.
+  const klassen = ['zuteilen-zeile', cand.absent && 'is-abwesend', istEingeschraenkt(cand) && 'is-eingeschraenkt']
   return (
-    <button type="button" className={cand.absent ? 'zuteilen-zeile is-abwesend' : 'zuteilen-zeile'} onClick={onClick}>
+    <button type="button" className={klassen.filter(Boolean).join(' ')} onClick={onClick}>
       <span className="zuteilen-zeile-text">
         <span className="zuteilen-name">
           {cand.name}

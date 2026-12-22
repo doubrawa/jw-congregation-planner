@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { STANDARD_ZEITEN } from './vorgaben'
+import { KEINE_EINSCHRAENKUNGEN } from './einschraenkungen'
 import { setAnlass } from './anlass'
 import { mahlStelle } from './gedaechtnismahl'
 import { istAusgefallen } from './helpers'
@@ -71,6 +72,7 @@ describe('Beim Holen der Woche', () => {
   const einordnen = (roh: Week, vorgemerkteAnlaesse: VorgemerkterAnlass[]) =>
     neueWocheEinordnen(roh, {
       zeiten: STANDARD_ZEITEN, auxClass: false, fsRules: [], gruppenbesuche: [], vorgemerkteAnlaesse, vortraege: [], persons: [], absences: [],
+      einschraenkungen: KEINE_EINSCHRAENKUNGEN,
     }).week
 
   it('ein Kongress streicht beide Zusammenkünfte — es gibt nichts zu besetzen', () => {

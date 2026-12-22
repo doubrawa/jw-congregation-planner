@@ -475,7 +475,7 @@ export interface Person {
 
 /**
  * **Die Planer-Notizen**: Person-Id → ein freier Hinweis, den das Zuteilen
- * unter ihrem Namen zeigt („Schichtdienst, nur in geraden Wochen").
+ * unter ihrem Namen zeigt („Fährt nur mit dem Bus").
  *
  * Nicht an der `Person`, weil die ganze Versammlung die Personen liest; die
  * Notizen lesen nur Admin und Planer (`planer_notizen`, RLS) — bei allen
@@ -486,6 +486,37 @@ export type PlanerNotizen = Readonly<Record<string, string>>
 
 /** So lang darf eine Planer-Notiz sein — dieselbe Grenze prüft die Datenbank. */
 export const PLANER_NOTIZ_MAX = 500
+
+/** Nur die geraden oder nur die ungeraden Kalenderwochen. */
+export type WochenRegel = 'gerade' | 'ungerade'
+
+/**
+ * Wann „Automatisch" eine Person einteilen darf. Was fehlt, begrenzt nicht:
+ * ohne `wochen` in jeder Woche, ohne `tab` an beiden Tagen.
+ */
+export interface WannRegel {
+  wochen?: WochenRegel
+  /** Nur die Zusammenkunft unter der Woche oder nur die am Wochenende. */
+  tab?: MeetingKey
+}
+
+/** Zwei Personen (`Person.id`), die kleinere Id zuerst — wie in der Datenbank. */
+export type PersonenPaar = readonly [string, string]
+
+/**
+ * **Die Einschränkungen**, an die sich „Automatisch" hält: wann es jemanden
+ * einteilen darf, und wen nie zusammen. Von Hand geht es trotzdem.
+ *
+ * Nicht an der `Person`, aus demselben Grund wie die Planer-Notizen: Die ganze
+ * Versammlung liest die Personen, die Einschränkungen nur Admin und Planer
+ * (`einschraenkungen`, `nicht_zusammen`, RLS). Bei allen anderen bleiben sie leer.
+ */
+export interface Einschraenkungen {
+  /** Person-Id → wann. Wer keine Regel hat, hat keinen Eintrag, nie einen leeren. */
+  wann: Readonly<Record<string, WannRegel>>
+  /** Von diesen beiden ist in einer Zusammenkunft höchstens einer eingeteilt. */
+  nichtZusammen: readonly PersonenPaar[]
+}
 
 /**
  * Predigtdienstgruppe. Jeder Verkündiger gehört zu höchstens einer Gruppe mit

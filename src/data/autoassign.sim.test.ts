@@ -389,7 +389,7 @@ describe('Hilfsdienst-Bereiche (1:1 zum Dienst)', () => {
     const res = autoAssignMeeting(oneWeek(), 0, 'mid', [entranceOnly], services)
     expect(res.weeks[0]!.mid.helpers.eingang?.[0]?.name).toBe('Erik Eingang')
     expect(res.weeks[0]!.mid.helpers.saal?.[0]?.name ?? '').toBe('') // eigener Bereich → offen
-    expect(res.unfilled).toBe(1)
+    expect(res.offen).toHaveLength(1)
   })
 
   it('ein neu angelegter Dienst bringt seinen eigenen Bereich mit', () => {
@@ -507,7 +507,7 @@ describe('Gruppen aus der Reinigung genommen', () => {
     const res = autoAssignMeeting(WOCHEN, 0, 'mid', [], REIN, alle)
     expect(res.weeks[0]!.mid.helpers.rein?.[0]?.name ?? '').toBe('')
     expect(res.count).toBe(0)
-    expect(res.unfilled).toBe(1)
+    expect(res.offen).toHaveLength(1)
   })
 
   it('ohne angelegte Gruppen bleibt es bei „Gruppe 1–3"', () => {

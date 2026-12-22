@@ -22,9 +22,11 @@ import {
   deletePersonRow,
   saveAbsence,
   saveFamily,
+  saveNichtZusammen,
   savePerson,
   savePersonGroup,
   savePlanerNotiz,
+  saveWannRegel,
 } from '../lib/daten/personen'
 import { savePlaene, savePlanEintraege } from '../lib/daten/plaene'
 import { saveFsRules, saveGruppenbesuche, saveTrolleys } from '../lib/daten/predigtdienst'
@@ -51,10 +53,11 @@ import {
   zusageZuruecknehmen,
 } from '../lib/daten/zusagen'
 import { ANWESENDE_FELDER, anwesenheitDer } from '../data/anwesenheit'
+import { personenPaar } from '../data/einschraenkungen'
 import { helperKeyParts } from '../data/planung/schluessel'
 import { supabase } from '../lib/supabase'
 import { mitverfolgen } from '../lib/schreiben-unterwegs'
-import type { FsInstance, Person, Trolley, Week } from '../data/types'
+import type { FsInstance, Person, Trolley, WannRegel, Week } from '../data/types'
 import { type AppAction, type AppState, OHNE_ENTZUG } from './context'
 import { kontoGehtMit } from './eigene-person'
 
@@ -387,6 +390,16 @@ const personSaves = createDebouncedWriter<string, { congId: string; person: Pers
 function personSofort(congId: string, person: Person, vorher: Person | undefined): void {
   personSaves.sofort(person.id, { congId, person, vorher })
 }
+
+/**
+ * Wann „Automatisch" jemanden einteilen darf — gebündelt je Person: Gerade und
+ * Ungerade stehen nebeneinander, und wer beide nacheinander antippt, schickte
+ * sonst zwei Anfragen, deren Reihenfolge nichts sichert.
+ */
+const wannRegelSaves = createDebouncedWriter<string, { congId: string; regel: WannRegel }>(
+  SAVE_DELAY,
+  (personId, { congId, regel }) => saveWannRegel(congId, personId, regel),
+)
 // Gebündelt wird je **Woche**, nicht je Index (T66): der Schlüssel ist ihre
 // Kennung, und der schiebt sich nicht, wenn sich die geladene Menge ändert.
 const weekSaves = createDebouncedWriter<string, { congId: string; week: Week }>(SAVE_DELAY, (woche, { congId, week }) =>
@@ -803,8 +816,10 @@ function fsZusagenVormerken(congId: string, woche: string, verwaist: ReadonlyMap
  * genommen wurde, schreibt der Aufrufer.
  */
 function personEntfernt(prev: AppState, next: AppState, id: string): void {
-  // Kein ausstehender Save darf sie danach wiederbeleben.
+  // Kein ausstehender Save darf sie danach wiederbeleben — und keiner auf eine
+  // Person zeigen, die es nicht mehr gibt.
   personSaves.cancel(id)
+  wannRegelSaves.cancel(id)
   // Die Verweise auf die Person räumt die Datenbank selbst
   // (`on delete set null`): Gruppen, das Versand-Tagebuch — und seit T105
   // auch `members.person_id`; ihren Anmelde-Link löscht sie mit
@@ -1080,6 +1095,16 @@ export function persist(prev: AppState, next: AppState, action: AppAction): void
       // bereinigt hat (ohne Rand, gekürzt).
       if (next.planerNotizen !== prev.planerNotizen) {
         savePlanerNotiz(congId, action.personId, next.planerNotizen[action.personId] ?? '')
+      }
+      break
+    case 'wannRegelSetzen':
+      if (next.einschraenkungen !== prev.einschraenkungen) {
+        wannRegelSaves.schedule(action.personId, { congId, regel: next.einschraenkungen.wann[action.personId] ?? {} })
+      }
+      break
+    case 'nichtZusammen':
+      if (next.einschraenkungen !== prev.einschraenkungen) {
+        saveNichtZusammen(congId, personenPaar(action.personId, action.mit), action.an)
       }
       break
     case 'addAbsence':

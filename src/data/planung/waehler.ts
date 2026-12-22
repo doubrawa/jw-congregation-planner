@@ -5,6 +5,7 @@
  */
 
 import { istAbwesend, type AbsenceSet } from '../absence'
+import { hindernisse } from '../einschraenkungen'
 import { allePlaetze, gespeicherteHelfer } from '../plaetze'
 import { programmPlaetze, slotsOf } from '../aux-class'
 import {
@@ -21,7 +22,7 @@ import {
 import { reihumGeplant } from '../gedaechtnismahl'
 import { lastFenster, laufendeWoche, partWorkload, tieHash, wochenAbstand, workloadOf, type LastArt } from '../auslastung'
 import { festerWtLeiter } from './vorsitz'
-import type { Group, Meeting, MeetingKey, PartItem, Person, Service, SlotAssignment, Week } from '../types'
+import type { Einschraenkungen, Group, Meeting, MeetingKey, PartItem, Person, Service, SlotAssignment, Week } from '../types'
 
 /*
  * **Wer kommt in Frage, und wie ausgelastet ist er?**
@@ -143,6 +144,8 @@ export interface Waehler {
   rangfolgeLeiter(): Person[]
   /** Person auf den Platz setzen: eintragen, sperren, Strichlisten fortschreiben. */
   vergeben(kind: 'part' | 'helper', person: Person, slot: SlotAssignment): void
+  /** Für diesen Platz fand sich niemand — er bleibt offen und steht im Ergebnis. */
+  offenLassen(slot: SlotAssignment): void
   /**
    * Eine Zuteilung, die keine Auswahl war — was dem Vorsitz folgt, die
    * Reinigung der Gruppe. Sie zählt als vergebener Platz, eine Last trägt sie
@@ -158,8 +161,8 @@ export interface Waehler {
    * der Reinigung genommen ist. Dann bleibt ihr Platz offen.
    */
   reinigung: string | null
-  /** Was dieser Lauf vergeben hat. */
-  readonly ergebnis: { count: number; newly: string[] }
+  /** Was dieser Lauf vergeben hat — und welche Plätze er offen lassen musste. */
+  readonly ergebnis: { count: number; newly: string[]; offen: Set<SlotAssignment> }
 }
 
 /**
@@ -199,11 +202,18 @@ function reinigendeGruppen(meeting: Meeting, services: Service[], groups: Group[
  *
  * Damit beginnt die Sperrliste der Automatik (`waehler`), und dasselbe fragt
  * der feste Studienleiter einer neuen Woche (`festenWtLeiterEintragen`).
+ *
+ * `ausser` lässt einen Platz aus: Wer ihn hat, würde abgelöst und wäre danach
+ * nicht mehr da — wohl aber, wenn er noch einen anderen hat.
  */
-export function eingeteilte(meeting: Meeting, werIst: (z: Zuteilung | undefined) => string | undefined): Set<string> {
+export function eingeteilte(
+  meeting: Meeting,
+  werIst: (z: Zuteilung | undefined) => string | undefined,
+  ausser?: SlotAssignment,
+): Set<string> {
   const ids = new Set<string>()
   const merken = (slot: Zuteilung | undefined): void => {
-    const id = werIst(slot)
+    const id = slot === undefined || slot === ausser ? undefined : werIst(slot)
     if (id) ids.add(id)
   }
   for (const platz of allePlaetze(meeting)) merken(platz.slot)
@@ -220,6 +230,9 @@ export function waehler(
   services: Service[],
   groups: Group[],
   abwesend: AbsenceSet,
+  einschraenkungen: Einschraenkungen,
+  /** Der eine Platz, um den es geht (Vorschlag im Zuteilen-Blatt) — beim ganzen Lauf keiner. */
+  ausser?: SlotAssignment,
 ): Waehler {
   // Reinigungs-Regel: Aufseher und Gehilfe der Gruppe, die in dieser Woche
   // reinigt, sollen möglichst keinen weiteren Hilfsdienst bekommen (sie sind mit
@@ -250,6 +263,16 @@ export function waehler(
   // Wer in dieser Zusammenkunft schon eingeteilt ist — die Sperrliste, die der
   // Lauf in `vergeben` fortschreibt.
   const used = eingeteilte(meeting, werIst)
+
+  // Mit wem jemand hier zusammenträfe: beim ganzen Lauf die mitlaufende
+  // Sperrliste, für den einen Platz alle anderen.
+  const imSaal = { tab, eingeteilt: ausser ? eingeteilte(meeting, werIst, ausser) : used }
+  const montag = weeks[weekIndex]?.start ?? ''
+  /** Da, noch nicht eingeteilt und ohne Einschränkung, die dagegen spricht. */
+  const frei = (p: Person): boolean =>
+    !istAbwesend(abwesend, p.id, weekIndex, tab) &&
+    !used.has(p.id) &&
+    hindernisse(einschraenkungen, p.id, montag, imSaal).length === 0
 
   // Gleitendes Fenster: nur ±LOAD_RADIUS Wochen um die geplante Woche zählen,
   // damit uralte Einteilungen die aktuelle Verteilung nicht verzerren. Dasselbe
@@ -298,7 +321,7 @@ export function waehler(
   const tie = (p: Person): number =>
     gemerkt(tieWerte, p, () => tieHash(`${displayName(p)}|${woche}|${tab}`))
 
-  const ergebnis = { count: 0, newly: [] as string[] }
+  const ergebnis: Waehler['ergebnis'] = { count: 0, newly: [], offen: new Set() }
 
   const rangfolge: Waehler['rangfolge'] = (kind, priv, opts = {}) => {
     const byTotal = lastArt(kind, opts) === 'gesamt'
@@ -314,13 +337,7 @@ export function waehler(
       if (opts.malus?.(p)) e += HELPER_MALUS
       return e
     }
-    const candidates = persons.filter(
-      (p) =>
-        (!priv || isQualified(p, priv)) &&
-        !istAbwesend(abwesend, p.id, weekIndex, tab) &&
-        (!opts.extra || opts.extra(p)) &&
-        !used.has(p.id),
-    )
+    const candidates = persons.filter((p) => (!priv || isQualified(p, priv)) && (!opts.extra || opts.extra(p)) && frei(p))
     return candidates.sort(
       (a, b) =>
         eff(a) - eff(b) ||
@@ -340,7 +357,7 @@ export function waehler(
   const pick: Waehler['pick'] = (kind, priv, opts) => rangfolge(kind, priv, opts)[0] ?? null
 
   const rangfolgeLeiter = (): Person[] => {
-    const fest = festerWtLeiter(persons, (p) => !istAbwesend(abwesend, p.id, weekIndex, tab) && !used.has(p.id))
+    const fest = festerWtLeiter(persons, frei)
     const uebrige = rangfolge('part', 'studium')
     return fest ? [fest, ...uebrige.filter((p) => p.id !== fest.id)] : uebrige
   }
@@ -365,6 +382,10 @@ export function waehler(
       if (kind === 'part') partLoad.set(person.id, pl(person) + 1)
       ergebnis.newly.push(displayName(person))
       ergebnis.count++
+    },
+
+    offenLassen(slot) {
+      ergebnis.offen.add(slot)
     },
 
     mitzaehlen() {

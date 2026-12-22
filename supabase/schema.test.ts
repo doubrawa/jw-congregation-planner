@@ -418,6 +418,15 @@ describe('die Rechteprüfungen stehen im Schema', () => {
       expect(tabelle('persons')).not.toMatch(/notiz/)
     })
 
+    it.each(['einschraenkungen', 'nicht_zusammen'])('%s: lesen und schreiben nur Admin und Planer — auch nicht, wen es betrifft', (name) => {
+      const alle = r()
+      expect([...alle.keys()].filter((regel) => regel.startsWith(`${name}_`))).toEqual([`${name}_zuteilen`])
+      const regel = alle.get(`${name}_zuteilen`) ?? ''
+      expect(regel).toContain('for all')
+      expect(regel).toContain('using (congregation_id = public.my_congregation_id() and public.darf_zuteilen())')
+      expect(regel).toContain('with check (congregation_id = public.my_congregation_id() and public.darf_zuteilen())')
+    })
+
     it('wer die Gruppe wechselt, verliert sein Amt in der alten — die Datenbank trägt es aus', () => {
       expect(normiert(schema)).toContain(
         'create trigger persons_aemter_beenden after update of grp on public.persons for each row when (old.grp is distinct from new.grp) execute function public.aemter_beenden();',

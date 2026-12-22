@@ -5,7 +5,8 @@
  */
 
 import { buildAbsences, istAbwesend, KEINE_ABWESENHEIT, type AbsenceSet } from '../absence'
-import { allePlaetze, leerVorOrt } from '../plaetze'
+import { hindernisse, KEINE_EINSCHRAENKUNGEN } from '../einschraenkungen'
+import { allePlaetze, leerVorOrt, platzDerAuswahl, platzKey } from '../plaetze'
 import { programmPlaetze, ratgeberSlot, slotsOf } from '../aux-class'
 import {
   displayName,
@@ -26,6 +27,7 @@ import { eingeteilte, lastArt, ratgeberOpts, schuelerteilOpts, waehler, type Wae
 import type { LastArt } from '../auslastung'
 import type {
   Absence,
+  Einschraenkungen,
   Group,
   Meeting,
   MeetingKey,
@@ -38,8 +40,9 @@ import type {
 
 /*
  * Zuteilungslogik — Kernregeln aus dem Design-Handoff ("Interaktionen &
- * Verhalten"): nur Qualifizierte, Abwesende blockiert, Auslastung über alle
- * geladenen Wochen, Auto-Zuteilung wählt geringste Auslastung, Reinigung
+ * Verhalten"): nur Qualifizierte, Abwesende blockiert, Einschränkungen
+ * eingehalten (`einschraenkungen.ts`), Auslastung über alle geladenen Wochen,
+ * Auto-Zuteilung wählt geringste Auslastung, Reinigung
  * rotiert über die Predigtdienstgruppen, die reinigen (Wochenindex mod deren
  * Zahl), Gastredner-Slots werden übersprungen.
  *
@@ -61,7 +64,12 @@ export interface AutoAssignResult {
   weeks: Week[]
   count: number // Anzahl vergebener Zuteilungen
   newly: string[] // neu vergebene Personennamen (Mitteilungstexte, Tests)
-  unfilled: number // offen gebliebene Slots ohne passenden/freien Kandidaten
+  /**
+   * Die Plätze, für die sich niemand fand (`task_key`), in der Folge des Plans.
+   * Ohne die, die sie gar nicht besetzt: Gastredner, das Schlussgebet am
+   * Wochenende, was dem noch offenen Vorsitz folgt.
+   */
+  offen: string[]
 }
 
 /** Umfang der Auto-Zuteilung: nur Programmpunkte, nur Hilfsdienste, oder beides. */
@@ -89,17 +97,16 @@ export function tabsImUmfang(week: Week | undefined, gezeigt: MeetingKey, umfang
  * 1) Den Wachtturm-Studium-Leiter zuerst reservieren, damit ihn kein anderer
  *    Platz wegnimmt.
  *
- * Alle fünf Schritte geben zurück, wie viele Plätze sie offen lassen mussten.
+ * Für jeden der fünf Schritte gilt: Findet sich niemand, bleibt der Platz offen
+ * und wird gemeldet (`offenLassen`).
  */
-function wtLeiterZuerst(meeting: Meeting, w: Waehler): number {
-  let unfilled = 0
+function wtLeiterZuerst(meeting: Meeting, w: Waehler): void {
   for (const slot of wtLeiterPlaetze(meeting)) {
     if (slot.name) continue
     const person = w.pickConductor()
     if (person) w.vergeben('part', person, slot)
-    else unfilled++
+    else w.offenLassen(slot)
   }
-  return unfilled
 }
 
 /**
@@ -112,8 +119,7 @@ function wtLeiterZuerst(meeting: Meeting, w: Waehler): number {
  * denselben Bewerbern; fände er niemanden, zählte er hier sonst ein zweites
  * Mal als offen.
  */
-function programmpunkteBesetzen(meeting: Meeting, w: Waehler, persons: Person[]): number {
-  let unfilled = 0
+function programmpunkteBesetzen(meeting: Meeting, w: Waehler, persons: Person[]): void {
   for (const { slot, section, item, aux } of programmPlaetze(meeting)) {
     if (slot.name || isGuestRole(slot.rolle)) continue
     if (folgtDemVorsitzIn(meeting, section, slot) || istWtLeiter(section, slot)) continue
@@ -121,22 +127,20 @@ function programmpunkteBesetzen(meeting: Meeting, w: Waehler, persons: Person[])
     // Schülerteile (gold): Geschlecht/Partner/Verteilung berücksichtigen.
     const person = w.pick('part', slot.bereichsKey, schuelerteilOpts(item, slot, aux, persons))
     if (person) w.vergeben('part', person, slot)
-    else unfilled++
+    else w.offenLassen(slot)
   }
-  return unfilled
 }
 
 /**
  * 3) Der Ratgeber der Zusätzlichen Klasse — eigener Bereich, eine Person je
  *    Zusammenkunft, und nur, wenn die Woche überhaupt eine Klasse hat.
  */
-function ratgeberBesetzen(meeting: Meeting, w: Waehler): number {
+function ratgeberBesetzen(meeting: Meeting, w: Waehler): void {
   const ratgeber = meeting.auxRatgeber
-  if (!ratgeber || ratgeber.name) return 0
+  if (!ratgeber || ratgeber.name) return
   const person = w.pick('part', 'ratgeber', ratgeberOpts(ratgeber))
-  if (!person) return 1
-  w.vergeben('part', person, ratgeber)
-  return 0
+  if (person) w.vergeben('part', person, ratgeber)
+  else w.offenLassen(ratgeber)
 }
 
 /**
@@ -172,8 +176,7 @@ function anVorsitzKoppeln(meeting: Meeting, w: Waehler, persons: Person[]): void
  * 5) Die Hilfsdienste — zuletzt, damit Helfer und Aufgaben sich über die
  *    Sperrliste gegenseitig ausschließen; ausgewählt wird nach Gesamtlast.
  */
-function hilfsdiensteBesetzen(meeting: Meeting, services: Service[], w: Waehler): number {
-  let unfilled = 0
+function hilfsdiensteBesetzen(meeting: Meeting, services: Service[], w: Waehler): void {
   for (const svc of services) {
     const arr = meeting.helpers[svc.key] ?? []
     for (let pos = 0; pos < svc.count; pos++) {
@@ -187,7 +190,7 @@ function hilfsdiensteBesetzen(meeting: Meeting, services: Service[], w: Waehler)
         // Die Reinigung geht an eine Gruppe, an keine Person — daher keine pid.
         // Reinigt keine (alle aus der Reinigung genommen), bleibt der Platz offen.
         if (!w.reinigung) {
-          unfilled++
+          w.offenLassen(platz)
           continue
         }
         platz.name = w.reinigung
@@ -197,18 +200,18 @@ function hilfsdiensteBesetzen(meeting: Meeting, services: Service[], w: Waehler)
       }
       const person = w.pick('helper', serviceQualKey(svc.key))
       if (person) w.vergeben('helper', person, platz)
-      else unfilled++
+      else w.offenLassen(platz)
     }
     meeting.helpers[svc.key] = arr
   }
-  return unfilled
 }
 
 /**
  * Auto-Zuteilung für eine Woche+Meeting. Regeln (siehe README/Design):
- *  - Kandidaten: qualifiziert, in dieser Woche anwesend, noch nicht in diesem
- *    Meeting eingeteilt. Niemand bekommt Hilfsdienst UND Programmpunkt am
- *    selben Tag (gemeinsame Sperrliste; Ausnahme: was dem Vorsitz folgt).
+ *  - Kandidaten: qualifiziert, in dieser Woche anwesend, ohne Einschränkung,
+ *    die dagegen spricht, noch nicht in diesem Meeting eingeteilt. Niemand
+ *    bekommt Hilfsdienst UND Programmpunkt am selben Tag (gemeinsame
+ *    Sperrliste; Ausnahme: was dem Vorsitz folgt).
  *  - Ausgeglichene Verteilung über zwei mitlaufende „Strichlisten“ innerhalb
  *    eines gleitenden Fensters (±LOAD_RADIUS Wochen um die geplante Woche):
  *      • Aufgaben (Programmpunkte) werden nach der reinen **Aufgaben**-Last
@@ -235,32 +238,36 @@ export function autoAssignMeeting(
   groups: Group[] = [],
   scope: AssignScope = 'all',
   abwesend: AbsenceSet = KEINE_ABWESENHEIT,
+  einschraenkungen: Einschraenkungen = KEINE_EINSCHRAENKUNGEN,
 ): AutoAssignResult {
   const next = klonWoche(weeks, weekIndex)
-  if (!next) return { weeks, count: 0, newly: [], unfilled: 0 }
+  const week = next?.[weekIndex]
   // Entfällt die Zusammenkunft, gibt es nichts zu besetzen. Ohne diese
   // Zeile verteilte „Automatisch zuteilen" Aufgaben für einen Abend, an dem
   // niemand zusammenkommt — und benachteiligte die Gewählten anschließend bei
   // der nächsten echten Zusammenkunft, weil sie als ausgelastet gälten.
   // Ebenso wenig am Gedächtnismahl: Es wird von Hand geplant.
-  const meeting = next[weekIndex]?.[tab]
-  if (!meeting || !reihumGeplant(next[weekIndex], tab)) return { weeks, count: 0, newly: [], unfilled: 0 }
+  if (!next || !week || !reihumGeplant(week, tab)) return { weeks, count: 0, newly: [], offen: [] }
+  const meeting = week[tab]
 
-  const w = waehler(weeks, weekIndex, tab, meeting, persons, services, groups, abwesend)
-  let unfilled = 0
+  const w = waehler(weeks, weekIndex, tab, meeting, persons, services, groups, abwesend, einschraenkungen)
 
   // Umfang: Programmpunkte (Aufgaben) und/oder Hilfsdienste getrennt zuteilbar.
   if (scope !== 'helpers') {
-    unfilled += wtLeiterZuerst(meeting, w)
-    unfilled += programmpunkteBesetzen(meeting, w, persons)
-    unfilled += ratgeberBesetzen(meeting, w)
+    wtLeiterZuerst(meeting, w)
+    programmpunkteBesetzen(meeting, w, persons)
+    ratgeberBesetzen(meeting, w)
     anVorsitzKoppeln(meeting, w, persons)
   }
-  if (scope !== 'parts') {
-    unfilled += hilfsdiensteBesetzen(meeting, services, w)
-  }
+  if (scope !== 'parts') hilfsdiensteBesetzen(meeting, services, w)
 
-  return { weeks: next, count: w.ergebnis.count, newly: w.ergebnis.newly, unfilled }
+  const offen = [...allePlaetze(meeting, services)]
+    .filter((platz) => platz.slot && w.ergebnis.offen.has(platz.slot))
+    .map((platz) => platzKey(platz, week.start, tab))
+  const { count, newly } = w.ergebnis
+  // Nichts besetzt: dieselben Wochen — sonst schriebe `persist.ts` sie, ohne
+  // dass sich etwas geändert hat.
+  return { weeks: count > 0 ? next : weeks, count, newly, offen }
 }
 
 /**
@@ -268,8 +275,8 @@ export function autoAssignMeeting(
  * — die erste Person ist der „Vorschlag" im Zuteilen-Blatt, die übrigen
  * stehen in derselben Ordnung darunter. Derselbe Wähler und
  * dieselben Regeln je Platz wie in `autoAssignMeeting` (fester Studienleiter,
- * Schülerteile, Ratgeber, Hilfsdienste nach Gesamtlast) — sonst schlüge das
- * Blatt jemand anderen vor, als der Knopf „Automatisch" nähme.
+ * Schülerteile, Ratgeber, Hilfsdienste nach Gesamtlast, Einschränkungen) —
+ * sonst schlüge das Blatt jemand anderen vor, als der Knopf „Automatisch" nähme.
  *
  * Leer, wo die Automatik nicht wählt — Gastredner und Kreisaufseher, die
  * Reinigung (sie rotiert über die Gruppen), eine ausgefallene Zusammenkunft,
@@ -287,11 +294,13 @@ export function rangfolgeFuer(
   services: Service[],
   groups: Group[],
   abwesend: AbsenceSet,
+  einschraenkungen: Einschraenkungen,
 ): Person[] {
   const week = weeks[sel.wi]
   const meeting = week?.[sel.tab]
   if (!meeting || !reihumGeplant(week, sel.tab)) return []
-  const w = waehler(weeks, sel.wi, sel.tab, meeting, persons, services, groups, abwesend)
+  const hier = platzDerAuswahl(meeting, services, sel)?.slot
+  const w = waehler(weeks, sel.wi, sel.tab, meeting, persons, services, groups, abwesend, einschraenkungen, hier)
   if (sel.kind === 'ratgeber') return w.rangfolge('part', 'ratgeber', ratgeberOpts(ratgeberSlot(meeting)))
   if (sel.kind === 'helper') {
     const svc = services.find((s) => s.key === sel.svc)
@@ -340,9 +349,9 @@ export function lastArtFuer(weeks: Week[], sel: MeetingSlotSelection, persons: P
 /**
  * **Der feste Studienleiter in einer neuen Woche** (Wunsch des Betreibers):
  * Den Leiter-Platz des Wachtturm-Studiums bekommt schon beim Holen der feste
- * Leiter — ist er an dem Tag abwesend oder in der Zusammenkunft schon
- * eingeteilt (hält er etwa den öffentlichen Vortrag), sein Vertreter. Danach
- * ist es eine Zuteilung wie jede andere.
+ * Leiter — ist er an dem Tag abwesend, in der Zusammenkunft schon eingeteilt
+ * (hält er etwa den öffentlichen Vortrag) oder steht eine Einschränkung
+ * dagegen, sein Vertreter. Danach ist es eine Zuteilung wie jede andere.
  *
  * Besetzt wird nur ein leerer Platz und nicht in einer gestrichenen
  * Zusammenkunft. Kann keiner von beiden, bleibt der Platz offen: Wer ihn dann
@@ -355,6 +364,7 @@ export function lastArtFuer(weeks: Week[], sel: MeetingSlotSelection, persons: P
  * Aufgerufen über `neueWocheEinordnen` (der Knopf in der App, das Skript
  * `wochen-importieren.mjs`) und vom Wochenplan-Import aus New World Scheduler:
  * NWS führt den Studienleiter als Einstellung der Versammlung, nicht je Woche.
+ * Dieser Import nennt keine `einschraenkungen` — er holt nach, wer dort leitet.
  *
  * `eingetragen` nennt, wer einen Platz bekam; ist es leer, ist `week` die
  * Eingabe selbst.
@@ -364,6 +374,7 @@ export function festenWtLeiterEintragen(
   persons: readonly Person[],
   absences: readonly Absence[],
   zeiten: MeetingTimes,
+  einschraenkungen: Einschraenkungen = KEINE_EINSCHRAENKUNGEN,
 ): { week: Week; eingetragen: Person[] } {
   const kopie = klonWoche([week], 0)?.[0]
   if (!kopie) return { week, eingetragen: [] }
@@ -376,7 +387,13 @@ export function festenWtLeiterEintragen(
     const eingeteilt = eingeteilte(meeting, werIst)
     for (const slot of wtLeiterPlaetze(meeting)) {
       if (slot.name) continue
-      const leiter = festerWtLeiter(persons, (p) => !istAbwesend(abwesend, p.id, 0, tab) && !eingeteilt.has(p.id))
+      const leiter = festerWtLeiter(
+        persons,
+        (p) =>
+          !istAbwesend(abwesend, p.id, 0, tab) &&
+          !eingeteilt.has(p.id) &&
+          hindernisse(einschraenkungen, p.id, kopie.start, { tab, eingeteilt }).length === 0,
+      )
       if (!leiter) continue
       slot.name = displayName(leiter)
       slot.pid = leiter.id

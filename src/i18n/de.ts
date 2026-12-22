@@ -410,7 +410,25 @@ export const DE = {
     // ist ein Beispiel im leeren Feld.
     planerNotiz: 'Planer-Notiz',
     planerNotizHint: 'Steht beim Zuteilen unter dem Namen. Nur Admin und Planer sehen sie, die Person selbst nicht.',
-    planerNotizPh: 'z. B. Schichtdienst, nur in geraden Wochen',
+    planerNotizPh: 'z. B. fährt nur mit dem Bus',
+    // Einschränkungen: woran sich „Automatisch" bei einer Person hält. Nur Admin
+    // und Planer sehen sie. Die Einschränkung selbst (`einschrNur…`,
+    // `einschrNichtMit`) beginnt klein: Sie steht auch hinter einem Namen
+    // („Jonas Berger: nur in geraden Wochen"); wo sie für sich steht, macht
+    // `grossAmAnfang` sie groß. {tag} ist der Wochentag aus `Intl`, also in der
+    // Grundform (deutsch kleingeschrieben: „nur dienstags"); {a} bis {c} sind
+    // Nummern von Kalenderwochen.
+    einschraenkungen: 'Einschränkungen',
+    einschrHint: 'Etwa nur in geraden Wochen oder nie zusammen mit einer bestimmten Person. „Automatisch“ hält sich daran. Nur Admin und Planer sehen das.',
+    einschrGilt: '„Automatisch“ hält sich daran.',
+    einschrVonHand: 'Von Hand kannst du trotzdem zuteilen. Nur Admin und Planer sehen das.',
+    einschrJede: 'Jede', einschrGerade: 'Gerade', einschrUngerade: 'Ungerade',
+    einschrNurGerade: 'nur in geraden Wochen', einschrNurUngerade: 'nur in ungeraden Wochen',
+    einschrKw: 'KW {a}, {b}, {c}', einschrNaechste: 'als Nächstes {spanne}',
+    einschrTage: 'Tage', einschrBeide: 'Beide', einschrNurTag: 'nur {tag}s',
+    einschrNichtMitTitel: 'Nicht zusammen mit', einschrNichtMit: 'nicht zusammen mit {name}',
+    einschrNieBeide: 'nie beide in derselben Zusammenkunft',
+    einschrFuerBeide: 'Gilt für beide: In einer Zusammenkunft ist höchstens einer von ihnen eingeteilt.',
     // Nach „Automatisch", wenn es Personen mit Notiz eingeteilt hat.
     notizHinweisTitel: 'Planer-Notizen beachten',
     notizHinweisText: 'Die Automatik liest keine Notizen. Diese Personen hat sie eben eingeteilt. Prüfe, ob es passt.',
@@ -689,7 +707,6 @@ export const DE = {
     zuteilenLeer: 'Wähle im Programm einen Platz, um ihn zu besetzen.',
     toastWillkommen: 'Willkommen, {name}!', toastZugeteilt: 'Zugeteilt · noch nicht gesendet',
     toastEntfernt: 'Zuteilung entfernt', toastKeineOffen: 'Keine offenen Plätze',
-    toastKeinePassende: 'Für die offenen Plätze ist niemand Passendes frei',
     toastAutoN: 'Automatisch vergebene Zuteilungen: {n}',
     // Nach „Rückgängig" in der Meldung von „Automatisch": was wieder offen ist.
     toastAutoZurueck: 'Zurückgenommen · wieder offene Plätze: {n}',
@@ -881,6 +898,13 @@ export const DE = {
     autoKnopf: 'Automatisch',
     autoTitel: 'Automatisch zuteilen',
     autoHinweis: 'Füllt nur offene Plätze. Abwesenheiten, Aufgabenbereiche und Auslastung werden beachtet.',
+    // Bei Admin und Planer: Nur für sie gibt es Einschränkungen (`einschraenkungen`).
+    autoHinweisPlaner: 'Füllt nur offene Plätze. Abwesenheiten, Einschränkungen, Aufgabenbereiche und Auslastung werden beachtet.',
+    // Danach, wenn etwas offen blieb: je Platz, wen „Automatisch" übergangen hat
+    // und warum. Die Zahlen stehen nach einem Doppelpunkt, ohne Numerus.
+    autoOffenN: 'Offen geblieben: {n}', autoBesetztN: 'Besetzt: {n}',
+    autoSchonDranN: 'An diesem Tag schon eingeteilt: {n}',
+    autoNiemand: 'Dafür kommt niemand infrage.',
     autoAufgaben: 'Aufgaben im Programm',
     autoUmfang: 'Umfang',
     autoNurTag: 'Nur {tag}',

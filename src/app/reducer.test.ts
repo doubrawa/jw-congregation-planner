@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { aufgabenAbgeleitet, reducer } from './reducer'
 import { hatAuxKlasse } from '../data/aux-class'
+import { KEINE_EINSCHRAENKUNGEN } from '../data/einschraenkungen'
 import type { AppAction, AppState } from './context'
 import type { HydratePayload } from './context'
 import { fill } from '../i18n/useT'
@@ -23,6 +24,7 @@ import {
 import { LABEL_VORTRAG, LABEL_WT_STUDIUM } from '../data/constants'
 import { mahlStelle } from '../data/gedaechtnismahl'
 import { displayName, isGuestRole, isNameless, isQualified, isSong, istAusgefallen, ROLE_OWN_SPEAKER, serviceQualKey } from '../data/helpers'
+import { pidsNachtragen } from '../data/namensbindung'
 import { allePlaetze, auswahlFuer, platzKey } from '../data/plaetze'
 import { diensteDerSprache } from './useDienste'
 import { fsTaskKey, genFsWeek, neueRegel } from '../data/fs'
@@ -88,7 +90,8 @@ function makeState(over: Partial<AppState> = {}): AppState {
     planEintraege: [],
     absences: [...DEMO_ABSENCES],
     planerNotizen: {},
-    notizHinweis: null,
+    einschraenkungen: KEINE_EINSCHRAENKUNGEN,
+    autoErgebnis: null,
     absagen: [],
     anwesenheit: [],
     tauschAnfragen: [],
@@ -1440,6 +1443,52 @@ describe('Entzug: der Reducer räumt ab', () => {
     expect(ende.weeks[0]).toEqual(woche)
   })
 
+  /*
+   * Was unterdessen durch alle Wochen geht, muss auch das erreichen, was für das
+   * Gedächtnismahl beiseiteliegt — samt seinen Zusagen. Sonst käme die
+   * Zusammenkunft mit alter Endzeit, altem Namen oder einem gelöschten Dienst
+   * zurück. Verglichen wird mit denselben Schritten ohne den Umweg.
+   */
+  it('was unterdessen alle Wochen ändert, ändert auch, was für das Gedächtnismahl beiseiteliegt', () => {
+    // Mit Ids an den Plätzen, wie nach dem Laden.
+    const weeks = pidsNachtragen(buildDemoWeeks(), DEMO_PERSONS)
+    const woche = weeks[0]!
+    const leer = makeState({ weeks })
+    const zugesagt: AppState['confirmations'] = {}
+    eachAssignedSlot([woche], leer.services, leer.congregation.times, (_slot, key) => void (zugesagt[key] = 'bestätigt'))
+    const start = makeState({ weeks, confirmations: zugesagt })
+    const { times } = start.congregation
+    // Zwei, die dienstags am Mikrofon und am Eingang stehen, und die Gruppe, die reinigt.
+    const steht = (dienst: string) => start.persons.find((p) => p.id === woche.mid.helpers[dienst]![0]!.pid)!
+    const [umbenannt, entfernt] = [steht('mik'), steht('eingang')]
+    const reinigt = start.groups.find((g) => g.name === woche.mid.helpers.rein![0]!.name)!
+    const alleWochen: AppAction[] = [
+      { type: 'updateCongregation', patch: { times: { ...times, mid: { ...times.mid, time: '18:30' } } } },
+      { type: 'setAuxClass', on: true },
+      { type: 'updateGroup', id: reinigt.id, patch: { name: 'Nord' } },
+      { type: 'removeService', key: 'ton' },
+      { type: 'updatePerson', id: umbenannt.id, patch: { ln: 'Umbenannt' } },
+      { type: 'removePerson', id: entfernt.id },
+    ]
+    const nach = (schritte: AppAction[]) => schritte.reduce(reducer, start)
+    const ohne = nach(alleWochen)
+    // Jeder Schritt hinterlässt hier etwas — sonst verglichen wir zwei unberührte Wochen.
+    expect(ohne.weeks[0]!.mid).toMatchObject({
+      end: expect.stringContaining('20:15'), auxRatgeber: { rolle: 'Ratgeber' },
+      helpers: { mik: [{ name: expect.stringContaining('Umbenannt') }, {}], rein: [{ name: 'Nord' }] },
+    })
+    expect(ohne.weeks[0]!.mid.helpers).not.toHaveProperty('ton')
+    expect(Object.keys(ohne.confirmations).length).toBeLessThan(Object.keys(zugesagt).length)
+    const mit = nach([
+      { type: 'setAnlass', art: 'mem' },
+      { type: 'setAnlassTermin', patch: { von: woche.start } },
+      ...alleWochen,
+      { type: 'setAnlass', art: null },
+    ])
+    expect(mit.weeks[0]).toEqual(ohne.weeks[0])
+    expect(mit.confirmations).toEqual(ohne.confirmations)
+  })
+
   it('wer abgesagt hat, bekommt keinen Entzug — sein Eintrag bleibt, wie in der Datenbank', () => {
     const { sel, key, eintrag } = gemeldeterPlatz()
     const s = makeState({
@@ -1465,32 +1514,28 @@ describe('autoAssign', () => {
     expect(next.toast!.text).toMatch(/\d/) // enthält die Anzahl
   })
 
-  it('autoAssign ohne besetzbare Person → „keine passende" (count 0, unfilled>0)', () => {
-    const weeks = buildDemoWeeks()
-    const closeSi = weeks[0]!.mid.sections.length - 1
-    ;(weeks[0]!.mid.sections[closeSi]!.items[0] as PartItem).names[0]!.name = ''
-    const s = makeState({ weeks, week: 0, tab: 'mid', persons: [] })
-    const next = reducer(s, { type: 'autoAssign', scope: 'parts' })
-    expect(next.weeks).toBe(weeks) // nichts zugeteilt
-    expect(next.toast?.text).toBeTruthy()
-  })
-
   it('autoAssign ohne geladene Woche ist ein No-op', () => {
     const s = makeState({ week: 99 })
     expect(reducer(s, { type: 'autoAssign' })).toBe(s)
   })
 
-  it('nichts zugeteilt: „keine passende Person", wenn etwas offen blieb — „keine offenen Plätze", wenn alles besetzt ist', () => {
-    // Wie bei den Treffpunkten (16.10.2026): Der Planer soll wissen, ob er
-    // jemanden freigeben muss oder ob es schlicht nichts zu tun gab.
+  it('nichts zugeteilt: das Blatt mit dem Platz, wenn etwas offen blieb — „keine offenen Plätze", wenn alles besetzt ist', () => {
+    // Wie bei den Treffpunkten: Der Planer soll wissen, ob er jemanden
+    // freigeben muss oder ob es schlicht nichts zu tun gab.
     const weeks = buildDemoWeeks()
     const closeSi = weeks[0]!.mid.sections.length - 1
     ;(weeks[0]!.mid.sections[closeSi]!.items[0] as PartItem).names[0]!.name = ''
     const niemand = makeState({ weeks, week: 0, tab: 'mid', persons: [] })
-    expect(reducer(niemand, { type: 'autoAssign', scope: 'parts' }).toast?.text).toBe(t.toastKeinePassende)
+    const nichts = reducer(niemand, { type: 'autoAssign', scope: 'parts' })
+    expect(nichts.autoErgebnis?.offen).toHaveLength(1)
+    // Daneben keine Meldung: Sie sagte dasselbe, nur ohne die Gründe.
+    expect(nichts.toast).toBeNull()
+    expect(nichts.weeks, 'die Woche ginge unverändert in die Datenbank').toBe(weeks)
     const voll = reducer(makeState({ weeks, week: 0, tab: 'mid' }), { type: 'autoAssign', scope: 'parts' })
     expect(voll.toast?.text).toMatch(/\d/)
-    expect(reducer(voll, { type: 'autoAssign', scope: 'parts' }).toast?.text).toBe(t.toastKeineOffen)
+    const nochmal = reducer(voll, { type: 'autoAssign', scope: 'parts' })
+    expect(nochmal.toast?.text).toBe(t.toastKeineOffen)
+    expect(nochmal.autoErgebnis).toBeNull()
   })
 
   /*
@@ -2054,11 +2099,13 @@ describe('Zuteilen meldet nichts mehr an die Planer (T99)', () => {
 describe('„Automatisch" bei den Treffpunkten sagt, warum nichts geschah (16.10.2026)', () => {
   const offen = () => ohneLeiter(makeState().fsWeeks)
 
-  it('offen, aber alle abwesend: „niemand Passendes frei" — nicht „keine offenen Plätze"', () => {
+  it('offen, aber alle abwesend: das Blatt mit den Treffpunkten — nicht „keine offenen Plätze"', () => {
     const basis = makeState()
     const weg = basis.persons.map((p, i) => ({ id: `a${i}`, personId: p.id, userId: null, from: '2026-09-01', to: '2026-09-30', reason: '' }))
     const s = makeState({ fsWeeks: offen(), week: 0, absences: weg })
-    expect(reducer(s, { type: 'fsAutoAssign', onlyGroup: null }).toast?.text).toBe(t.toastKeinePassende)
+    const nach = reducer(s, { type: 'fsAutoAssign', onlyGroup: null })
+    expect(nach.autoErgebnis?.offen).toHaveLength(offen()[0]!.length)
+    expect(nach.toast).toBeNull()
   })
 
   it('alles besetzt: „keine offenen Plätze"', () => {

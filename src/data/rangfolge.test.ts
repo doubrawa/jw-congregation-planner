@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildDemoWeeks, buildImportWeek, DEMO_GROUPS, DEMO_PERSONS, DEMO_SERVICES } from '../../tests/testdaten/testdaten'
 import { emptyQualifications, idAufloeser, isGuestRole, MEETING_TABS, partnerGenderOk, privSetzen } from './helpers'
+import { KEINE_EINSCHRAENKUNGEN } from './einschraenkungen'
 import { tagNach } from './meeting-dates'
 import { allePlaetze, platzDerAuswahl, type Platz } from './plaetze'
 import { autoAssignMeeting, rangfolgeFuer } from './planung/automatik'
@@ -66,13 +67,13 @@ describe('Der Vorschlag ist, wen „Automatisch" nähme', () => {
 
   it.each(FAELLE)('Woche %i, %s: für jeden Platz einzeln', (wi, tab) => {
     const voll = besetzt(wi, tab)
-    expect(voll.unfilled, 'ein offener Platz störte den Vergleich').toBe(0)
+    expect(voll.offen, 'ein offener Platz störte den Vergleich').toEqual([])
 
     let geprueft = 0
     for (const platz of allePlaetze(voll.weeks[wi]![tab], DEMO_SERVICES)) {
       const sel = auswahl(platz, wi, tab)
       const leer = mitLeeremPlatz(voll.weeks, sel)
-      const rang = rangfolgeFuer(leer, sel, DEMO_PERSONS, DEMO_SERVICES, DEMO_GROUPS, new Set())
+      const rang = rangfolgeFuer(leer, sel, DEMO_PERSONS, DEMO_SERVICES, DEMO_GROUPS, new Set(), KEINE_EINSCHRAENKUNGEN)
       if (ohneWahl(platz, voll.weeks[wi]![tab])) {
         expect(rang, JSON.stringify(sel)).toEqual([])
         continue
@@ -111,7 +112,7 @@ describe('Der Vorschlag ist, wen „Automatisch" nähme', () => {
     }]
     const sel: MeetingSlotSelection = { kind: 'part', wi: 0, tab: 'mid', si: 0, ii: 0, ni: 1, label: '', priv: 'schulungPartner', groups: false }
 
-    const rang = rangfolgeFuer(weeks, sel, personen, [], [], new Set())
+    const rang = rangfolgeFuer(weeks, sel, personen, [], [], new Set(), KEINE_EINSCHRAENKUNGEN)
     // Der Bruder passt nicht zur Führerin; die „Älteste" (nur Testdaten) kommt
     // erst nach der gewöhnlichen Verkündigerin.
     expect(rang.map((p) => p.id)).toEqual([PARTNERIN.id, AELTESTE.id])
@@ -124,7 +125,7 @@ describe('Der Vorschlag ist, wen „Automatisch" nähme', () => {
     const voll = besetzt(wi, 'mid').weeks
     const [platz] = [...allePlaetze(voll[wi]!.mid, DEMO_SERVICES)].filter((p) => !ohneWahl(p, voll[wi]!.mid) && p.slot?.pid)
     const sel = auswahl(platz!, wi, 'mid')
-    const rang = rangfolgeFuer(voll, sel, DEMO_PERSONS, DEMO_SERVICES, DEMO_GROUPS, new Set())
+    const rang = rangfolgeFuer(voll, sel, DEMO_PERSONS, DEMO_SERVICES, DEMO_GROUPS, new Set(), KEINE_EINSCHRAENKUNGEN)
     const eingeteilt = new Set([...allePlaetze(voll[wi]!.mid, DEMO_SERVICES)].map((p) => p.slot?.pid).filter(Boolean))
     expect(rang.length).toBeGreaterThan(0)
     expect(rang.filter((p) => eingeteilt.has(p.id))).toEqual([])
@@ -134,7 +135,7 @@ describe('Der Vorschlag ist, wen „Automatisch" nähme', () => {
     const weeks = buildDemoWeeks()
     weeks[wi]!.dev = { mid: { cancelled: true } }
     const [platz] = [...allePlaetze(weeks[wi]!.mid, DEMO_SERVICES)].filter((p) => !ohneWahl(p, weeks[wi]!.mid))
-    expect(rangfolgeFuer(weeks, auswahl(platz!, wi, 'mid'), DEMO_PERSONS, DEMO_SERVICES, DEMO_GROUPS, new Set())).toEqual([])
+    expect(rangfolgeFuer(weeks, auswahl(platz!, wi, 'mid'), DEMO_PERSONS, DEMO_SERVICES, DEMO_GROUPS, new Set(), KEINE_EINSCHRAENKUNGEN)).toEqual([])
   })
 })
 
@@ -217,9 +218,9 @@ describe('Der Abstand der Automatik übergeht ausgefallene Zusammenkünfte', () 
     besetze(weeks[3]!, paul) // sechs Wochen vor der geplanten — beide außerhalb des Last-Fensters
     weeks[3]!.dev = { mid: { cancelled: true } }
     const sel = auswahl(lesung(weeks[9]!), 9, 'mid')
-    expect(rangfolgeFuer(weeks, sel, [bernd, paul], DEMO_SERVICES, [], new Set()).map((p) => p.id)).toEqual(['pp', 'pb'])
+    expect(rangfolgeFuer(weeks, sel, [bernd, paul], DEMO_SERVICES, [], new Set(), KEINE_EINSCHRAENKUNGEN).map((p) => p.id)).toEqual(['pp', 'pb'])
     // Gegenprobe: Findet die Zusammenkunft statt, war Paul vor kürzerer Zeit dran — Bernd zuerst.
     delete weeks[3]!.dev
-    expect(rangfolgeFuer(weeks, sel, [bernd, paul], DEMO_SERVICES, [], new Set()).map((p) => p.id)).toEqual(['pb', 'pp'])
+    expect(rangfolgeFuer(weeks, sel, [bernd, paul], DEMO_SERVICES, [], new Set(), KEINE_EINSCHRAENKUNGEN).map((p) => p.id)).toEqual(['pb', 'pp'])
   })
 })

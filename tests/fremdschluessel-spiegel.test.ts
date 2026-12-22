@@ -157,6 +157,8 @@ const OHNE_SPIEGEL: Record<string, string> = {
   anmelde_einmalcodes: 'Einmal-Codes liest kein Client — nur die Function `anmelden`; im Zustand stehen sie nie.',
   kalender_abos: 'Kalender-Abos liest kein Client — nur die Function `kalender`; im Zustand stehen sie nie.',
   planer_notizen: 'Im Zustand keine Zeilen, sondern Person-Id → Notiz (`planerNotizen`); `removePerson` nimmt den Eintrag mit — gemessen in `planer-notiz.test.ts`.',
+  einschraenkungen: 'Im Zustand keine Zeilen, sondern Person-Id → Regel (`einschraenkungen.wann`); `removePerson` nimmt den Eintrag mit — gemessen in `einschraenkungen-reducer.test.ts`.',
+  nicht_zusammen: 'Im Zustand Paare von Ids (`einschraenkungen.nichtZusammen`); `removePerson` nimmt jedes Paar mit ihr mit — gemessen in `einschraenkungen-reducer.test.ts`.',
 }
 
 const FK = fremdschluessel()

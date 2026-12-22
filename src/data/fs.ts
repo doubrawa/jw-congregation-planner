@@ -16,6 +16,7 @@
  */
 
 import { istAbwesendAm } from './absence'
+import { hindernisse, KEINE_EINSCHRAENKUNGEN } from './einschraenkungen'
 import {
   dieselbePerson,
   displayName,
@@ -36,7 +37,7 @@ import { zusageStatus } from './planung/aufgaben'
 import { kennungVon } from './planung/konflikte'
 import type { Conflict } from './planung/konflikte'
 import type { Zuteilung } from './helpers'
-import type { Absence, ConfirmationMap, FsInstance, FsRule, Group, MyTask, Person } from './types'
+import type { Absence, ConfirmationMap, Einschraenkungen, FsInstance, FsRule, Group, MyTask, Person } from './types'
 
 /** Uhrzeiten im 15-Minuten-Raster (06:00–22:00) für Zeit-Auswahlen. */
 export const FS_TIME_OPTIONS: string[] = Array.from({ length: (22 - 6) * 4 + 1 }, (_unused, i) => {
@@ -660,8 +661,9 @@ export function fsLast(
 
 /**
  * Besetzt offene Treffpunkt-Leiter der Woche `wi` automatisch: Kandidaten sind
- * treffpunkt-qualifiziert (wie im Zuteilungs-Sheet, ohne Gruppenbindung) und in
- * der Woche nicht abwesend. Niemand leitet zwei Treffpunkte am selben
+ * treffpunkt-qualifiziert (wie im Zuteilungs-Sheet, ohne Gruppenbindung), an
+ * dem Tag nicht abwesend, und keine Einschränkung spricht gegen die Woche
+ * (gerade oder ungerade). Niemand leitet zwei Treffpunkte am selben
  * Wochentag. `onlyGroup` grenzt auf eine Gruppe ein (Gruppenaufseher). Bereits
  * gesetzte Leiter bleiben unangetastet.
  *
@@ -683,33 +685,37 @@ export function fsAutoAssign(
   persons: Person[],
   onlyGroup: string | null = null,
   absences: readonly Absence[] = [],
-  /** Montag dieser Woche (`Week.start`); leer = keine Abwesenheitsprüfung. */
+  /** Montag dieser Woche (`Week.start`); leer = ohne Prüfung auf Abwesenheit und Einschränkung. */
   wochenStart = '',
   groups: readonly Group[] = [],
   /**
    * Die Montage aller Wochen, Position für Position wie `fsWeeks` — Last und
-   * Wartezeit zählen damit Kalenderwochen (`fsLast`, 16.10.2026).
+   * Wartezeit zählen damit Kalenderwochen (`fsLast`).
    */
   kennungen: readonly string[] = [],
+  einschraenkungen: Einschraenkungen = KEINE_EINSCHRAENKUNGEN,
 ): {
+  /** Dieselbe Referenz, wenn kein Platz besetzt wurde. */
   fsWeeks: FsInstance[][]
-  count: number
-  /** Offen geblieben, weil niemand frei war — wie `autoAssignMeeting` (16.10.2026). */
-  unfilled: number
+  /** Die Treffpunkte (`FsInstance.id`), für die sich niemand fand — wie bei `autoAssignMeeting`. */
+  offen: string[]
 } {
   const qualifiziert = persons.filter((p) => isQualified(p, 'treffpunkt'))
   /**
    * Kandidaten für einen Wochentag. Die Abwesenheit wird am echten Tag des
    * Treffpunkts geprüft, nicht an der Woche: ein Treffpunkt hat seinen eigenen
-   * Wochentag, wer nur übers Wochenende weg ist, kann montags leiten. Ohne
-   * Kennung (Proben) bleibt die Prüfung aus.
+   * Wochentag, wer nur übers Wochenende weg ist, kann montags leiten. Von den
+   * Einschränkungen zählt nur die Woche (`hindernisse` ohne `imSaal`). Ohne
+   * Kennung (Proben) bleibt beides aus.
    */
   const poolAm = new Map<number, Person[]>()
   const poolFor = (wd: number): Person[] => {
     const fertig = poolAm.get(wd)
     if (fertig) return fertig
     const tag = fsTag(wochenStart, wd)
-    const pool = qualifiziert.filter((p) => !tag || !istAbwesendAm(absences, p.id, tag))
+    const pool = qualifiziert.filter(
+      (p) => (!tag || !istAbwesendAm(absences, p.id, tag)) && hindernisse(einschraenkungen, p.id, wochenStart).length === 0,
+    )
     poolAm.set(wd, pool)
     return pool
   }
@@ -755,8 +761,8 @@ export function fsAutoAssign(
     inDerWoche.add(id)
   }
 
-  const newly: string[] = []
-  let unfilled = 0
+  let besetzt = false
+  const offen: string[] = []
   const week = (fsWeeks[wi] ?? []).map((inst) => {
     if (inst.leader || !fsInGruppe(inst, onlyGroup)) return inst
     const used = dayUsed.get(inst.wd) ?? new Set<string>()
@@ -812,7 +818,7 @@ export function fsAutoAssign(
     )
     const pick = cand[0]
     if (!pick) {
-      unfilled++
+      offen.push(inst.id)
       return inst
     }
     load.set(pick.p.id, (load.get(pick.p.id) ?? 0) + 1)
@@ -822,11 +828,10 @@ export function fsAutoAssign(
     abstand.set(pick.p.id, 0)
     markDay(inst.wd, pick.p.id)
     inDerWoche.add(pick.p.id)
-    newly.push(pick.name)
+    besetzt = true
     return { ...inst, leader: pick.name, lpid: pick.p.id }
   })
-  if (newly.length === 0) return { fsWeeks, count: 0, unfilled }
-  return { fsWeeks: patchWeek(fsWeeks, wi, () => week), count: newly.length, unfilled }
+  return { fsWeeks: besetzt ? patchWeek(fsWeeks, wi, () => week) : fsWeeks, offen }
 }
 
 /**
