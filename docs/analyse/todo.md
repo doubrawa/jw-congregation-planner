@@ -12960,6 +12960,17 @@ kamen von Stellen, die das nicht wussten:
   Unerwartetes im Arbeitsheft stand auch über dem Abend, der Ort schrieb je
   Tastenanschlag die ganze Woche.
 
+**Am selben Tag ausgerollt** (`3f565987`; zwei Migrationen, alle neun Functions)
+und live geprüft: die CI grün (Bauen, Ausrollen, Pages), `ausrollen-pruefen.mjs`
+ohne Abweichung (20 Migrationen, Katalog, Functions, Rauchtest), `sw.js` meldet
+`shell-3f56598`, das ausgelieferte Bündel trägt die neuen Texte. Die volle
+Laufzeit-Messung in der CI (Lauf 51065179699): 840 Läufe mit axe in 494 s, kein
+Befund. Die Mitgliedsrechte-Probe ist live grün — 0 von 60 verbotenen Versuchen
+kamen durch, alle 49 Gegenproben gingen durch, zum ersten Mal auch (133)–(137):
+Vorgemerkte Termine sehen alle, vormerken und „Nachricht geschickt" vermerken
+dürfen nur Admin und Planer. Offen ist der Blick am echten Gerät, vor allem auf
+die Teilen-Auswahl (T241).
+
 ## Was bewusst offen bleibt
 
 | Punkt | Warum |
@@ -13037,8 +13048,10 @@ Abend **T239** (der Vorsitz zählt mit dem, was ihm folgt, als eine Aufgabe) und
 (`e4583df3`) und live geprüft, die volle Laufzeit-Messung am 21. Dezember in
 der CI ohne Befund nachgeholt; offen ist nur der Blick am echten Gerät.
 Zuletzt **T241–T243** vom 22. Dezember: die fertige Nachricht für Leute ohne
-Konto, Termine vormerken, das Gedächtnismahl planen — umgesetzt, noch nicht
-ausgerollt.
+Konto, Termine vormerken, das Gedächtnismahl planen — am selben Tag ausgerollt
+(`3f565987`) und live geprüft, die volle Laufzeit-Messung ohne Befund, die
+Mitgliedsrechte-Probe live grün; offen ist nur der Blick am echten Gerät, vor
+allem auf die Teilen-Auswahl.
 **T226** vom 1. Dezember: die Auswertung neu gedacht, sieben Fragen statt
 Kennzahlen — am selben Tag ausgerollt (`1af351c0`), die Mitgliedsrechte-Probe
 ist live grün; nach dem ersten Blick auf die echten Daten stehen „Noch nie dran"
