@@ -11,6 +11,7 @@ import type { Person, Role } from '../data/types'
 import { ROLE_KEY } from '../i18n/ui'
 import { fill, useT } from '../i18n/useT'
 import { PersonChips } from './PersonChips'
+import { PersonWahl } from './PersonWahl'
 import { useAendernMitPlaetzen } from './useAendernMitPlaetzen'
 
 /**
@@ -159,21 +160,13 @@ export function PersonBearbeitenBlatt({ person, onClose }: { person: Person; onC
                 personen={familie}
                 onEntfernen={(m) => dispatch({ type: 'setFamily', id: person.id, memberId: m.id, add: false })}
               />
-              <select
+              <PersonWahl
                 className="feld-wahl"
                 aria-label={t.familieHinzu}
-                value=""
-                onChange={(e) => {
-                  if (e.target.value) dispatch({ type: 'setFamily', id: person.id, memberId: e.target.value, add: true })
-                }}
-              >
-                <option value="">{t.familieHinzu}</option>
-                {hinzufuegbar.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {personLabel(p)}
-                  </option>
-                ))}
-              </select>
+                leer={t.familieHinzu}
+                personen={hinzufuegbar}
+                onWahl={(memberId) => dispatch({ type: 'setFamily', id: person.id, memberId, add: true })}
+              />
               <p className="klein-text">{t.familieHint}</p>
             </div>
           </div>

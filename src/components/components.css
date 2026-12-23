@@ -321,13 +321,16 @@
    appearance:none + dezentes SVG-Chevron in der Farbe --text3 der Palette,
    14px vom Rand; der Text bekommt padding-inline-end, damit er nie unter den
    Pfeil läuft. Ein Bild kennt keine Variablen — deshalb je Palette eins.
-   Position spiegelt in RTL. */
+   Position spiegelt in RTL.
+   Der Abstand vorn gilt auch der Liste, die am Desktop aufklappt: Chrome rückt
+   ihre Einträge so weit ein wie den Text im Feld. Ohne ihn kleben sie am Rand. */
 select {
   appearance: none;
   -webkit-appearance: none;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%2363676a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>");
   background-repeat: no-repeat;
   background-position: right 14px center;
+  padding-inline-start: 18px;
   padding-inline-end: 40px;
 }
 :root[data-theme='dunkel'] select {

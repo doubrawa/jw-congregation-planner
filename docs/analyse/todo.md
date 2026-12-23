@@ -13070,6 +13070,28 @@ kamen durch, alle 51 Gegenproben gingen durch, zum ersten Mal auch (138)–(143)
 Mitglied und Gruppenaufseher sehen keine Einschränkung, auch nicht die eigene;
 ändern können sie nur, die planen. Offen ist der Blick am echten Gerät.
 
+**Nachgebessert am 23. Dezember**, nach dem ersten Blick des Betreibers: „die
+comboboxwerte sehen komisch aus. gedrungen."
+
+- **Die Namen hinter „+ Person" klebten am Rand.** Chrome rückt die Einträge
+  einer aufgeklappten Liste so weit ein wie den Text im Feld, und das
+  durchsichtige Feld über dem Knopf hatte vorn keinen Abstand. Den gibt jetzt die
+  app-weite Regel für `select` (18 px, wie in den anderen Blättern);
+  `tests/auswahlfeld-chevron.test.ts` hält ihn fest. Nachgemessen am
+  aufgeklappten Fenster im echten Chrome: hell, dunkel, arabisch und in der
+  größten Schrift. Die anderen Listen sind Bildpunkt für Bildpunkt gleich
+  geblieben.
+- **Dabei gefunden: Eine Taste trug sofort jemanden ein.** Unter Windows wählen
+  Chrome und Firefox schon auf dem geschlossenen Feld, mit Pfeil ab, Pfeil
+  rechts, Ende, Bild ab und jedem Buchstaben. An „+ Person" kam so mit jedem
+  Druck die nächste Person dazu, ebenso bei „Familie hinzufügen" — und ein Konto
+  ohne Person hing gleich an der ersten. Alle drei sind jetzt dasselbe Feld
+  (`personen/PersonWahl.tsx`): Die Taste öffnet die Liste, eingetragen wird mit
+  Enter. Ein viertes, das wieder für sich gebaut ist, meldet
+  `tests/auswahlfeld-sofort.test.ts`. In Chrome durchgespielt. In Firefox trägt
+  keine Taste mehr etwas ein; dass die Liste dort aufgeht, ist nur im Quelltext
+  nachgelesen, denn dafür braucht Firefox ein Fenster im Vordergrund.
+
 ## Aufgenommen am 22. Dezember 2026, abends — Ein Rhythmus statt gerade und ungerade (T245)
 
 Nach dem Ausrollen von T244 der Betreiber: „außer geraden und ungeraden wochen

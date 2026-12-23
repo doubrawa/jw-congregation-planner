@@ -18,6 +18,7 @@ import type { MeetingKey, Person, WannRegel, WochenRhythmus } from '../data/type
 import { grossAmAnfang } from '../i18n/gross-am-anfang'
 import { fill, useT } from '../i18n/useT'
 import { PersonChips } from './PersonChips'
+import { PersonWahl } from './PersonWahl'
 
 /** Mit wem diese Person nie zusammen eingeteilt wird, alphabetisch. */
 function getrennteVon({ persons, einschraenkungen, lang }: AppState, person: Person): Person[] {
@@ -137,21 +138,13 @@ export function EinschraenkungenBlatt({ person, onClose }: { person: Person; onC
             <span className="knopf-pille einschr-dazu">
               <Zeichen name="plus" />
               <span id={`${id}person`}>{t.person}</span>
-              <select
+              <PersonWahl
                 className="einschr-dazu-wahl"
                 aria-labelledby={`${id}mit ${id}person`}
-                value=""
-                onChange={(e) => {
-                  if (e.target.value) trenne(e.target.value, true)
-                }}
-              >
-                <option value="">{t.person}</option>
-                {waehlbar.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {personLabel(p)}
-                  </option>
-                ))}
-              </select>
+                leer={t.person}
+                personen={waehlbar}
+                onWahl={(mit) => trenne(mit, true)}
+              />
             </span>
           </PersonChips>
           <p className="klein-text">{t.einschrFuerBeide}</p>

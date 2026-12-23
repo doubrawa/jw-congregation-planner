@@ -1,7 +1,8 @@
 import { useApp } from '../app/context'
 import { EntfernenKnopf } from '../components/EntfernenKnopf'
-import { personCompare, personLabel } from '../data/helpers'
+import { personCompare } from '../data/helpers'
 import { useT } from '../i18n/useT'
+import { PersonWahl } from './PersonWahl'
 
 /**
  * Konten ohne verknüpfte Person: einer Person zuordnen oder entfernen. Rendert
@@ -40,26 +41,13 @@ export function OrphanAccounts() {
             {member.userId === state.userId && <span className="mem-du">{t.duMarker}</span>}
           </div>
           <div className="mem-line">
-            <select
+            <PersonWahl
               className="mem-select"
               aria-label={t.personNameLbl}
-              value=""
-              onChange={(e) =>
-                e.target.value &&
-                dispatch({
-                  type: 'updateMember',
-                  userId: member.userId,
-                  patch: { personId: e.target.value },
-                })
-              }
-            >
-              <option value="">{t.keinePersonOpt}</option>
-              {sorted.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {personLabel(p)}
-                </option>
-              ))}
-            </select>
+              leer={t.keinePersonOpt}
+              personen={sorted}
+              onWahl={(personId) => dispatch({ type: 'updateMember', userId: member.userId, patch: { personId } })}
+            />
             {member.userId !== state.userId && (
               <EntfernenKnopf
                 className="svc-remove"

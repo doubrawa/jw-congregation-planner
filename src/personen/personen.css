@@ -478,8 +478,9 @@
 }
 
 /* Die Auswahl des Geräts liegt durchsichtig über dem Knopf: Ein Tipp öffnet sie,
-   der Rahmen für den Fokus sitzt am Knopf. Farben und Schrift gelten der Liste,
-   die am Desktop aufklappt; unter 16 px zoomt Safari am iPhone beim Antippen. */
+   der Rahmen für den Fokus sitzt am Knopf. Farben, Schrift und Innenabstand
+   (`select`, components.css) gelten der Liste, die am Desktop aufklappt; unter
+   16 px zoomt Safari am iPhone beim Antippen. */
 .einschr-dazu-wahl {
   position: absolute;
   inset: 0;
