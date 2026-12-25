@@ -4,8 +4,8 @@ import { emptyQualifications, idAufloeser, isGuestRole, MEETING_TABS, partnerGen
 import { KEINE_EINSCHRAENKUNGEN } from './einschraenkungen'
 import { tagNach } from './meeting-dates'
 import { allePlaetze, platzDerAuswahl, type Platz } from './plaetze'
-import { autoAssignMeeting, rangfolgeFuer } from './planung/automatik'
-import { zuletztImBereich } from './planung/zuteilen'
+import { autoAssignMeeting, platzRang } from './planung/automatik'
+import { einteilungen } from './planung/zuteilen'
 import type { Meeting, MeetingKey, MeetingSlotSelection, PartItem, Person, Week } from './types'
 import { schlussgebetVorOrt } from '../../supabase/functions/_shared/planung.ts'
 
@@ -13,7 +13,7 @@ import { schlussgebetVorOrt } from '../../supabase/functions/_shared/planung.ts'
  * **Der Vorschlag im Zuteilen-Blatt ist, wen „Automatisch" nähme** (T121,
  * Phase 5d).
  *
- * Das Blatt markiert die erste Person aus `rangfolgeFuer` als „Vorschlag".
+ * Das Blatt markiert die erste Person aus `platzRang` als „Vorschlag".
  * Rechnete es nach einer eigenen Regel, schlüge es jemand anderen vor, als der
  * Knopf daneben einträgt — und niemand merkte es, weil beide Antworten
  * plausibel aussehen. Geprüft wird deshalb am Ergebnis der Automatik selbst:
@@ -43,7 +43,7 @@ function mitLeeremPlatz(weeks: Week[], sel: MeetingSlotSelection): Week[] {
 }
 
 /**
- * Wo die Automatik nicht wählt — dort gibt es keinen Vorschlag (`rangfolgeFuer`).
+ * Wo die Automatik nicht wählt — dort gibt es keinen Vorschlag (`platzRang`).
  * Das Anfangsgebet gehört seit dem 16.10.2026 nicht mehr dazu: Die Automatik
  * setzt dort den Vorsitzenden ein (`anVorsitzKoppeln`), und genau ihn schlägt
  * das Blatt jetzt vor — bis dahin niemanden. Das Schlussgebet am Wochenende
@@ -73,7 +73,7 @@ describe('Der Vorschlag ist, wen „Automatisch" nähme', () => {
     for (const platz of allePlaetze(voll.weeks[wi]![tab], DEMO_SERVICES)) {
       const sel = auswahl(platz, wi, tab)
       const leer = mitLeeremPlatz(voll.weeks, sel)
-      const rang = rangfolgeFuer(leer, sel, DEMO_PERSONS, DEMO_SERVICES, DEMO_GROUPS, new Set(), KEINE_EINSCHRAENKUNGEN)
+      const rang = platzRang(leer, sel, DEMO_PERSONS, DEMO_SERVICES, DEMO_GROUPS, new Set(), KEINE_EINSCHRAENKUNGEN).rangfolge
       if (ohneWahl(platz, voll.weeks[wi]![tab])) {
         expect(rang, JSON.stringify(sel)).toEqual([])
         continue
@@ -112,7 +112,7 @@ describe('Der Vorschlag ist, wen „Automatisch" nähme', () => {
     }]
     const sel: MeetingSlotSelection = { kind: 'part', wi: 0, tab: 'mid', si: 0, ii: 0, ni: 1, label: '', priv: 'schulungPartner', groups: false }
 
-    const rang = rangfolgeFuer(weeks, sel, personen, [], [], new Set(), KEINE_EINSCHRAENKUNGEN)
+    const rang = platzRang(weeks, sel, personen, [], [], new Set(), KEINE_EINSCHRAENKUNGEN).rangfolge
     // Der Bruder passt nicht zur Führerin; die „Älteste" (nur Testdaten) kommt
     // erst nach der gewöhnlichen Verkündigerin.
     expect(rang.map((p) => p.id)).toEqual([PARTNERIN.id, AELTESTE.id])
@@ -125,7 +125,7 @@ describe('Der Vorschlag ist, wen „Automatisch" nähme', () => {
     const voll = besetzt(wi, 'mid').weeks
     const [platz] = [...allePlaetze(voll[wi]!.mid, DEMO_SERVICES)].filter((p) => !ohneWahl(p, voll[wi]!.mid) && p.slot?.pid)
     const sel = auswahl(platz!, wi, 'mid')
-    const rang = rangfolgeFuer(voll, sel, DEMO_PERSONS, DEMO_SERVICES, DEMO_GROUPS, new Set(), KEINE_EINSCHRAENKUNGEN)
+    const rang = platzRang(voll, sel, DEMO_PERSONS, DEMO_SERVICES, DEMO_GROUPS, new Set(), KEINE_EINSCHRAENKUNGEN).rangfolge
     const eingeteilt = new Set([...allePlaetze(voll[wi]!.mid, DEMO_SERVICES)].map((p) => p.slot?.pid).filter(Boolean))
     expect(rang.length).toBeGreaterThan(0)
     expect(rang.filter((p) => eingeteilt.has(p.id))).toEqual([])
@@ -135,16 +135,16 @@ describe('Der Vorschlag ist, wen „Automatisch" nähme', () => {
     const weeks = buildDemoWeeks()
     weeks[wi]!.dev = { mid: { cancelled: true } }
     const [platz] = [...allePlaetze(weeks[wi]!.mid, DEMO_SERVICES)].filter((p) => !ohneWahl(p, weeks[wi]!.mid))
-    expect(rangfolgeFuer(weeks, auswahl(platz!, wi, 'mid'), DEMO_PERSONS, DEMO_SERVICES, DEMO_GROUPS, new Set(), KEINE_EINSCHRAENKUNGEN)).toEqual([])
+    expect(platzRang(weeks, auswahl(platz!, wi, 'mid'), DEMO_PERSONS, DEMO_SERVICES, DEMO_GROUPS, new Set(), KEINE_EINSCHRAENKUNGEN).rangfolge).toEqual([])
   })
 })
 
 /**
- * **„zuletzt vor 12 Wochen"** — die Zeile unter einem Namen im Zuteilen-Blatt.
- * Gezählt wird nur, was vor der geplanten Woche liegt, und nur, was
- * stattfand.
+ * **„zuletzt vor 12 Wochen"** — die Zeile unter einem Namen im Zuteilen-Blatt,
+ * und die Wartezeit, nach der die Automatik wählt. Gezählt wird je Seite der
+ * geplanten Woche, und nur, was stattfand.
  */
-describe('zuletztImBereich', () => {
+describe('einteilungen', () => {
   const PERSON = DEMO_PERSONS[0]!
   const wer = idAufloeser(DEMO_PERSONS)
 
@@ -160,27 +160,44 @@ describe('zuletztImBereich', () => {
 
   it('misst in Wochen bis zum letzten Mal davor — das jüngste zählt', () => {
     const weeks = [woche('2026-06-01', 'lesung'), woche('2026-06-15', 'lesung'), woche('2026-06-22', 'gebet'), woche('2026-06-29', null)]
-    expect(zuletztImBereich(weeks, 3, 'lesung', [], wer).get(PERSON.id)).toBe(2)
-    expect(zuletztImBereich(weeks, 3, 'gebet', [], wer).get(PERSON.id)).toBe(1)
+    const dran = einteilungen(weeks, 3, [], wer)
+    expect(dran.jeBereich.get('lesung')?.get(PERSON.id)).toEqual({ davor: 2 })
+    expect(dran.jeBereich.get('gebet')?.get(PERSON.id)).toEqual({ davor: 1 })
+    // Überhaupt zählt das jüngste, gleich in welchem Bereich.
+    expect(dran.gesamt.get(PERSON.id)).toEqual({ davor: 1 })
+    expect(dran.aufgaben.get(PERSON.id)).toEqual({ davor: 1 })
   })
 
-  it('was danach schon geplant ist, ist kein „zuletzt"', () => {
-    const weeks = [woche('2026-06-01', null), woche('2026-06-08', 'lesung')]
-    expect(zuletztImBereich(weeks, 0, 'lesung', [], wer).has(PERSON.id)).toBe(false)
+  it('ein Hilfsdienst zählt überhaupt und in seinem Bereich, nicht unter den Programmpunkten', () => {
+    const weeks = [woche('2026-06-01', null), woche('2026-06-08', null)]
+    weeks[0]!.we.helpers = { mik: [{ name: 'x', pid: PERSON.id }] }
+    const dran = einteilungen(weeks, 1, DEMO_SERVICES, wer)
+    expect(dran.gesamt.get(PERSON.id)).toEqual({ davor: 1 })
+    expect(dran.jeBereich.get('svc:mik')?.get(PERSON.id)).toEqual({ davor: 1 })
+    expect(dran.aufgaben.size).toBe(0)
+  })
+
+  it('was danach schon geplant ist, ist kein „zuletzt" — es steht für sich; die Woche selbst zählt auf keiner Seite', () => {
+    const weeks = [woche('2026-06-01', 'lesung'), woche('2026-06-08', null), woche('2026-06-22', 'lesung'), woche('2026-06-29', 'lesung')]
+    expect(einteilungen(weeks, 0, [], wer).jeBereich.get('lesung')?.get(PERSON.id)).toEqual({ danach: 3 })
+    expect(einteilungen(weeks, 1, [], wer).jeBereich.get('lesung')?.get(PERSON.id)).toEqual({ davor: 1, danach: 2 })
   })
 
   it('wer nie dran war, fehlt — ebenso, wer nur in einer ausgefallenen Zusammenkunft stand', () => {
     const weeks = [woche('2026-06-01', 'lesung'), woche('2026-06-08', null)]
     weeks[0]!.dev = { mid: { cancelled: true } }
-    expect(zuletztImBereich(weeks, 1, 'lesung', [], wer).size).toBe(0)
+    const dran = einteilungen(weeks, 1, [], wer)
+    expect([dran.gesamt.size, dran.aufgaben.size, dran.jeBereich.size]).toEqual([0, 0, 0])
   })
 
   it('auch für den Ratgeber der Zusätzlichen Klasse — sein Blatt nennt, wann er zuletzt riet', () => {
     const weeks = [woche('2026-06-01', null), woche('2026-06-08', null), woche('2026-06-15', null)]
     weeks[0]!.mid.auxRatgeber = { name: 'x', pid: PERSON.id, rolle: 'Ratgeber', bereichsKey: 'ratgeber', male: true }
-    expect(zuletztImBereich(weeks, 2, 'ratgeber', [], wer).get(PERSON.id)).toBe(2)
-    // Gegenprobe: Als Programmpunkt zählt der Ratgeber nicht.
-    expect(zuletztImBereich(weeks, 2, 'lesung', [], wer).has(PERSON.id)).toBe(false)
+    const dran = einteilungen(weeks, 2, [], wer)
+    expect(dran.jeBereich.get('ratgeber')?.get(PERSON.id)).toEqual({ davor: 2 })
+    // Er ist ein Programmpunkt — aber keine Lesung.
+    expect(dran.aufgaben.get(PERSON.id)).toEqual({ davor: 2 })
+    expect(dran.jeBereich.has('lesung')).toBe(false)
   })
 })
 
@@ -218,9 +235,9 @@ describe('Der Abstand der Automatik übergeht ausgefallene Zusammenkünfte', () 
     besetze(weeks[3]!, paul) // sechs Wochen vor der geplanten — beide außerhalb des Last-Fensters
     weeks[3]!.dev = { mid: { cancelled: true } }
     const sel = auswahl(lesung(weeks[9]!), 9, 'mid')
-    expect(rangfolgeFuer(weeks, sel, [bernd, paul], DEMO_SERVICES, [], new Set(), KEINE_EINSCHRAENKUNGEN).map((p) => p.id)).toEqual(['pp', 'pb'])
+    expect(platzRang(weeks, sel, [bernd, paul], DEMO_SERVICES, [], new Set(), KEINE_EINSCHRAENKUNGEN).rangfolge.map((p) => p.id)).toEqual(['pp', 'pb'])
     // Gegenprobe: Findet die Zusammenkunft statt, war Paul vor kürzerer Zeit dran — Bernd zuerst.
     delete weeks[3]!.dev
-    expect(rangfolgeFuer(weeks, sel, [bernd, paul], DEMO_SERVICES, [], new Set(), KEINE_EINSCHRAENKUNGEN).map((p) => p.id)).toEqual(['pb', 'pp'])
+    expect(platzRang(weeks, sel, [bernd, paul], DEMO_SERVICES, [], new Set(), KEINE_EINSCHRAENKUNGEN).rangfolge.map((p) => p.id)).toEqual(['pb', 'pp'])
   })
 })

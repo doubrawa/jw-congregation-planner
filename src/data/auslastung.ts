@@ -137,8 +137,8 @@ export function workloadOf(weeks: Week[], person: Person, services?: Service[]):
  * und „Aufgaben in 5 Wochen" im Zuteilungs-Blatt) und für die **Entscheidung**
  * der automatischen Zuteilung. Mit zwei verschiedenen Zahlen läse der Planer
  * unter dem Namen eine Last, nach der gar nicht sortiert wurde. Gemessen macht
- * die Weite keinen Unterschied, seit die Wartezeit die Fairness trägt (30
- * Schwestern über ein Jahr: 10–11 Aufgaben bei ±2 wie bei ±3, ein 4er-Ton-Pool
+ * die Weite kaum einen Unterschied, seit die Wartezeit die Fairness trägt (30
+ * Schwestern über ein Jahr: 9–10 Aufgaben bei ±2, 10–11 bei ±3, ein 4er-Ton-Pool
  * jeweils exakt 26/26/26/26) — also gilt die Zahl, die man auch sieht.
  *
  * In den Übersetzungen steht sie nicht ausgeschrieben, sondern wird eingesetzt
@@ -175,6 +175,41 @@ export function wochenAbstand(a: Week, b: Week): number {
 export function wochenVersatz(kennungen: readonly string[], i: number, wi: number): number {
   const versatz = wochenZwischen(kennungen[wi] ?? '', kennungen[i] ?? '')
   return Number.isNaN(versatz) ? i - wi : versatz
+}
+
+/**
+ * Wie viele Wochen von der geplanten entfernt jemand dran ist: das letzte Mal
+ * davor, das nächste danach. Die geplante Woche selbst zählt hier nicht.
+ */
+export interface Abstaende {
+  davor?: number
+  danach?: number
+}
+
+/** Eine Einteilung `versatz` Wochen neben der geplanten (davor negativ) — gemerkt wird je Seite die nächste. */
+export function abstandMerken(liste: Map<string, Abstaende>, id: string | undefined, versatz: number): void {
+  // 0 ist die Woche selbst, NaN eine ohne lesbares Datum.
+  if (!id || !versatz) return
+  const seite = versatz < 0 ? 'davor' : 'danach'
+  const bisher = liste.get(id) ?? {}
+  const wochen = Math.abs(versatz)
+  if ((bisher[seite] ?? Infinity) > wochen) liste.set(id, { ...bisher, [seite]: wochen })
+}
+
+/**
+ * **Wie lange jemand wartet:** der Abstand zur nächstgelegenen Einteilung, in
+ * beide Richtungen — Wochen lassen sich in beliebiger Reihenfolge planen, und wer
+ * in drei Wochen schon eingeteilt ist, soll jetzt nicht auch noch drankommen. Wer
+ * nirgends vorkommt, wartet unendlich lange.
+ */
+function wartezeit(abstaende: Abstaende | undefined): number {
+  return Math.min(abstaende?.davor ?? Infinity, abstaende?.danach ?? Infinity)
+}
+
+/** Für `sort`: Wer länger wartet, kommt zuerst; zweimal unendlich ist gleich. */
+export function nachWartezeit(a: Abstaende | undefined, b: Abstaende | undefined): number {
+  const [warteA, warteB] = [wartezeit(a), wartezeit(b)]
+  return warteA === warteB ? 0 : warteB - warteA
 }
 
 /**

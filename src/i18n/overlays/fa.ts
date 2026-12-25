@@ -234,6 +234,7 @@ export default {
   "aufgabenInWochen": "وظایف در {w} هفته",
   "vorschlag": "پیشنهاد",
   "zuletztWann": "آخرین بار {wann}",
+  "naechstesWann": "بار بعدی {wann}",
   "abwesendZeitraum": "غایب: {zeitraum}",
   "zuteilenLeer": "یک جا را در برنامه انتخاب کنید تا آن را پر کنید.",
   "toastWillkommen": "خوش آمدید، {name}!",

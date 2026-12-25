@@ -6,7 +6,7 @@ import { fsAutoAssign } from './fs'
 import { emptyQualifications, isSong, istArt, privSetzen } from './helpers'
 import { neueWocheEinordnen } from './neue-woche'
 import { platzAuswahl } from './offene-plaetze'
-import { autoAssignMeeting, festenWtLeiterEintragen, rangfolgeFuer } from './planung/automatik'
+import { autoAssignMeeting, festenWtLeiterEintragen, platzRang } from './planung/automatik'
 import { slotValue } from './planung/zuteilen'
 import type { Einschraenkungen, FsInstance, MeetingKey, MeetingSlotSelection, PartItem, Person, Service, Week } from './types'
 import { STANDARD_ZEITEN } from './vorgaben'
@@ -136,7 +136,7 @@ describe('Nie zusammen in derselben Zusammenkunft', () => {
 describe('Der Vorschlag im Zuteilen-Blatt', () => {
   const TON: MeetingSlotSelection = { kind: 'helper', wi: 0, tab: 'mid', svc: 'ton', pos: 0, label: '', priv: 'svc:ton', groups: false }
   const rang = (weeks: Week[], persons: Person[], e: Einschraenkungen) =>
-    rangfolgeFuer(weeks, TON, persons, DIENSTE, [], KEINE_ABWESENHEIT, e).map((p) => p.fn)
+    platzRang(weeks, TON, persons, DIENSTE, [], KEINE_ABWESENHEIT, e).rangfolge.map((p) => p.fn)
 
   it('nennt niemanden, den „Automatisch" hier überginge', () => {
     const carl = person('p-carl', 'Carl', 'svc:ton')

@@ -27,7 +27,7 @@ import { dropPersonPid, renameInWeeks } from './namensbindung'
 import { allePlaetze, platzKey } from './plaetze'
 import { entzogeneZuteilungen } from './plan-versand'
 import { aufgabenBezeichnung, deriveMyTasks } from './planung/aufgaben'
-import { autoAssignMeeting, rangfolgeFuer, tabsImUmfang } from './planung/automatik'
+import { autoAssignMeeting, platzRang, tabsImUmfang } from './planung/automatik'
 import { weekConflicts } from './planung/konflikte'
 import { countOpenSlots, openSlotLabels } from './planung/offen'
 import { sentKey } from './planung/schluessel'
@@ -295,10 +295,10 @@ describe('Geplant wird von Hand', () => {
   it('und es gibt keinen Vorschlag', () => {
     const ws = mitMahl()
     const sel = { kind: 'part', wi: 0, tab: 'mid', ...stelle(ws, 'Gebet für das Brot'), ni: 0, label: '', priv: 'gebet', groups: false } as const
-    expect(rangfolgeFuer(ws, sel, [TIMO, GERD], [MIK], [], abwesend, KEINE_EINSCHRAENKUNGEN)).toEqual([])
+    expect(platzRang(ws, sel, [TIMO, GERD], [MIK], [], abwesend, KEINE_EINSCHRAENKUNGEN).rangfolge).toEqual([])
     // Gegenprobe: am Wochenende derselben Woche schon.
     const we = { ...sel, tab: 'we', si: 0, ii: 0, priv: 'vorsitzWe' } as const
-    expect(rangfolgeFuer(ws, we, [TIMO, GERD], [MIK], [], abwesend, KEINE_EINSCHRAENKUNGEN).map((p) => p.id)).toEqual(['p-timo'])
+    expect(platzRang(ws, we, [TIMO, GERD], [MIK], [], abwesend, KEINE_EINSCHRAENKUNGEN).rangfolge.map((p) => p.id)).toEqual(['p-timo'])
   })
 })
 

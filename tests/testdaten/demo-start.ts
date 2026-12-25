@@ -20,6 +20,7 @@
 import type { AppState } from '../../src/app/context'
 import { initialState } from '../../src/app/init'
 import { aufgabenAbgeleitet, reducer } from '../../src/app/reducer'
+import { treffpunktAuswahl } from '../../src/components/treffpunkt-beschriftung'
 import { asFontScale, asTheme, type FontScale } from '../../src/data/constants'
 import { fsLeiterBinden } from '../../src/data/fs'
 import { serviceQualKey } from '../../src/data/helpers'
@@ -29,6 +30,7 @@ import { offeneMeldungen } from '../../src/data/plan-versand'
 import { sentKey } from '../../src/data/planung/schluessel'
 import { tauschbar } from '../../src/data/tausch'
 import type { FsBereich, Lang, MeetingTab, NachrichtLog, PersoenlichLog, Person, Screen, SentLog, Theme } from '../../src/data/types'
+import { DE } from '../../src/i18n/de'
 import { CONG_TO_JW } from '../../src/i18n/langs'
 import { buildDemoConfirmations } from './demo-zusagen'
 import {
@@ -151,12 +153,13 @@ export interface DebugHash {
  * **Blätter, die der Hash öffnet** (T173) — damit die Laufzeit-Messung auch
  * sie misst. Die Aufgabe ist die erste eigene (`me=`), beim Tauschen die erste
  * tauschbare, beim S-89 die erste mit Zettel; `zuteilen` öffnet den Platz der
- * ersten eigenen Aufgabe mit Programmpunkt, `sprache` die Wahl der
+ * ersten eigenen Aufgabe mit Programmpunkt, `leiter` den ersten
+ * Gruppentreffpunkt der offenen Woche, `sprache` die Wahl der
  * Versammlungssprache, `notizen` den Hinweis nach „Automatisch“ mit allen
  * Planer-Notizen. Blätter mit eigenem Zustand im Baustein (Programm,
  * Plan senden, Drucken) öffnet die Messung per Klick.
  */
-export const BLAETTER = ['aufgabe', 'absage', 'tausch', 's89', 'zuteilen', 'sprache', 'uebernehmen', 'notizen', 'offen'] as const
+export const BLAETTER = ['aufgabe', 'absage', 'tausch', 's89', 'zuteilen', 'leiter', 'sprache', 'uebernehmen', 'notizen', 'offen'] as const
 export type Blatt = (typeof BLAETTER)[number]
 
 function blattOeffnen(s: AppState, blatt: Blatt): AppState {
@@ -173,6 +176,11 @@ function blattOeffnen(s: AppState, blatt: Blatt): AppState {
     case 'zuteilen': {
       const mitPunkt = s.myTasks.find((task) => task.title)
       return { ...s, slotSel: mitPunkt ? platzAuswahl(s.weeks, s.services, mitPunkt.id) : null }
+    }
+    case 'leiter': {
+      const inst = s.fsWeeks[s.week]?.find((i) => i.grp)
+      // Der Titel kanonisch — übersetzt wird er beim Anzeigen.
+      return { ...s, slotSel: inst ? treffpunktAuswahl(inst, s.week, s.groups, { t: DE, tu: (text) => text }) : null }
     }
     case 'sprache':
       return { ...s, langSheetOpen: true, langSheetFor: 'cong' }

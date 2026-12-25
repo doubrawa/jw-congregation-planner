@@ -11,7 +11,7 @@ import { isoDay, montagNach, montagVon } from './meeting-dates'
  *   Programm samt Zuteilungen, Treffpunkte, Zusagen, Versand-Tagebuch,
  *   Gruppenbesuche, vorgemerkte Vorträge, Weitere Pläne. Die gerechte
  *   Verteilung braucht ein Jahr — die Automatik fragt, wer am längsten wartet
- *   (`assignmentDistance` über alle geladenen Wochen), und manche Verkündiger
+ *   (`einteilungen` über alle geladenen Wochen), und manche Verkündiger
  *   haben nur alle paar Monate eine Zuteilung. Was an einer Woche hängt,
  *   bleibt so lange wie sie: Eine Woche ohne ihre Zusagen zeigte an jedem
  *   Platz „wartet auf Bestätigung". Seit dem 17.10.2026 ebenso die Absagen und

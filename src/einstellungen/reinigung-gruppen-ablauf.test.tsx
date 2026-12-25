@@ -81,7 +81,7 @@ function automatisch(state: AppState): string[] {
   })
 }
 
-/** Was das Zuteilen-Blatt am Platz der Reinigung zur Wahl stellt. */
+/** Was das Zuteilen-Blatt am Platz der Reinigung zur Wahl stellt — ab der Gruppe, die in dieser Woche dran ist. */
 function zurWahl(state: AppState): string[] {
   const sel: SlotSelection = {
     kind: 'helper', wi: 0, tab: 'mid', svc: 'rein', pos: 0, priv: null, groups: true, label: 'Reinigung',
@@ -101,7 +101,9 @@ describe('Gruppe 2 aus der Reinigung nehmen — und wieder hinein', () => {
   it('vorher reinigen alle vier reihum, und alle stehen zur Wahl', () => {
     const vorher = ohneReinigung()
     expect(new Set(automatisch(vorher))).toEqual(new Set(['Gruppe 1', 'Gruppe 2', 'Gruppe 3', 'Gruppe 4']))
-    expect(zurWahl(vorher)).toEqual(['Gruppe 1', 'Gruppe 2', 'Gruppe 3', 'Gruppe 4'])
+    expect(zurWahl(vorher)).toEqual(['Gruppe 2', 'Gruppe 3', 'Gruppe 4', 'Gruppe 1'])
+    // In derselben Folge, in der „Automatisch" sie Woche für Woche einteilt.
+    expect(zurWahl(vorher)).toEqual(automatisch(vorher))
     expect(imKoenigreichssaal(vorher).slice(0, 4)).toEqual(['Gruppe 1', 'Gruppe 2', 'Gruppe 3', 'Gruppe 4'])
   })
 
@@ -116,7 +118,7 @@ describe('Gruppe 2 aus der Reinigung nehmen — und wieder hinein', () => {
     const folge = automatisch(zustand())
     expect(folge).not.toContain('Gruppe 2')
     expect(new Set(folge)).toEqual(new Set(['Gruppe 1', 'Gruppe 3', 'Gruppe 4']))
-    expect(zurWahl(zustand())).toEqual(['Gruppe 1', 'Gruppe 3', 'Gruppe 4'])
+    expect(zurWahl(zustand())).toEqual(folge.slice(0, 3))
     expect(imKoenigreichssaal(zustand()).slice(0, 4)).toEqual(['Gruppe 1', 'Gruppe 3', 'Gruppe 4', 'Gruppe 1'])
   })
 
@@ -127,7 +129,7 @@ describe('Gruppe 2 aus der Reinigung nehmen — und wieder hinein', () => {
 
     expect(schalter('Gruppe 2').getAttribute('aria-checked')).toBe('true')
     expect(automatisch(zustand())).toContain('Gruppe 2')
-    expect(zurWahl(zustand())).toEqual(['Gruppe 1', 'Gruppe 2', 'Gruppe 3', 'Gruppe 4'])
+    expect(zurWahl(zustand())).toEqual(['Gruppe 2', 'Gruppe 3', 'Gruppe 4', 'Gruppe 1'])
     expect(imKoenigreichssaal(zustand()).slice(0, 2)).toEqual(['Gruppe 1', 'Gruppe 2'])
   })
 

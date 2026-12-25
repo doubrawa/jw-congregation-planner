@@ -26,7 +26,7 @@ import {
   isQualified,
   overseerGroup,
 } from './helpers'
-import { tieHash, wochenVersatz } from './auslastung'
+import { abstandMerken, nachWartezeit, tieHash, wochenVersatz, type Abstaende } from './auslastung'
 import { deutschesDatum, fromIso, istVorbei, kalendertagMs, versatzAbMontag, wocheDavor } from './meeting-dates'
 import { fsKey, schluesselTeile } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
 // `planung/` kennt `fs.ts` nicht — der Import läuft in eine Richtung, ein Zyklus
@@ -660,46 +660,77 @@ export function fsLast(
 }
 
 /**
- * Besetzt offene Treffpunkt-Leiter der Woche `wi` automatisch: Kandidaten sind
- * treffpunkt-qualifiziert (wie im Zuteilungs-Sheet, ohne Gruppenbindung), an
- * dem Tag nicht abwesend, und keine Einschränkung spricht gegen die Woche
- * (gerade oder ungerade). Niemand leitet zwei Treffpunkte am selben
- * Wochentag. `onlyGroup` grenzt auf eine Gruppe ein (Gruppenaufseher). Bereits
- * gesetzte Leiter bleiben unangetastet.
- *
- * Die Rangfolge folgt derselben Staffelung wie die Programm-Zuteilung
- * (`autoAssignMeeting`), nur mit den Treffpunkten als eigener Strichliste —
- * sie bleiben eine getrennte Größe und wandern nicht in `workloadOf`:
- *
- *  1. **Last** im Fenster der letzten `FS_LOAD_WEEKS` Wochen,
- *  2. **Wartezeit** — wer am längsten nicht geleitet hat, kommt zuerst;
- *     gemessen über alle geladenen Wochen, wie `assignmentDistance` es für die
- *     Aufgaben tut. Ohne diesen Schritt entschied bei Gleichstand allein der
- *     Hash, und niemand fragte, wer am längsten wartet — bei mehr
- *     Qualifizierten als Plätzen ist das der Normalfall, nicht die Ausnahme,
- *  3. **Hash** als deterministischer letzter Ausweg.
+ * **Wann jemand zuletzt einen Treffpunkt geleitet hat und wann er es wieder tut**
+ * — je Person-Id, in Kalenderwochen.
  */
-export function fsAutoAssign(
+function fsAbstaende(
   fsWeeks: FsInstance[][],
   wi: number,
-  persons: Person[],
-  onlyGroup: string | null = null,
-  absences: readonly Absence[] = [],
+  werIst: (z: Zuteilung | undefined) => string | undefined,
+  kennungen: readonly string[] = [],
+): Map<string, Abstaende> {
+  const out = new Map<string, Abstaende>()
+  fsWeeks.forEach((week, i) => {
+    const versatz = wochenVersatz(kennungen, i, wi)
+    for (const inst of week) abstandMerken(out, werIst(fsLeiterZuteilung(inst)), versatz)
+  })
+  return out
+}
+
+/** Was die Wahl eines Treffpunkt-Leiters braucht — `fsAutoAssign` und das Zuteilen-Blatt geben dasselbe. */
+export interface FsWahlDaten {
+  fsWeeks: FsInstance[][]
+  wi: number
+  persons: readonly Person[]
+  absences: readonly Absence[]
   /** Montag dieser Woche (`Week.start`); leer = ohne Prüfung auf Abwesenheit und Einschränkung. */
-  wochenStart = '',
-  groups: readonly Group[] = [],
+  wochenStart: string
+  groups: readonly Group[]
   /**
    * Die Montage aller Wochen, Position für Position wie `fsWeeks` — Last und
    * Wartezeit zählen damit Kalenderwochen (`fsLast`).
    */
-  kennungen: readonly string[] = [],
-  einschraenkungen: Einschraenkungen = KEINE_EINSCHRAENKUNGEN,
-): {
-  /** Dieselbe Referenz, wenn kein Platz besetzt wurde. */
-  fsWeeks: FsInstance[][]
-  /** Die Treffpunkte (`FsInstance.id`), für die sich niemand fand — wie bei `autoAssignMeeting`. */
-  offen: string[]
-} {
+  kennungen: readonly string[]
+  einschraenkungen: Einschraenkungen
+}
+
+/** **Wer einen Treffpunkt leiten sollte** — das Gegenstück zum Wähler der Zusammenkünfte (`planung/waehler.ts`). */
+export interface FsWaehler {
+  /**
+   * Wer den Treffpunkt leiten könnte, die Beste zuerst: treffpunkt-qualifiziert
+   * (wie im Zuteilungs-Sheet, ohne Gruppenbindung), an dem Tag nicht abwesend,
+   * ohne Einschränkung gegen die Woche. Niemand leitet zwei Treffpunkte am
+   * selben Wochentag.
+   */
+  rangfolge(inst: FsInstance): Person[]
+  /** Dasselbe Maß für alle anderen — ob jemand kann, prüft es nicht. */
+  vergleich(inst: FsInstance): (a: Person, b: Person) => number
+  /** Die beiden Zahlen, nach denen es ordnet: wie oft jede Person zuletzt geleitet hat (`fsLast`) … */
+  last: ReadonlyMap<string, number>
+  /** … und wann sie es davor und danach tut. Das Zuteilen-Blatt nennt beide. */
+  abstaende: ReadonlyMap<string, Abstaende>
+  /** Hält fest, dass `person` diesen Treffpunkt jetzt leitet. */
+  vergeben(inst: FsInstance, person: Person): void
+}
+
+/**
+ * Die Rangfolge folgt derselben Staffelung wie die Programm-Zuteilung, nur mit
+ * den Treffpunkten als eigener Strichliste — sie bleiben eine getrennte Größe
+ * und wandern nicht in `workloadOf`:
+ *
+ *  1. **Wer in dieser Woche schon leitet**, kommt nach allen anderen,
+ *  2. am Gruppentreffpunkt zuerst **die eigene Gruppe**,
+ *  3. **Last** im Fenster der letzten `FS_LOAD_WEEKS` Wochen,
+ *  4. **Wartezeit** — wer am längsten nicht geleitet hat, kommt zuerst;
+ *     gemessen über alle geladenen Wochen, wie `einteilungen` es für die
+ *     Aufgaben tut. Ohne diesen Schritt entschied bei Gleichstand allein der
+ *     Hash, und niemand fragte, wer am längsten wartet — bei mehr
+ *     Qualifizierten als Plätzen ist das der Normalfall, nicht die Ausnahme,
+ *  5. Aufseher und Gehilfe der Gruppe,
+ *  6. **Hash** als deterministischer letzter Ausweg.
+ */
+export function fsWaehler(daten: FsWahlDaten): FsWaehler {
+  const { fsWeeks, wi, persons, absences, wochenStart, groups, kennungen, einschraenkungen } = daten
   const qualifiziert = persons.filter((p) => isQualified(p, 'treffpunkt'))
   /**
    * Kandidaten für einen Wochentag. Die Abwesenheit wird am echten Tag des
@@ -734,17 +765,9 @@ export function fsAutoAssign(
   const load = fsLast(fsWeeks, wi, werIst, kennungen)
   // Wartezeit: Abstand zur nächstgelegenen eigenen Leitung über ALLE geladenen
   // Wochen — auch außerhalb des Lastfensters, sonst wären alle dort auf null
-  // Stehenden ununterscheidbar. Genau wie `assignmentDistance` es für die
-  // Aufgaben macht: in Kalenderwochen, nicht in Einträgen.
-  const abstand = new Map<string, number>()
-  fsWeeks.forEach((week, i) => {
-    const d = Math.abs(wochenVersatz(kennungen, i, wi))
-    for (const inst of week) {
-      const id = idVon(inst)
-      if (id && (abstand.get(id) ?? Infinity) > d) abstand.set(id, d)
-    }
-  })
-  const wartezeit = (id: string): number => abstand.get(id) ?? Infinity
+  // Stehenden ununterscheidbar. Wie bei den Zusammenkünften (`einteilungen`) in
+  // Kalenderwochen, nicht in Einträgen. Die Woche selbst zählt `inDerWoche`.
+  const abstaende = fsAbstaende(fsWeeks, wi, werIst, kennungen)
   // Schon je Wochentag dieser Woche belegte Leiter (Doppelung am selben Tag meiden).
   const dayUsed = new Map<number, Set<string>>()
   const markDay = (wd: number, id: string) => {
@@ -752,7 +775,7 @@ export function fsAutoAssign(
     set.add(id)
     dayUsed.set(wd, set)
   }
-  // Wer in DIESER Woche schon leitet — für den Wochen-Deckel unten.
+  // Wer in DIESER Woche schon leitet — er kommt nach allen anderen.
   const inDerWoche = new Set<string>()
   for (const inst of fsWeeks[wi] ?? []) {
     const id = idVon(inst)
@@ -761,21 +784,7 @@ export function fsAutoAssign(
     inDerWoche.add(id)
   }
 
-  let besetzt = false
-  const offen: string[] = []
-  const week = (fsWeeks[wi] ?? []).map((inst) => {
-    if (inst.leader || !fsInGruppe(inst, onlyGroup)) return inst
-    const used = dayUsed.get(inst.wd) ?? new Set<string>()
-    // Der Hash ist derselbe gemischte wie bei der Programm-Zuteilung. Die
-    // frühere eigene Fassung ohne Avalanche ergab in jeder Woche dieselbe feste
-    // Rangliste nach Namen — wer darin hinten stand, leitete nie (siehe
-    // tieHash in helpers.ts). Der Schlüssel wird getrennt gefügt: „Ann"+„a12"
-    // und „Anna"+„12" wären sonst derselbe. Die Woche geht mit ihrem Montag
-    // ein, nicht mit `wi`: Ab 52 Wochen liegt jede neue am selben Index, und der
-    // Gleichstand fiele Woche für Woche gleich aus.
-    const alle = poolFor(inst.wd)
-      .map((p) => ({ p, name: displayName(p) }))
-      .filter((k) => !used.has(k.p.id))
+  const vergleich: FsWaehler['vergleich'] = (inst) => {
     // Höchstens eine Leitung je Person und Woche — aber nur, solange dafür
     // genug Kandidaten da sind; sonst bliebe ein Platz offen, obwohl jemand da
     // ist.
@@ -789,7 +798,7 @@ export function fsAutoAssign(
     //
     // Das ist die Bremse gegen das Häufen — nicht der Lastvergleich. Der sagt
     // nur, WER als Nächstes dran ist, nicht wie oft hintereinander.
-    const frei = alle.filter((k) => !inDerWoche.has(k.p.id))
+    const wochenRang = (p: Person): number => (inDerWoche.has(p.id) ? 1 : 0)
     // Den Gruppentreffpunkt leitet fachlich jemand aus der Gruppe (F8).
     //
     // Die Bevorzugung steht **vor** dem Lastvergleich. Dahinter wäre sie
@@ -808,28 +817,75 @@ export function fsAutoAssign(
     // Hier ersetzt die Rangfolge nur den Zufall des Hashes.
     const aufseherRang = (p: Person): number =>
       inst.grp && overseerGroup(groups, p.id) === inst.grp ? 0 : 1
-    const cand = (frei.length > 0 ? frei : alle).sort(
-      (a, b) =>
-        gruppenRang(a.p) - gruppenRang(b.p) ||
-        (load.get(a.p.id) ?? 0) - (load.get(b.p.id) ?? 0) ||
-        wartezeit(b.p.id) - wartezeit(a.p.id) ||
-        aufseherRang(a.p) - aufseherRang(b.p) ||
-        tieHash(`${a.name}|${wochenStart || wi}|${inst.wd}`) - tieHash(`${b.name}|${wochenStart || wi}|${inst.wd}`),
-    )
-    const pick = cand[0]
+    // Der Hash ist derselbe gemischte wie bei der Programm-Zuteilung. Die
+    // frühere eigene Fassung ohne Avalanche ergab in jeder Woche dieselbe feste
+    // Rangliste nach Namen — wer darin hinten stand, leitete nie (siehe
+    // tieHash in auslastung.ts). Der Schlüssel wird getrennt gefügt: „Ann"+„a12"
+    // und „Anna"+„12" wären sonst derselbe. Die Woche geht mit ihrem Montag
+    // ein, nicht mit `wi`: Ab 52 Wochen liegt jede neue am selben Index, und der
+    // Gleichstand fiele Woche für Woche gleich aus.
+    const hash = (p: Person): number => tieHash(`${displayName(p)}|${wochenStart || wi}|${inst.wd}`)
+    return (a, b) =>
+      wochenRang(a) - wochenRang(b) ||
+      gruppenRang(a) - gruppenRang(b) ||
+      (load.get(a.id) ?? 0) - (load.get(b.id) ?? 0) ||
+      nachWartezeit(abstaende.get(a.id), abstaende.get(b.id)) ||
+      aufseherRang(a) - aufseherRang(b) ||
+      hash(a) - hash(b)
+  }
+
+  return {
+    vergleich,
+    last: load,
+    abstaende,
+    rangfolge: (inst) => {
+      const used = dayUsed.get(inst.wd)
+      return poolFor(inst.wd)
+        .filter((p) => !used?.has(p.id))
+        .sort(vergleich(inst))
+    },
+    vergeben(inst, person) {
+      load.set(person.id, (load.get(person.id) ?? 0) + 1)
+      markDay(inst.wd, person.id)
+      inDerWoche.add(person.id)
+    },
+  }
+}
+
+/**
+ * Besetzt offene Treffpunkt-Leiter der Woche `wi` automatisch — je Treffpunkt
+ * mit dem Ersten der Rangfolge (`fsWaehler`). `onlyGroup` grenzt auf eine
+ * Gruppe ein (Gruppenaufseher). Bereits gesetzte Leiter bleiben unangetastet.
+ */
+export function fsAutoAssign(
+  fsWeeks: FsInstance[][],
+  wi: number,
+  persons: Person[],
+  onlyGroup: string | null = null,
+  absences: readonly Absence[] = [],
+  wochenStart = '',
+  groups: readonly Group[] = [],
+  kennungen: readonly string[] = [],
+  einschraenkungen: Einschraenkungen = KEINE_EINSCHRAENKUNGEN,
+): {
+  /** Dieselbe Referenz, wenn kein Platz besetzt wurde. */
+  fsWeeks: FsInstance[][]
+  /** Die Treffpunkte (`FsInstance.id`), für die sich niemand fand — wie bei `autoAssignMeeting`. */
+  offen: string[]
+} {
+  const w = fsWaehler({ fsWeeks, wi, persons, absences, wochenStart, groups, kennungen, einschraenkungen })
+  let besetzt = false
+  const offen: string[] = []
+  const week = (fsWeeks[wi] ?? []).map((inst) => {
+    if (inst.leader || !fsInGruppe(inst, onlyGroup)) return inst
+    const pick = w.rangfolge(inst)[0]
     if (!pick) {
       offen.push(inst.id)
       return inst
     }
-    load.set(pick.p.id, (load.get(pick.p.id) ?? 0) + 1)
-    // Wer gerade drankommt, wartet ab jetzt null Wochen — sonst gewönne
-    // dieselbe Person die Wartezeit auch beim nächsten Treffpunkt derselben
-    // Woche noch einmal.
-    abstand.set(pick.p.id, 0)
-    markDay(inst.wd, pick.p.id)
-    inDerWoche.add(pick.p.id)
+    w.vergeben(inst, pick)
     besetzt = true
-    return { ...inst, leader: pick.name, lpid: pick.p.id }
+    return { ...inst, leader: displayName(pick), lpid: pick.id }
   })
   return { fsWeeks: besetzt ? patchWeek(fsWeeks, wi, () => week) : fsWeeks, offen }
 }

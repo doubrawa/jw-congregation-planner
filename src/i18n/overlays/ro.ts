@@ -203,6 +203,7 @@ export default {
   "aufgabenInWochen": "Însărcinări în {w} săptămâni",
   "vorschlag": "Propunere",
   "zuletztWann": "ultima dată {wann}",
+  "naechstesWann": "data viitoare {wann}",
   "abwesendZeitraum": "absență: {zeitraum}",
   "zuteilenLeer": "Alege un loc în program pentru a-l ocupa.",
   "toastWillkommen": "Bun venit, {name}!",

@@ -703,6 +703,8 @@ export const DE = {
     werUebernimmt: 'Wer übernimmt?', nameSuchen: 'Name suchen',
     mitBereichN: 'Mit diesem Aufgabenbereich: {n}', aufgabenInWochen: 'Aufgaben in {w} Wochen',
     vorschlag: 'Vorschlag', zuletztWann: 'zuletzt {wann}',
+    // Wenn die Person später schon wieder dran ist und das näher liegt: „als Nächstes in 2 Wochen".
+    naechstesWann: 'als Nächstes {wann}',
     abwesendZeitraum: 'abwesend {zeitraum}',
     // Die Spalte zum Zuteilen am Desktop, solange kein Platz gewählt ist.
     zuteilenLeer: 'Wähle im Programm einen Platz, um ihn zu besetzen.',

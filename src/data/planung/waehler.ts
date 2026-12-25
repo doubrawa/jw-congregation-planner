@@ -7,21 +7,20 @@
 import { istAbwesend, type AbsenceSet } from '../absence'
 import { hindernisse } from '../einschraenkungen'
 import { allePlaetze, gespeicherteHelfer } from '../plaetze'
-import { programmPlaetze, slotsOf } from '../aux-class'
+import { slotsOf } from '../aux-class'
 import {
   displayName,
   isPlainPublisher,
   isQualified,
-  MEETING_TABS,
   passtZumPaar,
   idAufloeser,
   reinigungsGruppen,
-  serviceQualKey,
   type Zuteilung,
 } from '../helpers'
 import { reihumGeplant } from '../gedaechtnismahl'
-import { lastFenster, laufendeWoche, partWorkload, tieHash, wochenAbstand, workloadOf, type LastArt } from '../auslastung'
+import { lastFenster, laufendeWoche, nachWartezeit, partWorkload, tieHash, workloadOf, type Abstaende, type LastArt } from '../auslastung'
 import { festerWtLeiter } from './vorsitz'
+import { einteilungen } from './zuteilen'
 import type { Einschraenkungen, Group, Meeting, MeetingKey, PartItem, Person, Service, SlotAssignment, Week } from '../types'
 
 /*
@@ -34,84 +33,11 @@ import type { Einschraenkungen, Group, Meeting, MeetingKey, PartItem, Person, Se
  */
 
 /**
- * Abstand (in Wochen) zur nächstgelegenen Einteilung je Person, gemessen über
- * **alle** geladenen Wochen — einmal nur für Aufgaben (`part`), einmal für
- * Aufgaben und Hilfsdienste (`any`). Wer nirgends vorkommt, fehlt in der Karte
- * und gilt als unendlich weit weg, kommt also zuerst.
- *
- * Warum zusätzlich zum Fenster: die Strichliste zählt nur ±LOAD_RADIUS Wochen. Bei
- * Schulungsaufgaben stehen dort fast alle Schwestern bei null, weil es mehr
- * Schwestern als Plätze gibt — die Zahl unterscheidet dann nichts mehr, und
- * ohne weiteres Kriterium entschiede der Tie-Break-Hash, der zwar streut, aber
- * nicht fragt, wer seit einem halben Jahr wartet. Der Abstand tut genau das.
- *
- * Gemessen wird der Betrag, nicht „davor": Wochen lassen sich in beliebiger
- * Reihenfolge planen. Wer in der Nachbarwoche schon eingeteilt ist, soll auch
- * dann hinten anstehen, wenn diese Woche die frühere ist.
- *
- * `je` misst dasselbe noch einmal **je Bereich** (Bereichsschlüssel des Slots,
- * bei Hilfsdiensten der Bereich des Dienstes). Denn gleich viele Aufgaben heißt
- * noch nicht gleich behandelt: die Strichliste zählt Gesprächsführer und
- * Gesprächspartner beide als eine Aufgabe, und wer im Ranking knapp vorn steht,
- * bekommt jede Woche den Führer-Platz, wer knapp dahinter steht, immer den
- * Partner-Platz. Über ein Jahr gemessen reichte das von „1× geführt / 9×
- * Partnerin" bis „8× / 2×", bei identischer Gesamtzahl. Dasselbe bei Brüdern,
- * die Bibellesung und Leser können.
- */
-function assignmentDistance(
-  weeks: Week[],
-  weekIndex: number,
-  wer: (z: Zuteilung | undefined) => string | undefined,
-): { part: Map<string, number>; any: Map<string, number>; je: Map<string, Map<string, number>> } {
-  const part = new Map<string, number>()
-  const any = new Map<string, number>()
-  const je = new Map<string, Map<string, number>>()
-  const merkenJe = (bereich: string | undefined, id: string | undefined, d: number): void => {
-    if (!bereich || !id) return
-    let map = je.get(bereich)
-    if (!map) { map = new Map(); je.set(bereich, map) }
-    if ((map.get(id) ?? Infinity) > d) map.set(id, d)
-  }
-  const ziel = weeks[weekIndex]
-  if (!ziel) return { part, any, je }
-  for (const week of weeks) {
-    // In Wochen gemessen, nicht in Einträgen — sonst zählt eine fehlende
-    // Woche als Nachbarwoche.
-    const d = wochenAbstand(week, ziel)
-    const merken = (map: Map<string, number>, id: string | undefined): void => {
-      if (id && (map.get(id) ?? Infinity) > d) map.set(id, d)
-    }
-    for (const tab of MEETING_TABS) {
-      if (!reihumGeplant(week, tab)) continue // sonst keine Zuteilung, die zählt
-      const meeting = week[tab]
-      const ratgeber = wer(meeting.auxRatgeber)
-      merken(part, ratgeber)
-      merken(any, ratgeber)
-      merkenJe('ratgeber', ratgeber, d)
-      for (const { slot } of programmPlaetze(meeting)) {
-        const id = wer(slot)
-        merken(part, id)
-        merken(any, id)
-        merkenJe(slot.bereichsKey, id, d)
-      }
-      for (const [key, arr] of Object.entries(meeting.helpers)) {
-        for (const slot of arr) {
-          const id = wer(slot)
-          merken(any, id)
-          merkenJe(serviceQualKey(key), id, d)
-        }
-      }
-    }
-  }
-  return { part, any, je }
-}
-
-/**
  * Was die Wahl für einen Platz zusätzlich bestimmt: eine Bedingung (`extra`),
- * die Gesamtlast statt der Aufgabenlast (`byTotal`), ein Kreis, der nur als
- * letzte Wahl drankommt (`malus`).
+ * alles statt nur der Programmpunkte (`byTotal`, die Gesprächsteile: Last und
+ * Wartezeit), ein Kreis, der nur als letzte Wahl drankommt (`malus`).
  */
-interface WahlOptionen {
+export interface WahlOptionen {
   extra?: (p: Person) => boolean
   byTotal?: boolean
   malus?: (p: Person) => boolean
@@ -138,6 +64,19 @@ export interface Waehler {
   pick(kind: 'part' | 'helper', priv: string | null | undefined, opts?: WahlOptionen): Person | null
   /** Alle noch freien Personen für einen Platz, die beste zuerst — `pick` ist die erste. */
   rangfolge(kind: 'part' | 'helper', priv: string | null | undefined, opts?: WahlOptionen): Person[]
+  /**
+   * **Wer von zweien besser passt** — das Maß hinter `rangfolge`, auch für
+   * Personen, die sie nicht nennt: wer an dem Tag schon dran, eingeschränkt oder
+   * abwesend ist, und alle an einem Platz, den die Automatik nicht besetzt. Das
+   * Zuteilen-Blatt ordnet damit jede seiner Stufen. Ob jemand passt oder frei
+   * ist, prüft der Vergleich nicht.
+   */
+  vergleich(kind: 'part' | 'helper', priv: string | null | undefined, opts?: WahlOptionen): (a: Person, b: Person) => number
+  /**
+   * Wann jede Person rund um diese Woche dran ist, in dem, was an einem solchen
+   * Platz zählt — die Wartezeit, nach der `vergleich` bei gleicher Last fragt.
+   */
+  abstaende(kind: 'part' | 'helper', priv: string | null | undefined, opts?: WahlOptionen): ReadonlyMap<string, Abstaende>
   /** Fester Wachtturm-Studium-Leiter, sonst Vertreter, sonst normale Auswahl. */
   pickConductor(): Person | null
   /** Dieselbe Wahl als Rangfolge: der feste Leiter (oder sein Vertreter) vor allen anderen. */
@@ -161,8 +100,34 @@ export interface Waehler {
    * der Reinigung genommen ist. Dann bleibt ihr Platz offen.
    */
   reinigung: string | null
+  /**
+   * Aufseher und Gehilfe der Gruppen, die in dieser Zusammenkunft reinigen, je
+   * Person-Id: Einen Hilfsdienst bekommen sie nur als letzte Wahl. Das
+   * Zuteilen-Blatt nennt den Grund.
+   */
+  reinigungsAufseher: ReadonlyMap<string, ReinigungsDienst>
   /** Was dieser Lauf vergeben hat — und welche Plätze er offen lassen musste. */
   readonly ergebnis: { count: number; newly: string[]; offen: Set<SlotAssignment> }
+}
+
+/** Ein Gruppen-Dienst (Reinigung) und die Gruppe, die ihn in einer Zusammenkunft hat. */
+export interface ReinigungsDienst {
+  dienst: Service
+  gruppe: Group
+}
+
+/**
+ * **In welcher Folge die Gruppen reinigen**, ab der, die in dieser Woche dran
+ * ist (`reinigungsGruppen`): dann die der nächsten Woche, zuletzt die der
+ * vorigen.
+ *
+ * Gezählt wird im Kalender, nicht im Ladefenster (`laufendeWoche`): Das rutscht
+ * mit jedem Import, und ab 52 Wochen reinigte sonst jede Woche dieselbe Gruppe.
+ */
+export function reinigungsFolge(weeks: readonly Week[], wi: number, groups: readonly Group[]): Group[] {
+  const reihe = reinigungsGruppen(groups)
+  const ab = reihe.length ? laufendeWoche(weeks, wi) % reihe.length : 0
+  return [...reihe.slice(ab), ...reihe.slice(0, ab)]
 }
 
 /**
@@ -174,16 +139,13 @@ export interface Waehler {
  * Gruppe im Platz Hilfsdienste, und der Aufseher der Rotation würde geschont,
  * obwohl er nicht reinigt.
  */
-function reinigendeGruppen(meeting: Meeting, services: Service[], groups: Group[], rotation: Group | null): Group[] {
-  const namen = new Set<string>()
-  for (const svc of services) {
-    if (!svc.groups) continue
-    for (let pos = 0; pos < svc.count; pos++) {
-      const name = meeting.helpers[svc.key]?.[pos]?.name || rotation?.name
-      if (name) namen.add(name)
-    }
-  }
-  return groups.filter((g) => namen.has(g.name))
+function reinigendeGruppen(meeting: Meeting, services: Service[], groups: Group[], rotation: Group | undefined): ReinigungsDienst[] {
+  return services
+    .filter((svc) => svc.groups)
+    .flatMap((dienst) => {
+      const namen = Array.from({ length: dienst.count }, (_, pos) => meeting.helpers[dienst.key]?.[pos]?.name || rotation?.name)
+      return groups.filter((g) => namen.includes(g.name)).map((gruppe) => ({ dienst, gruppe }))
+    })
 }
 
 /**
@@ -238,23 +200,20 @@ export function waehler(
   // reinigt, sollen möglichst keinen weiteren Hilfsdienst bekommen (sie sind mit
   // der Reinigung beschäftigt). Umgesetzt als weicher Malus bei der
   // Hilfsdienst-Auswahl — greift nur, solange genug andere Kandidaten da sind.
-  //
-  // Gezählt wird im Kalender, nicht im Ladefenster (`laufendeWoche`): Das rutscht
-  // mit jedem Import, und ab 52 Wochen reinigte sonst jede Woche dieselbe Gruppe.
-  // Reihum geht es nur unter den Gruppen, die reinigen (`reinigungsGruppen`).
+  // Wo nicht reihum geplant wird (Ausfall, Gedächtnismahl), reinigt auch keine.
   const woche = laufendeWoche(weeks, weekIndex)
-  const reihe = reinigungsGruppen(groups)
-  const cleaningGroup = reihe.length ? (reihe[woche % reihe.length] ?? null) : null
+  const cleaningGroup = reinigungsFolge(weeks, weekIndex, groups)[0]
   // Ohne angelegte Gruppen rotiert die Reinigung über „Gruppe 1–3". Sind welche
   // da und alle herausgenommen, reinigt keine — erfunden wird dann auch keine.
   const reinigung = cleaningGroup?.name ?? (groups.length === 0 ? `Gruppe ${1 + (woche % 3)}` : null)
-  const cleaningLeaders = new Set<string>()
-  for (const gruppe of reinigendeGruppen(meeting, services, groups, cleaningGroup)) {
-    for (const pid of [gruppe.overseerId, gruppe.assistantId]) {
-      if (pid && persons.some((p) => p.id === pid)) cleaningLeaders.add(pid)
+  const reinigungsAufseher = new Map<string, ReinigungsDienst>()
+  if (reihumGeplant(weeks[weekIndex], tab)) {
+    for (const reinigt of reinigendeGruppen(meeting, services, groups, cleaningGroup)) {
+      for (const pid of [reinigt.gruppe.overseerId, reinigt.gruppe.assistantId]) {
+        if (pid && !reinigungsAufseher.has(pid)) reinigungsAufseher.set(pid, reinigt)
+      }
     }
   }
-  const HELPER_MALUS = 1e6
 
   // Auflöser Zuteilung → Person-Id; alle Mengen und Strichlisten unten sind
   // nach Id geführt, nicht nach Name (siehe idAufloeser).
@@ -310,50 +269,95 @@ export function waehler(
   const pl = (p: Person): number => gemerkt(partLoad, p, () => partWorkload(windowWeeks, p))
   const tl = (p: Person): number => gemerkt(totalLoad, p, () => workloadOf(windowWeeks, p, services))
 
-  // Abstand zur nächstgelegenen Einteilung über ALLE geladenen Wochen — der
-  // Tie-Break, sobald im Fenster mehrere bei null stehen (der Normalfall bei
-  // Schulungsaufgaben: mehr Schwestern als Plätze). Ohne ihn entschiede dort
-  // der Zufallshash und niemand fragt, wer am längsten wartet.
-  const { part: partDist, any: anyDist, je: bereichDist } = assignmentDistance(weeks, weekIndex, werIst)
+  // Wer in dieser Woche schon einen Punkt hat — vor dem Lauf, also am anderen Tag:
+  // Wer in dieser Zusammenkunft dran ist, steht nicht mehr zur Wahl.
+  const dieseWoche = weeks[weekIndex] ? [weeks[weekIndex]] : []
+  const partHier = new Map<string, number>()
+  const totalHier = new Map<string, number>()
+  const plHier = (p: Person): number => gemerkt(partHier, p, () => partWorkload(dieseWoche, p))
+  const tlHier = (p: Person): number => gemerkt(totalHier, p, () => workloadOf(dieseWoche, p, services))
 
-  /** Tie-Break-Wert je Person — für diesen Lauf konstant (siehe `sort` unten). */
+  // Wer wann dran ist, über ALLE geladenen Wochen — das Kriterium, sobald im
+  // Fenster mehrere gleichauf stehen (der Normalfall bei Schulungsaufgaben: mehr
+  // Schwestern als Plätze). Ohne es entschiede dort der Zufallshash, und niemand
+  // fragte, wer am längsten wartet.
+  const dran = einteilungen(weeks, weekIndex, services, werIst)
+  const niemand: ReadonlyMap<string, Abstaende> = new Map()
+  /**
+   * Die beiden Wartezeiten eines Platzes, die wichtigere zuerst: gewöhnlich die
+   * im Aufgabenbereich, dann die überhaupt. Bei Gesprächsteilen und an einem Platz
+   * ohne Bereich umgekehrt (siehe `vergleich`).
+   */
+  const wartelisten = (
+    kind: 'part' | 'helper',
+    priv: string | null | undefined,
+    opts: WahlOptionen,
+  ): [ReadonlyMap<string, Abstaende>, ReadonlyMap<string, Abstaende>] => {
+    const ueberhaupt = lastArt(kind, opts) === 'gesamt' ? dran.gesamt : dran.aufgaben
+    const imBereich = (priv ? dran.jeBereich.get(priv) : undefined) ?? niemand
+    return opts.byTotal || !priv ? [ueberhaupt, imBereich] : [imBereich, ueberhaupt]
+  }
+
+  /** Tie-Break-Wert je Person — für diesen Lauf konstant (siehe `vergleich`). */
   const tieWerte = new Map<string, number>()
   const tie = (p: Person): number =>
     gemerkt(tieWerte, p, () => tieHash(`${displayName(p)}|${woche}|${tab}`))
 
   const ergebnis: Waehler['ergebnis'] = { count: 0, newly: [], offen: new Set() }
 
-  const rangfolge: Waehler['rangfolge'] = (kind, priv, opts = {}) => {
+  /*
+   * **Die Reihenfolge, von oben nach unten** — jedes Kriterium steht im
+   * Zuteilen-Blatt in der Zeile, damit der Planer sieht, warum jemand oben steht:
+   *
+   *  1. **Letzte Wahl nach hinten**: wer reinigt, bei den Hilfsdiensten
+   *     (`reinigungsAufseher`); bei Gesprächsteilen Älteste und
+   *     Dienstamtgehilfen (`malus`).
+   *  2. **Die Last** im Fenster — die Punkte.
+   *  3. **Am anderen Tag dieser Woche schon dran** kommt nach denen, die es
+   *     nicht sind. Ohne diese Zeile stünde wegen 4. oft vorn, wer am Dienstag
+   *     dran war: In einem simulierten Jahr mit 60 Personen traf es 161-mal
+   *     jemanden an beiden Tagen, mit ihr dreimal.
+   *  4. **Wer in diesem Bereich am längsten wartet** („zuletzt vor 12 Wochen").
+   *     Vor 5., weil die Reihenfolge sonst an einer Zahl hinge, die das Blatt
+   *     nicht zeigt (Betreiber, 25.12.2026).
+   *  5. **Wer überhaupt am längsten wartet.**
+   *  6. Der Zufall (`tieHash`), je Woche ein anderer.
+   *
+   * **Bei Gesprächsteilen stehen 4. und 5. andersherum**, und „zuletzt" meint
+   * dort jede Aufgabe. Schwestern haben nur diesen einen Bereich. Zählte er
+   * zuerst, rückten Brüder vor, die viel anderes haben und deshalb selten ein
+   * Gespräch: Bei 120 Personen blieben den Schwestern 3,4 statt 5 Aufgaben im
+   * Jahr, mit bis zu 21 statt 11 Wochen Pause. Der Bereich gleicht hier nur noch
+   * aus, wer führt und wer Partner ist — beides zählt als eine Aufgabe, und ohne
+   * ihn führte eine im Jahr einmal und war neunmal Partnerin, eine andere
+   * umgekehrt.
+   */
+  const vergleich: Waehler['vergleich'] = (kind, priv, opts = {}) => {
     const byTotal = lastArt(kind, opts) === 'gesamt'
     const load = byTotal ? tl : pl
-    const dist = (p: Person): number => (byTotal ? anyDist : partDist).get(p.id) ?? Infinity
-    const distB = (p: Person): number =>
-      (priv ? bereichDist.get(priv)?.get(p.id) : undefined) ?? Infinity
-    // Malus (letzte Wahl): Reinigungs-Aufseher bei Hilfsdiensten; zusätzlich der
-    // per opts.malus markierte Kreis (z. B. Älteste/DAG bei Gesprächsteilen).
-    const eff = (p: Person): number => {
-      let e = load(p)
-      if (kind === 'helper' && cleaningLeaders.has(p.id)) e += HELPER_MALUS
-      if (opts.malus?.(p)) e += HELPER_MALUS
-      return e
-    }
-    const candidates = persons.filter((p) => (!priv || isQualified(p, priv)) && (!opts.extra || opts.extra(p)) && frei(p))
-    return candidates.sort(
-      (a, b) =>
-        eff(a) - eff(b) ||
-        // Gleiche Last → wer am längsten nicht dran war, kommt zuerst.
-        dist(b) - dist(a) ||
-        // Danach erst der Bereich — nie davor: sonst rotiert jeder Bereich für
-        // sich und dieselbe Person landet drei Wochen in Folge in dreien.
-        distB(b) - distB(a) ||
-        // Der Tie-Break-Schlüssel bleibt der Name: er soll sich lesbar aus der
-        // Person ergeben und nicht aus einer zufälligen UUID, die bei jeder
-        // Neuanlage eine andere Reihenfolge ergäbe. Einmal je Person statt
-        // einmal je Vergleich — Woche und Reiter stehen für den ganzen Lauf
-        // fest, der Wert kann sich also nicht ändern.
-        tie(a) - tie(b),
-    )
+    const schonDieseWoche = (p: Person): number => ((byTotal ? tlHier : plHier)(p) > 0 ? 1 : 0)
+    const [zuerst, danach] = wartelisten(kind, priv, opts)
+    const letzteWahl = (p: Person): number =>
+      (kind === 'helper' && reinigungsAufseher.has(p.id) ? 1 : 0) + (opts.malus?.(p) ? 1 : 0)
+    return (a, b) =>
+      letzteWahl(a) - letzteWahl(b) ||
+      load(a) - load(b) ||
+      schonDieseWoche(a) - schonDieseWoche(b) ||
+      nachWartezeit(zuerst.get(a.id), zuerst.get(b.id)) ||
+      nachWartezeit(danach.get(a.id), danach.get(b.id)) ||
+      // Der Tie-Break-Schlüssel bleibt der Name: er soll sich lesbar aus der
+      // Person ergeben und nicht aus einer zufälligen UUID, die bei jeder
+      // Neuanlage eine andere Reihenfolge ergäbe. Einmal je Person statt
+      // einmal je Vergleich — Woche und Reiter stehen für den ganzen Lauf
+      // fest, der Wert kann sich also nicht ändern.
+      tie(a) - tie(b)
   }
+  const abstaende: Waehler['abstaende'] = (kind, priv, opts = {}) => wartelisten(kind, priv, opts)[0]
+
+  const rangfolge: Waehler['rangfolge'] = (kind, priv, opts = {}) =>
+    persons
+      .filter((p) => (!priv || isQualified(p, priv)) && (!opts.extra || opts.extra(p)) && frei(p))
+      .sort(vergleich(kind, priv, opts))
   const pick: Waehler['pick'] = (kind, priv, opts) => rangfolge(kind, priv, opts)[0] ?? null
 
   const rangfolgeLeiter = (): Person[] => {
@@ -365,9 +369,12 @@ export function waehler(
   return {
     werIst,
     reinigung,
+    reinigungsAufseher,
     ergebnis,
     pick,
     rangfolge,
+    vergleich,
+    abstaende,
     rangfolgeLeiter,
 
     pickConductor() {

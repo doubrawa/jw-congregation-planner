@@ -274,17 +274,36 @@ ihren Raum.
   **Entfernen** (mit Rückfrage) und bei Schulungsaufgaben **S‑89 anzeigen**.
 - Unter **Wer übernimmt?** suchst du nach Namen — auch ohne Umlaute („kruger")
   und in beliebiger Reihenfolge („krüger s"). Darunter stehen alle, die den
-  **Aufgabenbereich** haben („Mit diesem Aufgabenbereich: 12"). Ganz oben steht
-  der **Vorschlag**: die Person, die **Automatisch** hier nehmen würde; die
-  übrigen folgen in derselben Reihenfolge.
+  **Aufgabenbereich** haben („Mit diesem Aufgabenbereich: 12"), nur nicht, wer
+  den Platz schon hat. Ganz oben steht der **Vorschlag**: die Person, die
+  **Automatisch** hier nehmen würde. Darunter geht es der Reihe nach weiter –
+  **je weiter oben, desto besser passt es**: zuerst, wer frei ist, dann, wer an
+  dem Tag schon etwas hat, dann, wen eine Einschränkung abhält, zuletzt die
+  Abwesenden. Innerhalb davon steht oben, wer
+  1. die **wenigsten Aufgaben** hat (die Punkte rechts),
+  2. in dieser Woche **noch nicht dran** ist,
+  3. in diesem Aufgabenbereich am **längsten nicht dran** war („zuletzt vor
+     12 Wochen") – wer in den geladenen Wochen gar nicht dran war, zuerst. Bei
+     **Gesprächen** zählt jede Aufgabe, nicht nur dieser Bereich.
+
+  So ist auch sortiert, wo **Automatisch** niemanden einteilt und es deshalb
+  keinen Vorschlag gibt – etwa beim Redner, beim Schlussgebet am Wochenende oder
+  am Gedächtnismahl.
 - Jede Zeile sagt, was für oder gegen die Person spricht: **rot** abwesend mit
   dem Zeitraum (antippen geht nicht, die App sagt warum), **„An diesem Tag
   schon: Mikrofone"** bei einer Doppelbelegung (das darfst du trotzdem), eine
   [Einschränkung](#einschränkungen) wie **„Nur alle 3 Wochen, als Nächstes
   11.–17. Januar"** oder **„Nicht zusammen mit …"** (auch das darfst du
-  trotzdem), sonst **„zuletzt vor 6 Wochen"** in diesem Aufgabenbereich (wer in
-  den geladenen Wochen gar nicht dran war, bekommt keinen Zusatz) und, was am
-  anderen Tag der Woche schon ansteht („So Saalordner"). Rechts
+  trotzdem), sonst **„zuletzt vor 6 Wochen"** (wer in
+  den geladenen Wochen gar nicht dran war, bekommt keinen Zusatz), **„als
+  Nächstes in 3 Wochen"**, wenn sie bald wieder dran ist und das näher liegt, und
+  was am anderen Tag der Woche schon ansteht („So Saalordner"). Wer nach fester
+  Regel oben steht, bei dem steht sie: der Vorsitzende am Anfangsgebet, der feste
+  Leiter des Wachtturm-Studiums und nach ihm sein Vertreter. Bei den Hilfsdiensten
+  steht **„Reinigung: Gruppe 2"** bei Aufseher und Gehilfe der Gruppe, die in
+  dieser Woche reinigt: Sie sind dort nur letzte Wahl und stehen deshalb trotz
+  weniger Aufgaben weiter unten. Ebenso kommen bei Gesprächen Älteste und
+  Dienstamtgehilfen nach den anderen. Rechts
   zeigt die **Auslastung**, wann die Person dran ist – für jede Zusammenkunft
   einzeln: je Woche eine kurze Strecke mit zwei Halten, links unter der Woche,
   rechts das Wochenende; die zwei Wochen davor, diese Woche in der Mitte und
@@ -299,6 +318,8 @@ ihren Raum.
   der App; ein leerer Ring: Diese Zusammenkunft fällt aus. Wen **Automatisch**
   wegen einer Einschränkung überginge, steht blass weiter unten, Abwesende
   stehen am Ende.
+- Bei der **Reinigung** stehen die Gruppen zur Wahl: oben als **Vorschlag** die,
+  die in dieser Woche an der Reihe ist, darunter die nächsten der Reihe nach.
 - Hat jemand eine [Planer-Notiz](#planer-notiz), steht sie mit einem
   Zettel-Zeichen unter seiner Zeile, höchstens zwei Zeilen lang – etwa
   „Kommt mit dem Bus, unter der Woche erst kurz nach Beginn". Ist der Platz
@@ -654,20 +675,27 @@ jedem Namen zeigt – zwei davor, diese, zwei danach –, und dieselben Aufgaben
 Programmpunkte vergibt die Automatik nach den Programmpunkten, Hilfsdienste und
 Gesprächsteile nach allen Aufgaben. Zusammengezählt erklären die Aufgaben dort
 also die Reihenfolge, in der die Personen stehen, und der **Vorschlag** oben
-ist genau, wen die Automatik nähme. Sind mehrere gleichauf — bei den Schulungsaufgaben der
-Normalfall, weil es mehr Schwestern als Plätze gibt —, kommt zuerst, **wer am
-längsten nicht dran war**; dafür schaut die Automatik über alle geladenen Wochen,
-nicht nur über das Fenster. Aufgaben in der
-Zusätzlichen Klasse zählen dabei genau wie die im Hauptsaal, der Ratgeber
-ebenfalls. So kommt über die Monate jeder ähnlich oft an die Reihe, statt dass
-einzelne Namen dauerhaft vorn oder hinten stehen.
+ist genau, wen die Automatik nähme. Aufgaben in der Zusätzlichen Klasse zählen
+dabei genau wie die im Hauptsaal, der Ratgeber ebenfalls.
 
-Zuletzt wird noch **der Aufgabenbereich selbst** ausgeglichen: wer zuletzt das
-Gespräch geführt hat, tritt beim nächsten Gesprächsteil hinter jemanden zurück,
-der zuletzt Gesprächspartner war. Sonst kann es passieren, dass eine Schwester
-zwar gleich viele Aufgaben hat wie alle anderen, davon aber fast immer die
-Partnerrolle. Dasselbe gilt für Brüder, die sowohl die Bibellesung als auch den
-Leser übernehmen können.
+Sind mehrere gleichauf — bei den Schulungsaufgaben der Normalfall, weil es mehr
+Schwestern als Plätze gibt —, tritt zurück, wer in dieser Woche am anderen Tag
+schon dran ist. Danach kommt zuerst, **wer in diesem Aufgabenbereich am längsten
+nicht dran war**, und erst dann, wer überhaupt am längsten wartet; dafür schaut
+die Automatik über alle geladenen Wochen, nicht nur über das Fenster – auch über
+die, die danach kommen: Wer in drei Wochen schon wieder die Mikrofone hat,
+bekommt sie jetzt nicht auch noch.
+
+Bei den **Gesprächen** ist es umgekehrt: Zuerst kommt, wer überhaupt am längsten
+keine Aufgabe hatte. Sonst rückten Brüder nach vorn, die viel anderes tun und
+deshalb selten ein Gespräch haben, und für die Schwestern bliebe weniger. Unter
+denen, die gleich lange warten, tritt zurück, wer zuletzt das Gespräch geführt
+hat – so hat niemand fast immer nur die Partnerrolle.
+
+So kommt über die Monate jeder ähnlich oft an die Reihe, statt dass einzelne
+Namen dauerhaft vorn oder hinten stehen. In einer großen Versammlung kann jemand
+trotzdem einmal einige Monate ganz ohne Aufgabe sein; wer zu lange wartet,
+steht in der [Auswertung](#4a-auswertung-wen-wir-übersehen-haben).
 
 ### Vortragsplan übernehmen
 
@@ -1139,6 +1167,12 @@ daneben.
 - **+ Treffpunkt für diese Woche** legt einen einmaligen an, etwa einen
   Pioniertag: Gruppe (oder Versammlung), Wochentag, Uhrzeit und Ort. Ohne Ort
   nimmt er euren Saal.
+- **Beim Zuteilen** steht auch hier oben der **Vorschlag**, darunter der jeweils
+  Nächstbeste. Rechts steht, wie oft jemand in den letzten zwölf Wochen einen
+  Treffpunkt geleitet hat, unter dem Namen wann zuletzt, wann als Nächstes und
+  was er in dieser Woche sonst noch leitet: Wer schon einen Treffpunkt der Woche
+  hat, kommt nach den anderen. An einem Gruppentreffpunkt geht die eigene Gruppe
+  vor; die Zeile nennt die Gruppe.
 - **Automatisch** besetzt die offenen Leiter – wer nur alle paar Wochen kann
   ([Einschränkungen](#einschränkungen)), kommt nur in diesen dran.
   **Rückgängig** in der Meldung danach nimmt sie wieder heraus; **Plan senden**

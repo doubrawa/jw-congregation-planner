@@ -23,8 +23,8 @@ import {
 import { schlussgebetVorOrt } from '../../../supabase/functions/_shared/planung.ts'
 import { reihumGeplant } from '../gedaechtnismahl'
 import { festerWtLeiter, folgtDemVorsitzIn, istWtLeiter, vorsitzPlatz, wtLeiterPlaetze } from './vorsitz'
-import { eingeteilte, lastArt, ratgeberOpts, schuelerteilOpts, waehler, type Waehler } from './waehler'
-import type { LastArt } from '../auslastung'
+import { eingeteilte, lastArt, ratgeberOpts, schuelerteilOpts, waehler, type ReinigungsDienst, type Waehler, type WahlOptionen } from './waehler'
+import type { Abstaende, LastArt } from '../auslastung'
 import type {
   Absence,
   Einschraenkungen,
@@ -34,7 +34,9 @@ import type {
   MeetingTimes,
   MeetingSlotSelection,
   Person,
+  Section,
   Service,
+  SlotAssignment,
   Week,
 } from '../types'
 
@@ -270,6 +272,83 @@ export function autoAssignMeeting(
   return { weeks: count > 0 ? next : weeks, count, newly, offen }
 }
 
+/** Nach welchen Regeln ein Platz besetzt wird: als Programmpunkt oder Hilfsdienst, in welchem Bereich, mit welchen Zusätzen. */
+interface PlatzWahl {
+  kind: 'part' | 'helper'
+  priv: string | null | undefined
+  opts: WahlOptionen
+  /** Bei einem Programmpunkt der Platz selbst, mit seinem Abschnitt — wenn es ihn (noch) gibt. */
+  programm?: { section: Section; slot: SlotAssignment }
+}
+
+/**
+ * Die Regeln für den ausgewählten Platz — dieselben, mit denen die fünf Schritte
+ * oben ihn besetzen. Auch für Plätze, die sie auslassen: Dort ordnet das
+ * Zuteilen-Blatt danach. Die Dienste am Gedächtnismahl stehen im Programm, sind
+ * aber Hilfsdienste.
+ */
+function wahlFuer(meeting: Meeting, sel: MeetingSlotSelection, persons: Person[]): PlatzWahl {
+  if (sel.kind === 'ratgeber') return { kind: 'part', priv: 'ratgeber', opts: ratgeberOpts(ratgeberSlot(meeting)) }
+  if (sel.kind === 'helper') return { kind: 'helper', priv: serviceQualKey(sel.svc), opts: {} }
+  const section = meeting.sections[sel.si]
+  const item = section?.items[sel.ii]
+  const slot = item && !isSong(item) ? slotsOf(item, sel.aux === true)[sel.ni] : undefined
+  if (!section || !item || isSong(item) || !slot) return { kind: 'part', priv: sel.priv, opts: {} }
+  const programm = { section, slot }
+  if (istArt(section, 'mahldienste')) return { kind: 'helper', priv: slot.bereichsKey, opts: {}, programm }
+  return { kind: 'part', priv: slot.bereichsKey, opts: schuelerteilOpts(item, slot, sel.aux === true, persons), programm }
+}
+
+/** Wie gut die Personen auf einen Platz passen — die Ordnung im Zuteilen-Blatt. */
+export interface PlatzRang {
+  /** Wen „Automatisch" hier nähme, die Beste zuerst — leer, wo sie nicht wählt (`wieAutomatisch`). */
+  rangfolge: Person[]
+  /**
+   * Dasselbe Maß für alle anderen, die zur Wahl stehen (`Waehler.vergleich`). Beim
+   * Leiter des Wachtturm-Studiums gehen der feste Leiter und sein Vertreter vor,
+   * in dieser Folge — so nähme die Automatik einen nach dem anderen.
+   */
+  vergleich: (a: Person, b: Person) => number
+  /** Wann jede Person rund um diese Woche dran ist, in dem, was an diesem Platz zählt (`Waehler.abstaende`). */
+  abstaende: ReadonlyMap<string, Abstaende>
+  /** Wer hier nur letzte Wahl ist, weil seine Gruppe an dem Tag reinigt — an einem Hilfsdienst. */
+  reinigungsAufseher: ReadonlyMap<string, ReinigungsDienst>
+}
+
+/**
+ * **Die Ordnung an einem Platz** — für jeden, auch wo die Automatik nicht wählt:
+ * Dort ist `rangfolge` leer, und der Vergleich ordnet alle. Alphabetisch stünde
+ * am Redner-Platz jemand mit vier Aufgaben über einem ohne.
+ */
+export function platzRang(
+  weeks: Week[],
+  sel: MeetingSlotSelection,
+  persons: Person[],
+  services: Service[],
+  groups: Group[],
+  abwesend: AbsenceSet,
+  einschraenkungen: Einschraenkungen,
+): PlatzRang {
+  const week = weeks[sel.wi]
+  const meeting = week?.[sel.tab]
+  if (!meeting) return { rangfolge: [], vergleich: () => 0, abstaende: new Map(), reinigungsAufseher: new Map() }
+  const hier = platzDerAuswahl(meeting, services, sel)?.slot
+  const w = waehler(weeks, sel.wi, sel.tab, meeting, persons, services, groups, abwesend, einschraenkungen, hier)
+  const wahl = wahlFuer(meeting, sel, persons)
+  const { kind, priv, opts, programm } = wahl
+  const vergleich = w.vergleich(kind, priv, opts)
+  const festeRolle = (p: Person): number => (p.priv.wtLeiter ? 0 : p.priv.wtVertreter ? 1 : 2)
+  return {
+    // Fällt die Zusammenkunft aus oder ist es das Gedächtnismahl, wählt die Automatik nicht.
+    rangfolge: reihumGeplant(week, sel.tab) ? wieAutomatisch(w, meeting, sel, wahl, persons, services) : [],
+    vergleich: programm && istWtLeiter(programm.section, programm.slot)
+      ? (a, b) => festeRolle(a) - festeRolle(b) || vergleich(a, b)
+      : vergleich,
+    abstaende: w.abstaende(kind, priv, opts),
+    reinigungsAufseher: kind === 'helper' ? w.reinigungsAufseher : new Map(),
+  }
+}
+
 /**
  * **In welcher Reihenfolge „Automatisch" für diesen einen Platz wählen würde**
  * — die erste Person ist der „Vorschlag" im Zuteilen-Blatt, die übrigen
@@ -279,38 +358,29 @@ export function autoAssignMeeting(
  * sonst schlüge das Blatt jemand anderen vor, als der Knopf „Automatisch" nähme.
  *
  * Leer, wo die Automatik nicht wählt — Gastredner und Kreisaufseher, die
- * Reinigung (sie rotiert über die Gruppen), eine ausgefallene Zusammenkunft,
- * das Gedächtnismahl.
+ * Reinigung (sie rotiert über die Gruppen), das Schlussgebet am Wochenende.
  * Was dem Vorsitz folgt (Anfangsgebet, am Wochenende das Lesen, Vortrag des
  * Vorsitzenden, `folgtDemVorsitzIn`), bekommt der Vorsitzende, wie in
  * Schritt 4 — leer nur, solange der Vorsitz leer ist. Wer in dieser
  * Zusammenkunft schon eingeteilt ist, auch auf diesem Platz, steht nicht
  * darin: Gefragt ist, wer käme.
  */
-export function rangfolgeFuer(
-  weeks: Week[],
+function wieAutomatisch(
+  w: Waehler,
+  meeting: Meeting,
   sel: MeetingSlotSelection,
+  { kind, priv, opts, programm }: PlatzWahl,
   persons: Person[],
   services: Service[],
-  groups: Group[],
-  abwesend: AbsenceSet,
-  einschraenkungen: Einschraenkungen,
 ): Person[] {
-  const week = weeks[sel.wi]
-  const meeting = week?.[sel.tab]
-  if (!meeting || !reihumGeplant(week, sel.tab)) return []
-  const hier = platzDerAuswahl(meeting, services, sel)?.slot
-  const w = waehler(weeks, sel.wi, sel.tab, meeting, persons, services, groups, abwesend, einschraenkungen, hier)
-  if (sel.kind === 'ratgeber') return w.rangfolge('part', 'ratgeber', ratgeberOpts(ratgeberSlot(meeting)))
+  if (sel.kind === 'ratgeber') return w.rangfolge(kind, priv, opts)
   if (sel.kind === 'helper') {
     const svc = services.find((s) => s.key === sel.svc)
-    return svc && !svc.groups ? w.rangfolge('helper', serviceQualKey(svc.key)) : []
+    return svc && !svc.groups ? w.rangfolge(kind, priv, opts) : []
   }
-  const section = meeting.sections[sel.si]
-  const item = section?.items[sel.ii]
-  if (!section || !item || isSong(item)) return []
-  const slot = slotsOf(item, sel.aux === true)[sel.ni]
-  if (!slot || isGuestRole(slot.rolle)) return []
+  if (!programm) return []
+  const { section, slot } = programm
+  if (isGuestRole(slot.rolle)) return []
   // Das Schlussgebet am Wochenende besetzt die Automatik nicht, also schlägt das Blatt niemanden vor.
   if (schlussgebetVorOrt(meeting.sections, section, slot)) return []
   if (folgtDemVorsitzIn(meeting, section, slot)) {
@@ -321,11 +391,11 @@ export function rangfolgeFuer(
     return er ? [er] : []
   }
   if (istWtLeiter(section, slot)) return w.rangfolgeLeiter()
-  return w.rangfolge('part', slot.bereichsKey, schuelerteilOpts(item, slot, sel.aux === true, persons))
+  return w.rangfolge(kind, priv, opts)
 }
 
 /**
- * **Welche Last für diesen Platz zählt** — die, nach der `rangfolgeFuer` ihn
+ * **Welche Last für diesen Platz zählt** — die, nach der `platzRang` ihn
  * besetzt (`lastArt`): bei Hilfsdiensten und Gesprächsteilen alle Aufgaben,
  * bei allen übrigen Programmpunkten nur die Programmpunkte. Die Dienste am
  * Gedächtnismahl zählen wie die Hilfsdienste, die sie sind. Danach zählt das
@@ -334,16 +404,10 @@ export function rangfolgeFuer(
  * Programmpunkte wie andere und zählen ebenso.
  */
 export function lastArtFuer(weeks: Week[], sel: MeetingSlotSelection, persons: Person[]): LastArt {
-  if (sel.kind === 'helper') return lastArt('helper')
   const meeting = weeks[sel.wi]?.[sel.tab]
-  if (!meeting) return lastArt('part')
-  if (sel.kind === 'ratgeber') return lastArt('part', ratgeberOpts(ratgeberSlot(meeting)))
-  const section = meeting.sections[sel.si]
-  const item = section?.items[sel.ii]
-  if (!section || !item || isSong(item)) return lastArt('part')
-  if (istArt(section, 'mahldienste')) return lastArt('helper')
-  const slot = slotsOf(item, sel.aux === true)[sel.ni]
-  return lastArt('part', slot ? schuelerteilOpts(item, slot, sel.aux === true, persons) : {})
+  if (!meeting) return lastArt(sel.kind === 'helper' ? 'helper' : 'part')
+  const { kind, opts } = wahlFuer(meeting, sel, persons)
+  return lastArt(kind, opts)
 }
 
 /**

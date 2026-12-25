@@ -4,7 +4,7 @@ import { bedarfJeBereich } from './bedarf'
 import { KEINE_EINSCHRAENKUNGEN } from './einschraenkungen'
 import { istArt } from './helpers'
 import { allePlaetze, platzMitZusage } from './plaetze'
-import { autoAssignMeeting, rangfolgeFuer, zuteilbarePlaetze } from './planung/automatik'
+import { autoAssignMeeting, platzRang, zuteilbarePlaetze } from './planung/automatik'
 import { countOpenSlots, openSlotLabels } from './planung/offen'
 import { besetzung } from './saal'
 import type { MeetingKey, MeetingSlotSelection, PartItem, Week } from './types'
@@ -97,7 +97,7 @@ describe('Niemand wird dafür eingeteilt', () => {
     const rang = (tab: MeetingKey) => {
       const weeks = ohneSchlussgebet(tab)
       const sel: MeetingSlotSelection = { kind: 'part', wi: 0, tab, si: abschluss(weeks[0]![tab]).si, ii: 0, ni: 0, priv: 'gebet', label: '', groups: false }
-      return rangfolgeFuer(weeks, sel, DEMO_PERSONS, DEMO_SERVICES, DEMO_GROUPS, new Set(), KEINE_EINSCHRAENKUNGEN)
+      return platzRang(weeks, sel, DEMO_PERSONS, DEMO_SERVICES, DEMO_GROUPS, new Set(), KEINE_EINSCHRAENKUNGEN).rangfolge
     }
     expect(rang('we')).toEqual([])
     expect(rang('mid').length).toBeGreaterThan(0)

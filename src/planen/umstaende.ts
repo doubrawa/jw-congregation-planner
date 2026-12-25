@@ -9,7 +9,7 @@ import { meetingDate } from '../data/meeting-dates'
 import { platzDerAuswahl } from '../data/plaetze'
 import { eingeteilte } from '../data/planung/waehler'
 import { assignmentsInMeeting } from '../data/planung/zuteilen'
-import type { Absence, MeetingAssignment, Person, SlotSelection } from '../data/types'
+import type { Absence, FsInstance, MeetingAssignment, Person, SlotSelection } from '../data/types'
 import { ziffernDerSprache } from '../i18n/anzeige-ziffern'
 import type { I18n } from '../i18n/useT'
 
@@ -60,6 +60,15 @@ export function umstaendeAmPlatz(
   return sel.kind === 'fs' ? amTreffpunkt(state, sel, i18n) : inDerZusammenkunft(state, sel, abwesend)
 }
 
+/** Eine Treffpunkt-Leitung in einer Zeile: „14:00 · Gruppe 2". */
+export function treffpunktAufgabe(
+  inst: FsInstance,
+  state: Pick<UmstandsDaten, 'lang' | 'groups'>,
+  i18n: Pick<I18n, 't' | 'tu'>,
+): MeetingAssignment {
+  return { text: `${ziffernDerSprache(inst.time, state.lang)} · ${treffpunktTitel(inst, state.groups, i18n)}`, lang: 'u' }
+}
+
 /**
  * An einem Treffpunkt: „schon heute" ist ein anderer Treffpunkt am selben
  * Wochentag, den die Person bereits leitet; abwesend heißt an seinem Tag, nicht
@@ -85,7 +94,7 @@ function amTreffpunkt(
       // Person, er heißt nur so (`fsLeiterZuteilung`).
       today: amSelbenTag
         .filter((o) => gehoertZu(fsLeiterZuteilung(o), person))
-        .map((o) => ({ text: `${ziffernDerSprache(o.time, state.lang)} · ${treffpunktTitel(o, state.groups, i18n)}`, lang: 'u' })),
+        .map((o) => treffpunktAufgabe(o, state, i18n)),
       absent: abwesenheit !== undefined,
       abwesenheit,
       hindernisse: hindernisse(state.einschraenkungen, person.id, montag),

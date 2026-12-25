@@ -203,6 +203,7 @@ export default {
   "aufgabenInWochen": "Задания за {w} недель",
   "vorschlag": "Предложение",
   "zuletztWann": "в последний раз {wann}",
+  "naechstesWann": "в следующий раз {wann}",
   "abwesendZeitraum": "отсутствует: {zeitraum}",
   "zuteilenLeer": "Выберите место в программе, чтобы назначить на него.",
   "toastWillkommen": "Добро пожаловать, {name}!",

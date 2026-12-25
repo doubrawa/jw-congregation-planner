@@ -12,13 +12,15 @@ import { EntfernenKnopf } from '../components/EntfernenKnopf'
 import { Sheet } from '../components/Sheet'
 import { nameTrifft } from '../components/suche'
 import { LOAD_WEEKS } from '../data/auslastung'
-import { herkunftVon, isQualified, MEETING_TABS, ROLE_GUEST_SPEAKER, ROLE_OWN_SPEAKER, rolleBasis } from '../data/helpers'
-import { meetingDate } from '../data/meeting-dates'
+import { FS_LOAD_WEEKS } from '../data/fs'
+import { herkunftVon, isQualified, MEETING_TABS, reinigungsGruppen, ROLE_GUEST_SPEAKER, ROLE_OWN_SPEAKER, rolleBasis } from '../data/helpers'
 import { platzDerAuswahl } from '../data/plaetze'
+import { passtAufPlatz } from '../data/planung/eignung'
 import { buildS89ForSlot } from '../data/planung/s89'
 import { sichtbareNotizen } from '../data/planer-notizen'
 import { rechteVon } from '../data/rechte'
-import type { MeetingKey, S89Payload, SlotAssignment, SlotSelection, Week } from '../data/types'
+import type { MeetingKey, S89Payload, SlotAssignment, SlotSelection } from '../data/types'
+import { inAnzeigeZiffern } from '../i18n/anzeige-ziffern'
 import { grossAmAnfang } from '../i18n/gross-am-anfang'
 import { wochenHer } from '../i18n/relative-time'
 import { fill, platzName, useT, type I18n } from '../i18n/useT'
@@ -37,11 +39,12 @@ import './planen.css'
  * ihn gerade hat und wie es um ihn steht — dieselbe Lage wie seine Zeile im
  * Plan —, darunter die Suche und alle, die ihn übernehmen können.
  *
- * Zuerst steht der **Vorschlag**: die Person, die „Automatisch" hier nähme
- * (`rangfolgeFuer`), die übrigen in derselben Ordnung. Jede Zeile sagt, was
+ * Zuerst steht der **Vorschlag**: die Person, die „Automatisch" hier nähme,
+ * die übrigen nach demselben Maß (`kandidaten`). Jede Zeile sagt, was
  * für oder gegen die Person spricht — abwesend, an diesem Tag schon dran, eine
- * Einschränkung, sonst wann zuletzt in diesem Bereich —, darunter ihre
- * Planer-Notiz, rechts die Auslastung je Zusammenkunft. Wen „Automatisch"
+ * Einschränkung, sonst wann sie zuletzt dran war —, darunter ihre
+ * Planer-Notiz, rechts die Auslastung je Zusammenkunft, am Treffpunkt die Zahl
+ * der Leitungen. Wer den Platz schon hat, steht nur oben. Wen „Automatisch"
  * überginge, steht weiter unten, lässt sich aber wählen; Abwesende stehen am
  * Ende und lassen sich nicht wählen.
  *
@@ -221,14 +224,15 @@ function ZuteilenInhalt({
   const personen = !sel.groups && candidates.length > 0
   const notizen = sichtbareNotizen(state)
   // Gezählt wird, wer den Bereich hat — nicht, wer nach fester Regel mit zur
-  // Wahl steht (`nachFesterRegel`: der Vorsitzende am Anfangsgebet). Am
+  // Wahl steht (`nachFesterRegel`: der Vorsitzende am Anfangsgebet), aber auch,
+  // wer den Platz schon hat und deshalb in der Liste fehlt. Am
   // Redner-Platz stehen statt dessen die Ältesten und Dienstamtgehilfen
   // (`kandidaten`), dort fehlt die Zahl. Ebenso, wo der Platz keinen Bereich
   // verlangt (Dienste am Gedächtnismahl).
-  const zurWahl = new Set(candidates.map((c) => c.key))
+  const passt = passtAufPlatz(state, sel)
   const { priv } = sel
-  const mitBereich = personen && !guest && priv ? state.persons.filter((p) => zurWahl.has(p.id) && isQualified(p, priv)).length : null
-  const mitLast = candidates.some((c) => c.lastJeZusammenkunft !== undefined)
+  const mitBereich = personen && !guest && priv ? state.persons.filter((p) => passt(p) && isQualified(p, priv)).length : null
+  const lastWochen = !personen ? null : sel.kind === 'fs' ? FS_LOAD_WEEKS : LOAD_WEEKS
 
   /*
    * Entfernen setzt den Redner-Platz auf seinen Ausgangszustand zurück
@@ -329,20 +333,20 @@ function ZuteilenInhalt({
         </div>
       )}
 
-      {(mitBereich !== null || mitLast) && (
+      {lastWochen !== null && (
         <div className="zuteilen-zaehler">
           <span>{mitBereich !== null ? fill(t.mitBereichN, { n: mitBereich }) : ''}</span>
-          {mitLast && <span>{fill(t.aufgabenInWochen, { w: LOAD_WEEKS })}</span>}
+          <span>{fill(t.aufgabenInWochen, { w: lastWochen })}</span>
         </div>
       )}
 
       <div className="zuteilen-liste">
-        {sel.groups && candidates.length === 0 && <KeineGruppeZurWahl sel={sel} onClose={onClose} />}
+        {sel.groups && reinigungsGruppen(state.groups).length === 0 && <KeineGruppeZurWahl sel={sel} onClose={onClose} />}
         {gefiltert.map((cand) => (
           <KandidatZeile
             key={cand.key}
             cand={cand}
-            week={state.weeks[sel.wi]}
+            montag={state.weeks[sel.wi]?.start ?? ''}
             // Wie in `pick`: Die Kennung ist eine Person, außer der Platz
             // rotiert unter den Gruppen (Reinigung) — eine Gruppe trägt keine Notiz.
             notiz={sel.groups ? undefined : notizen[cand.key]}
@@ -492,19 +496,20 @@ const INFO_KLASSE = {
 
 /**
  * Was eine Zeile über die Person sagt — das Dringendste zuerst: abwesend
- * (mit Zeitraum), an diesem Tag schon dran, eine Einschränkung, sonst wann
- * zuletzt in diesem Bereich und was am anderen Tag der Woche schon ansteht
- * („So. Saalordner").
- * Wo es davon nichts gibt (Gruppen, Treffpunkte), die Stellung.
+ * (mit Zeitraum), an diesem Tag schon dran, eine Einschränkung, sonst was
+ * ihren Platz in der Liste erklärt: die Einordnung („Reinigung: Gruppe 2"),
+ * wann zuletzt und wann schon wieder, und was an anderen Tagen der Woche
+ * ansteht („So. Saalordner").
+ * Wo es davon nichts gibt, die Stellung.
  */
 function kandidatInfo(
   cand: Candidate,
-  week: Week | undefined,
+  montag: string,
   i18n: I18n,
   state: Pick<AppState, 'lang' | 'congregation' | 'persons'>,
 ): { text: ReactNode; ton: keyof typeof INFO_KLASSE } {
   const { t } = i18n
-  const { lang, congregation } = state
+  const { lang } = state
   if (cand.absent) {
     return { text: cand.abwesenheit ? abwesendText(cand.abwesenheit, t, lang) : t.abwesendChip, ton: 'problem' }
   }
@@ -522,7 +527,7 @@ function kandidatInfo(
   if (istEingeschraenkt(cand)) {
     return {
       text: cand.hindernisse.map((h, i) => {
-        const { vorlage, werte } = einschraenkungSatz(h, { t, state, woche: week?.start ?? '', mitNaechster: true })
+        const { vorlage, werte } = einschraenkungSatz(h, { t, state, woche: montag, mitNaechster: true })
         return (
           <Fragment key={i}>
             {i > 0 ? ' · ' : ''}
@@ -543,15 +548,19 @@ function kandidatInfo(
   // Wer in den geladenen Wochen gar nicht dran war, bekommt keinen Zusatz
   // (T199): „länger nicht dran" stand an fast jedem Namen und unterschied nichts.
   const teile: ReactNode[] = []
-  if (cand.zuletzt !== undefined && cand.zuletzt !== null) {
+  if (cand.einordnung) teile.push(cand.einordnung)
+  if (cand.zuletzt !== undefined) {
     const her = wochenHer(cand.zuletzt, lang)
     if (her) teile.push(fill(t.zuletztWann, { wann: her }))
   }
-  if (cand.andererTag && week) {
-    const tag = datumsFormat(lang, 'wochentagKurz').format(meetingDate(week, cand.andererTag.tab, congregation.times))
+  if (cand.wieder !== undefined) {
+    const hin = wochenHer(-cand.wieder, lang)
+    if (hin) teile.push(fill(t.naechstesWann, { wann: hin }))
+  }
+  for (const { datum, aufgaben } of cand.andereTage) {
     teile.push(
       <>
-        {tag} <ZuteilungenText liste={cand.andererTag.aufgaben} />
+        {datumsFormat(lang, 'wochentagKurz').format(datum)} <ZuteilungenText liste={aufgaben} />
       </>,
     )
   }
@@ -569,14 +578,15 @@ function kandidatInfo(
 
 function KandidatZeile({
   cand,
-  week,
+  montag,
   notiz,
   geplant,
   i18n,
   onClick,
 }: {
   cand: Candidate
-  week: Week | undefined
+  /** Der Montag der Woche, um die es geht. */
+  montag: string
   /** Die Planer-Notiz der Person — die Automatik liest sie nicht, hier steht sie vor dem Tipp. */
   notiz: string | undefined
   /** Die Zusammenkunft, deren Platz gerade besetzt wird — in der Auslastung mit Ring. */
@@ -586,7 +596,7 @@ function KandidatZeile({
 }) {
   const { state } = useApp()
   const { t } = i18n
-  const info = kandidatInfo(cand, week, i18n, state)
+  const info = kandidatInfo(cand, montag, i18n, state)
   // Tritt zurück: wer nicht kann, und wen „Automatisch" überginge.
   const klassen = ['zuteilen-zeile', cand.absent && 'is-abwesend', istEingeschraenkt(cand) && 'is-eingeschraenkt']
   return (
@@ -600,7 +610,22 @@ function KandidatZeile({
         <NotizZeile notiz={notiz} />
       </span>
       {cand.lastJeZusammenkunft && <LastSpur wochen={cand.lastJeZusammenkunft} geplant={geplant} />}
+      {cand.leitungen !== undefined && <Leitungen n={cand.leitungen} />}
     </button>
+  )
+}
+
+/**
+ * Wie oft jemand in den letzten Wochen einen Treffpunkt geleitet hat — die Last,
+ * nach der „Automatisch" dort wählt (`fsWaehler`). Eine Spur wie bei den
+ * Zusammenkünften gäbe es über zwölf Wochen und bis zu sieben Tage nicht her.
+ */
+function Leitungen({ n }: { n: number }) {
+  const { t } = useT()
+  return (
+    <span className="zuteilen-leitungen" role="img" aria-label={fill(t.aufgabenInW, { n, w: FS_LOAD_WEEKS })}>
+      {inAnzeigeZiffern(n)}
+    </span>
   )
 }
 

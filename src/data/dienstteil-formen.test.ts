@@ -4,7 +4,7 @@ import { istSchuelerteil, syncAuxSlots } from './aux-class'
 import { KEINE_EINSCHRAENKUNGEN } from './einschraenkungen'
 import { emptyQualifications } from './helpers'
 import { KEINE_ABWESENHEIT } from './absence'
-import { autoAssignMeeting, rangfolgeFuer } from './planung/automatik'
+import { autoAssignMeeting, platzRang } from './planung/automatik'
 import { alleS89DerWoche } from './planung/s89'
 import type { PartItem, Person, Week } from './types'
 import { STANDARD_ZEITEN } from './vorgaben'
@@ -205,9 +205,9 @@ describe('Vortrag des Vorsitzenden — kein Schülerteil (ab 2027)', () => {
     // Blatt auch bei besetztem Vorsitz niemanden vor (`sonderplaetze.test.ts`).
     const w = mitEroeffnung(woche(VORSITZ()))
     const sel = { kind: 'part' as const, wi: 0, tab: 'mid' as const, si: 1, ii: 0, ni: 0, priv: 'vorsitzMid', groups: false, label: '' }
-    expect(rangfolgeFuer([w], sel, MIT_VORSITZ, [], [], KEINE_ABWESENHEIT, KEINE_EINSCHRAENKUNGEN)).toEqual([])
+    expect(platzRang([w], sel, MIT_VORSITZ, [], [], KEINE_ABWESENHEIT, KEINE_EINSCHRAENKUNGEN).rangfolge).toEqual([])
     Object.assign((w.mid.sections[0]!.items[0] as PartItem).names[0]!, { name: 'vorsitz Test', pid: 'vorsitz' })
-    expect(rangfolgeFuer([w], sel, MIT_VORSITZ, [], [], KEINE_ABWESENHEIT, KEINE_EINSCHRAENKUNGEN).map((p) => p.id)).toEqual(['vorsitz'])
+    expect(platzRang([w], sel, MIT_VORSITZ, [], [], KEINE_ABWESENHEIT, KEINE_EINSCHRAENKUNGEN).rangfolge.map((p) => p.id)).toEqual(['vorsitz'])
   })
 
   it('nur der ganze Beschreiber zählt', () => {

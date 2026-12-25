@@ -296,6 +296,7 @@ export default {
   "aufgabenInWochen": "Assignments in {w} weeks",
   "vorschlag": "Suggested",
   "zuletztWann": "last assigned {wann}",
+  "naechstesWann": "next assigned {wann}",
   "abwesendZeitraum": "absent {zeitraum}",
   "zuteilenLeer": "Choose a place in the program to fill it.",
   "toastWillkommen": "Welcome, {name}!",

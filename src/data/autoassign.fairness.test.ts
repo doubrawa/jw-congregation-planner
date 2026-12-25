@@ -305,6 +305,19 @@ describe('Verteilung über ein halbes Jahr (Simulation)', () => {
     }
   })
 
+  /**
+   * Gleich verteilt unter den Schwestern heißt noch nicht gerecht: Zählte bei den
+   * Gesprächen zuerst der Aufgabenbereich, rückten die Brüder vor, die viel
+   * anderes haben und deshalb selten ein Gespräch — im Jahr blieben den Schwestern
+   * 6 bis 7 statt 10 bis 11 Aufgaben, jeder gleich viele zu wenig.
+   */
+  it('die Gespräche gehen an die Schwestern, nicht an Brüder mit vielen anderen Aufgaben', () => {
+    const alle = [...bereichsZaehlung(weeks, persons)].filter(([b]) => b === 'schulung' || b === 'schulungPartner')
+    const zahl = (wer: Person[]) => alle.flatMap(([, map]) => wer.map((p) => map.get(displayName(p)) ?? 0)).reduce((a, b) => a + b, 0)
+    expect(zahl(persons)).toBeGreaterThan(100)
+    expect(zahl(sisters) / zahl(persons)).toBeGreaterThan(0.95)
+  })
+
   // Eigene Frist: die Simulation rechnet ein halbes Jahr mit **beiden** Räumen
   // durch, also doppelt so viele Plätze wie die übrigen Läufe. Allein braucht
   // sie gut anderthalb Sekunden, unter paralleler Last reichten die 5 Sekunden
@@ -347,10 +360,10 @@ describe('Verteilung über ein halbes Jahr (Simulation)', () => {
   })
 
   /**
-   * Die Reihenfolge der beiden Wartezeiten ist keine Geschmacksfrage. Steht der
-   * Bereich vorn, rotiert jeder Bereich für sich — dieselbe Person landet dann
-   * in drei aufeinanderfolgenden Wochen in drei verschiedenen Bereichen. In
-   * genau dieser Aufstellung waren das 33 solche Serien.
+   * Der Bereich steht vor der allgemeinen Wartezeit, jeder Bereich rotiert also
+   * für sich. Dass dieselbe Person deshalb nicht drei Wochen nacheinander in
+   * drei verschiedenen Bereichen landet, verhindert die Last im Fenster — und
+   * die Frage, wer in dieser Woche schon dran ist.
    *
    * Gemessen wurde das früher mit `weekConflicts(...).kind === 'streak'` — die
    * Meldung ist mit T81 gestrichen, weil sie den Planer nur belästigte. Die
@@ -414,7 +427,12 @@ describe('Anzeige und Entscheidung nutzen dasselbe Fenster', () => {
   })
 })
 
-describe('Bereichs-Wartezeit als zweiter Tie-Break', () => {
+/**
+ * **Bei gleicher Last zählt, was im Zuteilen-Blatt in der Zeile steht**
+ * (Betreiber, 25.12.2026): erst, ob jemand in dieser Woche schon dran ist, dann
+ * „zuletzt vor …" in diesem Bereich, dann erst, wie lange er überhaupt wartet.
+ */
+describe('Bereichs-Wartezeit bei gleicher Last', () => {
   /**
    * Fokussiert auf das Kriterium selbst: gleiche Last, gleich lange her — aber
    * der eine hat diesen Bereich zuletzt gemacht, der andere einen anderen.
@@ -436,18 +454,67 @@ describe('Bereichs-Wartezeit als zweiter Tie-Break', () => {
     expect(plan(b, a)).toBe(displayName(a))
   })
 
-  it('die allgemeine Wartezeit bleibt vorrangig vor dem Bereich', () => {
+  it('der Bereich geht vor der allgemeinen Wartezeit', () => {
     const a = mk(['vortrag', 'bibellesung'], { ln: 'Kuerzlich' })
     const b = mk(['vortrag', 'bibellesung'], { ln: 'Lange' })
     const weeks: Week[] = Array.from({ length: 12 }, (_, i) => wk(emptyMeeting(), emptyMeeting(), i))
     // Beide Einteilungen liegen außerhalb des Fensters [7..12] → gleiche Last.
     // A war vor 4 Wochen dran (Bibellesung — im Bereich Vortrag also nie),
-    // B vor 9 Wochen (Vortrag). Nach dem Bereich müsste A gewinnen; die
-    // allgemeine Wartezeit steht davor, also gewinnt B.
+    // B vor 9 Wochen (Vortrag). Beim Vortrag steht unter A nichts, unter B
+    // „zuletzt vor 9 Wochen": A kommt zuerst, obwohl er überhaupt kürzer wartet.
     weeks[6]!.mid = belegt(displayName(a), 'bibellesung')
     weeks[1]!.mid = belegt(displayName(b), 'vortrag')
     weeks[10]!.mid = einPlatz('vortrag')
+    expect(gewaehlt(weeks, 10, [a, b])).toBe(displayName(a))
+    // Gegenprobe: Warten beide im Bereich gleich lange, entscheidet die allgemeine Wartezeit.
+    weeks[1]!.we = belegt(displayName(a), 'vortrag')
     expect(gewaehlt(weeks, 10, [a, b])).toBe(displayName(b))
+  })
+
+  it('beim Gespräch zählt zuerst, wer überhaupt am längsten wartet — erst danach, wer führte und wer Partner war', () => {
+    const a = mk(['schulung', 'bibellesung'], { ln: 'Kuerzlich' })
+    const b = mk(['schulung', 'bibellesung'], { ln: 'Lange' })
+    const weeks: Week[] = Array.from({ length: 12 }, (_, i) => wk(emptyMeeting(), emptyMeeting(), i))
+    // A hatte nie ein Gespräch, aber vor 4 Wochen die Bibellesung; B führte vor 9 Wochen.
+    weeks[6]!.mid = belegt(displayName(a), 'bibellesung')
+    weeks[1]!.mid = belegt(displayName(b), 'schulung')
+    weeks[10]!.mid = einPlatz('schulung')
+    expect(gewaehlt(weeks, 10, [a, b])).toBe(displayName(b))
+    // Gegenprobe: Warten beide gleich lange, führt, wer noch nie führte.
+    weeks[1]!.we = belegt(displayName(a), 'bibellesung')
+    weeks[6]!.mid = emptyMeeting()
+    expect(gewaehlt(weeks, 10, [a, b])).toBe(displayName(a))
+  })
+
+  it('wer denselben Bereich in drei Wochen schon wieder hat, tritt jetzt zurück — Wochen plant man in beliebiger Folge', () => {
+    const a = mk(['vortrag'], { ln: 'Bald' })
+    const b = mk(['vortrag'], { ln: 'Frei' })
+    const weeks: Week[] = Array.from({ length: 16 }, (_, i) => wk(emptyMeeting(), emptyMeeting(), i))
+    weeks[0]!.mid = belegt(displayName(a)) // zehn Wochen her …
+    weeks[2]!.mid = belegt(displayName(b)) // … und acht
+    weeks[10]!.mid = einPlatz('vortrag')
+    expect(gewaehlt(weeks, 10, [a, b])).toBe(displayName(a))
+    // Außerhalb des Fensters: Die Last sieht es nicht.
+    weeks[13]!.mid = belegt(displayName(a))
+    expect(partWorkload(lastFenster(weeks, 10), a)).toBe(0)
+    expect(gewaehlt(weeks, 10, [a, b])).toBe(displayName(b))
+  })
+
+  it('wer am anderen Tag dieser Woche schon dran ist, tritt zurück — auch wenn er im Bereich länger wartet', () => {
+    // Beide haben eine Aufgabe im Fenster: A in dieser Woche am Sonntag, B in
+    // der Vorwoche. Den Vortrag hatte A noch nie, B vor neun Wochen.
+    const a = mk(['vortrag', 'bibellesung'], { ln: 'Sonntag' })
+    const b = mk(['vortrag', 'bibellesung'], { ln: 'Vorwoche' })
+    const weeks: Week[] = Array.from({ length: 12 }, (_, i) => wk(emptyMeeting(), emptyMeeting(), i))
+    weeks[10]!.we = belegt(displayName(a), 'bibellesung')
+    weeks[9]!.mid = belegt(displayName(b), 'bibellesung')
+    weeks[1]!.mid = belegt(displayName(b), 'vortrag')
+    weeks[10]!.mid = einPlatz('vortrag')
+    expect(gewaehlt(weeks, 10, [a, b])).toBe(displayName(b))
+    // Gegenprobe: Liegt auch A's Aufgabe in der Vorwoche, entscheidet der Bereich.
+    weeks[10]!.we = emptyMeeting()
+    weeks[9]!.we = belegt(displayName(a), 'bibellesung')
+    expect(gewaehlt(weeks, 10, [a, b])).toBe(displayName(a))
   })
 })
 

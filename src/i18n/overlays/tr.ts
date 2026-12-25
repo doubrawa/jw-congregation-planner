@@ -203,6 +203,7 @@ export default {
   "aufgabenInWochen": "{w} haftadaki görevler",
   "vorschlag": "Öneri",
   "zuletztWann": "en son {wann}",
+  "naechstesWann": "gelecek sefer {wann}",
   "abwesendZeitraum": "yok: {zeitraum}",
   "zuteilenLeer": "Doldurmak için programdan bir yer seç.",
   "toastWillkommen": "Hoş geldin, {name}!",

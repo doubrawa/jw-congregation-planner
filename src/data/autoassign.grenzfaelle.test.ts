@@ -61,7 +61,7 @@ function montag(i: number): string {
  *
  * Jede Woche trägt ihren **eigenen** Montag. Das ist keine Zierde: das
  * Auslastungs-Fenster rechnet in Wochen, nicht in Einträgen (`lastFenster`),
- * und `assignmentDistance` misst die Wartezeit am Datum. Trügen alle Wochen
+ * und `einteilungen` misst die Wartezeit am Datum. Trügen alle Wochen
  * dasselbe, fiele das Fenster auf eine einzige zusammen und jede Wartezeit auf
  * null — die Simulation prüfte dann eine Fairness, die es so nicht gibt.
  */

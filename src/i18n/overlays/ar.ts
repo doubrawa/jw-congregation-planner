@@ -230,6 +230,7 @@ export default {
   "aufgabenInWochen": "التعيينات خلال {w} أسابيع",
   "vorschlag": "مقترح",
   "zuletztWann": "آخر مرة {wann}",
+  "naechstesWann": "المرة القادمة {wann}",
   "abwesendZeitraum": "غياب: {zeitraum}",
   "zuteilenLeer": "اختر مكانًا في البرنامج لتعيين شخص له.",
   "toastWillkommen": "أهلًا، {name}!",

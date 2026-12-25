@@ -1229,7 +1229,7 @@ export function gehoertZuKennung(
  * in `gehoertZu`** — und stand hier lange nur im Kommentar. Ein Gastredner
  * steht als Freitext im Slot und hat naturgemäß keine `pid`; der Name fiel
  * damit auf die Personenliste zurück und traf einen gleichnamigen Bruder der
- * eigenen Versammlung. Der zählte dann fremde Last (`assignmentDistance`) und
+ * eigenen Versammlung. Der zählte dann fremde Last (`einteilungen`) und
  * galt in `autoAssignMeeting` als „an diesem Tag schon eingeteilt" — war der
  * Vortrag von außen vergeben, blieb sein Namensvetter am selben Wochenende
  * unbesetzbar, ohne Hinweis. Für einen Gast ist der Name kein schwächerer

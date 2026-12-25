@@ -774,6 +774,16 @@
   color: var(--text3);
 }
 
+/* Am Treffpunkt statt der Spur: die Zahl der Leitungen, unter ihrer Überschrift.
+   Der Abstand hält sie frei vom Rollbalken, der am Handy über der Liste
+   schwebt. */
+.zuteilen-leitungen {
+  padding-inline-end: 8px;
+  color: var(--text2);
+  font-size: calc(16px * var(--fs));
+  font-variant-numeric: tabular-nums;
+}
+
 /* Die Auslastung je Zusammenkunft (`LastSpur`), wie die Spur: je Woche eine
    Strecke mit zwei Halten, links unter der Woche, rechts das Wochenende. Eine
    Aufgabe färbt ihren Halt, weitere stapeln sich darüber. Die Strecken folgen

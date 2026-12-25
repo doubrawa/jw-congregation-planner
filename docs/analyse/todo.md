@@ -13179,6 +13179,76 @@ Migration rechnet zuerst noch einmal um (ein altes Gerät kann inzwischen
 „Gerade" gespeichert haben) und legt danach `einschraenkungen_nicht_leer` neu an:
 Postgres nimmt die Bedingung mit der Spalte still mit.
 
+## Aufgenommen am 25. Dezember 2026 — Zuteilen: durchgehend sortiert (T246)
+
+### T246 · Oben der Vorschlag, darunter der jeweils Nächstbeste 🔧 ✅ umgesetzt (25. Dezember 2026), noch nicht ausgerollt
+
+Betreiber: „check mal die vorschläge beim zuteilen. es sollte so sein das die
+möglichen zuteilungen sortiert sind. ganz oben der vorschlag und dann sortiert
+wie gut die zuteilung passen würde. probier das mal durch an vielen beispielen".
+
+**Durchprobiert** an 420 Listen in drei Versammlungsgrößen: Oben stand immer der
+Vorschlag. Darunter
+- standen alle, die „Automatisch" nicht nähme (an dem Tag schon dran,
+  eingeschränkt, abwesend), alphabetisch, ebenso ganze Listen: Redner,
+  Schlussgebet, Gebet ohne Vorsitz, Gedächtnismahl, Treffpunkte;
+- sprang „zuletzt vor …" bei gleich vielen Punkten in fast jeder Liste („vor 4
+  Wochen" über „vor 18"): Sortiert wurde nach der Wartezeit überhaupt, gezeigt
+  die im Aufgabenbereich;
+- fehlte der Grund bei Aufseher und Gehilfe der reinigenden Gruppe.
+
+**Entschieden (Betreiber):**
+- Bei gleich vielen Punkten zählt, was dasteht: **zuletzt in diesem Bereich**,
+  dann die Wartezeit überhaupt. Gilt auch für „Automatisch".
+- **Gespräche ausgenommen** — dort zählt zuerst, wer überhaupt am längsten
+  wartet, und „zuletzt" meint jede Aufgabe. Die erste Fassung ohne Ausnahme
+  beruhte auf einer falschen Aussage von mir („insgesamt gleich gerecht"), siehe
+  Review.
+- Der Grund „Reinigung: Gruppe 2" steht in der Zeile; bei Gesprächen (Älteste,
+  Dienstamtgehilfen) keiner.
+- Wer den Platz schon hat, steht nur oben in der Karte, nicht mehr in der Liste.
+
+**Umgesetzt:**
+- Ein Maß für alle (`Waehler.vergleich`, `platzRang`): Es ordnet jede Stufe und
+  jeden Platz, auch wo die Automatik nicht wählt. Die Wartezeit wird einmal
+  gemessen (`einteilungen`) — dieselbe Zahl sortiert und steht in der Zeile.
+- **Wer in dieser Woche am anderen Tag schon dran ist, tritt zurück.** Ohne das
+  hätte die neue Reihenfolge in einem Jahr mit 60 Personen 161-mal jemanden an
+  beiden Tagen eingeteilt, so dreimal.
+- **Treffpunkte** haben jetzt einen Vorschlag, dieselbe Ordnung wie
+  „Automatisch" (`fsWaehler`), rechts die Zahl der Leitungen in zwölf Wochen und
+  unter dem Namen, was sonst zählt. **Reinigung:** oben die Gruppe der Rotation.
+- „als Nächstes in 3 Wochen", wenn jemand bald wieder dran ist und das näher
+  liegt als das letzte Mal. Feste Regeln nennt die Zeile auch: Vorsitz, fester
+  Studienleiter, danach sein Vertreter.
+- Eine Probe liest an jedem Platz von acht Beständen, vor und nach
+  „Automatisch", die Reihenfolge aus der Zeile ab
+  (`planen/blatt-und-automatik.test.ts`).
+
+**Gemessen** (ein simuliertes Jahr, vorher → nachher): „Wen haben wir
+übersehen?" nennt bei 100 Personen im Schnitt 0,5 statt 1,3, bei 60 noch 0,2
+statt 1. Schwestern in einer Versammlung mit 120 unverändert 5 Aufgaben. Der
+Preis: Die längste Pause ganz ohne Aufgabe steigt bei 100 Personen von 7 auf 15
+Wochen, bei 60 von 5 auf 9, und Älteste bekommen mehr (120 Personen: 35 statt 30
+im Jahr), weil sie die meisten Bereiche haben.
+
+### Review vor dem Commit (`/code-review max`)
+
+- **Schwestern bekamen in großen Versammlungen ein Drittel weniger Aufgaben** (3,4
+  statt 5, bis zu 21 Wochen Pause): Bei den Gesprächen rückten Brüder vor, die
+  viel anderes haben und deshalb selten ein Gespräch. Meine Fairness-Messung
+  verglich nur Leute mit gleichen Bereichen und sah es nicht; gefunden hat es die
+  alte Messung aus `LOAD_RADIUS`, neu gefahren. Daraus die Ausnahme oben.
+- **Wer denselben Dienst in drei Wochen schon hat,** wäre vorgeschlagen worden,
+  ohne Hinweis. Gemessen wird wieder in beide Richtungen.
+- Der Vertreter des Studienleiters stand irgendwo in der Mitte, obwohl die
+  Automatik ihn als Nächsten nähme.
+- Kleineres: Gruppennummern konnten umbrechen, die türkische Fassung von „als
+  Nächstes" klang falsch, zwei Zahlen in Kommentaren stimmten nicht mehr.
+
+**Offen (älter, nicht angefasst):** Stellt man die Reinigung auf zwei Plätze,
+trägt „Automatisch" zweimal dieselbe Gruppe ein.
+
 ## Was bewusst offen bleibt
 
 | Punkt | Warum |
@@ -13206,7 +13276,7 @@ Postgres nimmt die Bedingung mit der Spalte still mit.
 
 ## Fortschritt
 
-Stand 22. Dezember 2026 · ☑ erledigt · ⛔ geprüft, kein Mangel · ⚠ teilweise · ⏸ zurückgestellt · ☐ offen
+Stand 25. Dezember 2026 · ☑ erledigt · ⛔ geprüft, kein Mangel · ⚠ teilweise · ⏸ zurückgestellt · ☐ offen
 
 Phase 0 ☑☑☑☑ · Phase 1 ☑☑☑ · Phase 2 ☑☑☑⛔ · Phase 3 ☑☑☑☑ ·
 Phase 4 ☑☑☑☑☑☑☑☑ · Phase 5 ☑☑☑☑⛔ · Phase 6 ☑☑☑☑☑☑☑☑☑☑ · Phase 7 ☑☑☑☑☑☑☑☑☑ ·
@@ -13221,7 +13291,7 @@ Phase 8 ☑☑☑☑☑☑☑☑☑☑ · Phase 9 ☑☑☑☑ · Nachgetragen �
 1. November ☑ · 6. November ☑☑ · 7. November ☑☑☑☑☑☑☑ · 8. November ☑ ·
 13. November ☑☑☑☑☑☑☑☑☑☑ · 18. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 22. November ☑☑☑ · 25. November ☑ ·
 28. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 30. November ☑ · 1. Dezember ☑ · 2. Dezember ☑☑☑☑☑☑☑☑☑☑ ·
-20. Dezember ☑☑☑☑ · 22. Dezember ☑☑☑☑☑
+20. Dezember ☑☑☑☑ · 22. Dezember ☑☑☑☑☑ · 25. Dezember ☑
 
 **Alle 245 Aufgaben sind abgearbeitet** — erledigt, entschieden oder mit
 Begründung als „kein Mangel" zurückgewiesen: die 184 mit eigenem Kopf,

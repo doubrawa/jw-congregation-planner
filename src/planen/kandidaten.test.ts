@@ -5,6 +5,7 @@ import { setAnlass, setAnlassTermin } from '../data/anlass'
 import { mahlDienstHinzu } from '../data/gedaechtnismahl'
 import { syncAuxSlots } from '../data/aux-class'
 import { emptyQualifications } from '../data/helpers'
+import { autoAssignMeeting } from '../data/planung/automatik'
 import { ziffernDerSprache } from '../i18n/anzeige-ziffern'
 import { DE } from '../i18n/de'
 import { kandidaten, type KandidatenDaten } from './kandidaten'
@@ -181,9 +182,9 @@ describe('Kandidatenliste allgemein', () => {
     expect(namen(partnerSlot(false), s)).not.toContain('Egon Ernst')
   })
 
-  it('ohne Rangfolge der Automatik alphabetisch nach Nachname', () => {
-    // Am Redner-Platz wählt die Automatik nie (`rangfolgeFuer` ist leer) —
-    // dort bleibt es bei der Ordnung des Alphabets.
+  it('auch wo die Automatik nicht wählt, steht oben, wer am wenigsten hat — nicht, wer im Alphabet vorn steht', () => {
+    // Am Redner-Platz schlägt sie niemanden vor. Anton hält in der Vorwoche den
+    // Vorsitz, Bernd hielt vor vier Wochen einen Vortrag, Carl vor sechs.
     const ALLE = [
       person('x4', 'Dieter', 'Dietz', false),
       person('x2', 'Bernd', 'Brand', false),
@@ -198,8 +199,29 @@ describe('Kandidatenliste allgemein', () => {
         sections: [{ label: 'X', farbe: 'petrol', items: [{ iid: 'i81', title: 'Thema', names: [{ name: '', rolle: 'Gastredner', bereichsKey: 'vortrag' }] }] }],
       },
     }
-    const redner: SlotSelection = { kind: 'part', wi: 0, tab: 'we', si: 0, ii: 0, ni: 0, priv: 'vortrag', groups: false, guest: true, label: 'Thema' }
-    expect(namen(redner, daten([woche], ALLE))).toEqual(['Anton Alt', 'Bernd Brand', 'Carl Cohn', 'Dieter Dietz'])
+    /** Dieselbe Woche an einem anderen Montag, der Platz besetzt. */
+    const frueher = (start: string, wer: string, bereichsKey: string, rolle = 'Redner'): Week => {
+      const w = { ...structuredClone(woche), start }
+      ;(w.we.sections[0]!.items[0] as PartItem).names[0] = { name: wer, rolle, bereichsKey }
+      return w
+    }
+    const redner: SlotSelection = { kind: 'part', wi: 3, tab: 'we', si: 0, ii: 0, ni: 0, priv: 'vortrag', groups: false, guest: true, label: 'Thema' }
+    const state = daten(
+      [frueher('2026-07-27', 'Carl Cohn', 'vortrag'), frueher('2026-08-10', 'Bernd Brand', 'vortrag'), frueher('2026-08-31', 'Anton Alt', 'vorsitzWe', 'Vorsitz'), woche],
+      ALLE,
+    )
+    expect(namen(redner, state)).toEqual(['Dieter Dietz', 'Carl Cohn', 'Bernd Brand', 'Anton Alt'])
+    expect(kandidaten(state, redner, KEINE_ABWESENHEIT, DE, (s) => s).some((c) => c.vorschlag)).toBe(false)
+  })
+
+  it('wer den Platz schon hat, steht nicht zur Wahl — ein Gleichnamiger mit eigener Id schon', () => {
+    const w = wocheMitKlasse('', '')
+    const partner = (w.mid.sections[0]!.items[0] as PartItem).names[1]!
+    Object.assign(partner, { name: 'Bernd Brand', pid: BRUDER_B.id })
+    const namensvetter = { ...BRUDER_B, id: 'b2-zwei' }
+    const keys = kandidaten(daten([w], [...PERSONEN, namensvetter]), partnerSlot(false), KEINE_ABWESENHEIT, DE, (x) => x).map((c) => c.key)
+    expect(keys).not.toContain(BRUDER_B.id)
+    expect(keys).toContain('b2-zwei')
   })
 
   it('schiebt Abwesende stabil ans Ende, ohne sie zu entfernen', () => {
@@ -292,11 +314,14 @@ describe('Der andere Tag der Woche', () => {
   const anton = (w: Week) => kandidaten(daten([w]), partnerSlot(false), KEINE_ABWESENHEIT, DE, (s) => s).find((c) => c.key === BRUDER_A.id)!
 
   it('findet das Wochenende statt, steht sein Platz dort neben ihm', () => {
-    expect(anton(woche(false)).andererTag).toEqual({ tab: 'we', aufgaben: [expect.objectContaining({ text: expect.stringContaining('Demoaufgabe 5') })] })
+    const [dort, ...weitere] = anton(woche(false)).andereTage
+    expect(dort?.aufgaben).toEqual([expect.objectContaining({ text: expect.stringContaining('Demoaufgabe 5') })])
+    expect(dort?.datum.getDate(), 'der Sonntag dieser Woche').toBe(13)
+    expect(weitere).toEqual([])
   })
 
   it('fällt es aus, steht dort nichts', () => {
-    expect(anton(woche(true)).andererTag).toBeUndefined()
+    expect(anton(woche(true)).andereTage).toEqual([])
   })
 })
 
@@ -347,7 +372,7 @@ describe('Redner-Platz: Älteste und Dienstamtgehilfen, ohne Bereich', () => {
   })
 
   it('am Redner-Platz stehen die Ältesten und Dienstamtgehilfen — auch ohne den Bereich', () => {
-    expect(namen(platz(true), daten([woche], ALLE))).toEqual(['Albert Ahrens', 'Detlef Dorn'])
+    expect(wer(platz(true), daten([woche], ALLE))).toEqual(['Albert Ahrens', 'Detlef Dorn'])
   })
 
   it('Gegenprobe: derselbe Bereich an einem gewöhnlichen Platz fragt weiter den Bereich', () => {
@@ -378,8 +403,14 @@ describe('Am Gedächtnismahl (T243)', () => {
     expect(l.some((c) => c.vorschlag)).toBe(false)
   })
 
-  it('ein Dienst des Abends steht allen offen, alphabetisch', () => {
-    expect(liste(platz('HILFSDIENSTE', 'Türordner')).map((c) => c.name)).toEqual(['Anton Alt', 'Bernd Brand', 'Clara Cohn', 'Emil Ernst'])
+  it('ein Dienst des Abends steht allen offen — wer an dem Tag schon dran ist, steht unten', () => {
+    const sel = platz('HILFSDIENSTE', 'Türordner')
+    expect(liste(sel).map((c) => c.name).sort()).toEqual(['Anton Alt', 'Bernd Brand', 'Clara Cohn', 'Emil Ernst'])
+    const mitSymbolen = structuredClone(abend)
+    const symbole = platz('GEDÄCHTNISMAHL', 'Symbole herumreichen')
+    if (symbole.kind !== 'part') throw new Error('kein Programmpunkt')
+    ;(mitSymbolen[0]!.mid.sections[symbole.si]!.items[symbole.ii] as PartItem).names[0] = { name: 'Anton Alt', pid: BRUDER_A.id }
+    expect(namen(sel, daten(mitSymbolen, leute)).at(-1)).toBe('Anton Alt')
   })
 })
 
@@ -427,7 +458,28 @@ describe('Wer eingeschränkt ist', () => {
     expect(c.find((k) => k.key === 'm1')?.hindernisse).toEqual([{ art: 'tag', tab: 'we' }])
     expect(c.find((k) => k.key === 'm3')?.hindernisse).toMatchObject([{ art: 'nichtZusammen', personId: 'm4', aufgaben: [{ text: 'Mikrofone' }] }])
     // Dirk ist an dem Abend schon dran: Er steht über den Eingeschränkten.
-    expect(c.map((k) => k.key)).toEqual(['m2', 'm4', 'm1', 'm3'])
+    expect(c.slice(0, 2).map((k) => k.key)).toEqual(['m2', 'm4'])
+    expect(c.slice(2).map((k) => k.key).sort()).toEqual(['m1', 'm3'])
+  })
+
+  it('auch unter den Eingeschränkten, den schon Eingeteilten und den Abwesenden steht oben, wer weniger hat', () => {
+    // Je Stufe zwei, und der im Alphabet Vordere hatte in der Vorwoche schon die Mikrofone.
+    const leute = ['Anton', 'Bernd', 'Carl', 'Dirk', 'Egon', 'Fritz'].map((fn, i) => person(`n${i}`, fn, 'Probe', false, 'svc:mik', 'svc:ton'))
+    const [ANTON2, , CARL2, , EGON2] = leute
+    const jetzt = woche()
+    jetzt.mid.helpers = { mik: [], ton: [{ name: 'Carl Probe', pid: 'n2' }, { name: 'Dirk Probe', pid: 'n3' }] }
+    const vorher = { ...woche(), start: '2026-08-31' }
+    vorher.mid.helpers = { mik: [ANTON2, CARL2, EGON2].map((p) => ({ name: `${p!.fn} Probe`, pid: p!.id })) }
+    const absences: Absence[] = ['n4', 'n5'].map((personId) => ({ id: personId, personId, userId: null, from: '2026-09-07', to: '2026-09-09', reason: '' }))
+    const dienste: Service[] = [{ key: 'mik', name: 'Mikrofone', count: 3, groups: false }, { key: 'ton', name: 'Ton / Video', count: 2, groups: false }]
+    const weeks = [vorher, jetzt]
+    const d = {
+      ...daten(weeks, leute, absences),
+      services: dienste,
+      einschraenkungen: { wann: { n0: { tab: 'we' as const }, n1: { tab: 'we' as const } }, nichtZusammen: [] },
+    }
+    const reihenfolge = kandidaten(d, { ...MIK, wi: 1 } as SlotSelection, buildAbsences(absences, weeks, ZEITEN), DE, (s) => s).map((c) => c.name)
+    expect(reihenfolge).toEqual(['Dirk Probe', 'Carl Probe', 'Bernd Probe', 'Anton Probe', 'Fritz Probe', 'Egon Probe'])
   })
 
   it('wer auf dem Platz steht, trennt niemanden davon — er würde abgelöst', () => {
@@ -501,6 +553,28 @@ describe('Wer nach fester Regel auf den Platz kommt', () => {
     expect(liste(LESER, sonntag({ gebet: PAUL })).find((k) => k.key === 'b-paul')?.today).toHaveLength(1)
   })
 
+  it('die Zeile sagt, warum er oben steht, auch mit mehr Aufgaben als alle anderen', () => {
+    expect(liste(LEITER, sonntag())[0]).toMatchObject({ name: 'Lars Probe', einordnung: DE.privWtLeiter })
+    expect(liste(GEBET, sonntag({ vorsitz: CARL }))[0]).toMatchObject({ name: 'Carl Probe', einordnung: 'Vorsitz' })
+    // Gegenprobe: Am Platz ohne feste Regel steht nichts.
+    expect(liste(VORSITZ, sonntag()).map((k) => k.einordnung)).toEqual([undefined])
+  })
+
+  it('nach dem festen Leiter kommt sein Vertreter — ihn nähme die Automatik als Nächsten', () => {
+    // Der Vertreter hatte in der Vorwoche schon das Studium, Paul noch nichts.
+    const VERTRETER = { ...bruder('b-vera', 'Veit', 'studium'), priv: { ...priv('studium'), wtVertreter: true } }
+    const vorwoche = { ...sonntag(), start: '2026-08-31' }
+    const leiterDort = (vorwoche.we.sections[1]!.items[0] as PartItem).names[0]!
+    Object.assign(leiterDort, { name: 'Veit Probe', pid: VERTRETER.id })
+    const personen = [PAUL, VERTRETER, LARS]
+    const s = daten([vorwoche, sonntag()], personen)
+    const l = kandidaten(s, { ...LEITER, wi: 1 } as SlotSelection, KEINE_ABWESENHEIT, DE, (x) => x)
+    expect(l.map((k) => [k.name, k.einordnung])).toEqual([['Lars Probe', DE.privWtLeiter], ['Veit Probe', DE.privWtVertreter], ['Paul Probe', undefined]])
+    // Gegenprobe am Ergebnis der Automatik: Ohne Lars nimmt sie Veit, nicht Paul.
+    const ohneLars = autoAssignMeeting([vorwoche, sonntag()], 1, 'we', [PAUL, VERTRETER], []).weeks[1]!
+    expect((ohneLars.we.sections[1]!.items[0] as PartItem).names[0]).toMatchObject({ pid: VERTRETER.id })
+  })
+
   it('hat der Planer einen Eingeschränkten zum Vorsitzenden gemacht, hält ihn dort nichts mehr auf — er ist schon da', () => {
     const c = liste(GEBET, sonntag({ vorsitz: CARL }), { wann: { 'b-carl': { wochen: NICHT_JETZT } }, nichtZusammen: [] })
     expect(c[0]).toMatchObject({ name: 'Carl Probe', vorschlag: true, hindernisse: [] })
@@ -566,7 +640,7 @@ describe('Treffpunkt-Leiter: eigene Liste, eigene Regeln', () => {
   const OHNE = person('l3', 'Gustav', 'Gross', false, 'schulung')
 
   /** Zwei Treffpunkte am Montag, einer am Mittwoch. */
-  const TREFFPUNKTE = [
+  const TREFFPUNKTE: FsInstance[] = [
     { id: 'a', ruleId: null, grp: null, wd: 1, time: '09:00', place: 'Saal', leader: '' },
     { id: 'b', ruleId: null, grp: null, wd: 1, time: '14:00', place: 'Park', leader: '' },
     { id: 'c', ruleId: null, grp: null, wd: 3, time: '09:00', place: 'Halle', leader: '' },
@@ -592,33 +666,80 @@ describe('Treffpunkt-Leiter: eigene Liste, eigene Regeln', () => {
   const liste = (instId: string, state: KandidatenDaten) =>
     kandidaten(state, fsSlot(instId), KEINE_ABWESENHEIT, DE, (s) => s)
 
-  it('nur treffpunkt-Qualifizierte, alphabetisch', () => {
-    expect(liste('a', fsDaten()).map((c) => c.name)).toEqual(['Emil Ernst', 'Frida Falk'])
+  it('nur treffpunkt-Qualifizierte', () => {
+    expect(liste('a', fsDaten()).map((c) => c.name).sort()).toEqual(['Emil Ernst', 'Frida Falk'])
+  })
+
+  it('oben der Vorschlag, den „Automatisch" nähme, darunter wer öfter geleitet hat — mit der Zahl und wann zuletzt', () => {
+    const LEITER_H = person('l4', 'Hans', 'Horn', false, 'treffpunkt')
+    const leitet = (id: string, leader: string, lpid: string) => ({ ...TREFFPUNKTE[0]!, id, leader, lpid })
+    const s: KandidatenDaten = {
+      ...daten([leer('2026-08-24'), leer('2026-08-31'), leer('2026-09-07'), leer('2026-09-28')], [LEITER_E, LEITER_F, LEITER_H, OHNE]),
+      fsWeeks: [
+        [leitet('v1', 'Emil Ernst', 'l1'), { ...leitet('v2', 'Hans Horn', 'l4'), wd: 3 }],
+        [leitet('v3', 'Emil Ernst', 'l1')],
+        TREFFPUNKTE,
+        [leitet('v4', 'Hans Horn', 'l4')],
+      ],
+    }
+    const l = kandidaten(s, { ...fsSlot('a'), wi: 2 } as SlotSelection, KEINE_ABWESENHEIT, DE, (x) => x)
+    expect(l.map((c) => [c.name, c.vorschlag, c.leitungen, c.zuletzt, c.wieder])).toEqual([
+      ['Frida Falk', true, 0, undefined, undefined],
+      // Hans leitet auch in drei Wochen wieder. Das steht nur da, wenn es näher
+      // liegt als das letzte Mal: Erst dann entscheidet es.
+      ['Hans Horn', false, 1, 2, undefined],
+      ['Emil Ernst', false, 2, 1, undefined],
+    ])
+    s.fsWeeks[3] = []
+    s.weeks[3] = leer('2026-09-14')
+    s.fsWeeks[3] = [leitet('v4', 'Hans Horn', 'l4')]
+    expect(kandidaten(s, { ...fsSlot('a'), wi: 2 } as SlotSelection, KEINE_ABWESENHEIT, DE, (x) => x)[1]).toMatchObject({ name: 'Hans Horn', zuletzt: 2, wieder: 1 })
+  })
+
+  it('am Gruppentreffpunkt geht die eigene Gruppe vor — die Zeile nennt sie', () => {
+    const gruppe = (id: string, name: string) => ({ id, name, overseerId: null, assistantId: null })
+    const s: KandidatenDaten = {
+      ...fsDaten([{ ...TREFFPUNKTE[0]!, grp: 'g2' }]),
+      groups: [gruppe('g1', 'Gruppe 1'), gruppe('g2', 'Gruppe 2')],
+      persons: [{ ...LEITER_E, grp: 'g1' }, { ...LEITER_F, grp: 'g2' }],
+    }
+    expect(liste('a', s).map((c) => [c.name, c.einordnung])).toEqual([['Frida Falk', 'Gruppe 2'], ['Emil Ernst', 'Gruppe 1']])
+    // Gegenprobe: Am Treffpunkt der Versammlung zählt die Gruppe nicht und steht nicht da.
+    const alle = liste('a', { ...s, fsWeeks: [TREFFPUNKTE] })
+    expect(alle.map((c) => c.einordnung)).toEqual([undefined, undefined])
   })
 
   it('„schon heute" nennt den anderen Treffpunkt desselben Wochentags', () => {
     const belegt = TREFFPUNKTE.map((i) => (i.id === 'b' ? { ...i, leader: 'Emil Ernst' } : i))
-    const emil = liste('a', fsDaten(belegt))[0]!
-    expect(emil.name).toBe('Emil Ernst')
-    expect(emil.today.map((h) => h.text)).toEqual([`14:00 · ${DE.fsVers}`])
+    const l = liste('a', fsDaten(belegt))
+    // Wer an dem Tag schon leitet, steht unter denen, die frei sind.
+    expect(l.map((c) => c.name)).toEqual(['Frida Falk', 'Emil Ernst'])
+    expect(l[1]!.today.map((h) => h.text)).toEqual([`14:00 · ${DE.fsVers}`])
   })
 
   it('„schon heute" in Persisch: die Uhrzeit in den Ziffern der Sprache, wie im Kopf des Blatts', () => {
     const belegt = TREFFPUNKTE.map((i) => (i.id === 'b' ? { ...i, leader: 'Emil Ernst' } : i))
-    const emil = liste('a', { ...fsDaten(belegt), lang: 'fa' })[0]!
-    expect(emil.today.map((h) => h.text)).toEqual([`${ziffernDerSprache('14:00', 'fa')} · ${DE.fsVers}`])
+    const emil = liste('a', { ...fsDaten(belegt), lang: 'fa' }).find((c) => c.key === 'l1')
+    expect(emil?.today.map((h) => h.text)).toEqual([`${ziffernDerSprache('14:00', 'fa')} · ${DE.fsVers}`])
   })
 
   it('ein Treffpunkt an einem ANDEREN Wochentag zählt nicht dazu', () => {
     // Wer am Mittwoch leitet, ist am Montag frei — sonst sperrte eine Leitung
     // die ganze Woche.
+    // Er steht aber hinter denen, die noch gar nicht leiten, und die Zeile sagt warum.
     const belegt = TREFFPUNKTE.map((i) => (i.id === 'c' ? { ...i, leader: 'Emil Ernst' } : i))
-    expect(liste('a', fsDaten(belegt))[0]!.today).toEqual([])
+    const l = liste('a', fsDaten(belegt))
+    expect(l.map((c) => c.name)).toEqual(['Frida Falk', 'Emil Ernst'])
+    expect(l[1]!.today).toEqual([])
+    expect(l[1]!.andereTage.map((a) => [a.datum.getDate(), a.aufgaben[0]?.text])).toEqual([[9, `09:00 · ${DE.fsVers}`]])
   })
 
-  it('der eigene Platz zählt nicht als „schon heute"', () => {
+  it('wer den Treffpunkt schon leitet, steht nicht zur Wahl', () => {
     const belegt = TREFFPUNKTE.map((i) => (i.id === 'a' ? { ...i, leader: 'Emil Ernst' } : i))
-    expect(liste('a', fsDaten(belegt))[0]!.today).toEqual([])
+    expect(liste('a', fsDaten(belegt)).map((c) => c.name)).toEqual(['Frida Falk'])
+    // Gegenprobe: Steht der Name als Freitext da, ist es jemand anderes.
+    const gast = TREFFPUNKTE.map((i) => (i.id === 'a' ? { ...i, leader: 'Emil Ernst', lext: true } : i))
+    expect(liste('a', fsDaten(gast)).map((c) => c.key)).toContain('l1')
   })
 
   it('abwesend am Tag DIESES Treffpunkts, nicht irgendwann in der Woche', () => {
@@ -677,13 +798,13 @@ describe('Treffpunkt-Leiter: eigene Liste, eigene Regeln', () => {
     expect(liste('a', fsDaten(eigen)).find((c) => c.key === 'l1')?.today.map((h) => h.text)).toEqual([`14:00 · ${DE.fsVers}`])
   })
 
-  it('ohne „zuletzt" und ohne Punkte — Treffpunkte zählt die Automatik anders', () => {
+  it('ohne die Punkte der Zusammenkünfte — Treffpunkte zählt die Automatik anders', () => {
     // Die Punkte zeigen die Zusammenkunfts-Last (`lastJeZusammenkunft`);
     // Treffpunkte zählen ausdrücklich nicht hinein (`fsLast`). Punkte
     // daneben behaupteten hier etwas, das die Wahl nicht trägt.
     const emil = liste('a', fsDaten()).find((c) => c.key === 'l1')
     expect(emil?.lastJeZusammenkunft).toBeUndefined()
-    expect(emil?.zuletzt).toBeUndefined()
+    expect(emil?.leitungen).toBe(0)
     expect(emil?.sub).toBe(DE.rolleVerk)
   })
 
@@ -763,9 +884,95 @@ describe('Gruppen-Slots liefern Gruppen statt Personen', () => {
       kind: 'helper', wi: 0, tab: 'mid', svc: 'rein', pos: 0,
       priv: null, groups: true, label: 'Reinigung',
     }
-    expect(kandidaten(state, sel, KEINE_ABWESENHEIT, DE, (x) => x).map((c) => c.key)).toEqual(['g1', 'g3'])
-    // Wieder hineingenommen steht sie wieder da — an ihrer Stelle.
-    const zurueck = { ...state, groups: [gruppe(1), gruppe(2, false), gruppe(3)] }
-    expect(kandidaten(zurueck, sel, KEINE_ABWESENHEIT, DE, (x) => x).map((c) => c.key)).toEqual(['g1', 'g2', 'g3'])
+    const keys = (s: KandidatenDaten) => kandidaten(s, sel, KEINE_ABWESENHEIT, DE, (x) => x).map((c) => c.key).sort()
+    expect(keys(state)).toEqual(['g1', 'g3'])
+    // Wieder hineingenommen steht sie wieder da.
+    expect(keys({ ...state, groups: [gruppe(1), gruppe(2, false), gruppe(3)] })).toEqual(['g1', 'g2', 'g3'])
+  })
+
+  it('oben steht als Vorschlag die Gruppe, die „Automatisch" einteilt, darunter die nächsten der Reihe — ohne die, die den Platz hat', () => {
+    const gruppen = [1, 2, 3].map((n) => ({ id: `g${n}`, name: `Gruppe ${n}`, overseerId: null, assistantId: null }))
+    const rein: Service = { key: 'rein', name: 'Reinigung', count: 1, groups: true }
+    const sel: SlotSelection = { kind: 'helper', wi: 0, tab: 'mid', svc: 'rein', pos: 0, priv: null, groups: true, label: 'Reinigung' }
+    for (const start of ['2026-09-07', '2026-09-14', '2026-09-21']) {
+      const week = { ...wocheMitKlasse('', ''), start }
+      const state: KandidatenDaten = { ...daten([week]), services: [rein], groups: gruppen }
+      const automatisch = autoAssignMeeting([week], 0, 'mid', [], [rein], gruppen).weeks
+      const name = automatisch[0]!.mid.helpers.rein![0]!.name
+      const l = kandidaten(state, sel, KEINE_ABWESENHEIT, DE, (x) => x)
+      expect(l.map((c) => c.vorschlag), start).toEqual([true, false, false])
+      expect(l[0]!.name, start).toBe(name)
+      // Danach die Reihe entlang: Auf Gruppe 3 folgt Gruppe 1.
+      expect(l[1]!.name, start).toBe(`Gruppe ${(Number(name.at(-1)) % 3) + 1}`)
+      // Hat sie den Platz, bleiben die anderen — vorgeschlagen wird dann niemand.
+      const besetzt = kandidaten({ ...state, weeks: automatisch }, sel, KEINE_ABWESENHEIT, DE, (x) => x)
+      expect(besetzt.map((c) => [c.name, c.vorschlag]), start).toEqual(l.slice(1).map((c) => [c.name, false]))
+    }
+  })
+})
+
+/**
+ * **„zuletzt vor …" ist die Zahl, nach der sortiert wird** — an einem
+ * Hilfsdienst die in diesem Dienst, am Gespräch die letzte Aufgabe überhaupt.
+ * Zeigte die Zeile am Gespräch den Bereich, stünde wieder „vor 2 Wochen" über
+ * „vor 8 Wochen".
+ */
+describe('„zuletzt" sagt, was an diesem Platz zählt', () => {
+  const [ANNA, BEA] = [person('w1', 'Anna', 'Alt', true, 'schulung', 'schulungPartner', 'svc:mik'), person('w2', 'Bea', 'Brand', true, 'schulung', 'schulungPartner', 'svc:mik')] as const
+  const gespraech = (start: string, fuehrt?: Person, partner?: Person): Week => {
+    const an = (p: Person | undefined) => (p ? { name: `${p.fn} ${p.ln}`, pid: p.id } : { name: '' })
+    return {
+      range: '', book: '', start,
+      mid: { date: '', end: '', helpers: {}, sections: [{ label: 'X', farbe: 'gold', items: [{ iid: start, title: 'Gespräch', names: [{ ...an(fuehrt), bereichsKey: 'schulung' }, { ...an(partner), rolle: 'Partner', bereichsKey: 'schulungPartner' }] }] }] },
+      we: { date: '', end: '', sections: [], helpers: {} },
+    }
+  }
+  // Anna führte vor acht Wochen und war vor drei Partnerin; Bea führte vor vier.
+  const weeks = [gespraech('2026-07-13', ANNA), gespraech('2026-08-10', BEA), gespraech('2026-08-17', undefined, ANNA), gespraech('2026-09-07')]
+  weeks[0]!.we.helpers = { mik: [{ name: 'Bea Brand', pid: BEA.id }] }
+  const liste = (sel: SlotSelection) =>
+    kandidaten(daten(weeks, [ANNA, BEA]), sel, KEINE_ABWESENHEIT, DE, (s) => s).map((c) => [c.name, c.zuletzt])
+
+  it('am Gespräch: Bea wartet länger, auch wenn Anna länger nicht geführt hat', () => {
+    expect(liste({ kind: 'part', wi: 3, tab: 'mid', si: 0, ii: 0, ni: 0, label: '', priv: 'schulung', groups: false })).toEqual([['Bea Brand', 4], ['Anna Alt', 3]])
+  })
+
+  it('am Hilfsdienst: der Dienst selbst — Anna hatte die Mikrofone noch nie', () => {
+    expect(liste({ kind: 'helper', wi: 3, tab: 'mid', svc: 'mik', pos: 0, label: '', priv: 'svc:mik', groups: false })).toEqual([['Anna Alt', undefined], ['Bea Brand', 8]])
+  })
+})
+
+/**
+ * **Aufseher und Gehilfe der reinigenden Gruppe** bekommen einen Hilfsdienst nur
+ * als letzte Wahl. Ohne den Grund stünde jemand ohne eine einzige Aufgabe unter
+ * lauter Leuten mit mehreren.
+ */
+describe('Wer reinigt, steht am Hilfsdienst hinten — und die Zeile sagt warum', () => {
+  const [AUFSEHER, ANDERER] = [person('r1', 'Anton', 'Alt', false, 'svc:mik', 'bibellesung'), person('r2', 'Bernd', 'Brand', false, 'svc:mik', 'bibellesung')] as const
+  const dienste: Service[] = [...DIENSTE, { key: 'rein', name: 'Reinigung', count: 1, groups: true }]
+  const groups = [{ id: 'g1', name: 'Gruppe 1', overseerId: 'r1', assistantId: null }, { id: 'g2', name: 'Gruppe 2', overseerId: null, assistantId: null }]
+  const woche = (reinigt: string, start = '2026-09-07'): Week => ({
+    range: '', book: '', start,
+    mid: { date: '', end: '', sections: [], helpers: { mik: [], rein: [{ name: reinigt }] } },
+    we: { date: '', end: '', sections: [], helpers: {} },
+  })
+  const vorwoche = (): Week => ({ ...woche('', '2026-08-31'), mid: { date: '', end: '', sections: [], helpers: { mik: [{ name: 'Bernd Brand', pid: 'r2' }] } } })
+  const MIK: SlotSelection = { kind: 'helper', wi: 1, tab: 'mid', svc: 'mik', pos: 0, label: '', priv: 'svc:mik', groups: false }
+  const liste = (reinigt: string, dev?: Week['dev']) =>
+    kandidaten(
+      { ...daten([vorwoche(), { ...woche(reinigt), dev }], [AUFSEHER, ANDERER]), services: dienste, groups },
+      MIK, KEINE_ABWESENHEIT, DE, (s) => (s === 'Reinigung' ? 'Cleaning' : s.replace('Gruppe', 'Group')),
+    ).map((c) => [c.name, c.einordnung])
+
+  it('mit Dienst und Gruppe in der Sprache des Lesers', () => {
+    expect(liste('Gruppe 1')).toEqual([['Bernd Brand', undefined], ['Anton Alt', 'Cleaning: Group 1']])
+  })
+
+  it('Gegenprobe: Reinigt eine andere Gruppe, steht er mit weniger Aufgaben oben, ohne Zusatz', () => {
+    expect(liste('Gruppe 2')).toEqual([['Anton Alt', undefined], ['Bernd Brand', undefined]])
+  })
+
+  it('fällt die Zusammenkunft aus, reinigt niemand', () => {
+    expect(liste('Gruppe 1', { mid: { cancelled: true } })).toEqual([['Anton Alt', undefined], ['Bernd Brand', undefined]])
   })
 })

@@ -1,7 +1,7 @@
 /**
  * Einen Platz von Hand besetzen und lesen: setzen und leeren, was jemand in
  * der Zusammenkunft schon hat, welche Plätze sich geändert haben und wann
- * jemand zuletzt in einem Bereich dran war.
+ * jemand zuletzt dran war.
  */
 
 import { allePlaetze, platzKey, type Platz } from '../plaetze'
@@ -16,8 +16,9 @@ import {
   titelSprache,
   type Zuteilung,
 } from '../helpers'
-import { wochenAbstand } from '../auslastung'
+import { abstandMerken, type Abstaende } from '../auslastung'
 import { reihumGeplant } from '../gedaechtnismahl'
+import { wochenZwischen } from '../meeting-dates'
 import { ratgeberKey } from '../../../supabase/functions/_shared/aufgaben-schluessel.ts'
 import { folgtAuswahlDemVorsitz, folgtDemVorsitzIn, istAuswahlDerVorsitz, vorsitzPlatz } from './vorsitz'
 import type {
@@ -33,44 +34,55 @@ import type {
   Week,
 } from '../types'
 
-/**
- * Der Aufgabenbereich eines Platzes, wie ihn `assignmentDistance` je Bereich
- * führt — und die Auswertung zählt.
- */
+/** Der Aufgabenbereich eines Platzes — nach ihm zählen die Wartezeiten und die Auswertung. */
 export function bereichVon(platz: Platz): string | undefined {
   if (platz.art === 'helper') return serviceQualKey(platz.svc.key)
   return platz.art === 'ratgeber' ? 'ratgeber' : platz.slot.bereichsKey
 }
 
+/** Wann jede Person (nach Id) rund um die geplante Woche dran ist — in allem, nur in den Programmpunkten, je Aufgabenbereich. */
+export interface Einteilungen {
+  gesamt: Map<string, Abstaende>
+  aufgaben: Map<string, Abstaende>
+  jeBereich: Map<string, Map<string, Abstaende>>
+}
+
 /**
- * **Wann war jemand zuletzt in diesem Bereich dran?** — je Person die Wochen
- * vor der geplanten, in der er zuletzt einen Platz dieses Bereichs hatte: das
- * „zuletzt vor 12 Wochen" im Zuteilen-Blatt.
+ * **Wann war jemand zuletzt dran, und wann ist er es wieder?** — über alle
+ * geladenen Wochen, gezählt wie die Last (`auslastung.ts`): beide Räume, der
+ * Ratgeber, die Hilfsdienste bis zur eingestellten Platzzahl. Nur, was reihum
+ * geplant wird: keine ausgefallene Zusammenkunft, nicht das Gedächtnismahl.
  *
- * Anders als `assignmentDistance` nur **davor**: Was danach schon geplant ist,
- * ist kein „zuletzt". Und nur Zusammenkünfte, die stattfanden — wie dort ohne
- * das Gedächtnismahl. Wer im geladenen Bestand davor nie dran war, fehlt.
+ * Gemessen wird in Wochen, nicht in Einträgen — sonst zählte eine fehlende Woche
+ * als Nachbarwoche.
+ *
+ * Nach diesen Zahlen wählt die Automatik bei gleicher Last, und dieselben stehen
+ * im Zuteilen-Blatt unter dem Namen („zuletzt vor 12 Wochen").
  */
-export function zuletztImBereich(
+export function einteilungen(
   weeks: readonly Week[],
   wi: number,
-  bereich: string,
   services: readonly Service[],
   wer: (z: Zuteilung | undefined) => string | undefined,
-): Map<string, number> {
-  const out = new Map<string, number>()
+): Einteilungen {
+  const out: Einteilungen = { gesamt: new Map(), aufgaben: new Map(), jeBereich: new Map() }
   const ziel = weeks[wi]
   if (!ziel) return out
-  const zielMs = Date.parse(ziel.start)
   for (const week of weeks) {
-    if (!(Date.parse(week.start) < zielMs)) continue
-    const d = wochenAbstand(week, ziel)
+    const versatz = wochenZwischen(ziel.start, week.start)
+    if (!versatz) continue
     for (const tab of MEETING_TABS) {
       if (!reihumGeplant(week, tab)) continue
       for (const platz of allePlaetze(week[tab], services)) {
-        if (bereichVon(platz) !== bereich) continue
         const id = wer(platz.slot)
-        if (id && (out.get(id) ?? Infinity) > d) out.set(id, d)
+        if (!id) continue
+        abstandMerken(out.gesamt, id, versatz)
+        if (platz.art !== 'helper') abstandMerken(out.aufgaben, id, versatz)
+        const bereich = bereichVon(platz)
+        if (!bereich) continue
+        const liste = out.jeBereich.get(bereich) ?? new Map<string, Abstaende>()
+        out.jeBereich.set(bereich, liste)
+        abstandMerken(liste, id, versatz)
       }
     }
   }

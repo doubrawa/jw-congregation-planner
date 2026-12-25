@@ -31,6 +31,7 @@ import type {
 import { AssignSheet } from './AssignSheet'
 import { punktKey } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
 import { privSetzen } from '../data/helpers'
+import { wochenHer } from '../i18n/relative-time'
 import { zahlBinden } from '../i18n/zahl-binden'
 
 /**
@@ -232,6 +233,28 @@ describe('Die Kandidatenliste', () => {
     const zaehler = container.querySelector('.zuteilen-zaehler')?.textContent
     expect(zaehler).toContain(fill(t.mitBereichN, { n: 2 }))
     expect(zaehler).toContain(fill(t.aufgabenInWochen, { w: LOAD_WEEKS }))
+  })
+
+  it('wer den Platz hat, steht nur oben in der Karte — bei der Zahl des Bereichs zählt er mit', () => {
+    const w = woche('2026-09-07')
+    Object.assign(schuelerPlatz(w), { name: 'Bernd Brand', pid: 'p-b' })
+    const { container } = zeige(SEL_SCHUELER, { weeks: [w] })
+    expect(container.querySelector('.zuteilen-aktuell .zuteilen-name')?.textContent).toBe('Bernd Brand')
+    expect(namen(container)).toEqual(['Anton Alt'])
+    expect(container.querySelector('.zuteilen-zaehler')?.textContent).toContain(fill(t.mitBereichN, { n: 2 }))
+  })
+
+  it('wer am Hilfsdienst letzte Wahl ist, weil seine Gruppe reinigt: Die Zeile nennt den Grund zuerst', () => {
+    const w = woche('2026-09-07')
+    w.mid.helpers.rein = [{ name: 'Gruppe 1' }]
+    const vorher = woche('2026-08-31')
+    vorher.mid.helpers.mik = [{ name: 'Anton Alt', pid: 'p-a' }]
+    const groups: Group[] = [{ id: 'g1', name: 'Gruppe 1', overseerId: 'p-a', assistantId: null }]
+    const { container } = zeige({ ...SEL_HELFER, wi: 1 } as SlotSelection, { weeks: [vorher, w], groups })
+    expect(namen(container)).toEqual(['Bernd Brand', 'Anton Alt'])
+    expect(info(zeile(container, 'Anton Alt')).textContent).toBe(
+      `Reinigung: Gruppe 1 · ${fill(t.zuletztWann, { wann: wochenHer(1, 'de') })}`,
+    )
   })
 
   it('oben steht der Vorschlag — der eine, den „Automatisch" nähme', () => {
@@ -519,7 +542,7 @@ describe('Der Redner-Platz ist Gastredner und eigener Redner zugleich (T29)', ()
     // Stellung (Betreiber, 4.10.2026).
     const DIETER: Person = { ...person('p-d', 'Dieter', 'Dietz'), role: 'aeltester' }
     const { container } = zeige(SEL_REDNER(), { persons: [...PERSONEN, DIETER] })
-    expect(namen(container)).toEqual(['Anton Alt', 'Bernd Brand', 'Dieter Dietz'])
+    expect(namen(container).sort()).toEqual(['Anton Alt', 'Bernd Brand', 'Dieter Dietz'])
     // „Mit diesem Aufgabenbereich" stimmte hier nicht — die Zahl fehlt.
     expect(container.querySelector('.zuteilen-zaehler')?.textContent).not.toContain(fill(t.mitBereichN, { n: 3 }))
   })
@@ -756,9 +779,17 @@ describe('Ein Gruppen-Slot ohne angelegte Gruppen bleibt nicht wortlos', () => {
     expect(zeilen(container)).toHaveLength(2)
     expect(container.querySelector('.zuteilen-suche')).toBeNull()
     expect(container.querySelector('.zuteilen-last')).toBeNull()
-    fireEvent.click(zeilen(container)[0]!)
+    fireEvent.click(zeile(container, 'Gruppe 1'))
     // Eine Gruppe ist keine Person — eine pid gäbe es nicht, und sie stünde falsch.
     expect(dispatch).toHaveBeenCalledWith({ type: 'assign', name: 'Gruppe 1', pid: undefined })
+  })
+
+  it('hat die einzige Gruppe den Platz, ist die Liste leer — aber es fehlt nichts, also kein Hinweis', () => {
+    const w = woche('2026-09-07')
+    w.mid.helpers.rein = [{ name: 'Gruppe 1' }]
+    const { container } = zeige(SEL_GRUPPE, { weeks: [w], groups: [{ id: 'g1', name: 'Gruppe 1', overseerId: null, assistantId: null }] })
+    expect(zeilen(container)).toHaveLength(0)
+    expect(container.querySelector('.sheet-empty')).toBeNull()
   })
 
   it('bei einem gewöhnlichen Dienst kommt der Hinweis nicht — dort ist Leere etwas anderes', () => {
@@ -802,8 +833,8 @@ describe('Der Treffpunkt-Leiter kennt denselben Doppelweg', () => {
   const FS_WOCHE = [[{ id: 'f1', ruleId: 'r1', wd: 6, time: '09:30', place: 'Saal', leader: '', grp: null }]]
   const SEL_FS: SlotSelection = { kind: 'fs', wi: 0, instId: 'f1', label: 'Treffpunkt', priv: 'treffpunkt' } as SlotSelection
 
-  const mitTreffpunkt = (over: Partial<AppState> = {}) =>
-    zeige(SEL_FS, {
+  const mitTreffpunkt = (over: Partial<AppState> = {}, wi = 0) =>
+    zeige({ ...SEL_FS, wi }, {
       fsWeeks: FS_WOCHE as unknown as AppState['fsWeeks'],
       persons: [person('p-t', 'Theo', 'Treff', 'treffpunkt')],
       ...over,
@@ -816,6 +847,25 @@ describe('Der Treffpunkt-Leiter kennt denselben Doppelweg', () => {
   it('nennt im Kopf Zeit und Ort statt der Zusammenkunft', () => {
     const { container } = mitTreffpunkt()
     expect(container.querySelector('.sheet-sub')?.textContent).toBe('09:30 · Saal')
+  })
+
+  it('rechts steht, wie oft jemand in zwölf Wochen geleitet hat, darunter wann zuletzt, wann wieder und was diese Woche sonst noch', () => {
+    const [inst] = FS_WOCHE[0]!
+    const theo = { leader: 'Theo Treff', lpid: 'p-t' }
+    const { container } = mitTreffpunkt({
+      weeks: ['2026-08-24', '2026-09-07', '2026-09-14'].map((start) => woche(start)),
+      week: 1,
+      fsWeeks: [[{ ...inst, ...theo }], [inst, { ...inst, id: 'f2', wd: 3, time: '14:00', ...theo }], [{ ...inst, ...theo }]] as unknown as AppState['fsWeeks'],
+    }, 1)
+    expect(container.querySelector('.zuteilen-zaehler')?.textContent).toContain(fill(t.aufgabenInWochen, { w: 12 }))
+    const zahl = container.querySelector('.zuteilen-leitungen')
+    expect(zahl?.textContent).toBe('2')
+    expect(zahl?.getAttribute('aria-label')).toBe(fill(t.aufgabenInW, { n: 2, w: 12 }))
+    expect(info(zeilen(container)[0]!).textContent).toBe(
+      `${fill(t.zuletztWann, { wann: wochenHer(2, 'de') })} · ${fill(t.naechstesWann, { wann: wochenHer(-1, 'de') })} · Mi 14:00 · ${t.fsVers}`,
+    )
+    // Die Spur der Zusammenkünfte gehört nicht hierher.
+    expect(container.querySelector('.zuteilen-last')).toBeNull()
   })
 
   it('ohne Ort nur die Zeit — kein Punkt am Ende, auch wenn nur Leerzeichen dastehen', () => {
@@ -1038,7 +1088,8 @@ describe('Planer-Notiz beim Zuteilen', () => {
     // Gegenprobe: Ohne Ansicht sieht derselbe Admin sie.
     cleanup()
     const admin = zeige(SEL_SCHUELER, { planerNotizen: NOTIZEN, weeks: [mitBernd()], groups })
-    expect(admin.container.querySelectorAll('.zuteilen-notiz')).toHaveLength(2)
+    // Oben in der Karte: Bernd hat den Platz und steht deshalb nicht in der Liste.
+    expect(admin.container.querySelectorAll('.zuteilen-aktuell .zuteilen-notiz')).toHaveLength(1)
   })
 
   it('ein Platz, den eine Gruppe besetzt (Reinigung), trägt keine Notiz — auch nicht bei gleicher Kennung', () => {

@@ -60,7 +60,7 @@ export function relativeDayLabel(
  * grammatisch richtige Form bekommt; immer mit Zahl (`numeric: 'always'`),
  * denn „zuletzt letzte Woche" sagt niemand. '' wenn Intl die Sprache nicht
  * kennt — dann lässt das Blatt die Angabe weg. Zahl und Wort gebunden wie bei
- * `relativeDayLabel` (T128).
+ * `relativeDayLabel` (T128). Negativ heißt: noch hin („in 3 Wochen").
  */
 export function wochenHer(wochen: number, lang: Lang): string {
   const locale = LOCALES[lang] ?? lang

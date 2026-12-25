@@ -86,6 +86,8 @@ export const BLATT_ZUSTAENDE = [
   { name: 'Tauschen', zustand: 's=aufgaben&pl=0&me=p12&blatt=tausch', warten: '.tausch-blatt' },
   { name: 'S-89', zustand: 's=aufgaben&pl=0&me=p9&blatt=s89', warten: '.s89-box' },
   { name: 'Zuteilen', zustand: 's=planen&tab=mid&me=p9&blatt=zuteilen', warten: '.zuteilen-zeile' },
+  // Am Treffpunkt steht rechts eine Zahl statt der Punkte, und die Zeilen sind die längsten.
+  { name: 'Treffpunkt-Leiter', zustand: 's=planen&tab=fs&w=3&blatt=leiter', warten: '.zuteilen-leitungen' },
   { name: 'Sprache', zustand: 's=einstellungen&blatt=sprache', warten: '.lang-list' },
   { name: 'Übernehmen', zustand: 's=freie&pl=0&me=p9&blatt=uebernehmen', warten: '.sheet-inhalt.uebernehmen' },
   { name: 'Planer-Notizen', zustand: 's=planen&tab=mid&blatt=notizen', warten: '.notiz-hinweis-liste' },

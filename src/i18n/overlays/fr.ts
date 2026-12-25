@@ -203,6 +203,7 @@ export default {
   "aufgabenInWochen": "Attributions sur {w} semaines",
   "vorschlag": "Suggestion",
   "zuletztWann": "dernière fois {wann}",
+  "naechstesWann": "prochaine fois {wann}",
   "abwesendZeitraum": "absence\u00a0: {zeitraum}",
   "zuteilenLeer": "Choisis une place dans le programme pour l’attribuer.",
   "toastWillkommen": "Bienvenue, {name}\u00a0!",

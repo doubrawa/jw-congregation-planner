@@ -203,6 +203,7 @@ export default {
   "aufgabenInWochen": "Incarichi in {w} settimane",
   "vorschlag": "Suggerimento",
   "zuletztWann": "l’ultima volta {wann}",
+  "naechstesWann": "la prossima volta {wann}",
   "abwesendZeitraum": "assente {zeitraum}",
   "zuteilenLeer": "Scegli un posto nel programma per assegnarlo.",
   "toastWillkommen": "Ti diamo il benvenuto, {name}!",

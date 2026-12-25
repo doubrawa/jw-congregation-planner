@@ -203,6 +203,7 @@ export default {
   "aufgabenInWochen": "Zadania w {w} tygodniach",
   "vorschlag": "Propozycja",
   "zuletztWann": "ostatnio {wann}",
+  "naechstesWann": "następnym razem {wann}",
   "abwesendZeitraum": "nieobecność: {zeitraum}",
   "zuteilenLeer": "Wybierz miejsce w programie, aby je obsadzić.",
   "toastWillkommen": "Witaj, {name}!",

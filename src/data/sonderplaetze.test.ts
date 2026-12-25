@@ -4,7 +4,7 @@ import { KEINE_EINSCHRAENKUNGEN } from './einschraenkungen'
 import { lastJeZusammenkunft, partWorkload } from './auslastung'
 import { bedarfJeBereich, engpaesse } from './bedarf'
 import { emptyQualifications, isSong, privSetzen } from './helpers'
-import { autoAssignMeeting, rangfolgeFuer } from './planung/automatik'
+import { autoAssignMeeting, platzRang } from './planung/automatik'
 import { assignmentsInMeeting } from './planung/zuteilen'
 import { kandidaten, type KandidatenDaten } from '../planen/kandidaten'
 import { DE } from '../i18n/de'
@@ -113,7 +113,7 @@ describe('Was dem Vorsitz folgt — Anfangsgebet und Vortrag des Vorsitzenden', 
   it('… und folgt dabei der Person am Vorsitz, nicht der Rangfolge', () => {
     // Nach der Rangfolge käme „vorsitz" zuerst (Name), am Vorsitz steht „zweiter".
     const w = woche(dienstag(ZWEITER))
-    expect(rangfolgeFuer([w], VORTRAG, [VORSITZ, ZWEITER], [], [], KEINE_ABWESENHEIT, KEINE_EINSCHRAENKUNGEN).map((p) => p.id)).toEqual(['zweiter'])
+    expect(platzRang([w], VORTRAG, [VORSITZ, ZWEITER], [], [], KEINE_ABWESENHEIT, KEINE_EINSCHRAENKUNGEN).rangfolge.map((p) => p.id)).toEqual(['zweiter'])
   })
 
   /*
@@ -150,16 +150,18 @@ describe('Was dem Vorsitz folgt — Anfangsgebet und Vortrag des Vorsitzenden', 
     expect(assignmentsInMeeting(mid, VORSITZ, [], VORSITZ_PLATZ)).toHaveLength(1)
   })
 
-  it('im Blatt des Vorsitzes rutscht der Vorsitzende mit Gebet nicht zu denen, die schon dran sind', () => {
-    // Hinweis und Stufe hingen am selben „heute schon dran": Mit seinem eigenen
-    // Gebet stand der Vorsitzende unter dem, der die Besprechung hält.
+  it('im Blatt des Vorsitzes rutscht, wer das Gebet hat, nicht zu denen, die schon dran sind', () => {
+    // Mit dem Vorsitz wäre sein Gebet eine Aufgabe. Hinge die Stufe trotzdem am
+    // „heute schon dran", stünde er unter dem, der die Besprechung hält.
     const DRITTER = person('dritter', false, 'vorsitzMid')
+    const BETER = person('beter', false, 'vorsitzMid')
     const mid = dienstag(VORSITZ)
-    setze(mid, 0, 0, 1, VORSITZ) // das Anfangsgebet, wie von der Automatik gekoppelt
+    setze(mid, 0, 0, 1, BETER)
     setze(mid, 1, 0, 0, DRITTER) // die Besprechung
-    const kandidatenListe = liste([woche(mid)], [DRITTER, VORSITZ, ZWEITER], VORSITZ_PLATZ)
-    expect(kandidatenListe.map((c) => c.key)).toEqual(['zweiter', 'vorsitz', 'dritter'])
-    expect(kandidatenListe.find((c) => c.key === 'vorsitz')?.today).toEqual([])
+    const kandidatenListe = liste([woche(mid)], [DRITTER, VORSITZ, BETER, ZWEITER], VORSITZ_PLATZ)
+    // Der Vorsitzende selbst fehlt: Gefragt ist, wer übernimmt.
+    expect(kandidatenListe.map((c) => c.key)).toEqual(['zweiter', 'beter', 'dritter'])
+    expect(kandidatenListe.find((c) => c.key === 'beter')?.today).toEqual([])
     // Gegenprobe: Wer am selben Tag die Besprechung hält, steht als „heute schon dran" da.
     expect(kandidatenListe.find((c) => c.key === 'dritter')?.today).toHaveLength(1)
   })
@@ -189,11 +191,11 @@ describe('Was dem Vorsitz folgt — Anfangsgebet und Vortrag des Vorsitzenden', 
       { ...woche(dienstag()), start: '2026-09-07' },
     ]
     const sel = { ...BESPRECHUNG, wi: 2 }
-    expect(rangfolgeFuer(weeks, sel, [A, B], [], [], KEINE_ABWESENHEIT, KEINE_EINSCHRAENKUNGEN).map((p) => p.id)).toEqual(['a', 'b'])
+    expect(platzRang(weeks, sel, [A, B], [], [], KEINE_ABWESENHEIT, KEINE_EINSCHRAENKUNGEN).rangfolge.map((p) => p.id)).toEqual(['a', 'b'])
     // Gegenprobe: Hält A in der zweiten Woche statt B die Besprechung, hat er
     // zwei Aufgaben und B eine — dann ist B vorn.
     setze(weeks[1]!.mid, 1, 0, 0, A)
-    expect(rangfolgeFuer(weeks, sel, [A, B], [], [], KEINE_ABWESENHEIT, KEINE_EINSCHRAENKUNGEN).map((p) => p.id)).toEqual(['b', 'a'])
+    expect(platzRang(weeks, sel, [A, B], [], [], KEINE_ABWESENHEIT, KEINE_EINSCHRAENKUNGEN).rangfolge.map((p) => p.id)).toEqual(['b', 'a'])
   })
 })
 
@@ -267,7 +269,7 @@ describe('Am Wochenende liest der Vorsitzende den Wachtturm (T131)', () => {
     // Der Bedarf zählt den Leser wie jeden Platz …
     expect(bedarfJeBereich(we, []).get('leser')).toBe(1)
     // … das Blatt schlägt vor wie sonst, nicht den Vorsitzenden …
-    expect(rangfolgeFuer([w], LESER_PLATZ, [VORSITZ_WE, LESER], [], [], KEINE_ABWESENHEIT, KEINE_EINSCHRAENKUNGEN).map((p) => p.id)).toEqual(['leser'])
+    expect(platzRang([w], LESER_PLATZ, [VORSITZ_WE, LESER], [], [], KEINE_ABWESENHEIT, KEINE_EINSCHRAENKUNGEN).rangfolge.map((p) => p.id)).toEqual(['leser'])
     // … und bei ihm stehen Vorsitz und Leitung als „heute schon dran".
     expect(assignmentsInMeeting(we, VORSITZ_WE, [], LESER_PLATZ)).toHaveLength(2)
   })
@@ -367,7 +369,7 @@ describe('Der Ratgeber der Zusätzlichen Klasse — nur Brüder', () => {
   it('das Zuteilen-Blatt bietet sie nicht an und schlägt sie nicht vor', () => {
     const w = woche(mitRatgeber())
     expect(liste([w], [SCHWESTER, BRUDER], RATGEBER).map((c) => c.key)).toEqual(['bruder'])
-    expect(rangfolgeFuer([w], RATGEBER, [SCHWESTER, BRUDER], [], [], KEINE_ABWESENHEIT, KEINE_EINSCHRAENKUNGEN).map((p) => p.id)).toEqual(['bruder'])
+    expect(platzRang([w], RATGEBER, [SCHWESTER, BRUDER], [], [], KEINE_ABWESENHEIT, KEINE_EINSCHRAENKUNGEN).rangfolge.map((p) => p.id)).toEqual(['bruder'])
   })
 
   it('der eigene Ratgeber-Platz ist dort kein „heute schon dran"', () => {

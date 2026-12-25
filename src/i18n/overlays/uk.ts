@@ -203,6 +203,7 @@ export default {
   "aufgabenInWochen": "Завдання за {w} тижнів",
   "vorschlag": "Пропозиція",
   "zuletztWann": "востаннє {wann}",
+  "naechstesWann": "наступного разу {wann}",
   "abwesendZeitraum": "відсутність: {zeitraum}",
   "zuteilenLeer": "Виберіть місце в програмі, щоб призначити на нього.",
   "toastWillkommen": "Ласкаво просимо, {name}!",
