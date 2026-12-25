@@ -13181,7 +13181,7 @@ Postgres nimmt die Bedingung mit der Spalte still mit.
 
 ## Aufgenommen am 25. Dezember 2026 — Zuteilen: durchgehend sortiert (T246)
 
-### T246 · Oben der Vorschlag, darunter der jeweils Nächstbeste 🔧 ✅ umgesetzt (25. Dezember 2026), noch nicht ausgerollt
+### T246 · Oben der Vorschlag, darunter der jeweils Nächstbeste 🔧 ✅ umgesetzt und ausgerollt (25. Dezember 2026)
 
 Betreiber: „check mal die vorschläge beim zuteilen. es sollte so sein das die
 möglichen zuteilungen sortiert sind. ganz oben der vorschlag und dann sortiert
@@ -13248,6 +13248,15 @@ im Jahr), weil sie die meisten Bereiche haben.
 
 **Offen (älter, nicht angefasst):** Stellt man die Reinigung auf zwei Plätze,
 trägt „Automatisch" zweimal dieselbe Gruppe ein.
+
+**Am selben Tag ausgerollt** (`8e0fc0ad`; nur das Frontend, keine Migration,
+keine Function) und live geprüft: die CI grün (Bauen, Ausrollen, Pages,
+Laufzeit-Messung im Kernsatz mit 210 Läufen ohne Befund),
+`ausrollen-pruefen.mjs` ohne Abweichung, `sw.js` meldet `shell-8e0fc0a`, das
+ausgelieferte Bündel trägt den neuen Text und die Zahl der Leitungen, und in
+echtem Chrome startet die Seite mit leerer Konsole. Offen: die volle
+Laufzeit-Messung in allen zwölf Sprachen über die ganze App und der Blick am
+echten Gerät.
 
 ## Was bewusst offen bleibt
 
