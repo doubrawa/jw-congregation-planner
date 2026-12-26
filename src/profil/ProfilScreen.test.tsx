@@ -50,6 +50,12 @@ vi.mock('../components/usePush', () => ({
   useInstallAvailable: () => installAvail.wert,
 }))
 
+const kalenderStand = vi.fn(async () => ({ erstelltAt: '2026-11-22T10:00:00Z', abgerufenAt: null }) as null | { erstelltAt: string; abgerufenAt: null })
+vi.mock('../lib/kalender', async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
+  kalenderStand: () => kalenderStand(),
+}))
+
 const { ProfilScreen } = await import('./ProfilScreen')
 
 const t = dict('de')
@@ -504,5 +510,16 @@ describe('Ansicht zum Testen (T124)', () => {
     expect(container.querySelector('.profil-verwaltung')).toBeNull()
     fireEvent.change(stufen!, { target: { value: 'admin' } })
     expect(dispatch).toHaveBeenCalledWith({ type: 'setAnsicht', ansicht: null })
+  })
+})
+
+describe('Zettel und Link sperren', () => {
+  it('sperrt das Kalender-Abo mit: Die Kalender-Karte bietet danach das Abonnieren an', async () => {
+    const { container } = zeige()
+    await waitFor(() => expect(knopf(container, t.kalenderAbonnieren)).toBeUndefined())
+    kalenderStand.mockResolvedValue(null)
+    fireEvent.click(knopf(container, t.zugangSperren)!)
+    bestaetigen(knopf(container, t.zugangSperrenSicher))
+    await waitFor(() => expect(knopf(container, t.kalenderAbonnieren)).toBeDefined())
   })
 })

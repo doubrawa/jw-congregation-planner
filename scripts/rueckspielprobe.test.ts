@@ -33,11 +33,11 @@ const VOR_E4 = {
   },
 }
 
-describe('rueckspielprobe — eine Sicherung von vor E4', () => {
-  it('geht zurück: Fehlt eine Spalte in der Sicherung, gilt ihr Standardwert', () => {
+/** Die Probe als eigener Prozess über diese Sicherung. */
+function probe(sicherung: unknown): void {
     const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'rueckspielprobe-'))
     const datei = path.join(ordner, 'sicherung.json')
-    fs.writeFileSync(datei, JSON.stringify(VOR_E4))
+    fs.writeFileSync(datei, JSON.stringify(sicherung))
     try {
       const lauf = spawnSync(process.execPath, ['scripts/rueckspielprobe.mjs', datei], { cwd: REPO, encoding: 'utf8' })
       expect(lauf.stderr).toBe('')
@@ -46,5 +46,56 @@ describe('rueckspielprobe — eine Sicherung von vor E4', () => {
     } finally {
       fs.rmSync(ordner, { recursive: true, force: true })
     }
+}
+
+describe('rueckspielprobe — eine Sicherung von vor E4', () => {
+  it('geht zurück: Fehlt eine Spalte in der Sicherung, gilt ihr Standardwert', () => {
+    probe(VOR_E4)
+  }, 120_000)
+})
+
+/**
+ * **Was die Datenbank beim Einspielen selbst schreibt.** Zu jeder offenen
+ * Absage legt ein Trigger die Zeile in `absagen` an, und beim Nachtragen der
+ * Gruppe nimmt ein anderer das Amt in einer fremden Gruppe. Die Probe
+ * vergleicht dort die Werte — zurückgekommen ist, was in der Sicherung steht.
+ */
+describe('rueckspielprobe — eine offene Absage', () => {
+  const GRUPPE = '00000000-0000-4000-8000-0000000000d4'
+  const zusage = (n: number, task_key: string) => ({
+    id: `00000000-0000-4000-8000-0000000000e${n}`, congregation_id: CONG, user_id: KONTO, task_key, status: 'verhindert',
+  })
+  const person = { id: PERSON, congregation_id: CONG, fn: 'Probe', ln: 'Eins' }
+
+  it('geht zurück — mit dem Zeitpunkt und dem Vermerk „gemeldet" der Sicherung, ohne eine Absage, die sie nicht führt', () => {
+    probe({
+      ...VOR_E4,
+      tabellen: {
+        congregations: VOR_E4.tabellen.congregations,
+        persons: [{ ...person, grp: null }],
+        members: [{ user_id: KONTO, congregation_id: CONG, person_id: PERSON, admin: true, email: '' }],
+        confirmations: [zusage(1, '2099-01-05|mid|gebet'), zusage(2, '2099-01-05|mid|lesung')],
+        absagen: [
+          {
+            congregation_id: CONG, person_id: PERSON, task_key: '2099-01-05|mid|gebet', woche: '2099-01-05',
+            created_at: '2026-11-01T10:00:00+00:00', gemeldet_am: '2026-11-01T11:00:00+00:00',
+          },
+        ],
+      },
+    })
+  }, 120_000)
+
+  it('ein Amt außerhalb der eigenen Gruppe bleibt, wie gesichert', () => {
+    probe({
+      ...VOR_E4,
+      tabellen: {
+        congregations: VOR_E4.tabellen.congregations,
+        persons: [{ ...person, grp: GRUPPE }],
+        groups: [
+          { id: GRUPPE, congregation_id: CONG, name: 'Gruppe 1', position: 0 },
+          { id: '00000000-0000-4000-8000-0000000000d5', congregation_id: CONG, name: 'Gruppe 2', position: 1, overseer_id: PERSON },
+        ],
+      },
+    })
   }, 120_000)
 })

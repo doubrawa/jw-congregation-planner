@@ -4,6 +4,7 @@ import { KEINE_EINSCHRAENKUNGEN } from './einschraenkungen'
 import { emptyQualifications, ROLE_GUEST_SPEAKER, ROLE_OWN_SPEAKER } from './helpers'
 import { montagNach, tagNach } from './meeting-dates'
 import { openingSongNr, TALK_PLACEHOLDER } from './meeting-edit'
+import type { VorgemerkterAnlass } from './vorgemerkte-anlaesse'
 import { neueWocheEinordnen } from './neue-woche'
 import type { Meeting, MeetingTimes, PartItem, Person, Week } from './types'
 import {
@@ -97,6 +98,7 @@ const ZEITEN: MeetingTimes = { mid: { wd: 2, time: '19:00' }, we: { wd: 0, time:
 const kontext = (weeks: Week[], vormerkungen: VorgemerkterVortrag[] = [], zeiten = ZEITEN, heute = HEUTE) => ({
   weeks,
   vormerkungen,
+  vorgemerkteAnlaesse: [],
   persons: PERSONEN,
   zeiten,
   heute,
@@ -227,6 +229,35 @@ describe('Vorschau: Wochen, die es noch nicht gibt', () => {
       [W0, 'entfaellt', true],
       [W5, 'entfaellt', false],
     ])
+  })
+})
+
+describe('Vorschau: Wochen mit vorgemerktem Anlass', () => {
+  const mit = (anlass: Omit<VorgemerkterAnlass, 'id' | 'woche'>, vormerkungen: VorgemerkterVortrag[] = []) =>
+    vortragsplanVorschau(plan([gast(W5)], W5, sonntag(W5)), {
+      ...kontext([], vormerkungen),
+      vorgemerkteAnlaesse: [{ id: 'a1', woche: W5, ...anlass }],
+    }).zeilen.map((z) => [z.art, z.grund, z.angelegt])
+
+  it('werden wie geholte Sonderwochen genannt, nicht als „neu" angekündigt', () => {
+    expect(mit({ art: 'co' })).toEqual([['uebersprungen', 'kreisaufseher', false]])
+    expect(mit({ art: 'kongress', von: sonntag(W5) })).toEqual([['uebersprungen', 'kongress', false]])
+    expect(mit({ art: 'mem', von: sonntag(W5) })).toEqual([['uebersprungen', 'gedaechtnismahl', false]])
+  })
+
+  it('Gegenprobe: Ein Gedächtnismahl unter der Woche lässt dem Wochenende seinen Vortrag', () => {
+    expect(mit({ art: 'mem', von: tagNach(W5, 2) })).toEqual([['neu', undefined, false]])
+  })
+
+  it('nennt die Datei dort nichts mehr, entfällt die alte Vormerkung wie sonst', () => {
+    const alt: VorgemerkterVortrag = {
+      id: 'v1', woche: W5, redner: 'Max Mustermann', versammlung: 'Musterstadt', eigener: false, pid: null, thema: '', lied: '',
+    }
+    const v = vortragsplanVorschau(plan([], W5, sonntag(W5)), {
+      ...kontext([], [alt]),
+      vorgemerkteAnlaesse: [{ id: 'a1', woche: W5, art: 'co' }],
+    })
+    expect(v.zeilen.map((z) => z.art)).toEqual(['entfaellt'])
   })
 })
 

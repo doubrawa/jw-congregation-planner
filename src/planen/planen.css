@@ -175,6 +175,11 @@
   font-weight: 600;
 }
 
+/* Eine Absage trägt ihren Knopf zum Platz in der dritten Spalte. */
+.klaeren-zeile[data-art='absage'] {
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+}
+
 /* Wo die offenen Plätze sind — unter der Zahl. */
 .klaeren-wo {
   display: block;
@@ -1384,6 +1389,20 @@
 .planen-leiste > .aktion-neben {
   border: 0;
   color: var(--leiste-text);
+}
+
+/* Warum hier nicht gesendet wird (Ansicht als andere Stufe): eine eigene Zeile
+   unter „Automatisch". */
+.planen-ansicht-satz {
+  flex-basis: 100%;
+  max-width: 34ch;
+}
+
+.planen-leiste > .planen-ansicht-satz {
+  max-width: none;
+  padding: 4px 14px;
+  color: var(--leiste-text);
+  text-align: center;
 }
 
 /* Über der Leiste, nicht auf ihr: Eine Meldung nach „Automatisch" verdeckte

@@ -15,9 +15,11 @@ import { Sheet } from '../components/Sheet'
 import { useBesuchsLage } from '../components/useBesuchsLage'
 import { fsTag, fsTaskKey } from '../data/fs'
 import {
+  besuchGewesen,
   besuchStand,
   besuchsWochenAuswahl,
   besuchVorschlag,
+  naechsteBesuchsWoche,
   type BesuchsStand,
 } from '../data/gruppenbesuche'
 import { displayName, personCompare } from '../data/helpers'
@@ -185,16 +187,21 @@ function BesuchZeile({
   )
 }
 
-/** Die Woche eines Besuchs — gesperrt, was es für die Gruppe schon gibt. */
+/**
+ * Die Woche eines Besuchs — gesperrt, was es für die Gruppe schon gibt und was
+ * für sie schon gewesen ist; letzteres steht mit Grund da.
+ */
 function WocheFeld({
   wochen,
   value,
   gesperrt,
+  gewesen,
   onChange,
 }: {
   wochen: readonly string[]
   value: string
   gesperrt: (woche: string) => boolean
+  gewesen: (woche: string) => boolean
   onChange: (woche: string) => void
 }) {
   const { state } = useApp()
@@ -203,8 +210,8 @@ function WocheFeld({
     <BlattFeld marke={t.gbWoche}>
       <select className="feld-wahl" value={value} onChange={(e) => onChange(e.target.value)}>
         {wochen.map((w) => (
-          <option key={w} value={w} disabled={gesperrt(w)}>
-            {wochenSpanne(w, state.lang)}
+          <option key={w} value={w} disabled={gesperrt(w) || gewesen(w)}>
+            {gewesen(w) ? `${wochenSpanne(w, state.lang)} · ${t.gbVorbei}` : wochenSpanne(w, state.lang)}
           </option>
         ))}
       </select>
@@ -212,14 +219,19 @@ function WocheFeld({
   )
 }
 
-/** Die besuchte Gruppe — gesperrt, was in dieser Woche schon besucht wird. */
+/**
+ * Die besuchte Gruppe — gesperrt, was in dieser Woche schon besucht wird, und
+ * beim Verlegen, für wen die Woche schon gewesen ist (mit Grund).
+ */
 function BesuchsGruppeFeld({
   value,
   gesperrt,
+  gewesen = () => false,
   onChange,
 }: {
   value: string
   gesperrt: (grp: string) => boolean
+  gewesen?: (grp: string) => boolean
   onChange: (grp: string) => void
 }) {
   const { state } = useApp()
@@ -228,8 +240,8 @@ function BesuchsGruppeFeld({
     <BlattFeld marke={t.gbGruppe}>
       <select className="feld-wahl" value={value} onChange={(e) => onChange(e.target.value)}>
         {state.groups.map((g) => (
-          <option key={g.id} value={g.id} disabled={gesperrt(g.id)}>
-            {tu(g.name)}
+          <option key={g.id} value={g.id} disabled={gesperrt(g.id) || gewesen(g.id)}>
+            {gewesen(g.id) ? `${tu(g.name)} · ${t.gbVorbei}` : tu(g.name)}
           </option>
         ))}
       </select>
@@ -299,11 +311,13 @@ function BesuchBlatt({ id, onClose }: { id: string; onClose: () => void }) {
           wochen={besuchsWochenAuswahl(montagVon(tag), besuch.woche)}
           value={besuch.woche}
           gesperrt={(w) => andere.some((b) => b.woche === w && b.grp === besuch.grp)}
+          gewesen={(w) => w !== besuch.woche && besuchGewesen(w, besuch.grp, lage, fromIso(tag))}
           onChange={(woche) => aendern({ woche })}
         />
         <BesuchsGruppeFeld
           value={besuch.grp}
           gesperrt={(grp) => andere.some((b) => b.woche === besuch.woche && b.grp === grp)}
+          gewesen={(grp) => grp !== besuch.grp && besuchGewesen(besuch.woche, grp, lage, fromIso(tag))}
           onChange={(grp) => aendern({ grp })}
         />
         {/* „Besucher wählen" allein ändert nichts — ein Besuch ohne Besucher
@@ -362,8 +376,15 @@ function NeuerBesuchBlatt({ onClose }: { onClose: () => void }) {
   const kandidaten = useBesucher()
   const dieseWoche = montagVon(tag)
   const [vorschlag] = useState(() => besuchVorschlag(state.gruppenbesuche, state.groups, dieseWoche))
-  const [woche, setWoche] = useState(vorschlag.woche)
+  const [gewaehlt, setWoche] = useState(vorschlag.woche)
   const [grp, setGrp] = useState(vorschlag.grp ?? '')
+  const heute = fromIso(tag)
+  const wochen = besuchsWochenAuswahl(dieseWoche, vorschlag.woche)
+  const gewesen = (w: string): boolean => besuchGewesen(w, grp, lage, heute)
+  // Trifft sich die Gruppe in der gewählten Woche nicht mehr, steht die nächste da.
+  const woche = gewesen(gewaehlt)
+    ? naechsteBesuchsWoche(wochen, gewaehlt, grp, state.gruppenbesuche, lage, heute)
+    : gewaehlt
   // Der Besucher des letzten Besuchs — nur, wenn er noch Treffpunkte leiten darf.
   const [pid, setPid] = useState(kandidaten.some((p) => p.id === vorschlag.pid) ? (vorschlag.pid ?? '') : '')
   const besucht = (w: string, g: string): boolean => state.gruppenbesuche.some((b) => b.woche === w && b.grp === g)
@@ -386,9 +407,10 @@ function NeuerBesuchBlatt({ onClose }: { onClose: () => void }) {
     <Sheet label={t.gbHinzufuegen} title={t.gbHinzufuegen} onClose={onClose}>
       <div className="sheet-inhalt blatt-felder">
         <WocheFeld
-          wochen={besuchsWochenAuswahl(dieseWoche, vorschlag.woche)}
+          wochen={wochen}
           value={woche}
           gesperrt={(w) => besucht(w, grp)}
+          gewesen={gewesen}
           onChange={setWoche}
         />
         <BesuchsGruppeFeld value={grp} gesperrt={(g) => besucht(woche, g)} onChange={setGrp} />

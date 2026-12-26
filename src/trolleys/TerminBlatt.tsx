@@ -28,7 +28,7 @@ import { trolleyFehlerText, useTrolleyAktion } from './useTrolleyAktion'
  * Vorbei ist vorbei: Dann steht der Termin nur noch da.
  */
 export function TerminBlatt({ termin, onClose }: { termin: TrolleyTermin; onClose: () => void }) {
-  const { state } = useApp()
+  const { state, dispatch } = useApp()
   const { t } = useT()
   const heute = useKalendertag()
   const aktion = useTrolleyAktion()
@@ -42,8 +42,13 @@ export function TerminBlatt({ termin, onClose }: { termin: TrolleyTermin; onClos
   const kannDazu = !vorbei && !dabei && termin.partner === null && darfTrolley(ich)
 
   const fertig = (grund: Awaited<ReturnType<typeof aktion.austragen>>) => {
-    if (grund) setFehler(trolleyFehlerText(grund, t, vornameVon(state.persons, anderer)))
-    else onClose()
+    if (!grund) return onClose()
+    const text = trolleyFehlerText(grund, t, vornameVon(state.persons, anderer))
+    if (grund !== 'weg') return setFehler(text)
+    // Den Termin gibt es nicht mehr: Das Nachladen nimmt gleich das Blatt mit,
+    // und ein Grund darin wäre fort, bevor ihn jemand liest.
+    dispatch({ type: 'showToast', text })
+    onClose()
   }
 
   return createPortal(

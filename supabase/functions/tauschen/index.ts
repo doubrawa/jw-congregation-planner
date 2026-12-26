@@ -58,9 +58,9 @@
 // verify_jwt steht in supabase/config.toml.
 // =============================================================================
 
-import { CORS, json, restKlient, wert } from '../_shared/rest.ts'
+import { CORS, json, restKlient, wert, zeilenJePraefix } from '../_shared/rest.ts'
 import { wocheSchreiben } from '../_shared/woche-schreiben.ts'
-import { schluesselTeile, type Tab } from '../_shared/aufgaben-schluessel.ts'
+import { bereichsPraefix, schluesselTeile, type Tab } from '../_shared/aufgaben-schluessel.ts'
 import { appZahlenLaden } from '../_shared/app-zahl.ts'
 import { abbestellerFuer, vapidSetzen, type Zustellung, zustellen } from '../_shared/push.ts'
 import {
@@ -73,7 +73,9 @@ import {
   type ZeitenRow,
 } from '../_shared/planung.ts'
 import { kontoAufloeser } from '../_shared/konten.ts'
+import { fruehereAustragen, mitgeteiltLesen, mitteilungEintragen } from '../_shared/tagebuch.ts'
 import { alsFreitext } from '../_shared/i18n/freitext.ts'
+import { bibelbuecherLaden } from '../_shared/i18n/translate.ts'
 import { type ServiceRow, type SubscriptionRow, uebersetzerFuer, type Week } from '../_shared/zuteilungen.ts'
 // Der Titel des Ersatzgesuchs: Ist einer der beiden Plätze abgesagt und gesucht,
 // ist die Suche mit dem Tausch erledigt — wie beim Einspringen.
@@ -168,9 +170,9 @@ function wochenVon(gibtAb: string, nimmt: string): string[] | null {
 
 /**
  * **Die Lage lesen** — die Wochen (genau diese, oder alle ab einem Tag), dazu
- * Dienste, Personen, Zeiten, Abwesenheiten ab heute, Mitglieder und je Woche,
- * ob ihr Plan hinausging (ein Eintrag im Versand-Tagebuch genügt, wie beim
- * Füllen eines freien Platzes).
+ * Dienste, Personen, Zeiten, Abwesenheiten ab heute, Mitglieder und je Platz,
+ * ob sein Inhaber davon weiß: Er steht damit im Versand-Tagebuch, oder er hat
+ * geantwortet — dieselbe Frage wie „Meine Aufgaben" (`weissBescheid`).
  */
 async function lesen(k: Aufrufer, wochen: string[] | { ab: string }): Promise<Gelesen> {
   const c = wert(k.cong)
@@ -185,15 +187,12 @@ async function lesen(k: Aufrufer, wochen: string[] | { ab: string }): Promise<Ge
     ),
     rest.get<Mitglied[]>(`members?select=user_id,person_id,admin,zuteiler&congregation_id=eq.${c}`),
   ])
-  const gesendet = new Set<string>()
-  await Promise.all(
-    weekRows.map(async (w) => {
-      const log = await rest.get<{ task_key: string }[]>(
-        `assignment_log?select=task_key&congregation_id=eq.${c}&task_key=like.${wert(`${w.start}|*`)}&limit=1`,
-      )
-      if (log.length > 0) gesendet.add(w.start)
-    }),
-  )
+  const praefixe = weekRows.map((w) => bereichsPraefix(w.start, 'zusammenkuenfte'))
+  const [mitgeteilt, antworten] = await Promise.all([
+    mitgeteiltLesen(rest, k.cong, praefixe),
+    zeilenJePraefix<{ task_key: string }>(rest, k.cong, 'confirmations', 'task_key', praefixe),
+  ])
+  const beantwortet = new Set(antworten.map((z) => z.task_key))
   const konto = kontoAufloeser(members, persons)
   return {
     lage: {
@@ -201,7 +200,7 @@ async function lesen(k: Aufrufer, wochen: string[] | { ab: string }): Promise<Ge
       services,
       personen: new Map(persons.map((p) => [p.id, p])),
       abwesend: (pid, tag) => absences.some((a) => a.person_id === pid && a.from_date <= tag && tag <= a.to_date),
-      gesendet,
+      weiss: (key, p) => beantwortet.has(key) || mitgeteilt(key, { pid: p.id, name: personDisplayName(p.fn, p.ln) }),
       zeiten: zeitenAus(congRows[0]),
       heute: k.heute,
     },
@@ -252,6 +251,8 @@ async function benachrichtigen(
     // haben. Gezählt mit dem Kalendertag des Geräts, wie in der App.
     appZahlenLaden(rest, k.cong, ids, heuteUtc(k.heute)),
   ])
+  // Ohne die Tabellen blieben Buchnamen im Rumpf deutsch.
+  await bibelbuecherLaden()
   const trFuer = uebersetzerFuer()
   const zustellungen: Zustellung[] = subs.map((s) => ({
     abo: s,
@@ -280,8 +281,8 @@ async function anfrageLesen(k: Aufrufer, id: string): Promise<Anfrage | undefine
  * (`tausch_glocke_loeschen`) — wie bei jeder anderen Löschung auch, etwa durch
  * das Aufräumen am Montag.
  */
-async function anfragenLoeschen(k: Aufrufer, filter: string): Promise<void> {
-  await rest.send('DELETE', `tausch_anfragen?congregation_id=eq.${wert(k.cong)}&${filter}`)
+async function anfragenLoeschen(k: Aufrufer, filter: string): Promise<boolean> {
+  return (await rest.zeilenSchreiben('DELETE', `tausch_anfragen?congregation_id=eq.${wert(k.cong)}&${filter}`)) !== null
 }
 
 /**
@@ -373,14 +374,15 @@ async function anfragen(k: Aufrufer, gibtAb: string, nimmt: string): Promise<Res
 async function zurueckziehen(k: Aufrufer, id: string): Promise<Response> {
   const anfrage = await anfrageLesen(k, id)
   if (!anfrage || (anfrage.von_user !== k.userId && anfrage.von_person !== k.personId)) return fehler('gone')
-  await anfragenLoeschen(k, `id=eq.${wert(anfrage.id)}`)
+  // „ok" nur, wenn die Anfrage wirklich weg ist — sonst ließe sie sich noch annehmen.
+  if (!(await anfragenLoeschen(k, `id=eq.${wert(anfrage.id)}`))) return json({ error: 'server-error' }, 500)
   return json({ ok: true })
 }
 
 async function ablehnen(k: Aufrufer, id: string): Promise<Response> {
   const anfrage = await anfrageLesen(k, id)
   if (!anfrage || anfrage.an_person !== k.personId) return fehler('gone')
-  await anfragenLoeschen(k, `id=eq.${wert(anfrage.id)}`)
+  if (!(await anfragenLoeschen(k, `id=eq.${wert(anfrage.id)}`))) return json({ error: 'server-error' }, 500)
   // Dem Fragenden Bescheid, über den Platz, den er wollte — soweit es ihn noch gibt.
   const wochen = wochenVon(anfrage.gibt_ab, anfrage.nimmt)
   if (wochen) {
@@ -465,28 +467,27 @@ async function vollziehen(
   // Beide Zeilen tragen dieselben Spalten: Bei einem Stapel weist PostgREST
   // verschiedene Schlüssel ab (PGRST102).
   const jetzt = new Date().toISOString()
-  await rest.insert(
-    'assignment_log',
-    [
-      {
-        congregation_id: k.cong,
-        task_key: a.key,
-        name: personDisplayName(b.person.fn, b.person.ln),
-        person_id: b.person.id,
-        user_id: konten.partner ?? null,
-        persoenlich_at: konten.partner ? null : jetzt,
-      },
-      {
-        congregation_id: k.cong,
-        task_key: b.key,
-        name: personDisplayName(a.person.fn, a.person.ln),
-        person_id: a.person.id,
-        user_id: konten.fragender,
-        persoenlich_at: null,
-      },
-    ],
-    { ignoreDuplicates: true },
-  )
+  await mitteilungEintragen(rest, [
+    {
+      congregation_id: k.cong,
+      task_key: a.key,
+      name: personDisplayName(b.person.fn, b.person.ln),
+      person_id: b.person.id,
+      user_id: konten.partner ?? null,
+      persoenlich_at: konten.partner ? null : jetzt,
+    },
+    {
+      congregation_id: k.cong,
+      task_key: b.key,
+      name: personDisplayName(a.person.fn, a.person.ln),
+      person_id: a.person.id,
+      user_id: konten.fragender,
+      persoenlich_at: null,
+    },
+  ])
+  // Dreht der Planer den Tausch zurück, meldet „Plan senden" beide wieder.
+  await fruehereAustragen(rest, k.cong, a.key, personDisplayName(b.person.fn, b.person.ln))
+  await fruehereAustragen(rest, k.cong, b.key, personDisplayName(a.person.fn, a.person.ln))
   // Was zu einem der beiden Plätze noch offen war, ist erledigt: jede Anfrage,
   // und ein Ersatzgesuch samt seinen Glocken-Zeilen.
   await anfragenLoeschen(k, `gibt_ab=in.${beide}`)

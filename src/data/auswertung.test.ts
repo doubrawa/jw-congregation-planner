@@ -399,8 +399,11 @@ describe('Engpässe', () => {
   const leser = ['l1', 'l2', 'l3', 'l4', 'l5'].map((id) => person(id, ['leser']))
   const mik = ['m1', 'm2'].map((id) => person(id, [serviceQualKey('mik')]))
   const x = person('x', [])
-  const alle = [...gebet, ...leser, ...mik, x]
   const weeks = wochen(10)
+  // Was sonst noch offen im Programm steht, hat jemand — sonst wäre auch das ein Bereich ohne Leute.
+  const uebriges = weeks.flatMap((w) => [w.mid, w.we]).flatMap((m) => [...allePlaetze(m, DEMO_SERVICES)].flatMap((p) => bereichVon(p) ?? []))
+  const rest = person('rest', [...new Set(uebriges)].filter((b) => !['gebet', 'leser', 'bibellesung', serviceQualKey('mik')].includes(b)))
+  const alle = [...gebet, ...leser, ...mik, x, rest]
   weeks.forEach((w, i) => {
     setze(w.mid, 'gebet', gebet[(2 * i) % 4]!, 1)
     setze(w.we, 'gebet', gebet[(2 * i + 1) % 4]!, 1)
@@ -684,6 +687,47 @@ describe('Der Tag des Bereichs (T226)', () => {
     expect(neu.erwartet).toBeCloseTo(2 / 3)
     // Gegenprobe: Ohne Tag weiß die App nicht, seit wann — dann „noch nie dran".
     expect(partner(person('alt', ['schulung'], { female: true })).nieDran).toEqual([{ pid: 'alt', bereiche: ['schulungPartner'] }])
+  })
+})
+
+describe('Ist und Erwartung ab demselben Tag', () => {
+  const a = person('a', ['gebet'])
+  const wieder = person('wieder', ['gebet'], { privSeit: { gebet: start(2) } })
+  // Acht Wochen lang betet `wieder`, die letzten zwei davon mit frisch gesetztem Schalter.
+  const weeks = wochen(8)
+  for (const w of weeks) setze(w.mid, 'gebet', wieder, 1)
+  const persons = [a, wieder]
+  const grund = g(weeks, persons)
+
+  it('ein wieder eingeschalteter Bereich zählt die Gebete ab diesem Tag, nicht die des ganzen Jahres', () => {
+    const bild = personBild(grund, weeks, persons, KEINE_ABWESENHEIT, 'wieder', OHNE_TREFFPUNKTE)!
+    expect(bild.bereiche[0]).toMatchObject({ bereich: 'gebet', n: 2, erwartet: 1, zuletzt: start(1) })
+    expect(bild).toMatchObject({ aufgaben: 2, erwartetAufgaben: 1 })
+    expect(zeilenVon(verteilung(grund, persons, 'aufgaben')).find((z) => z.pid === 'wieder')).toMatchObject({ n: 2, erwartet: 1 })
+  })
+
+  it('Gegenprobe: ohne Tag zählen alle', () => {
+    const immer = [a, person('wieder', ['gebet'])]
+    const ganz = g(weeks, immer)
+    expect(zeilenVon(verteilung(ganz, immer, 'aufgaben')).find((z) => z.pid === 'wieder')).toMatchObject({ n: 8, erwartet: 4 })
+  })
+})
+
+describe('Ein Hilfsdienst, den niemand hat', () => {
+  const x = person('x', [])
+  const offen = () => {
+    const weeks = wochen(4)
+    for (const w of weeks) w.mid.helpers.mik = [{ name: '' }, { name: '' }]
+    return weeks
+  }
+
+  it('steht bei „mehr Leute" ganz vorn, auch wenn nie jemand auf einem Platz stand', () => {
+    expect(engpaesse(g(offen(), [x]))[0]).toMatchObject({ bereich: serviceQualKey('mik'), personen: 0, abstand: null })
+  })
+
+  it('Gegenprobe: hat ihn jemand, machen offene Plätze allein keinen Engpass', () => {
+    const liste = engpaesse(g(offen(), [person('m', [serviceQualKey('mik')])]))
+    expect(liste.map((e) => e.bereich)).not.toContain(serviceQualKey('mik'))
   })
 })
 

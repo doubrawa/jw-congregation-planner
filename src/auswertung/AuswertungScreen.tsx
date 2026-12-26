@@ -65,7 +65,7 @@ export function AuswertungScreen() {
     [a, persons, services, groups, lang, t, tu, tp],
   )
 
-  const schule = useMemo(() => schuelerListen(weeks, persons, a.grundlage), [weeks, persons, a.grundlage])
+  const schule = useMemo(() => schuelerListen(weeks, persons, a.grundlage, zeiten), [weeks, persons, a.grundlage, zeiten])
   const zusagen = useMemo(() => {
     const absagenJePerson = new Map<string, number>()
     for (const x of a.grundlage.absagen) absagenJePerson.set(x.pid, (absagenJePerson.get(x.pid) ?? 0) + 1)

@@ -85,7 +85,10 @@ describe('Der Tausch', () => {
   it('beide Plätze getauscht, beide zugesagt, die Anfrage und jede andere zu den Plätzen fort', () => {
     const andere = anfrage({ id: 'a2', von: 'p-lena', gibtAb: helferKey(W2, 'mid', 'mik', 0), nimmt: A })
     const fremd = anfrage({ id: 'a3', gibtAb: helferKey('2026-09-21', 'we', 'mik', 0), nimmt: helferKey('2026-09-28', 'we', 'mik', 0) })
-    const s = reducer(start({ tauschAnfragen: [anfrage(), andere, fremd], tauschId: A }), { type: 'getauscht', tausch: anfrage() })
+    const vorher = { [sentKey(A, 'Simon Krüger')]: 'x', [sentKey(B, 'Jonas Berger')]: 'x' }
+    const s = reducer(start({ tauschAnfragen: [anfrage(), andere, fremd], tauschId: A, sentLog: vorher }), { type: 'getauscht', tausch: anfrage() })
+    // Jeder weiß von seinem neuen Platz — und gilt für den abgegebenen nicht mehr als benachrichtigt.
+    expect(Object.keys(s.sentLog).sort()).toEqual([sentKey(A, 'Jonas Berger'), sentKey(B, 'Simon Krüger')].sort())
     expect(s.weeks[0]?.we.helpers.mik?.[0]).toEqual({ name: 'Jonas Berger', pid: 'p-jonas' })
     expect(s.weeks[1]?.we.helpers.mik?.[0]).toEqual({ name: 'Simon Krüger', pid: 'p-simon' })
     expect(s.confirmations).toMatchObject({ [A]: 'bestätigt', [B]: 'bestätigt' })

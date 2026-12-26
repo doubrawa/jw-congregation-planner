@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ohneMarken } from '../i18n/translate'
 import { meetingDateText } from './meeting-dates'
 import { buildAbsences, KEINE_ABWESENHEIT } from './absence'
 import { syncAuxSlots } from './aux-class'
@@ -23,6 +24,9 @@ import { helferKey, punktKey } from '../../supabase/functions/_shared/aufgaben-s
 import { emptyQualifications } from './helpers'
 import type { Meeting, MeetingSlotSelection, PartItem, Person, Section, Service, Week } from './types'
 import { STANDARD_ZEITEN } from './vorgaben'
+
+/** Vor allen Wochen der Testdaten: Vorbei ist dann keine Zusammenkunft. */
+const VOR_DER_WOCHE = new Date('2026-09-01T12:00:00')
 import { privSetzen } from './helpers'
 
 /** Person, die nur über ihren Namen zugeordnet wird (Slots ohne pid). */
@@ -226,7 +230,7 @@ describe('Sonderwochen (v3)', () => {
   it('Woche 3 ist Gedächtnismahl-Woche (das Mahl am Samstagabend)', () => {
     expect(weeks[3]!.anlass?.art).toBe('mem')
     expect(weeks[3]!.we.sections.map((s) => s.label)).toContain('GEDÄCHTNISMAHL')
-    expect(meetingDateText(weeks[3]!, 'we', STANDARD_ZEITEN)).toBe('Samstag, 3. Oktober · 19:30 · Stadthalle Musterstadt')
+    expect(ohneMarken(meetingDateText(weeks[3]!, 'we', STANDARD_ZEITEN))).toBe('Samstag, 3. Oktober · 19:30 · Stadthalle Musterstadt')
   })
 })
 
@@ -487,6 +491,17 @@ describe('deriveSubstituteReqs (Einspringen bei Hilfsdiensten)', () => {
   const qualified = (svc: string): Person => ({
     id: 'meX', fn: 'Ersatz', ln: 'Person', role: 'dienstamtgehilfe', female: false,
     priv: { ...emptyQualifications(), [`svc:${svc}`]: true },
+  })
+
+  it('ein Platz hinter der verkleinerten Platzzahl wird nicht angeboten — davor schon', () => {
+    const weeks = buildDemoWeeks()
+    weeks[0]!.mid.helpers.ton = [{ name: 'B. Bleibt' }, { name: 'A. Absager' }]
+    const conf = { [helferKey('2026-09-07', 'mid', 'ton', 1)]: 'verhindert' as const }
+    const mit = (count: number) => DEMO_SERVICES.map((s) => (s.key === 'ton' ? { ...s, count } : s))
+    const frage = (count: number) =>
+      deriveSubstituteReqs(weeks, mit(count), conf, qualified('ton'), STANDARD_ZEITEN, KEINE_ABWESENHEIT, VORHER)
+    expect(frage(1)).toHaveLength(0)
+    expect(frage(2)).toHaveLength(1)
   })
 
   it('listet einen verhinderten Hilfsdienst, für den ich qualifiziert bin', () => {
@@ -1674,14 +1689,14 @@ describe('zuteilbarePlaetze und tabsImUmfang', () => {
 
   it('der Tag ist die gezeigte Zusammenkunft, die Woche sind beide', () => {
     const w = buildDemoWeeks()[0]!
-    expect(tabsImUmfang(w, 'we', 'tag')).toEqual(['we'])
-    expect(tabsImUmfang(w, 'we', 'woche')).toEqual(['mid', 'we'])
+    expect(tabsImUmfang(w, 'we', 'tag', STANDARD_ZEITEN, VOR_DER_WOCHE)).toEqual(['we'])
+    expect(tabsImUmfang(w, 'we', 'woche', STANDARD_ZEITEN, VOR_DER_WOCHE)).toEqual(['mid', 'we'])
   })
 
   it('eine ausgefallene Zusammenkunft gehört nie dazu — auch nicht als gezeigte (T30)', () => {
     const w: Week = { ...buildDemoWeeks()[0]!, dev: { we: { cancelled: true } } }
-    expect(tabsImUmfang(w, 'mid', 'woche')).toEqual(['mid'])
-    expect(tabsImUmfang(w, 'we', 'tag')).toEqual([])
+    expect(tabsImUmfang(w, 'mid', 'woche', STANDARD_ZEITEN, VOR_DER_WOCHE)).toEqual(['mid'])
+    expect(tabsImUmfang(w, 'we', 'tag', STANDARD_ZEITEN, VOR_DER_WOCHE)).toEqual([])
   })
 })
 

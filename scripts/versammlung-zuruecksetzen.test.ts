@@ -1,17 +1,26 @@
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { argumente, gleichnamige, personDisplayName as displayName } from './gemeinsam.mjs'
-import { tabellenRuempfe } from './schema-attrappe'
+import { type Aufruf, befunde, type Bestand, fahre, tabelleVon, tabellenRuempfe } from './schema-attrappe'
+import { tabellenAusSchema } from './sicherung.mjs'
 import {
   BEHALTEN,
+  GRUPPE_AUS_DEM_SQL,
+  GRUPPE_ERHALTEN,
+  GRUPPE_NEU,
   KASKADIERT,
   LEEREN,
   linksAufIds,
   linksAufNamen,
+  main,
   NEU_ANGELEGT,
   parseInsert,
   parseKuratiert,
+  PERSON_AUS_DEM_SQL,
+  PERSON_ERHALTEN,
+  PERSON_NEU,
   regelnAufIds,
   regelnAufNamen,
   werteTokens,
@@ -21,8 +30,8 @@ import {
  * Das Reset-Skript ist destruktiv und läuft mit dem Service-Role-Key — geprüft
  * ist deshalb alles, was **entscheidet**, was angelegt wird: das Zerlegen der
  * kuratierten SQL-Zeilen. Ein Fehler darin legte falsche Stammdaten an, und das
- * fiele erst beim Planen auf. Der Netzteil (`main`, das Löschen/Schreiben) bleibt
- * außen vor.
+ * fiele erst beim Planen auf. `main` fährt unten gegen die Attrappe: was einen
+ * Lauf und einen abgebrochenen übersteht.
  */
 
 const PERSON_ZEILE =
@@ -329,5 +338,106 @@ describe('Anmelde-Links über das Zurücksetzen (T121, Phase 8)', () => {
     const { zeilen, verloren } = linksAufIds(links, new Map([['Anna Beispiel', 'p-neu']]), 'c1')
     expect(zeilen).toEqual([{ token_hash: 't1', code_hash: 'c1', gueltig_bis: 'x', person_id: 'p-neu', congregation_id: 'c1' }])
     expect(verloren).toEqual(['Fehlt Hier'])
+  })
+})
+
+describe('jede Spalte von persons und groups ist zugeordnet', () => {
+  const tabellen = tabellenAusSchema(readFileSync(join(import.meta.dirname, '..', 'supabase', 'schema.sql'), 'utf8'))
+  it.each([
+    ['persons', [...PERSON_AUS_DEM_SQL, ...Object.keys(PERSON_ERHALTEN), ...PERSON_NEU]],
+    ['groups', [...GRUPPE_AUS_DEM_SQL, ...Object.keys(GRUPPE_ERHALTEN), ...GRUPPE_NEU]],
+  ])('%s: aus dem SQL, erhalten oder neu — eine neue Spalte fiele sonst still auf ihre Vorgabe', (name, genannt) => {
+    const spalten = [...tabellen.find((t: { name: string }) => t.name === name)!.spalten]
+    expect([...genannt].sort()).toEqual(spalten.sort())
+  })
+})
+
+describe('ein Lauf von main', () => {
+  const k = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+  const [C, G, P1, P2, ALT1, ALT2, ALTG, U1] = [k(1), k(2), k(3), k(4), k(5), k(6), k(7), k(8)]
+  const person = (id: string, ln: string, priv: string) =>
+    `insert into public.persons (id, congregation_id, fn, ln, role, female, priv, grp, fam) values ('${id}', (select 1), 'Probe', '${ln}', 'verkuendiger', false, '${priv}'::jsonb, '${G}', null);`
+  const SQL = [
+    `insert into public.groups (id, congregation_id, name, position) values ('${G}', (select 1), 'Gruppe 1', 0);`,
+    person(P1, 'Eins', '{"gebet":true}'),
+    person(P2, 'Zwei', '{}'),
+  ].join('\n')
+  const BESTAND: Bestand = {
+    congregations: [{ id: C }],
+    persons: [
+      { id: ALT1, congregation_id: C, fn: 'Probe', ln: 'Eins', admin_vorgemerkt: true, zuteiler_vorgemerkt: false, priv_seit: { gebet: '2026-12-02', leser: '2026-12-03' } },
+      { id: ALT2, congregation_id: C, fn: 'Probe', ln: 'Zwei', admin_vorgemerkt: false, zuteiler_vorgemerkt: true, priv_seit: {} },
+    ],
+    groups: [{ id: ALTG, congregation_id: C, name: 'Gruppe 1', ohne_reinigung: true }],
+    members: [{ user_id: U1, congregation_id: C, email: '', person_id: ALT1, admin: true }],
+    anmelde_links: [
+      { person_id: ALT2, congregation_id: C, token_hash: 't', code_hash: 'c', gueltig_bis: '2027-01-01T00:00:00+00:00', erstellt_at: '2026-12-01T00:00:00+00:00', gesendet_at: null, benutzt_at: null },
+    ],
+  }
+
+  const mitSql = async <T>(tun: (sql: string, ordner: string) => Promise<T>): Promise<T> => {
+    const ordner = mkdtempSync(join(tmpdir(), 'zuruecksetzen-'))
+    const sql = join(ordner, 'personen.sql')
+    writeFileSync(sql, SQL)
+    try {
+      return await tun(sql, ordner)
+    } finally {
+      rmSync(ordner, { recursive: true, force: true })
+    }
+  }
+  const lauf = (argv: string[], bestand: Bestand, stoerung?: (a: Aufruf) => { status: number } | undefined) =>
+    fahre(() => main(argv).catch(() => undefined), { bestand, ...(stoerung ? { stoerung } : {}) })
+  const beiPost = (tabelle: string) => (a: Aufruf) => (a.method === 'POST' && tabelleVon(a) === tabelle ? { status: 503 } : undefined)
+
+  /** Was die Datenbank beim Löschen der Personen mitnimmt — die Attrappe kennt keine Kaskaden. */
+  const wieDieDatenbank = (t: Bestand): Bestand => ({
+    ...t,
+    anmelde_links: [],
+    members: (t.members ?? []).map((m) => ({ ...m, person_id: null })),
+  })
+
+  const geprueft = (t: Bestand) => {
+    const nach = (id: string) => t.persons!.find((p) => p.id === id)
+    expect(nach(P1)).toMatchObject({ admin_vorgemerkt: true, zuteiler_vorgemerkt: false, priv_seit: { gebet: '2026-12-02' } })
+    expect(nach(P1)!.priv_seit).not.toHaveProperty('leser') // den Bereich hat sie nicht mehr
+    expect(nach(P2)).toMatchObject({ admin_vorgemerkt: false, zuteiler_vorgemerkt: true })
+    expect(t.groups!.find((g) => g.id === G)).toMatchObject({ ohne_reinigung: true })
+    expect(t.anmelde_links!.filter((l) => l.person_id === P2)).toHaveLength(1)
+    expect(t.members![0]).toMatchObject({ person_id: P1 })
+  }
+
+  it('Vormerkungen für Admin und Planer, „seit wann" und Gruppen ohne Reinigung bleiben', async () => {
+    await mitSql(async (sql) => {
+      const { tabellen, aufrufe } = await lauf(['--sql', sql, '--wirklich'], BESTAND)
+      expect(befunde(aufrufe)).toEqual([])
+      // Die Attrappe legt die neuen Zeilen neben nichts: die alten sind gelöscht.
+      geprueft(tabellen)
+    })
+  })
+
+  it.each(['persons', 'anmelde_links', 'services'])(
+    'bricht der Lauf beim Schreiben von %s ab, holt der zweite alles nach — auch die Links',
+    async (tabelle) => {
+      await mitSql(async (sql, ordner) => {
+        const erster = await lauf(['--sql', sql, '--wirklich'], BESTAND, beiPost(tabelle))
+        expect(readdirSync(ordner).length, 'Gemerktes liegt neben dem SQL').toBeGreaterThan(1)
+        const zweiter = await lauf(['--sql', sql, '--wirklich'], wieDieDatenbank(erster.tabellen))
+        geprueft(zweiter.tabellen)
+        expect(readdirSync(ordner), 'nach dem Lauf weg').toEqual(['personen.sql'])
+      })
+    },
+  )
+
+  it('ohne --wirklich wird nichts geschrieben, weder in die Datenbank noch auf die Platte', async () => {
+    await mitSql(async (sql, ordner) => {
+      const { aufrufe, ausgabe } = await lauf(['--sql', sql], BESTAND)
+      expect(aufrufe.filter((a) => a.method !== 'GET')).toEqual([])
+      expect(ausgabe.join('\n')).toContain('mit --wirklich')
+      expect(readdirSync(ordner)).toEqual(['personen.sql'])
+    })
+  })
+
+  it('ohne --sql rät es keine Datei', async () => {
+    await expect(fahre(() => main(['--wirklich']), { bestand: BESTAND })).rejects.toThrow(/process\.exit\(2\)/)
   })
 })

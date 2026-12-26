@@ -99,7 +99,8 @@ interface StudyArticle {
  * Woche über Tag + Monat des (sprachunabhängigen) ISO-Startdatums und holen die
  * Artikelseite über den „Lesen in“-Umschalter in die Zielsprache. Fehlt die
  * Sprache oder der (noch nicht veröffentlichte) Inhalt, bleiben die Felder null
- * und die editierbare Vorlage steht.
+ * und die editierbare Vorlage steht. Antwortet die Artikelseite nicht, wirft
+ * sie — was dann fehlt, entscheidet der Aufrufer.
  */
 async function studyArticle(start: Date, lang: string): Promise<StudyArticle | null> {
   const day = start.getUTCDate()
@@ -120,11 +121,7 @@ async function studyArticle(start: Date, lang: string): Promise<StudyArticle | n
     if (lang && lang !== 'de') {
       const loc = localizedUrl(germanHtml, lang)
       if (!loc) return empty // Sprache für diesen Artikel (noch) nicht verfügbar
-      try {
-        html = await fetchText(loc)
-      } catch {
-        return empty
-      }
+      html = await fetchText(loc)
     }
     const found = songs(html)
     return {
@@ -134,6 +131,20 @@ async function studyArticle(start: Date, lang: string): Promise<StudyArticle | n
     }
   }
   return null
+}
+
+/**
+ * Das Studium für die Versammlungssprache — antwortet die Artikelseite nicht,
+ * kommt die Woche ohne ihn, und der Befund sagt es.
+ */
+async function studiumOderBefund(start: Date, lang: string, befunde: Befund[]): Promise<StudyArticle | null> {
+  try {
+    return await studyArticle(start, lang)
+  } catch (err) {
+    console.warn('import-week Studienartikel:', err instanceof Error ? err.message : String(err))
+    befunde.push({ art: 'studienartikel' })
+    return null
+  }
 }
 
 /**
@@ -261,15 +272,17 @@ Deno.serve(async (req: Request) => {
 
     // Die Woche des Gedächtnismahls hat keine Seite (T65). Sie wird deshalb
     // nicht geholt, sondern gebaut — Wochenend-Vorlage wie sonst, Zusammenkunft
-    // unter der Woche leer, Anlass samt Datum gesetzt. Das Wochenend-Studium
+    // unter der Woche leer, Anlass samt Datum gesetzt; ließ sich das Datum
+    // nicht lesen, ohne Anlass und mit Befund. Das Wochenend-Studium
     // trägt der gemeinsame Weg unten ein; die Sprachvarianten entfallen, denn
     // es gibt keine Seite, aus der sie sich holen ließen.
     if (!weekUrl) {
-      if (!start || !mem) return json({ error: 'Keine kommende Woche gefunden.' }, 404)
+      if (!start) return json({ error: 'Keine kommende Woche gefunden.' }, 404)
       const memWeek = gedaechtnismahlWoche(start.toISOString().slice(0, 10), mem)
-      const memStudy = await studyArticle(start, lang)
+      const memBefunde: Befund[] = mem ? [] : [{ art: 'ohne-seite' }]
+      const memStudy = await studiumOderBefund(start, lang, memBefunde)
       if (memStudy) applyStudy(memWeek, memStudy)
-      return json({ week: { ...memWeek, lang }, befunde: [] })
+      return json({ week: { ...memWeek, lang }, befunde: memBefunde })
     }
 
     const germanHtml = await fetchText(weekUrl)
@@ -318,7 +331,7 @@ Deno.serve(async (req: Request) => {
     // dem Studium (WACHTTURM-STUDIUM) und Schlusslied (ABSCHLUSS), in der
     // Versammlungssprache. Der öffentliche Vortrag wird lokal vergeben und steht
     // nicht auf jw.org — bleibt Platzhalter.
-    const study = start ? await studyArticle(start, lang) : null
+    const study = start ? await studiumOderBefund(start, lang, befunde) : null
     if (study) applyStudy(week, study)
 
     // Sprachvarianten (Week.alt): dieselbe Woche in weiteren Sprachen —

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { congMitSchrittEins, fehlendeAngaben, ohneWert, PFLICHT, schritte } from './neuaufbau-fahren.mjs'
+import {
+  congMitSchrittEins,
+  fehlendeAngaben,
+  fehlendeDateien,
+  fehlendeQuellen,
+  ohneWert,
+  PFLICHT,
+  schritte,
+} from './neuaufbau-fahren.mjs'
 
 /**
  * **Die Reihenfolge ist der Zweck dieses Skripts.**
@@ -187,7 +195,7 @@ describe('schritte', () => {
 
   it('übergibt die Personen-Datei unverändert an das Zurücksetzen', () => {
     const zurueck = schritte(vollstaendig).find((s) => s.skript === 'versammlung-zuruecksetzen.mjs')
-    expect(zurueck?.argv).toEqual(['--sql', 'C:/daten/personen.sql'])
+    expect(zurueck?.argv).toEqual(['--sql', 'C:/daten/personen.sql', '--wirklich'])
   })
 
   it('reicht --cong beim Fortsetzen an jeden Schritt weiter (16.10.2026)', () => {
@@ -215,5 +223,52 @@ describe('schritte', () => {
     const eigen = schritte({ ...vollstaendig, mid: '5 19:00', we: '0 10:00' })[0]!
     expect(eigen.argv).toContain('5 19:00')
     expect(eigen.argv).not.toContain('2 19:00')
+  })
+})
+
+describe('das Zurücksetzen schreibt nur im Ernstfall', () => {
+  const argv = (arg: Record<string, unknown>) => schritte(arg).find((s) => s.skript === 'versammlung-zuruecksetzen.mjs')!.argv
+
+  it('ohne --trocken bekommt es --wirklich', () => {
+    expect(argv(vollstaendig)).toContain('--wirklich')
+  })
+
+  it('mit --trocken nie', () => {
+    expect(argv({ ...vollstaendig, trocken: true })).not.toContain('--wirklich')
+  })
+})
+
+describe('die NWS-Quellen', () => {
+  const exporte = {
+    wochenuebersicht: 'C:/nws/nov.docx,C:/nws/dez.docx',
+    'leben-und-dienst': 'C:/nws/ld.docx',
+    abwesenheiten: 'C:/nws/abw.docx',
+    personen: 'C:/nws/personen.csv',
+  }
+  const argv = (arg: Record<string, unknown>, skript: string) => schritte(arg).find((s) => s.skript === skript)!.argv
+
+  it('die Exporte gehen an die Schritte, die sie lesen', () => {
+    const arg = { ...vollstaendig, ...exporte }
+    expect(argv(arg, 'abwesenheiten-importieren.mjs')).toEqual(['--abwesenheiten', 'C:/nws/abw.docx', '--personen', 'C:/nws/personen.csv'])
+    const planung = ['--wochenuebersicht', 'C:/nws/nov.docx,C:/nws/dez.docx', '--personen', 'C:/nws/personen.csv']
+    expect(argv(arg, 'wochenplanung-importieren.mjs')).toEqual([...planung, '--leben-und-dienst', 'C:/nws/ld.docx'])
+    expect(argv(arg, 'treffpunkte-importieren.mjs')).toEqual(planung)
+  })
+
+  it('ohne Quelle fehlt sie — geraten wird kein Ordner', () => {
+    expect(fehlendeQuellen(vollstaendig)).toHaveLength(2)
+    expect(fehlendeQuellen({ ...vollstaendig, ...exporte, personen: undefined })).toHaveLength(2)
+  })
+
+  it('--daten oder die Exporte genügen; was nicht mehr läuft, wird nicht verlangt', () => {
+    expect(fehlendeQuellen({ ...vollstaendig, daten: 'C:/nws' })).toEqual([])
+    expect(fehlendeQuellen({ ...vollstaendig, ...exporte })).toEqual([])
+    expect(fehlendeQuellen({ 'ab-schritt': '4', wochenuebersicht: 'a', personen: 'p' })).toEqual([])
+    expect(fehlendeQuellen({ 'ab-schritt': '7' })).toEqual([])
+  })
+
+  it('jede genannte Datei muss da sein, auch in einer Liste', () => {
+    expect(fehlendeDateien({ ...exporte, sql: 'C:/nws/p.sql' }, (p: unknown) => p !== 'C:/nws/dez.docx')).toEqual(['C:/nws/dez.docx'])
+    expect(fehlendeDateien(exporte, () => true)).toEqual([])
   })
 })

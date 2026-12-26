@@ -17,11 +17,12 @@
 //     Planers („YYYY-MM-DD"), damit Knopf und Versand denselben Tag meinen
 //     (`heuteUtc`, _shared/planung.ts).
 //
-//   { action: 'entzug', entzuege: [{ taskKey, name, pid?, label?, datum? }, …] }
+//   { action: 'entzug', entzuege: [{ taskKey, name, pid?, label?, datum?, still? }, …] }
 //     Eine oder mehrere Zuteilungen, von denen die Person **wusste** (zugesagt
 //     oder schon gemeldet, seit 15.10.2026), wurden zurückgezogen oder
 //     verlegt. Die Betroffenen erfahren es sofort. Ohne diesen Weg bereitete
-//     jemand weiter etwas vor, das ihm längst genommen war.
+//     jemand weiter etwas vor, das ihm längst genommen war. `still`: Die Person
+//     hat den Platz selbst abgegeben — nur ihre Tagebuchzeile geht.
 //
 //   { action: 'erinnern', weekStart, heute? }
 //     „Jetzt erinnern" in den Zusagen der Woche (T121, Phase 5g): Wer von
@@ -41,7 +42,8 @@
 //     weiß der Client, der den alten Stand der Woche in der Hand hat
 //     (`entzogeneZuteilungen`); die Function bekommt nur Schlüssel und fertige
 //     Texte. Sie prüft das deshalb nicht noch einmal — dieselbe Arbeitsteilung
-//     wie bei Bezeichnung und Termin, die ebenfalls vom Client kommen.
+//     wie bei Bezeichnung und Termin, die ebenfalls vom Client kommen. Dem
+//     Gruppenaufseher glaubt sie beides nicht (`aufseherMeldung`).
 //
 // WARUM ES DIESE FUNCTION GIBT. Bis hierher erfuhr die eingeteilte Person von
 // ihrer Zuteilung überhaupt nichts: die Mitteilung „Zuteilung gesendet" ging an
@@ -73,10 +75,12 @@ import { CORS, json, restKlient, wert, zeilenJePraefix } from '../_shared/rest.t
 import { imVersandBereich, istVersandBereich, schluesselTeile, wochenPraefixe } from '../_shared/aufgaben-schluessel.ts'
 import { appZahlenLaden } from '../_shared/app-zahl.ts'
 import { abbestellerFuer, vapidSetzen, type Zustellung, zustellen } from '../_shared/push.ts'
-import { heuteUtc, type MeetingTimes, personDisplayName, ZEITEN_SPALTEN, zeitenAus, type ZeitenRow } from '../_shared/planung.ts'
+import { heuteUtc, type MeetingTimes, personDisplayName, terminText, ZEITEN_SPALTEN, zeitenAus, type ZeitenRow } from '../_shared/planung.ts'
 import { abosJeKonto, kontoAufloeser } from '../_shared/konten.ts'
+import { austragen, type Ausgetragen, type Mitgeteilt, mitgeteiltLesen, mitteilungEintragen } from '../_shared/tagebuch.ts'
 import {
   type Eintrag,
+  FS_LEITER,
   type FsInstance,
   nachSprache,
   offeneDerWoche,
@@ -84,7 +88,6 @@ import {
   rumpfVon,
   type ServiceRow,
   type SubscriptionRow,
-  tagebuchSchluessel,
   uebersetzerFuer,
   type Week,
 } from '../_shared/zuteilungen.ts'
@@ -132,7 +135,12 @@ interface EntzugRumpf {
   pid?: string
   label?: string
   datum?: string
+  /** Die Person hat den Platz selbst abgegeben: Tagebuchzeile löschen, nichts melden. */
+  still?: boolean
 }
+
+/** Was `jePersonMelden` zustellt; `uid` nur, wo das Tagebuch das Konto selbst nennt. */
+type Meldung = EntzugRumpf & { name: string; art: keyof PlanTexte; uid?: string }
 
 /* ---- Versand ------------------------------------------------------------- */
 
@@ -201,6 +209,12 @@ async function verschicken(
   nachrichten: Nachricht[],
   /** Der Kalendertag des Planers (`heuteUtc`) — mit ihm zählt auch die App die Zahl am Symbol. */
   heuteUTC: number,
+  /**
+   * Schreibt das Versand-Tagebuch — nach der Glocke und vor dem Push. Die App
+   * zeigt nur eingetragene Plätze, und auch die Zahl am Symbol zählt nur sie:
+   * Wer auf den Push tippt, findet seine Aufgabe.
+   */
+  vermerken: () => Promise<void> = async () => {},
 ): Promise<{ personen: number; push: number }> {
   const notifRows = nachrichten.map((n) => ({
     congregation_id: cong,
@@ -211,7 +225,12 @@ async function verschicken(
     body: rumpfVon(n.eintraege),
     ...(n.taskKey ? { task_key: n.taskKey } : {}),
   }))
-  await rest.insert('notifications', notifRows)
+  // Ohne Glocke kein Erfolg: Wer hier weiterliefe, trüge die Leute als
+  // benachrichtigt ins Tagebuch ein, und ein zweiter Druck sendete nichts mehr.
+  if (notifRows.length > 0 && (await rest.zeilenSchreiben('POST', 'notifications', notifRows)) === null) {
+    throw new Error('Mitteilungen nicht geschrieben')
+  }
+  await vermerken()
 
   const kannSenden = vapidSetzen(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY)
   const uebersetzer = uebersetzerFuer()
@@ -245,40 +264,41 @@ async function verschicken(
  * **Versenden, was neu ist** — je Person eine Nachricht, danach das Tagebuch.
  *
  * Hier stecken die Regeln, an die man sich nicht zweimal erinnern will: eine
- * Nachricht je Person, die ohne Konto ins Tagebuch, das Tagebuch erst nach dem
- * Versand.
+ * Nachricht je Person, die ohne Konto ins Tagebuch, das Tagebuch erst nach der
+ * Glocke.
  */
 async function versenden(
   cong: string,
   neu: OffenerPlatz[],
   kontoFuer: KontoFuer,
   empfaengerFuer: (uid: string) => Empfaenger,
-  personIdFuer: (pid: string | undefined, name: string) => string | null,
+  personFuer: (pid: string | undefined, name: string) => { id: string | null; name: string },
   heuteUTC: number,
 ): Promise<Response> {
   if (neu.length === 0) return json({ ok: true, personen: 0, aufgaben: 0, ohneKonto: [] })
 
   await bibelbuecherLaden()
   const { nachrichten, ohneKonto } = nachrichtenJePerson(neu, 'zuteilung', kontoFuer, empfaengerFuer)
-  const { push } = await verschicken(cong, nachrichten, heuteUTC)
-
-  // Tagebuch **nach** dem Versand — scheitert das Schreiben, wurde immerhin
-  // gesendet (schlimmstenfalls eine Wiederholung, nie ein Ausfall). Auch die
-  // ohne Konto werden eingetragen: sonst zeigte der Knopf für sie auf ewig
-  // „noch nicht benachrichtigt", obwohl niemand sie erreichen kann.
-  await rest.insert(
-    'assignment_log',
-    neu.map((p) => ({
-      congregation_id: cong,
-      task_key: p.key,
-      name: p.name,
-      person_id: personIdFuer(p.pid, p.name),
-      user_id: kontoFuer(p.pid, p.name) ?? null,
-    })),
-    // Was schon dasteht, bleibt stehen; der Rest kommt hinzu. Ohne das
-    // verwirft eine einzige Dublette den ganzen Stapel — siehe `restInsert`.
-    { ignoreDuplicates: true },
-  )
+  // Tagebuch **nach** der Glocke — scheitert das Schreiben, sendet der nächste
+  // Druck noch einmal (schlimmstenfalls eine Wiederholung, nie ein Ausfall).
+  // Auch die ohne Konto werden eingetragen: sonst zeigte der Knopf für sie auf
+  // ewig „noch nicht benachrichtigt", obwohl niemand sie erreichen kann.
+  const vermerken = () =>
+    // Auch, wer schon dasteht, darf im Stapel sein: Er behält seine Zeile.
+    mitteilungEintragen(
+      rest,
+      neu.map((p) => {
+        const person = personFuer(p.pid, p.name)
+        return {
+          congregation_id: cong,
+          task_key: p.key,
+          name: person.name,
+          person_id: person.id,
+          user_id: kontoFuer(p.pid, p.name) ?? null,
+        }
+      }),
+    )
+  const { push } = await verschicken(cong, nachrichten, heuteUTC, vermerken)
 
   return json({
     ok: true,
@@ -367,7 +387,7 @@ async function erinnern(
   const tagDesPlaners = heuteUtc(clientTag)
   const offen = offeneDerWoche(weekStart, woche.week, [], woche.services, woche.conf, woche.zeiten, tagDesPlaners)
   const zuErinnern = offen.filter((p) => {
-    if (!woche.schonGemeldet.has(tagebuchSchluessel(p.key, p.name))) return false
+    if (!woche.schonGemeldet(p.key, p)) return false
     const uid = kontoFuer(p.pid, p.name)
     if (uid && schonErinnert.has(uid)) {
       ausgelassen.add(uid)
@@ -385,23 +405,23 @@ async function erinnern(
   await rest.insert(
     'reminder_log',
     nachrichten.map((n) => ({ congregation_id: cong, user_id: n.empfaenger.userId, kind: 'self', sent_on: heute })),
-    { ignoreDuplicates: true },
+    { nurNeueJe: 'user_id,kind,sent_on' },
   )
   return json({ ok: true, personen: nachrichten.length, push, schonHeute: ausgelassen.size })
 }
 
 /**
  * **Je Person und Art eine Nachricht** — für den Entzug. Bezeichnung und Termin
- * kommen vom Client, kanonisch deutsch, wie beim Entzug seit T99: Er hat den
- * Platz gerade in der Hand, die Function könnte ihn nach dem Überschreiben
- * nicht mehr nachschlagen.
+ * stehen in der Meldung, kanonisch deutsch: beim Planer vom Client, der den
+ * Platz gerade in der Hand hat und den die Function nach dem Überschreiben
+ * nicht mehr nachschlagen könnte; beim Gruppenaufseher aus `aufseherMeldung`.
  *
  * Getrennt nach Art, weil jede Art ihren Titel trägt — nie zwei Nachrichten
  * derselben Art an eine Person.
  */
 async function jePersonMelden(
   cong: string,
-  meldungen: ReadonlyArray<EntzugRumpf & { name: string; art: keyof PlanTexte }>,
+  meldungen: readonly Meldung[],
   kontoFuer: KontoFuer,
   empfaengerFuer: (uid: string) => Empfaenger,
   heuteUTC: number,
@@ -409,7 +429,7 @@ async function jePersonMelden(
   const jePerson = new Map<string, Nachricht>()
   const ohneKonto = new Set<string>()
   for (const m of meldungen) {
-    const uid = kontoFuer(m.pid, m.name)
+    const uid = m.uid ?? kontoFuer(m.pid, m.name)
     // Kein Konto → nichts zuzustellen. Kein Fehler: der Planer sagt es
     // persönlich, und die Antwort nennt ihm den Namen.
     if (!uid) {
@@ -451,8 +471,11 @@ async function geleiteteGruppen(cong: string, personId: string | null): Promise<
  * und ohne die Meldung erfuhr der verdrängte Leiter nichts.
  *
  * Die Gruppe steht am Treffpunkt der Woche, und ist er gestrichen, an seiner
- * Regel im Grundplan. Was sich keiner seiner Gruppen zuordnen lässt, fällt
- * heraus.
+ * Regel im Grundplan. Was es an beiden Stellen nicht mehr gibt, ist in jedem
+ * Fall zurückgezogen — das darf er melden: Hinaus geht nur, was das Tagebuch
+ * führt, an die Person der Zeile und mit selbst gebildetem Text
+ * (`aufseherMeldung`). Er darf den Treffpunkt ja erst speichern und dann
+ * melden. Was sich sonst keiner seiner Gruppen zuordnen lässt, fällt heraus.
  */
 async function nurEigeneTreffpunkte<T extends { taskKey: string }>(
   cong: string,
@@ -475,15 +498,44 @@ async function nurEigeneTreffpunkte<T extends { taskKey: string }>(
     ).then((r) => r.flat()),
     rest.get<{ id: string; grp: string | null }[]>(`fs_rules?select=id,grp&congregation_id=eq.${wert(cong)}`),
   ])
-  const gruppeVon = (woche: string, instId: string): string | null | undefined =>
-    fsRows.find((r) => r.start === woche)?.data?.find((i) => i.id === instId)?.grp ??
-    regeln.find((r) => r.id === instId)?.grp
   return treffpunkte
     .filter(({ woche, instId }) => {
-      const grp = gruppeVon(woche, instId)
-      return grp != null && gruppen.has(grp)
+      const treffpunkt =
+        fsRows.find((r) => r.start === woche)?.data?.find((i) => i.id === instId) ??
+        regeln.find((r) => r.id === instId)
+      return !treffpunkt || (treffpunkt.grp != null && gruppen.has(treffpunkt.grp))
     })
     .map((x) => x.e)
+}
+
+/**
+ * Der Termin aus dem Rumpf, soweit er nichts Freies enthält: ein Tag **dieser**
+ * Woche, wie `terminText` ihn schreibt, und höchstens eine Uhrzeit. Der Ort
+ * fällt weg.
+ */
+function gepruefterTermin(woche: string, datum: string | undefined): string {
+  const [tag, zeit] = String(datum ?? '').split(' · ')
+  const tage = Array.from({ length: 7 }, (_, i) => terminText(woche, i, undefined, ''))
+  if (!tag || !tage.includes(tag)) return ''
+  return zeit && /^([01]\d|2[0-3]):[0-5]\d$/.test(zeit) ? `${tag} · ${zeit}` : tag
+}
+
+/**
+ * Die Meldung eines Gruppenaufsehers: Empfänger aus der gelöschten
+ * Tagebuchzeile, Bezeichnung und Termin selbst gebildet. Aus seinem Rumpf
+ * bestimmte sonst er allein, wer welchen Text bekommt.
+ */
+function aufseherMeldung(zeile: Ausgetragen, e: EntzugRumpf, konten: ReadonlySet<string>): Meldung {
+  const teile = schluesselTeile(zeile.task_key)
+  const uid = !zeile.person_id && zeile.user_id && konten.has(zeile.user_id) ? zeile.user_id : undefined
+  return {
+    name: zeile.name,
+    ...(zeile.person_id ? { pid: zeile.person_id } : {}),
+    ...(uid ? { uid } : {}),
+    label: FS_LEITER,
+    datum: teile ? gepruefterTermin(teile.woche, e.datum) : '',
+    art: 'entzug',
+  }
 }
 
 /** Eine Woche, wie „Plan senden" und „Jetzt erinnern" sie lesen (`wocheLesen`). */
@@ -495,8 +547,8 @@ interface GeleseneWoche {
   /** Zusagen der Woche: Aufgaben-Schlüssel → Status. */
   conf: Map<string, string>
   zeiten: MeetingTimes
-  /** Was das Tagebuch schon als gemeldet führt (`tagebuchSchluessel`). */
-  schonGemeldet: Set<string>
+  /** Ist der Platz dieser Person schon gemeldet? */
+  schonGemeldet: Mitgeteilt
 }
 
 /**
@@ -512,7 +564,7 @@ interface GeleseneWoche {
  */
 async function wocheLesen(cong: string, weekStart: string): Promise<GeleseneWoche | null> {
   const praefixe = wochenPraefixe(weekStart)
-  const [congRows, weekRows, fsRows, confs, services, log] = await Promise.all([
+  const [congRows, weekRows, fsRows, confs, services, schonGemeldet] = await Promise.all([
     rest.get<ZeitenRow[]>(`congregations?select=${ZEITEN_SPALTEN}&id=eq.${wert(cong)}`),
     rest.get<{ start: string; data: Week }[]>(
       `weeks?select=start,data&congregation_id=eq.${wert(cong)}&start=eq.${wert(weekStart)}`,
@@ -533,7 +585,7 @@ async function wocheLesen(cong: string, weekStart: string): Promise<GeleseneWoch
     // Planer versucht es noch einmal. Mit leerem Tagebuch schickte „Plan
     // senden" allen dieselbe Nachricht erneut, und „Jetzt erinnern" fände
     // niemanden, der von seinem Platz weiß — und meldete Erfolg.
-    zeilenJePraefix<{ task_key: string; name: string }>(rest, cong, 'assignment_log', 'task_key,name', praefixe),
+    mitgeteiltLesen(rest, cong, praefixe),
   ])
   const week = weekRows[0]?.data
   if (!week) return null
@@ -543,7 +595,7 @@ async function wocheLesen(cong: string, weekStart: string): Promise<GeleseneWoch
     services,
     conf: new Map(confs.map((c) => [c.task_key, c.status])),
     zeiten: zeitenAus(congRows[0]),
-    schonGemeldet: new Set(log.map((r) => tagebuchSchluessel(r.task_key, r.name))),
+    schonGemeldet,
   }
 }
 
@@ -601,7 +653,7 @@ Deno.serve(async (req: Request) => {
     // Konto einer eingeteilten Person — Id zuerst, Name nur ohne Id (siehe
     // `_shared/konten.ts`).
     const kontoFuer = kontoAufloeser(members, persons)
-    const personIds = new Set(persons.map((p) => p.id))
+    const nameById = new Map(persons.map((p) => [p.id, personDisplayName(p.fn, p.ln)]))
     const personByName = new Map(persons.map((p) => [personDisplayName(p.fn, p.ln), p.id]))
     /*
      * Die Person eines Platzes für das Tagebuch — Id vor Name, und eine Id, die
@@ -611,9 +663,14 @@ Deno.serve(async (req: Request) => {
      * Druck schickte allen dieselbe Nachricht noch einmal, und erinnert würde
      * an nichts. Der Name allein entscheidet nur ohne Id — sonst träfe er einen
      * Namensvetter.
+     *
+     * Eingetragen wird ihr heutiger Name: Unter ihm sucht die App. In der Woche
+     * kann noch der frühere stehen, wenn das Umbenennen an ihr scheiterte.
      */
-    const personIdFuer = (pid: string | undefined, name: string): string | null =>
-      pid ? (personIds.has(pid) ? pid : null) : (personByName.get(name) ?? null)
+    const personFuer = (pid: string | undefined, name: string): { id: string | null; name: string } => {
+      const id = pid ? (nameById.has(pid) ? pid : null) : (personByName.get(name) ?? null)
+      return { id, name: (id && nameById.get(id)) || name }
+    }
     const subsByUser = abosJeKonto(subs)
     const empfaengerFuer = (uid: string): Empfaenger => ({
       userId: uid,
@@ -643,31 +700,26 @@ Deno.serve(async (req: Request) => {
        * Zuteilung auf denselben Platz keine Nachricht mehr — der Platz zählte
        * als gemeldet. **Jeder** der Liste, nicht nur der erste.
        */
-      const geloescht = await Promise.all(
-        entzuege.map((e) =>
-          rest.zeilenSchreiben<{ task_key: string; name: string }>(
-            'DELETE',
-            `assignment_log?congregation_id=eq.${wert(cong)}` +
-              `&task_key=eq.${wert(e.taskKey)}&name=eq.${wert(e.name)}&select=task_key,name`,
-          ),
-        ),
-      )
+      const ausgetragen = await Promise.all(entzuege.map((e) => austragen(rest, cong, e.taskKey, e)))
       /*
-       * **Der Gruppenaufseher meldet nur, wer im Tagebuch stand.** Wem er den
-       * Entzug schickt, sagte sonst allein sein Rumpf — samt Bezeichnung und
-       * Termin, also jedem beliebigen eine Nachricht über einen Platz, von
-       * dem er nie wusste. Admin und Planer schreiben die Woche ohnehin; ihr
-       * Rumpf nennt auch, wer zugesagt hatte, ohne gemeldet zu sein.
+       * **Der Gruppenaufseher meldet nur, was im Tagebuch stand**, je gelöschter
+       * Zeile höchstens einmal. Admin und Planer schreiben die Woche ohnehin; ihr
+       * Rumpf gilt und nennt auch, wer zugesagt hatte, ohne gemeldet zu sein.
+       * Still Abgegebenes (`still`) meldet niemand.
        */
-      const standen = new Set(geloescht.flatMap((zeilen) => zeilen ?? []).map((z) => tagebuchSchluessel(z.task_key, z.name)))
-      const melden = aufseherVon ? entzuege.filter((e) => standen.has(tagebuchSchluessel(e.taskKey, e.name))) : entzuege
+      const konten = new Set(members.map((m) => m.user_id))
+      const melden: Meldung[] = aufseherVon
+        ? ausgetragen.flatMap((zeilen, i) =>
+            entzuege[i]!.still ? [] : zeilen.map((z) => aufseherMeldung(z, entzuege[i]!, konten)),
+          )
+        : entzuege.filter((e) => !e.still).map((e) => ({ ...e, art: 'entzug' as const }))
 
       // Je Person **eine** Nachricht, wie beim „Plan senden": Wer beim
       // Umbesetzen einer Zusammenkunft zwei Plätze verliert, soll einmal
       // hinsehen müssen und nicht zweimal erschrecken.
       return await jePersonMelden(
         cong,
-        melden.map((e) => ({ ...e, art: 'entzug' as const })),
+        melden,
         kontoFuer,
         empfaengerFuer,
         heuteUtc(payload.heute),
@@ -709,8 +761,8 @@ Deno.serve(async (req: Request) => {
 
     // Was schon gemeldet wurde, bleibt liegen. Sonst schickte ein zweiter Druck
     // nach einer kleinen Nachbesserung allen dieselbe Nachricht erneut.
-    const neu = zuSenden.filter((p) => !schonGemeldet.has(tagebuchSchluessel(p.key, p.name)))
-    return await versenden(cong, neu, kontoFuer, empfaengerFuer, personIdFuer, tagDesPlaners)
+    const neu = zuSenden.filter((p) => !schonGemeldet(p.key, p))
+    return await versenden(cong, neu, kontoFuer, empfaengerFuer, personFuer, tagDesPlaners)
   } catch (err) {
     // Nur in die Logs, nicht in die Antwort: die REST-Fehler tragen Pfad und
     // rohen PostgREST-Rumpf — beim Suchen nützlich und beim Angreifen genauso.

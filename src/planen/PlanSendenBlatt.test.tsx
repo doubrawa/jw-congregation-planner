@@ -12,12 +12,14 @@ import { demoZustand } from '../../tests/testdaten/demo-start'
 import { fsTaskKey } from '../data/fs'
 import { emptyQualifications } from '../data/helpers'
 import { sentKey } from '../data/planung/schluessel'
-import { dict } from '../i18n/ui'
+import { APP_LANGS } from '../i18n/langs'
+import { dict, loadOverlay } from '../i18n/ui'
 import { fill } from '../i18n/useT'
 import { zahlBinden } from '../i18n/zahl-binden'
 import type { FsInstance, Group, PartItem, Person, Service, Week } from '../data/types'
 import type { PlanArt } from './planen-raster'
 import { PlanenAktionen } from './PlanenAktionen'
+import { useErinnern } from './wochen-versand'
 
 /**
  * **Plan senden** (T121, Phase 5c, Entwurf `GSenden`) — das Blatt hinter dem
@@ -40,11 +42,13 @@ import { PlanenAktionen } from './PlanenAktionen'
 const t = dict('de')
 
 const sendPlan = vi.fn()
+const erinnerungSenden = vi.fn()
 /** Wann die Woche geschrieben ist — sofort, außer ein Fall hält es auf. */
 const wocheGeschrieben = vi.fn((_woche: string) => Promise.resolve())
 const ausstehendesSchreiben = vi.fn()
 vi.mock('../lib/daten/versand', () => ({
   sendPlan: (w: string, heute: string, bereich: string) => sendPlan(w, heute, bereich),
+  erinnerungSenden: (w: string, heute: string) => erinnerungSenden(w, heute),
 }))
 vi.mock('../lib/daten/wochen', () => ({
   wocheGeschrieben: (w: string) => wocheGeschrieben(w),
@@ -137,6 +141,7 @@ beforeEach(() => {
   // Montagmorgen der Testwoche: Vergangenes geht nicht hinaus (T77).
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 8, 7, 8, 0))
+  erinnerungSenden.mockReset()
   sendPlan.mockReset()
   sendPlan.mockResolvedValue({ personen: 1, ohneKonto: [] })
 })
@@ -243,7 +248,19 @@ describe('Jeder Bereich sendet nur sich', () => {
     expect(blatt().querySelector('.sheet-marke')?.textContent).toBe(t.navZusammenkuenfte)
     cleanup()
     zeige(BEIDE, 'treffpunkte')
-    expect(blatt().querySelector('.sheet-marke')?.textContent).toBe(t.fsTreffpunkteTab)
+    expect(blatt().querySelector('.sheet-marke')?.textContent).toBe(t.awTreffpunkteTitel)
+  })
+
+  it('in keiner Sprache heißt das Blatt der Treffpunkte wie das der Zusammenkünfte', async () => {
+    for (const { code: lang } of APP_LANGS) {
+      await loadOverlay(lang)
+      zeige({ ...BEIDE, lang })
+      const zusammenkuenfte = blatt().querySelector('.sheet-marke')?.textContent
+      cleanup()
+      zeige({ ...BEIDE, lang }, 'treffpunkte')
+      expect(blatt().querySelector('.sheet-marke')?.textContent, lang).not.toBe(zusammenkuenfte)
+      cleanup()
+    }
   })
 
   it('„Zuletzt gesendet" zählt nur den eigenen Bereich', () => {
@@ -339,6 +356,148 @@ describe('Was vorbei ist, zählt nicht mehr', () => {
     const { container } = zeige({ weeks: [woche(['A. Berg'])] })
     expect(container.querySelector('.aktion-haupt .zahl-marke')).toBeNull()
     expect(senden().getAttribute('aria-disabled')).toBe('true')
+  })
+})
+
+describe('Wer ohne Konto noch nichts weiß', () => {
+  /*
+   * Der Versand trägt auch die ohne Konto ins Tagebuch ein, erreicht hat er sie
+   * nicht. Hier der Stand nach dem Neustart: alles „gesendet", nichts gemeldet.
+   */
+  const gesendet = (...plaetze: [string, string][]) =>
+    Object.fromEntries(plaetze.map(([k, name]) => [sentKey(k, name), '2026-09-06T10:00:00Z']))
+  const BERG = sentKey(key(0), 'A. Berg')
+  const zwei: Partial<AppState> = {
+    weeks: [woche(['A. Berg', 'B. Cohn'])],
+    sentLog: gesendet([key(0), 'A. Berg'], [key(1), 'B. Cohn']),
+    persoenlich: { [BERG]: null },
+    nachrichten: {},
+  }
+  const satz = () => blatt().querySelector('.senden-satz')?.textContent
+  const ohne = () => blatt().querySelector('.senden-ohne p')?.textContent
+
+  it('steht mit Zahl und Namen da, samt dem Weg zu den Nachrichten — nicht „alle wissen Bescheid"', () => {
+    const { dispatch } = zeige(zwei)
+    expect(satz()).toBe(fill(t.planSendenOffen, { n: 1 }))
+    expect(ohne()).toBe(fill(t.planSendenOhneKonto, { namen: 'A. Berg' }))
+    fireEvent.click(blatt().querySelector('.senden-ohne button')!)
+    expect(dispatch).toHaveBeenCalledWith({ type: 'setTab', tab: 'zusagen' })
+  })
+
+  it.each<[string, Partial<AppState>]>([
+    ['als „weiß Bescheid" abgehakt', { persoenlich: { [BERG]: '2026-09-06T12:00:00Z' } }],
+    ['die fertige Nachricht geschickt', { nachrichten: { [BERG]: '2026-09-06T12:00:00Z' } }],
+    ['mit Konto (das Tagebuch führt nichts Persönliches)', { persoenlich: {} }],
+    ['inzwischen abgesagt', { confirmations: { [key(0)]: 'verhindert' } }],
+    ['der Platz hat heute jemand anderen', { persoenlich: { [sentKey(key(0), 'C. Dorn')]: null } }],
+  ])('%s: alle wissen Bescheid', (_fall, over) => {
+    zeige({ ...zwei, ...over })
+    expect(satz()).toBe(t.planSendenAlle)
+    expect(blatt().querySelector('.senden-ohne')).toBeNull()
+  })
+
+  it('Vergangenes zählt nicht mehr', () => {
+    vi.setSystemTime(new Date(2026, 8, 10, 9, 0))
+    zeige(zwei)
+    expect(blatt().querySelector('.senden-ohne')).toBeNull()
+  })
+
+  it('ist daneben noch etwas offen, heißt es nicht „alle anderen wissen Bescheid"', () => {
+    zeige({ ...zwei, sentLog: gesendet([key(0), 'A. Berg']) })
+    expect(satz()).toBe(fill(t.planSendenOffen, { n: 1 }))
+    expect(ohne()).toBe(fill(t.planSendenOhneKonto, { namen: 'A. Berg' }))
+    expect(blatt().textContent).not.toContain(t.planSendenAndere)
+  })
+
+  it('der Gruppenaufseher sieht nur die Leiter seiner Gruppe, ohne Weg in die Zusagen', () => {
+    const treffpunkt = (id: string, grp: string, leader: string): FsInstance =>
+      ({ id, ruleId: null, grp, wd: 6, time: '09:30', place: 'Saal', leader })
+    const eigener = fsTaskKey(MONTAG, 'f1')
+    const fremder = fsTaskKey(MONTAG, 'f2')
+    zeige(
+      {
+        admin: false, zuteiler: false, personId: AUFSEHER.id,
+        fsWeeks: [[treffpunkt('f1', 'g1', 'C. Dorn'), treffpunkt('f2', 'g2', 'E. Falk')]],
+        sentLog: gesendet([eigener, 'C. Dorn'], [fremder, 'E. Falk']),
+        persoenlich: { [sentKey(eigener, 'C. Dorn')]: null, [sentKey(fremder, 'E. Falk')]: null },
+      },
+      'treffpunkte',
+    )
+    expect(satz()).toBe(fill(t.fsSendenOffen, { n: 1 }))
+    expect(ohne()).toBe(fill(t.planSendenOhneKonto, { namen: 'C. Dorn' }))
+    expect(blatt().querySelector('.senden-ohne button')).toBeNull()
+  })
+
+  it('erreicht der Versand niemanden mit Konto, nennt der Hinweis die Namen statt „nichts zu senden"', async () => {
+    sendPlan.mockResolvedValue({ personen: 0, ohneKonto: ['A. Berg'] })
+    const { dispatch } = zeige()
+    fireEvent.click(senden())
+    await waitFor(() =>
+      expect(dispatch).toHaveBeenCalledWith({ type: 'showToast', text: fill(t.planSendenOhneKonto, { namen: 'A. Berg' }) }),
+    )
+  })
+})
+
+describe('In der Ansicht als andere Stufe wird nichts gesendet', () => {
+  const als = (stufe: 'planer' | 'gruppenaufseher' | 'verkuendiger'): Partial<AppState> => ({
+    ansicht: { stufe, gruppe: stufe === 'gruppenaufseher' ? 'g1' : null },
+    fsWeeks: [[{ id: 'f1', ruleId: null, grp: 'g1', wd: 6, time: '09:30', place: 'Saal', leader: 'C. Dorn' }]],
+  })
+
+  it.each([
+    ['planer', 'zusammenkuenfte'],
+    ['planer', 'treffpunkte'],
+    ['gruppenaufseher', 'treffpunkte'],
+  ] as const)('als %s (%s): statt des Knopfs steht ein Satz', (stufe, art) => {
+    const { container } = leiste(als(stufe), art)
+    expect(container.querySelector('.aktion-haupt')).toBeNull()
+    expect(container.querySelector('.planen-ansicht-satz')?.textContent).toBe(t.ansichtKeinVersand)
+  })
+
+  it('wo auch die Stufe keinen Knopf hätte, steht auch kein Satz', () => {
+    expect(leiste(als('verkuendiger')).container.querySelector('.planen-ansicht-satz')).toBeNull()
+  })
+
+  it('ohne Ansicht steht der Knopf, kein Satz — auch bei einem Planer mit liegengebliebener Ansicht', () => {
+    const { container } = leiste({ ...als('planer'), admin: false, zuteiler: true })
+    expect(container.querySelector('.aktion-haupt')).not.toBeNull()
+    expect(container.querySelector('.planen-ansicht-satz')).toBeNull()
+  })
+
+  /** „Jetzt erinnern" liegt in den Zusagen — derselbe Versand, derselbe Hinweis. */
+  function erinnere(over: Partial<AppState>) {
+    const dispatch = vi.fn()
+    const s = stand(over)
+    function Knopf() {
+      const { erinnern } = useErinnern(woche(), '2026-09-07')
+      return <button type="button" onClick={() => void erinnern()}>erinnern</button>
+    }
+    function Buehne() {
+      const store = useStaticStore(s)
+      return (
+        <AppDispatchContext.Provider value={dispatch}>
+          <AppStoreContext.Provider value={store}>
+            <AppStateContext.Provider value={s}>
+              <Knopf />
+            </AppStateContext.Provider>
+          </AppStoreContext.Provider>
+        </AppDispatchContext.Provider>
+      )
+    }
+    fireEvent.click(render(<Buehne />).container.querySelector('button')!)
+    return dispatch
+  }
+
+  it('auch „Jetzt erinnern" schickt von dort nichts', () => {
+    const dispatch = erinnere(als('planer'))
+    expect(dispatch).toHaveBeenCalledWith({ type: 'showToast', text: t.ansichtKeinVersand })
+    expect(erinnerungSenden).not.toHaveBeenCalled()
+  })
+
+  it('ohne Ansicht erinnert es', async () => {
+    erinnerungSenden.mockResolvedValue({ personen: 1, schonHeute: 0 })
+    erinnere({})
+    await waitFor(() => expect(erinnerungSenden).toHaveBeenCalledWith(MONTAG, '2026-09-07'))
   })
 })
 

@@ -10,6 +10,7 @@
 
 import { codeAnzeige, codeUrl, EINMAL_MINUTEN, einmalGueltigBis, neuerCode } from '../../supabase/functions/_shared/anmeldung.ts'
 import { anmeldenRufen } from './anmelden'
+import { vorhandenesAbo } from './push'
 import { supabase } from './supabase'
 
 /** Ein Einmal-Code, wie das Profil ihn zeigt. */
@@ -50,7 +51,22 @@ export async function einmalCodeHolen(): Promise<EinmalCode | null> {
   return r.ok && istEinmalCode(r.daten) ? r.daten : null
 }
 
-/** Link und Zettel sperren, die übrigen Geräte abmelden. `true`, wenn es ging. */
+/** Der Endpoint des Push-Abos dieses Geräts — `undefined`, wenn es keines gibt oder er nicht zu erfahren ist. */
+async function eigenerEndpoint(): Promise<string | undefined> {
+  try {
+    return (await vorhandenesAbo())?.endpoint
+  } catch (err) {
+    console.error('[zugang] Push-Abo', err)
+    return undefined
+  }
+}
+
+/**
+ * Link, Zettel und Kalender-Abo sperren, die übrigen Geräte abmelden. Ihre
+ * Mitteilungen enden mit; das Abo dieses Geräts nennt die Anfrage, damit es
+ * bleibt. `true`, wenn es ging.
+ */
 export async function zugangErneuern(): Promise<boolean> {
-  return (await anmeldenRufen({ aktion: 'erneuern' })).ok
+  const endpoint = await eigenerEndpoint()
+  return (await anmeldenRufen({ aktion: 'erneuern', ...(endpoint ? { endpoint } : {}) })).ok
 }

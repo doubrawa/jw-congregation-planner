@@ -31,8 +31,8 @@ export function Name({ children }: { children: ReactNode }) {
   )
 }
 
-/** Platzhalter, die einen Namen tragen: `{name}`, beim Partner-Konflikt auch `{zu}`. */
-const NAMENS_PLATZHALTER = /(\{(?:name|zu)\})/
+/** Platzhalter, die Namen tragen: `{name}`, mehrere in `{namen}`, beim Partner-Konflikt auch `{zu}`. */
+const NAMENS_PLATZHALTER = /(\{(?:namen?|zu)\})/
 
 /** **`fill` mit den Namen als `Name`**: „Angefragt bei {name}" wird zu Text und Name (`satzMit`). */
 export function SatzMitNamen(satz: Satz) {

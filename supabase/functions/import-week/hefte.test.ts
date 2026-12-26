@@ -193,3 +193,30 @@ describe('discoverWeeks: der Alltag bleibt, wie er war', () => {
     expect(ausgaben()).toEqual([])
   })
 })
+
+describe('discoverWeeks: eine einzelne Woche ohne Seite steht trotzdem in der Liste', () => {
+  /** Die Ausgabe März/April 2027 ohne die Wochenseite ab dem 22. März; ihr Leseprogramm antwortet nicht. */
+  const mitLuecke = (fehlen: string[]): Holen => {
+    const slug = 'maerz-april-2027-mwb'
+    const links = ['2027-03-08', '2027-03-15', '2027-03-22', '2027-03-29', '2027-04-05']
+      .filter((s) => !fehlen.includes(s))
+      .map((s) => `<a href="/de/bibliothek/jw-arbeitsheft/${slug}/${wochenName(tag(s))}/">Woche</a>`)
+    return (url) => {
+      if (url === `${BASE}/de/bibliothek/jw-arbeitsheft/`) return Promise.resolve(`<a href="/de/bibliothek/jw-arbeitsheft/${slug}/">x</a>`)
+      if (url === `${BASE}/de/bibliothek/jw-arbeitsheft/${slug}/`) return Promise.resolve(links.join(''))
+      return Promise.reject(new Error(`HTTP 503 bei ${url}`))
+    }
+  }
+  const suche = async (fehlen: string[]) =>
+    (await discoverWeeks(mitLuecke(fehlen), tag('2027-03-08'), new Date('2027-03-01T10:00:00Z'))).map(
+      (w) => w.start.toISOString().slice(0, 10) + (w.url ? '' : ' ohne Seite'),
+    )
+
+  it('die Woche des Mahls fehlt nicht', async () => {
+    expect(await suche(['2027-03-22'])).toEqual(['2027-03-08', '2027-03-15', '2027-03-22 ohne Seite', '2027-03-29', '2027-04-05'])
+  })
+
+  it('Gegenprobe: fehlen mehrere am Stück, wird nichts Leeres erfunden', async () => {
+    expect(await suche(['2027-03-22', '2027-03-29'])).toEqual(['2027-03-08', '2027-03-15', '2027-04-05'])
+  })
+})

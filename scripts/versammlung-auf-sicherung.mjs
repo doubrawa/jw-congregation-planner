@@ -41,6 +41,10 @@
  * bleibt das Konto ohne Person; kommt die Person aus der Sicherung zurück,
  * bekommt das Konto sie wieder — Rechte bleiben, wie sie sind.
  *
+ * **Tabellen, die die Sicherung noch nicht kennt**, hält das Skript an — bis
+ * auf die erklärten in `GELEERT_WENN_UNBEKANNT`: Die werden geleert, und das
+ * Skript sagt es vorher.
+ *
  * ----------------------------------------------------------- Der Ablauf -----
  *
  * 1. Löschen, was die Sicherung nicht kennt — von hinten nach vorn, Kinder vor
@@ -107,6 +111,19 @@ export const BLEIBEN = {
   anmelde_einmalcodes: 'Einmal-Codes fürs nächste Gerät — sie hängen am Konto und verfallen von selbst.',
   kalender_abos: 'die Kalender-Abos — sie hängen an der Person, nicht an der Planung; zurückgesetzt müsste jeder seinen Kalender neu abonnieren.',
   geraete_fehler: 'Fehlermeldungen der Geräte — Befunde aus dem Betrieb, keine Planung; gerade die aus der Beta braucht die Fehlersuche.',
+}
+
+/**
+ * **Tabellen, die eine ältere Sicherung nicht kennt und die dann geleert
+ * werden** (Entscheidung des Betreibers): Was darin steht, ist nach dem
+ * gesicherten Stand entstanden. Für jede andere fehlende Tabelle hält der Lauf
+ * an — ob sie leer oder stehen bleiben soll, entscheidet ein Mensch.
+ */
+export const GELEERT_WENN_UNBEKANNT = ['anlaesse', 'planer_notizen', 'einschraenkungen', 'nicht_zusammen']
+
+/** Welche davon fehlen in dieser Sicherung? */
+export function geleerteTabellen(sicherung) {
+  return GELEERT_WENN_UNBEKANNT.filter((name) => !Array.isArray(sicherung.tabellen?.[name]))
 }
 
 /**
@@ -270,7 +287,9 @@ export async function zuruecksetzen({ zugriff, schema, sicherung, cong, trocken 
   const fks = fremdschluessel(schema)
   const tabellen = zuruecksetzbare(alle)
 
-  const fehlen = tabellen.filter((t) => !Array.isArray(sicherung.tabellen?.[t.name])).map((t) => t.name)
+  const leer = Object.fromEntries(geleerteTabellen(sicherung).map((name) => [name, []]))
+  sicherung = { ...sicherung, tabellen: { ...sicherung.tabellen, ...leer } }
+  const fehlen = tabellen.filter((t) => !Array.isArray(sicherung.tabellen[t.name])).map((t) => t.name)
   if (fehlen.length) {
     throw new Error(`Die Sicherung kennt ${fehlen.join(', ')} nicht — sie ist älter als diese Tabellen. Zurückgesetzt hieße dort: geleert.`)
   }
@@ -507,6 +526,11 @@ export async function main(argv = process.argv.slice(2)) {
       ? 'Es wird nur gerechnet, nichts geschrieben (geschrieben wird mit --wirklich).\n'
       : 'Mit --wirklich: Es wird geschrieben. Während des Laufs benutzt niemand die App.\n',
   )
+
+  const geleert = geleerteTabellen(sicherung)
+  if (geleert.length) {
+    console.log(`Die Sicherung kennt ${geleert.join(', ')} nicht — diese Tabellen der Versammlung ${trocken ? 'würden' : 'werden'} geleert.\n`)
+  }
 
   let erg
   try {

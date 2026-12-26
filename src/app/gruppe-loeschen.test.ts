@@ -11,7 +11,8 @@ import {
   DEMO_GROUPS,
   DEMO_PERSONS,
 } from '../../tests/testdaten/testdaten'
-import type { FsInstance, Group, Person } from '../data/types'
+import { gruppenFolgen } from '../einstellungen/einstellungen-anzeige'
+import type { FsInstance, Group, Person, Week } from '../data/types'
 
 /**
  * **Eine Predigtdienstgruppe löschen — und wer danach ohne Gruppe dasteht.**
@@ -46,6 +47,7 @@ function stand(over: Partial<AppState> = {}): AppState {
     weeks: buildDemoWeeks(),
     persons: [...DEMO_PERSONS],
     groups: [...DEMO_GROUPS],
+    services: [{ key: 'rein', name: 'Reinigung', count: 2, groups: true }, { key: 'mik', name: 'Mikrofone', count: 1, groups: false }],
     fsRules: [...DEMO_FS_RULES],
     fsWeeks: buildDemoFsWeeks(),
     // Mit der Gruppe gehen auch ihre Besuche des Dienstaufsehers (T120).
@@ -269,5 +271,48 @@ describe('Wer keiner Predigtdienstgruppe zugeordnet ist (ohneGruppe)', () => {
 
   it('eine leere Versammlung meldet nichts', () => {
     expect(ohneGruppe([], GRUPPEN)).toEqual([])
+  })
+})
+
+describe('Ihre geplante Reinigung', () => {
+  // Heute ist Mittwoch der zweiten Demo-Woche: die erste ist vorbei.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-09-16T10:00:00') })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const reinigung = [{ name: 'Gruppe 1' }, { name: 'Gruppe 2' }]
+  const mit = (w: Week): Week => ({
+    ...w,
+    mid: { ...w.mid, helpers: { rein: reinigung, mik: [{ name: 'Gruppe 1' }] } },
+    we: { ...w.we, helpers: { rein: reinigung } },
+  })
+  const geplant = (): Week[] => buildDemoWeeks().map(mit)
+  const namen = (w: Week | undefined, tab: 'mid' | 'we') => w?.[tab].helpers.rein?.map((p) => p.name)
+
+  it('wird ab der laufenden Woche wieder offen — Vergangenes und die andere Gruppe bleiben', () => {
+    const nachher = loeschen(stand({ weeks: geplant() }), 'g1')
+    expect(namen(nachher.weeks[0], 'mid')).toEqual(['Gruppe 1', 'Gruppe 2'])
+    for (const tab of ['mid', 'we'] as const) {
+      expect(namen(nachher.weeks[1], tab)).toEqual(['', 'Gruppe 2'])
+      expect(namen(nachher.weeks[2], tab)).toEqual(['', 'Gruppe 2'])
+    }
+    // Nur die Gruppen-Dienste: Ein Name am Mikrofon ist eine Person.
+    expect(nachher.weeks[1]?.mid.helpers.mik?.[0]?.name).toBe('Gruppe 1')
+  })
+
+  it('auch in dem, was für das Gedächtnismahl beiseiteliegt', () => {
+    const wochen = geplant()
+    const w = wochen[2]!
+    wochen[2] = { ...w, memData: { tab: 'mid', verdraengt: w.mid }, mid: { ...w.mid, helpers: {} } }
+    const nachher = loeschen(stand({ weeks: wochen }), 'g1')
+    expect(nachher.weeks[2]?.memData?.verdraengt?.helpers.rein?.map((p) => p.name)).toEqual(['', 'Gruppe 2'])
+  })
+
+  it('die Rückfrage nennt die Folge — und schweigt, wenn nur Vergangenes sie trägt', () => {
+    expect(gruppenFolgen(stand({ weeks: geplant() }), 'g1')).toContain('reinigung')
+    expect(gruppenFolgen(stand({ weeks: geplant().slice(0, 1) }), 'g1')).not.toContain('reinigung')
   })
 })

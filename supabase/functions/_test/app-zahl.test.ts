@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { appZahlenLaden, offeneZusagen } from '../_shared/app-zahl.ts'
 import { fsKey, helferKey, punktKey } from '../_shared/aufgaben-schluessel.ts'
 import type { Rest } from '../_shared/rest.ts'
-import type { FsInstance, ServiceRow, Week } from '../_shared/zuteilungen.ts'
+import { mitgeteiltAus, type TagebuchZeile } from '../_shared/tagebuch.ts'
+import { type FsInstance, offeneDerWoche, type ServiceRow, type Week } from '../_shared/zuteilungen.ts'
 import { erfuelltVergleiche, likeMuster, nurSpalten, passtAufMuster } from './attrappe.ts'
 
 /**
@@ -42,8 +43,24 @@ const DIESE = '2026-11-16'
 const NAECHSTE = '2026-11-23'
 const treffpunkt: FsInstance = { id: 'f1', wd: 6, time: '09:30', place: 'Saal', leader: 'Anton Probe', lpid: 'p-a' }
 
-const zaehle = (wochen: { start: string; data: Week }[], conf: string[] = [], fs: FsInstance[] = []) =>
-  offeneZusagen(wochen, [{ start: NAECHSTE, data: fs }], DIENSTE, new Map(conf.map((k) => [k, ''])), ZEITEN, HEUTE)
+/** Das Versand-Tagebuch nach „Plan senden" für jeden Platz dieser Wochen. */
+const allesGesendet = (wochen: { start: string; data: Week }[], fs: FsInstance[] = [treffpunkt]) =>
+  [...wochen, { start: NAECHSTE, data: {} as Week }].flatMap(({ start, data }) =>
+    offeneDerWoche(start, data, start === NAECHSTE ? fs : [], DIENSTE, new Map(), ZEITEN, 0).map((p) => ({
+      congregation_id: 'c1',
+      task_key: p.key,
+      name: p.name,
+      person_id: p.pid ?? null,
+    })),
+  )
+
+const zaehle = (
+  wochen: { start: string; data: Week }[],
+  conf: string[] = [],
+  fs: FsInstance[] = [],
+  gesendet: TagebuchZeile[] = allesGesendet(wochen, fs),
+) =>
+  offeneZusagen(wochen, [{ start: NAECHSTE, data: fs }], DIENSTE, new Map(conf.map((k) => [k, ''])), mitgeteiltAus(gesendet), ZEITEN, HEUTE)
 
 describe('Die offenen Zusagen je Person', () => {
   it('zählt jeden künftigen Platz ohne Antwort — über die Id, ohne Id über den Namen', () => {
@@ -59,6 +76,22 @@ describe('Die offenen Zusagen je Person', () => {
       [helferKey(NAECHSTE, 'mid', 'mik', 0), punktKey(NAECHSTE, 'we', 'i-wt', 0)],
     )
     expect(zahl('p-a', 'Anton Probe')).toBe(1)
+  })
+
+  it('vor „Plan senden" zählt nichts — der Planer sortiert noch um', () => {
+    const zahl = zaehle([{ start: NAECHSTE, data: woche() }], [], [treffpunkt], [])
+    expect(zahl('p-a', 'Anton Probe')).toBe(0)
+  })
+
+  it('gezählt wird nur der Platz, der dieser Person gemeldet ist', () => {
+    const dienstag = helferKey(NAECHSTE, 'mid', 'mik', 0)
+    const zahl = zaehle([{ start: NAECHSTE, data: woche() }], [], [], [
+      { task_key: dienstag, name: 'Anton Probe', person_id: null },
+      // Derselbe Platz wie Bertas, gemeldet war er jemandem davor.
+      { task_key: helferKey(NAECHSTE, 'mid', 'mik', 1), name: 'Carl Probe', person_id: null },
+    ])
+    expect(zahl('p-a', 'Anton Probe')).toBe(1)
+    expect(zahl('p-b', 'Berta Probe')).toBe(0)
   })
 
   it('Vergangenes zählt nicht — der Dienstag dieser Woche ist vorbei, ihr Sonntag nicht', () => {
@@ -133,6 +166,10 @@ const BESTAND = () => ({
   services: DIENSTE.map((s) => ({ congregation_id: C, ...s })),
   congregations: [{ id: C, mid_wd: 2, mid_time: '19:00', we_wd: 0, we_time: '10:00', zeiten_ab: [] }],
   confirmations: [{ congregation_id: C, task_key: helferKey(NAECHSTE, 'mid', 'mik', 1), status: 'bestätigt' }],
+  assignment_log: allesGesendet([
+    { start: '2026-11-09', data: woche() },
+    { start: NAECHSTE, data: woche() },
+  ]),
 })
 
 describe('Die Zahl je Konto aus der Datenbank', () => {
@@ -148,13 +185,21 @@ describe('Die Zahl je Konto aus der Datenbank', () => {
     expect(rest.pfade.find((p) => p.startsWith('weeks?'))).toContain('start=gte.2026-11-16')
   })
 
-  it('die Zusagen je Woche für sich — nie die ganze Tabelle (Zeilengrenze von PostgREST)', async () => {
-    const rest = attrappe(BESTAND())
-    await appZahlenLaden(rest, C, ['u-a'], HEUTE)
-    const zusagen = rest.pfade.filter((p) => p.startsWith('confirmations?'))
-    expect(zusagen.length).toBeGreaterThan(0)
-    expect(zusagen.every((p) => p.includes('task_key=like.'))).toBe(true)
+  it('ohne „Plan senden" ist das Symbol leer', async () => {
+    const zahlen = await appZahlenLaden(attrappe({ ...BESTAND(), assignment_log: [] }), C, ['u-a'], HEUTE)
+    expect(zahlen.get('u-a')).toBe(0)
   })
+
+  it.each(['confirmations', 'assignment_log'])(
+    '%s je Woche für sich — nie die ganze Tabelle (Zeilengrenze von PostgREST)',
+    async (tabelle) => {
+      const rest = attrappe(BESTAND())
+      await appZahlenLaden(rest, C, ['u-a'], HEUTE)
+      const gefragt = rest.pfade.filter((p) => p.startsWith(`${tabelle}?`))
+      expect(gefragt.length).toBeGreaterThan(0)
+      expect(gefragt.every((p) => p.includes('task_key=like.'))).toBe(true)
+    },
+  )
 
   it('wirft nie: Scheitert das Lesen, gibt es keine Zahl — der Push geht ohne sie hinaus', async () => {
     await expect(appZahlenLaden(attrappe(BESTAND(), 'weeks'), C, ['u-a'], HEUTE)).resolves.toEqual(new Map())

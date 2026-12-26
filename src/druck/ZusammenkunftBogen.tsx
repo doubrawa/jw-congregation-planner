@@ -3,9 +3,11 @@ import { anlassArt } from '../data/anlass'
 import { ersteZusammenkunftNach, istAusgefallen, MEETING_TABS } from '../data/helpers'
 import { meetingDate, meetingTime } from '../data/meeting-dates'
 import { allePlaetze, leerVorOrt } from '../data/plaetze'
+import { termineVon } from '../data/termine'
 import type { Week } from '../data/types'
 import { anlassName } from '../components/anlass-name'
 import { gebundenesDatum } from '../components/datum-anzeige'
+import { terminWann } from '../components/termin-anzeige'
 import { ziffernDerSprache } from '../i18n/anzeige-ziffern'
 import { fill, programmSpanne, useProgWeeks, useT } from '../i18n/useT'
 import { monatsName, wochenDesMonats, wochenZeitraum } from '../programm/druck'
@@ -91,29 +93,70 @@ function MonatsWoche({ wi }: { wi: number }) {
 /**
  * **Was von einer Woche auf dem Papier steht** — auf dem Wochen- und dem
  * Monatsbogen dasselbe: links unter der Woche, rechts das Wochenende — ohne
- * Hilfsdienste. In der Kongresswoche ein Satz und wann die nächste
- * Zusammenkunft ist.
+ * Hilfsdienste —, darunter die weiteren Termine. In der Kongresswoche statt
+ * der beiden Tage ein Satz und wann die nächste Zusammenkunft ist.
  *
  * Was die gepunktete Linie heißt, steht nur da, wenn auf dem Blatt eine ist
  * (2.11.2026): Ohne Hilfsdienste ist eine ganz besetzte Woche der Normalfall,
  * und „noch frei" unter einem vollen Programm las sich, als fehle etwas.
  */
 function WochenInhalt({ wi, week, rawWeek, tpw }: { wi: number } & Omit<DruckTag, 'tab'>) {
+  if (anlassArt(rawWeek) === 'kongress') {
+    return (
+      <>
+        <KongressZeilen wi={wi} />
+        <Termine week={rawWeek} />
+      </>
+    )
+  }
+  return (
+    <>
+      <Zusammenkuenfte week={week} rawWeek={rawWeek} tpw={tpw} />
+      <Termine week={rawWeek} />
+    </>
+  )
+}
+
+/** Die beiden Tage einer Woche nebeneinander, mit der Erklärung der gepunkteten Linie. */
+function Zusammenkuenfte(tag: Omit<DruckTag, 'tab'>) {
   const { t } = useT()
-  if (anlassArt(rawWeek) === 'kongress') return <KongressZeilen wi={wi} />
-  const tag = { week, rawWeek, tpw }
   return (
     <div className="druck-woche">
       <TagVoll tab="mid" {...tag} />
       <div className="druck-spalte">
         <TagVoll tab="we" {...tag} />
-        {hatFreienPlatz(rawWeek) && (
+        {hatFreienPlatz(tag.rawWeek) && (
           <p className="druck-hinweis">
             <Offen breite={28} />
             {t.druckNochFrei}
           </p>
         )}
       </div>
+    </div>
+  )
+}
+
+/**
+ * Die weiteren Termine der Woche (T63), wie am Bildschirm: Tag, Uhrzeit, und
+ * in den Worten des Planers Bezeichnung und Ort. Ohne Termine steht nichts da.
+ */
+function Termine({ week }: { week: Week }) {
+  const { state } = useApp()
+  const termine = termineVon(week).filter((termin) => terminWann(termin, state.lang) || termin.title || termin.place)
+  if (termine.length === 0) return null
+  return (
+    <div className="druck-wochentermine">
+      {termine.map((termin) => (
+        <div key={termin.id} className="druck-wochentermin">
+          <span className="druck-wochentermin-wann">{terminWann(termin, state.lang)}</span>
+          <span dir="auto">{termin.title}</span>
+          {termin.place && (
+            <span className="druck-leise" dir="auto">
+              {termin.place}
+            </span>
+          )}
+        </div>
+      ))}
     </div>
   )
 }

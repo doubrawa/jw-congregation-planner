@@ -1,5 +1,5 @@
 /** @vitest-environment happy-dom */
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { demoZustand } from '../../tests/testdaten/demo-start'
 import type { AppState } from '../app/context'
 import { reducer } from '../app/reducer'
@@ -101,14 +101,12 @@ function abweichungen(s: AppState): { plaetze: number; funde: string[] } {
       // am Anfangsgebet, das er schon spricht.
       const inhaber = s.persons.find((p) => gehoertZu(platz.slot, p))?.id
       if (liste.some((k) => k.key === inhaber)) fund('wer den Platz hat, steht in der Liste')
-      // Ein Vorsitzender, der inzwischen abwesend ist, wird nicht vorgeschlagen —
-      // was ihm folgt, bekäme er trotzdem.
-      if (rang.length > 0 && rang[0] !== inhaber && !erster?.absent && !erster?.vorschlag) fund('kein Vorschlag, die Automatik hätte einen')
+      if (rang.length > 0 && rang[0] !== inhaber && !erster?.vorschlag) fund('kein Vorschlag, die Automatik hätte einen')
       if (liste.some((k, i) => k.vorschlag && i > 0)) fund('der Vorschlag steht nicht oben')
       const folgt = folgtAuswahlDemVorsitz(woche[tab], sel)
       for (const k of liste) {
         const frei = !k.absent && k.today.length === 0 && k.hindernisse.length === 0
-        if (rang.includes(k.key) && !frei && !(folgt && k.absent)) fund('die Automatik nähme, wogegen das Blatt etwas hat:', k.name)
+        if (rang.includes(k.key) && !frei) fund('die Automatik nähme, wogegen das Blatt etwas hat:', k.name)
         // Wo alles dem Vorsitz folgt, wählt die Automatik nicht; am Vorsitz
         // selbst ist das Gebet kein Grund (`assignmentsInMeeting`), sie nimmt
         // dessen Bruder trotzdem nicht. Und wer den Platz hat, ist die Frage nicht.
@@ -176,7 +174,21 @@ function massAmTreffpunkt(s: AppState, inst: FsInstance) {
   ]
 }
 
+// „Ganze Woche" meint, was noch kommt — die Uhr steht vor den Demo-Wochen.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-09-01T10:00:00') })
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 describe('Das Zuteilen-Blatt sagt dasselbe wie „Automatisch"', () => {
+  // Die Uhr steht vor der Testwoche: Für Gewesenes gelten eigene Regeln.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 7, 8, 0))
+  })
+  afterEach(() => vi.useRealTimers())
   // Vier Bestände: kleine und große Versammlung, mit und ohne Zusätzliche Klasse — je rund eine Sekunde.
   const RUNDEN = Array.from({ length: 4 }, (_unbenutzt, runde) => runde)
   let gezaehlt = 0
@@ -215,6 +227,12 @@ describe('Das Zuteilen-Blatt sagt dasselbe wie „Automatisch"', () => {
  * 4 Wochen" über „vor 18 Wochen".
  */
 describe('Die Liste ist von oben nach unten sortiert', () => {
+  // Die Uhr steht vor der Testwoche: Für Gewesenes gelten eigene Regeln.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 7, 8, 0))
+  })
+  afterEach(() => vi.useRealTimers())
   const RUNDEN = Array.from({ length: 8 }, (_unbenutzt, runde) => runde)
   let zeilen = 0
   const stufen = new Set<number>()

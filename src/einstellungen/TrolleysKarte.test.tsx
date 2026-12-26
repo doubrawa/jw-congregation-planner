@@ -36,6 +36,8 @@ import { reducer } from '../app/reducer'
 import { demoZustand } from '../../tests/testdaten/demo-start'
 import { DEMO_TROLLEY_TERMINE, DEMO_TROLLEYS } from '../../tests/testdaten/testdaten'
 import { dict } from '../i18n/ui'
+import { ziffernDerSprache } from '../i18n/anzeige-ziffern'
+import { TrolleyBlatt } from './TrolleyBlatt'
 import { TrolleysKarte } from './TrolleysKarte'
 
 const t = dict('de')
@@ -124,6 +126,14 @@ describe('Die Liste', () => {
     expect([...zeile.querySelectorAll(':scope > span')].map((s) => s.textContent)).toEqual([
       'Trolley 3', 'Königreichssaal', 'Schlüssel im Fach neben der Bühne', '3',
     ])
+  })
+})
+
+describe('Die Tabelle in Persisch', () => {
+  it('zählt die kommenden Termine in den Ziffern der Sprache', () => {
+    const { container } = zeige({ lang: 'fa' }, true)
+    const zeile = container.querySelectorAll('.einst-tabelle-zeile')[2]!
+    expect([...zeile.querySelectorAll(':scope > span')].at(-1)?.textContent).toBe(ziffernDerSprache('3', 'fa'))
   })
 })
 
@@ -322,5 +332,41 @@ describe('Das Blatt über dem echten Reducer', () => {
     })
     fireEvent.click(knopf(blatt(), t.fertig))
     expect(zustand().trolleys.find((x) => x.id === 'tr3')?.ort).toBe('Depot')
+  })
+})
+
+describe('Ein anderer Admin ändert den Trolley, während das Blatt offen ist', () => {
+  const VORHER = DEMO_TROLLEYS[2]!
+  function offen() {
+    const dispatch = vi.fn()
+    function Buehne({ trolley }: { trolley: typeof VORHER }) {
+      const state: AppState = { ...demoZustand(), trolleys: [trolley], trolleyTermine: [] }
+      const store = useStaticStore(state)
+      return (
+        <AppDispatchContext.Provider value={dispatch}>
+          <AppStoreContext.Provider value={store}>
+            <AppStateContext.Provider value={state}>
+              <TrolleyBlatt trolley={trolley} onClose={() => {}} />
+            </AppStateContext.Provider>
+          </AppStoreContext.Provider>
+        </AppDispatchContext.Provider>
+      )
+    }
+    const r = render(<Buehne trolley={VORHER} />)
+    r.rerender(<Buehne trolley={{ ...VORHER, name: 'Trolley Nord', ort: 'Marktplatz' }} />)
+    return dispatch
+  }
+
+  it('unberührt geschlossen bleibt sein Stand stehen', () => {
+    const dispatch = offen()
+    fireEvent.click(knopf(blatt(), t.fertig))
+    expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it('wer nur den Hinweis ändert, schreibt nur den Hinweis', () => {
+    const dispatch = offen()
+    fireEvent.change(feld(t.trolleyHinweisLbl), { target: { value: 'Schlüssel im Fach' } })
+    fireEvent.click(knopf(blatt(), t.fertig))
+    expect(aenderungen(dispatch)).toEqual([{ type: 'trolleyAendern', id: VORHER.id, patch: { hinweis: 'Schlüssel im Fach' } }])
   })
 })

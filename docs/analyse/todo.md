@@ -13246,17 +13246,157 @@ im Jahr), weil sie die meisten Bereiche haben.
 - Kleineres: Gruppennummern konnten umbrechen, die türkische Fassung von „als
   Nächstes" klang falsch, zwei Zahlen in Kommentaren stimmten nicht mehr.
 
-**Offen (älter, nicht angefasst):** Stellt man die Reinigung auf zwei Plätze,
-trägt „Automatisch" zweimal dieselbe Gruppe ein.
+Dass „Automatisch" bei einer Reinigung mit zwei Plätzen zweimal dieselbe Gruppe
+eintrug (älter), ist mit T247 behoben.
 
 **Am selben Tag ausgerollt** (`8e0fc0ad`; nur das Frontend, keine Migration,
 keine Function) und live geprüft: die CI grün (Bauen, Ausrollen, Pages,
 Laufzeit-Messung im Kernsatz mit 210 Läufen ohne Befund),
 `ausrollen-pruefen.mjs` ohne Abweichung, `sw.js` meldet `shell-8e0fc0a`, das
 ausgelieferte Bündel trägt den neuen Text und die Zahl der Leitungen, und in
-echtem Chrome startet die Seite mit leerer Konsole. Offen: die volle
-Laufzeit-Messung in allen zwölf Sprachen über die ganze App und der Blick am
-echten Gerät.
+echtem Chrome startet die Seite mit leerer Konsole. Offen: der Blick am echten
+Gerät.
+
+## Aufgenommen am 26. Dezember 2026 — Sechstes Gesamt-Review (T247)
+
+### T247 · Das ganze Repo geprüft, die Befunde behoben 🏗 ✅ umgesetzt (26. Dezember 2026)
+
+Betreiber: „mach ein review max über das ganze repo", danach „alle beheben - es
+sei denn der aufwand steht nicht im verhältnis zum nutzen. wenn dinge eine
+entscheidung brauchen dann fragen bitte".
+
+112 Befunde: 9 schwer, 33 mittel, 70 niedrig. Behoben sind 111, einer bleibt auf
+Wunsch des Betreibers, wie er ist. Zu den Fehlern im Code gehören Proben, die am
+Stand davor rot waren; Texte, Handbücher und tote Schlüssel haben keine. Zwei
+Befunde haben einen Rest (unten).
+
+**Die neun schweren:**
+1. Ließ sich das Anmelde-Token nicht erneuern (Aussetzer im Netz), fragte die App
+   ohne Anmeldung, bekam 0 Zeilen ohne Fehler und meldete das Gerät dauerhaft ab.
+   Jetzt hat der öffentliche Schlüssel an keiner Tabelle mehr ein Recht, und die
+   App behandelt den Fall als Netzfehler.
+2. Wer neu auf einen Platz kam, erbte die Zusage oder Absage des Vorgängers, wenn
+   der Planer sie noch nicht geladen hatte.
+3. „Übernehmen" bei einem Ersatzgesuch nahm dem inzwischen neu Eingeteilten den
+   Platz weg.
+4. Jedes Laden lief zweimal.
+5. Das Blatt für die Anwesenden lag im Wochenstreifen: Wer darauf wischte,
+   speicherte die Zahl in der falschen Woche.
+6. „Zettel und Link sperren" ließ die Mitteilungen der anderen Geräte weiterlaufen.
+7. `zurueckspielen.mjs` brach bei einer offenen Absage ab.
+8. `versammlung-auf-sicherung.mjs` brach an der Sicherung vom 8. November ab — dem
+   Weg zum Livegang.
+9. `wochenplanung-importieren.mjs` trug eigene Redner als Gastredner ein.
+
+**Entschieden (Betreiber), eine Frage nach der anderen:**
+- Eine Zusammenkunft nur mit Zoom-Zahl **zählt weiter mit** („es könnte ja sein
+  dass eine zusammenkunft ausschließlich über zoom stattfindet und umgekehrt
+  auch") — der eine Befund, der so bleibt.
+- **Aufgaben stehen bei den Leuten erst nach „Plan senden"**: in „Meine
+  Aufgaben", im Blatt beim Öffnen und in der Zahl am App-Symbol. Im Programm
+  steht der Name weiter sofort.
+- **Fehlt der Vorsitzende,** lässt „Automatisch" Gebet und Lesen offen und nennt
+  den Grund. Trägt man statt seiner einen anderen ein, bekommt der die offenen
+  gleich mit. Besetzte wandern weiterhin nicht (T239).
+- „Zettel und Link sperren" sperrt auch das Kalender-Abo.
+- Ein Zettel, gescannt während jemand anderes angemeldet ist, fragt nach.
+- In der Ansicht als andere Stufe gibt es kein „Plan senden".
+- Ein Taktwechsel im Weiteren Plan fragt nach, wenn Personen herausfallen.
+- Nach ✕ an einem Treffpunkt aus dem Grundplan steht „Rückgängig" da.
+- „Zu klären" bei den Zusagen listet auch Absagen, ein Tipp führt hin.
+- **Reinigung mit mehreren Plätzen** geht fortlaufend: 1 und 2, dann 3 und 4,
+  dann von vorn. Weniger Gruppen als Plätze: Der Rest bleibt offen. (Offen seit
+  T246.)
+- Dienste und Gebete am Gedächtnismahl zählen nicht in die Auslastung.
+- Das Zurücksetzen auf die Sicherung vom 8. November leert die vier Tabellen, die
+  sie noch nicht kennt (Termine, Planer-Notizen, Einschränkungen, „nicht
+  zusammen").
+
+**Sicherheit:** Ein Gruppenaufseher konnte über „Plan senden" freien Text an jeden
+schicken; Mitteilungen ließen sich im Nachhinein ändern; Kalender-Abo und
+Anmelde-Link überlebten das Löschen des Kontos, und das Konto das Löschen der
+Person. Alle vier sind zu, dazu Nr. 1 und 6 oben.
+
+**Datenbank:** sieben Migrationen (`20261226130000` bis `20261226130600`).
+`supabase/rechte-matrix.test.ts` misst jetzt für jede Tabelle, wer was darf; eine
+neue Tabelle ohne Zeile dort färbt sie rot.
+
+**Skripte:** Kein Import rät mehr seine Eingabedatei. Zurücksetzen und
+Zurückspielen schreiben erst mit `--wirklich`.
+
+**Beim Prüfen dazu gefunden und behoben:**
+- Wer einspringt oder einen freien Platz nimmt, steht jetzt auch im
+  Versand-Tagebuch. Ohne das wäre sein Dienst nach einer Verlegung aus „Meine
+  Aufgaben" verschwunden.
+- Beim Drucken misst der Browser die Papierbreite, und die App baute ab 768 px
+  Fensterbreite auf die Handy-Fassung um. Wo der Druckdialog die Seite nicht
+  anhält (Tablet), wäre statt des Bogens der Bildschirm aufs Papier gekommen.
+- Arabisch und Persisch druckten seit Oktober ein Blatt, das links abgeschnitten
+  war. Bemerkt erst, als die PDFs angesehen wurden: Die Zahl der Seiten stimmte.
+
+**Reste:**
+- Nach einem Schreibkonflikt nach einer Umbenennung heilen Name und Zusage; der
+  Gruppenname in der Reinigung und die Uhrzeit eines einzelnen Treffpunkts nicht.
+- Ändern zwei Planer im selben Augenblick dieselbe Regel im Grundplan, kann eine
+  ausgesetzte Woche verloren gehen.
+
+**Vor dem Ausrollen noch einmal geprüft** (Betreiber: „mach simplify und review
+vor dem ausrollen"), mit zwei Entscheidungen davor:
+- **Tauschen geht nur mit einem Platz, von dem sein Inhaber weiß.** Nach „Plan
+  senden" neu besetzt und noch nicht gemeldet: nicht anfragbar. Gefragt wird je
+  Platz und Person statt je Woche.
+- Treffpunkt-Leiter ohne Konto bleiben bis zum Termin im Senden-Blatt stehen.
+
+/simplify: zehn Vereinfachungen, darunter `_shared/tagebuch.ts` für alle
+Functions, die einen Platz mitteilen oder danach fragen.
+
+Das Review fand sechs Fehler, fünf sind behoben:
+1. Ließ sich beim Laden nur das Versand-Tagebuch nicht lesen, verschwanden still
+   alle noch offenen eigenen Aufgaben, auch offline. Jetzt gilt das Laden dann als
+   gescheitert, und der bisherige Stand bleibt stehen.
+2. Zwei schnelle Änderungen an derselben Woche, und das Speichern der ersten
+   scheiterte am Netz: Der neue Inhaber erbte die Zusage des alten, und der erfuhr
+   den Entzug nicht.
+3. Trug eine Woche noch den alten Namen einer umbenannten Person, sah sie ihre
+   Aufgabe nicht, und beim Planer blieb „nicht gesendet" stehen. Das Tagebuch
+   erkennt jetzt überall zuerst die Person, dann den Namen — beim Lesen wie beim
+   Austragen nach einem Entzug, einem Einspringen oder einem Tausch.
+4. Das Ende der Zusammenkunft stimmte in der Dienstwoche nicht, wenn das
+   Bibelstudium vorher gekürzt oder verlängert war (älter).
+5. Nach einem Einspringen oder Tausch galt der frühere Inhaber bis zum nächsten
+   Laden weiter als benachrichtigt.
+6. Nicht behoben, weil es nichts anrichtet: Meldet sich ein Treffpunkt-Leiter erst
+   nach dem Senden an, steht er beim Gruppenaufseher weiter unter „ohne
+   App-Konto" — fremde Konten sieht der Aufseher nicht.
+
+**Aufgefallen, nicht angefasst:**
+- Beim Entfernen einer Zeile fällt der Fokus an drei weiteren Stellen aus der
+  Liste (geplante Zeitwechsel, Programmsprachen, Dienste am Gedächtnismahl).
+- Vor dem Ausrollen gespeicherte Verlegungen tragen noch das alte Ende; nimmt man
+  sie zurück, verschiebt es sich. Dasselbe gilt für eine Dienstwoche mit gekürztem
+  Bibelstudium. Betrifft nur die Beta.
+- Teilt der Planer an einer abgesagten Zusammenkunft um und nimmt die Absage
+  später zurück, erfährt der frühere Eingeteilte nicht, dass der Platz weg ist: An
+  abgesagten Zusammenkünften ruhen die Zuteilungen, die App meldet dort nichts.
+- Eine Vormerkung aus einem früheren Vortragsplan bleibt liegen, wenn die Woche
+  später zur Sonderwoche wird.
+- Eine Woche, die das Holen früher übersprungen hat und hinter der schon spätere
+  geladen sind, kommt nicht von selbst nach.
+- Die Exporte mit einer Zusätzlichen Klasse nennt der Import, liest sie aber
+  nicht: Das Format ist unbekannt.
+
+**Geprüft** (Stand nach dem zweiten Review): 9885 Tests in 452 Dateien grün,
+Typen, Lint und Bau ohne Befund; die volle Laufzeit-Messung mit axe (900 Läufe,
+zwölf Sprachen) ohne Befund; das Zuteilen, Senden und Zusagen in 360 zufälligen
+Abläufen mit Netzausfällen gegen eine nachgebaute Datenbank; die neuen Abläufe im
+Browser durchgeklickt; Woche, Monat (deutsch und arabisch),
+Treffpunkte, S-89 und Anmelde-Zettel als A4-PDF angesehen. **Nicht geprüft:** nichts gegen die
+echte Datenbank, kein echtes Handy, die neuen Sätze liest noch kein
+Muttersprachler.
+
+**Offen:** das Ausrollen (Migrationen, Functions und Frontend zusammen), danach
+die Mitgliedsrechte-Probe. Die Wochenplanung für August bis Dezember einmal mit
+`--nur-leere` nachfahren — sie trägt die eigenen Redner noch als Gastredner.
 
 ## Was bewusst offen bleibt
 
@@ -13285,7 +13425,7 @@ echten Gerät.
 
 ## Fortschritt
 
-Stand 25. Dezember 2026 · ☑ erledigt · ⛔ geprüft, kein Mangel · ⚠ teilweise · ⏸ zurückgestellt · ☐ offen
+Stand 26. Dezember 2026 · ☑ erledigt · ⛔ geprüft, kein Mangel · ⚠ teilweise · ⏸ zurückgestellt · ☐ offen
 
 Phase 0 ☑☑☑☑ · Phase 1 ☑☑☑ · Phase 2 ☑☑☑⛔ · Phase 3 ☑☑☑☑ ·
 Phase 4 ☑☑☑☑☑☑☑☑ · Phase 5 ☑☑☑☑⛔ · Phase 6 ☑☑☑☑☑☑☑☑☑☑ · Phase 7 ☑☑☑☑☑☑☑☑☑ ·
@@ -13300,9 +13440,9 @@ Phase 8 ☑☑☑☑☑☑☑☑☑☑ · Phase 9 ☑☑☑☑ · Nachgetragen �
 1. November ☑ · 6. November ☑☑ · 7. November ☑☑☑☑☑☑☑ · 8. November ☑ ·
 13. November ☑☑☑☑☑☑☑☑☑☑ · 18. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 22. November ☑☑☑ · 25. November ☑ ·
 28. November ☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑☑ · 30. November ☑ · 1. Dezember ☑ · 2. Dezember ☑☑☑☑☑☑☑☑☑☑ ·
-20. Dezember ☑☑☑☑ · 22. Dezember ☑☑☑☑☑ · 25. Dezember ☑
+20. Dezember ☑☑☑☑ · 22. Dezember ☑☑☑☑☑ · 25. Dezember ☑ · 26. Dezember ☑
 
-**Alle 245 Aufgaben sind abgearbeitet** — erledigt, entschieden oder mit
+**Alle 247 Aufgaben sind abgearbeitet** — erledigt, entschieden oder mit
 Begründung als „kein Mangel" zurückgewiesen: die 184 mit eigenem Kopf,
 T185–T201 aus dem Impeccable-Audit vom 18. November, die nur als Tabelle
 stehen (alle vier Pakete umgesetzt und ausgerollt), T202–T203 vom
@@ -13347,7 +13487,12 @@ und ungerader Wochen ein Rhythmus, „alle 3 Wochen ab der Woche vom 21.
 Dezember" — nach dem Review (neun Funde behoben) ausgerollt (`893fc6dc`) und
 live geprüft, die volle Laufzeit-Messung ohne Befund, die Mitgliedsrechte-Probe
 live grün; offen ist der Blick am echten Gerät, und mit einer eigenen Migration
-fällt noch die alte Spalte.
+fällt noch die alte Spalte. **T246** vom 25. Dezember: Beim Zuteilen ist die ganze
+Liste sortiert, oben der Vorschlag — am selben Tag ausgerollt (`8e0fc0ad`);
+offen ist nur der Blick am echten Gerät. Zuletzt **T247** vom 26. Dezember: das
+sechste Gesamt-Review mit 112 Befunden, alle behoben bis auf einen, den der
+Betreiber so lässt, danach /simplify und ein zweites Review über die Änderungen —
+**noch nicht ausgerollt**.
 **T226** vom 1. Dezember: die Auswertung neu gedacht, sieben Fragen statt
 Kennzahlen — am selben Tag ausgerollt (`1af351c0`), die Mitgliedsrechte-Probe
 ist live grün; nach dem ersten Blick auf die echten Daten stehen „Noch nie dran"
@@ -14071,7 +14216,7 @@ bleibt, braucht NWS-Exporte oder den Neuaufbau.
 | **Ziffern fa/ar** | — | **erledigt am 20. November** (`1ec8a96d`, Betreiber: „Alle Zahlen"): Jede Zahl der Oberfläche steht in den Ziffern der Sprache, wie das Datum aus `Intl` — Uhrzeiten, Zählungen, Besetzungen, Nummern. Im Durchgang über zwei Ebenen waren es in Persisch vorher 583 lateinische Stellen, danach keine (Wache in der Suite); fünf weitere in Ansichten, die er nicht erreicht, fand das Review am selben Tag (Nachtrag vom 20. November). Daten mit Buchstaben — ein Ort „Hauptstraße 12", ein eigener Dienstname — bleiben, wie sie eingegeben sind. **Arabisch** schreibt CLDR heute in 0–9, auch im Datum (gemessen am 28. August und am 20. November; die Angabe vom 14. November, Arabisch stünde arabisch-indisch, war falsch). Die App folgt `Intl`, und so bleibt es (Betreiber, 20. November: „Westlich lassen"): kein erzwungenes `ar-u-nu-arab`, das für alle arabischsprachigen Gegenden gälte, auch für den Maghreb, der westlich schreibt. Nicht mehr offen |
 | **Werkzeuge** | — | **erledigt am 20. November** (`867ba561`): `npm audit` meldete 7 Befunde (4 hoch, 3 mittel), alle in Werkzeugen der Entwicklung — `vite` (über `launch-editor`, unter Windows), `vitest` samt `@vitest/mocker` und `@vitest/coverage-v8`, `nanoid`, `source-map-js`, `undici` —, keinen in der App. Jetzt 0: vite 8.1.4 → 8.3.8, vitest 4.1.10 → 4.1.12, 55 Pakete, alle aus der Entwicklung. Das Bündel ist 515 Bytes JS kleiner, CSS und Dateiliste gleich; `tsc -b`, oxlint und die Laufzeit-Messung (voll, axe, 732 Läufe) ohne Befund, die Suite grün bis auf Zeitlimits unter Last (siehe Nachtrag vom 20. November). Seit `af71776e` auf `main`; die CI baut mit vite 8.3.8. Nicht mehr offen |
 | **Beta** | läuft seit dem 8. November | **Gemessen am 19. November:** Die echte Versammlung hat 4 Konten, alle 4 haben sich seit dem 8. angemeldet; Push haben 2 Konten (3 Geräte); „Plan senden" lief am 14. November (1813 Zeilen im Versand-Tagebuch seit dem 8.). Die Mitgliedsrechte-Probe lief zuletzt am 19. November grün (0 von 51, 42 von 42). Die Sicherung vor der Beta liegt (siehe Livegang). Nicht in der echten Versammlung ausprobieren — jede Änderung erreicht echte Geräte. Optional: die Wochen 3. August (Kongress) und 12. Oktober (Kreiskongress) in der App als Sonderwochen markieren — sonst zählt die Auswertung dort den festen WT-Leiter |
-| **Livegang** | in ein bis zwei Monaten | **Zurück auf den Stand vor der Beta**, dann ein **letzter NWS-Import** nur für die Monate ab dem Livegang (Betreiber 8.11. abends: Die Tester probieren in der echten Versammlung aus, deshalb läuft die Datenbank nicht einfach weiter; geplant wird monatsweise, Altdaten zählen nur für Auswertung und Automatik, „es müssen ja nur die daten der zukunft vom livegang aus passen"). Die Sicherung dafür hat der Betreiber am 8.11. um 20:11 angelegt, im eigenen Ordner `jw-sicherungen\vor-der-beta` (die Wochenreihe löscht dort nichts): `sicherung-2026-11-08_201105.json`, 1527 KB, 2511 Zeilen in 28 Tabellen und 5 Konten. Die Rückspielprobe spielte jede Tabelle gleich zurück, und der Trockenlauf von `versammlung-auf-sicherung.mjs` gegen die echte Versammlung meldete gleich danach „nichts zu tun" — der erste Lauf des Werkzeugs gegen echte Daten; mit `--wirklich` lief es noch nie. Nach dem Livegang löschen (T125). **Offen: eine Kopie davon außer Haus** (Stick o. ä., Betreiber) — der Livegang hängt an dieser einen Datei, und jede spätere Wochensicherung enthält schon die Beta. **Das Werkzeug für den Weg zurück ist gebaut** (8.11. abends): `scripts/versammlung-auf-sicherung.mjs <sicherung> --cong <id> [--trocken]` setzt eine Versammlung auf die Sicherung zurück, ohne leere Datenbank; Mitgliedschaften, Push-Abos, Anmelde-Links, Einmal-Codes und Gerätefehler bleiben, ebenso jede Person mit Konto oder Link. Geprüft gegen PGlite mit einer ganzen nachgestellten Beta, acht Sabotagen je rot; ablesen in der README („Eine Versammlung auf eine Sicherung zurücksetzen"). **Offen: einmal an der Testversammlung üben** (Betreiber, schreibt in die Produktion): Sicherung nach `jw-sicherungen\uebung`, etwas ändern (Mitgliedsrechte-Probe, Name der Testversammlung im Dashboard), erst ohne, dann mit `--wirklich` (ohne rechnet es nur), danach die Mitgliedsrechte-Probe noch einmal grün, zuletzt den Übungsordner löschen. Während des Laufs benutzt niemand die App. Nach dem Review vom 8.11. abends hält es vor dem ersten Schreiben an, wenn eine Person mit Konto oder Link den Namen einer Person aus der Sicherung trägt, und verknüpft ein Konto wieder, dessen Person in der Beta gelöscht wurde. (`zurueckspielen.mjs` taugt dafür nicht: nur leere Datenbank, nie gegen ein echtes Projekt gelaufen.) Was der Betreiber während der Beta in der echten Versammlung ändert, geht beim Zurücksetzen verloren — notieren oder gleich in NWS. Danach: die jw.org-Wochen der neuen Monate holen (gemessen am 19. November: bis 18. Januar); Wochenübersicht und Leben-und-Dienst für Januar, Februar falls geplant, Dezember nur bei einem Livegang im Dezember; Treffpunkte erst mit `--trocken` (ein NWS-Termin ohne passende Regel im Grundplan wird ein eigener Treffpunkt nur für diese Woche; was ein früherer Export-Lauf angelegt hat und NWS nicht mehr führt, entfernt der Import); „Person Abwesenheiten" mit `--nws-gilt` (nach dem Zurücksetzen steht kein Eintrag der Tester mehr darin; was jemand in der App eingetragen hat, bleibt ohnehin — gelöscht nur mit `--auch-eingetragene`); den Vortragsplan neu einlesen (XML, Planung › Vortragsplan) — die Sicherung vor der Beta hat keinen; zuletzt `nur-in-der-app.mjs` (liest nur) und `abwesend-eingeteilt.mjs` für dieselben Monate, beide in `nws-export/neuaufbau-werkzeug`. **Sicherung** täglich statt wöchentlich und eine Kopie außer Haus — bisher liegt sie nur auf diesem Rechner. **Admins und Planer** einstellen (mehrere, Betreiber: „das wird dann alles final beim livegang eingestellt"; gemessen am 19. November: alle vier Konten sind Admin, keines nur Planer). **Einladen in Wellen**, nicht alle auf einmal |
+| **Livegang** | in ein bis zwei Monaten | **Zurück auf den Stand vor der Beta**, dann ein **letzter NWS-Import** nur für die Monate ab dem Livegang (Betreiber 8.11. abends: Die Tester probieren in der echten Versammlung aus, deshalb läuft die Datenbank nicht einfach weiter; geplant wird monatsweise, Altdaten zählen nur für Auswertung und Automatik, „es müssen ja nur die daten der zukunft vom livegang aus passen"). Die Sicherung dafür hat der Betreiber am 8.11. um 20:11 angelegt, im eigenen Ordner `jw-sicherungen\vor-der-beta` (die Wochenreihe löscht dort nichts): `sicherung-2026-11-08_201105.json`, 1527 KB, 2511 Zeilen in 28 Tabellen und 5 Konten. Die Rückspielprobe spielte jede Tabelle gleich zurück, und der Trockenlauf von `versammlung-auf-sicherung.mjs` gegen die echte Versammlung meldete gleich danach „nichts zu tun" — der erste Lauf des Werkzeugs gegen echte Daten; mit `--wirklich` lief es noch nie. Nach dem Livegang löschen (T125). **Offen: eine Kopie davon außer Haus** (Stick o. ä., Betreiber) — der Livegang hängt an dieser einen Datei, und jede spätere Wochensicherung enthält schon die Beta. **Das Werkzeug für den Weg zurück ist gebaut** (8.11. abends): `scripts/versammlung-auf-sicherung.mjs <sicherung> --cong <id> [--trocken]` setzt eine Versammlung auf die Sicherung zurück, ohne leere Datenbank; Mitgliedschaften, Push-Abos, Anmelde-Links, Einmal-Codes und Gerätefehler bleiben, ebenso jede Person mit Konto oder Link. Geprüft gegen PGlite mit einer ganzen nachgestellten Beta, acht Sabotagen je rot; ablesen in der README („Eine Versammlung auf eine Sicherung zurücksetzen"). **Offen: einmal an der Testversammlung üben** (Betreiber, schreibt in die Produktion): Sicherung nach `jw-sicherungen\uebung`, etwas ändern (Mitgliedsrechte-Probe, Name der Testversammlung im Dashboard), erst ohne, dann mit `--wirklich` (ohne rechnet es nur), danach die Mitgliedsrechte-Probe noch einmal grün, zuletzt den Übungsordner löschen. Während des Laufs benutzt niemand die App. Nach dem Review vom 8.11. abends hält es vor dem ersten Schreiben an, wenn eine Person mit Konto oder Link den Namen einer Person aus der Sicherung trägt, und verknüpft ein Konto wieder, dessen Person in der Beta gelöscht wurde. (`zurueckspielen.mjs` taugt dafür nicht: nur leere Datenbank, nie gegen ein echtes Projekt gelaufen.) Was der Betreiber während der Beta in der echten Versammlung ändert, geht beim Zurücksetzen verloren — notieren oder gleich in NWS. Danach **zuerst** „Person Abwesenheiten" einspielen (`abwesenheiten-importieren.mjs --abwesenheiten … --personen … --nws-gilt`; nach dem Zurücksetzen steht kein Eintrag der Tester mehr darin; was jemand in der App eingetragen hat, bleibt ohnehin — gelöscht nur mit `--auch-eingetragene`), **dann** die jw.org-Wochen der neuen Monate holen (gemessen am 19. November: bis 18. Januar) — mit jeder Woche kommt der feste Studienleiter hinein, und wer verreist ist, bliebe sonst stehen; Wochenübersicht und Leben-und-Dienst für Januar, Februar falls geplant, Dezember nur bei einem Livegang im Dezember; die Wochenplanung für August bis Dezember einmal mit `--nur-leere` (berichtigt die Rolle eigener Redner); Treffpunkte erst mit `--trocken` (ein NWS-Termin ohne passende Regel im Grundplan wird ein eigener Treffpunkt nur für diese Woche; was ein früherer Export-Lauf angelegt hat und NWS nicht mehr führt, entfernt der Import); den Vortragsplan neu einlesen (XML, Planung › Vortragsplan) — die Sicherung vor der Beta hat keinen; zuletzt `nur-in-der-app.mjs` (liest nur) und `abwesend-eingeteilt.mjs` für dieselben Monate, beide in `nws-export/neuaufbau-werkzeug`. **Sicherung** täglich statt wöchentlich und eine Kopie außer Haus — bisher liegt sie nur auf diesem Rechner. **Admins und Planer** einstellen (mehrere, Betreiber: „das wird dann alles final beim livegang eingestellt"; gemessen am 19. November: alle vier Konten sind Admin, keines nur Planer). **Einladen in Wellen**, nicht alle auf einmal |
 | **Daten** | Zuteilungen ab dem 4. Januar; Vortragsplan | Beim Neuaufbau am 8. November kamen die Wochen bis zum 11. Januar neu von jw.org und die NWS-Zuteilungen bis zum 28. Dezember aus den Exporten vom selben Tag. Für den 4. und 11. Januar fehlen die Exporte — sobald NWS den Januar plant: Wochenübersicht und Programm der Leben-und-Dienst-Zusammenkunft für Januar, dann `wochenplanung-importieren.mjs` und `treffpunkte-importieren.mjs` (beide mit `--wochenuebersicht` und `--personen`, schreiben nur geänderte Wochen). Abwesenheiten aus dem Bericht „Person Abwesenheiten" mit `abwesenheiten-importieren.mjs --abwesenheiten … --personen … --nws-gilt` (am 8. November eingespielt). Den Vortragsplan liest der Betreiber zum Livegang ein, nach dem Zurücksetzen (XML, Planung › Vortragsplan): Das Zurücksetzen vom 8. November hat `vortraege` geleert, die Sicherung vor der Beta hat keinen, und was während der Beta eingelesen wird, nimmt das Zurücksetzen wieder mit |
 | **Neuaufbau** | E4 aus dem Gesamt-Review | **Die Daten zum Echtbetrieb sind am 8. November neu aufgebaut** (unter der Tabelle). **E3 ist umgesetzt** (T169, am 7. November abends ohne Neuaufbau umgestellt): Die Produktion folgt den Migrationen, `schema.sql` ist der Gesamtstand ohne Einmal-Blöcke, der Neuaufbau lässt den Verlauf stehen. **E4 ist T174** (`planner` → `admin`): beide Schritte am 8. November umgesetzt und ausgerollt (`f8b4e0bd`, `815a58b6`); die Mitgliedsrechte-Probe lief danach grün (siehe Beta). Nicht mehr offen |
 | **T168** | — | **erledigt am 7. November**; der Rest (Anmelden und Mitgliedsrechte-Probe nach einem Rückspielen) **entfällt**, weil es kein Staging-Projekt gibt (Betreiber, abends). Dafür hält die Rückspielprobe seit dem Abend jede Spalte gegen den Katalog, so streng wie PostgREST — sie hatte `persons.dn` übersehen, an dem das echte Zurückspielen gescheitert wäre. Nicht mehr offen |

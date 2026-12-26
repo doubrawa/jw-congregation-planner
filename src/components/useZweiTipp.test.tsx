@@ -115,3 +115,28 @@ describe('useZweiTipp: daneben getippt', () => {
     expect(tun).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('useZweiTipp: eine gehaltene Enter-Taste', () => {
+  /** `false`: Der Druck wurde abgefangen — dann löst der Browser keinen Klick aus. */
+  const enter = (el: Element, repeat: boolean) => fireEvent.keyDown(el, { key: 'Enter', repeat })
+
+  it('die Wiederholung zählt nicht — weder geschärft noch nach dem Ausführen', () => {
+    const { getByRole } = render(<Knopf tun={vi.fn()} />)
+    const knopf = getByRole('button')
+    uhr(10_000)
+    fireEvent.click(knopf)
+    expect(enter(knopf, true)).toBe(false)
+    uhr(10_000 + ZWEI_TIPP_SPERRE_MS)
+    fireEvent.click(knopf)
+    expect(enter(knopf, true)).toBe(false)
+  })
+
+  it('Gegenprobe: ein neuer Druck zählt, und eine gehaltene andere Taste bleibt, wie sie ist', () => {
+    const { getByRole } = render(<Knopf tun={vi.fn()} />)
+    const knopf = getByRole('button')
+    fireEvent.click(knopf)
+    expect(enter(knopf, false)).toBe(true)
+    expect(fireEvent.keyDown(knopf, { key: 'Tab', repeat: true })).toBe(true)
+    expect(enter(document.body, true)).toBe(true)
+  })
+})

@@ -5,11 +5,15 @@
  */
 
 import { syncAuxSlots } from '../../data/aux-class'
+import { platzDerAuswahl, platzKey } from '../../data/plaetze'
+import { platzAuswahl } from '../../data/offene-plaetze'
+import { wochenIndex } from '../../data/planung/schluessel'
 import { KEINE_EINSCHRAENKUNGEN } from '../../data/einschraenkungen'
 import { currentWeekIndex, wirktAb } from '../../data/meeting-dates'
 import { leererZustand } from '../init'
-import type { Notification } from '../../data/types'
+import type { FsInstance, Notification, Service, SlotSelection, Week } from '../../data/types'
 import type { AppAction, AppState } from '../context'
+import { ansicht, bildschirmErlaubt } from './ansicht'
 import { toastKey, zurNaechstenZusammenkunft } from './gemeinsam'
 import { vorzulegen } from '../vorlegen'
 
@@ -28,6 +32,34 @@ function gelesenBehalten(neu: Notification[], bisher: readonly Notification[]): 
   const gelesen = new Set(bisher.filter((n) => n.read).map((n) => n.id))
   if (gelesen.size === 0) return neu
   return neu.map((n) => (!n.read && gelesen.has(n.id) ? { ...n, read: true } : n))
+}
+
+/**
+ * **Die offene Auswahl im neuen Bestand** — oder `null`, wenn es ihren Platz
+ * nicht mehr gibt.
+ *
+ * `store.tsx` lädt nach einem Schreibkonflikt still nach, mitten in der Arbeit
+ * bei offenem Zuteilungs-Blatt. Woche, Abschnitt und Punkt sind in der Auswahl
+ * Positionen: Rutscht das Ladefenster oder fügt, löscht und verschiebt jemand
+ * einen Punkt, schriebe der nächste Tipp in eine andere Woche oder den
+ * Nachbarpunkt. Gefunden wird deshalb über den Schlüssel des Platzes: Er trägt
+ * den Montag und die Kennung des Punkts, nicht seine Stelle.
+ */
+function auswahlNachgefuehrt(
+  sel: SlotSelection,
+  alt: AppState,
+  weeks: Week[],
+  fsWeeks: FsInstance[][],
+  services: readonly Service[],
+): SlotSelection | null {
+  const davor = alt.weeks[sel.wi]
+  if (!davor) return null
+  if (sel.kind === 'fs') {
+    const wi = wochenIndex(weeks, davor.start)
+    return fsWeeks[wi]?.some((i) => i.id === sel.instId) ? { ...sel, wi } : null
+  }
+  const platz = platzDerAuswahl(davor[sel.tab], alt.services, sel)
+  return platz ? platzAuswahl(weeks, services, platzKey(platz, davor.start, sel.tab)) : null
 }
 
 type SitzungAktion = Extract<
@@ -58,6 +90,9 @@ export function sitzung(state: AppState, action: SitzungAktion): AppState {
         confirmOpen: vorzulegen(state.myTasks, state.substituteReqs),
         welcomePending: action.welcome === true,
         keineVersammlung: false,
+        // Was die vorige Sitzung nicht speichern konnte (etwa ihr Push-Abo beim
+        // Abmelden ohne Netz), geht die nächste nichts an.
+        speicherFehler: false,
       }
     case 'sitzungGeprueft':
       // Zweimal gemeldet, wenn der Offline-Start vorgegriffen hat (`store.tsx`).
@@ -99,6 +134,18 @@ export function sitzung(state: AppState, action: SitzungAktion): AppState {
         : state
     case 'hydrate': {
       const p = action.payload
+      // **Ein anderes Konto** (im zweiten Reiter angemeldet, ohne Abmelden):
+      // Nichts von der Ansicht des vorigen gilt — keine offene Person, kein
+      // Blatt, keine Auswahl. Nur die Begrüßung gehört schon zur neuen
+      // Anmeldung.
+      const bisher: AppState =
+        state.userId && p.userId !== state.userId
+          ? {
+              ...leererZustand({ theme: state.theme, fontScale: state.fontScale, lang: state.lang }),
+              screen: 'start',
+              welcomePending: state.welcomePending,
+            }
+          : state
       const weeks = syncAuxSlots(p.weeks, p.auxClass, wirktAb())
       // Auf die laufende Woche springen — mit der ÄLTESTEN geladenen Woche
       // zeigte die App nach dem Login sonst ein bis zu ein Jahr altes Programm.
@@ -118,32 +165,14 @@ export function sitzung(state: AppState, action: SitzungAktion): AppState {
        * alte Index auf eine andere Woche. Ist sie nicht mehr dabei, gilt wieder
        * die laufende.
        */
-      const gewaehlteKennung = state.terminGewaehlt ? state.weeks[state.week]?.start : undefined
+      const gewaehlteKennung = bisher.terminGewaehlt ? bisher.weeks[bisher.week]?.start : undefined
       const gewaehlt = gewaehlteKennung
         ? weeks.findIndex((w) => w.start === gewaehlteKennung)
         : -1
-      /*
-       * **Der offene Platz meint dieselbe Woche wie vorher** — derselbe Weg wie
-       * eine Zeile darüber, und aus demselben Grund.
-       *
-       * `slotSel` trägt die Woche als Ordnungszahl. Normalerweise ist das egal,
-       * weil `navigate` das Blatt schließt; ein Weg führt aber daran vorbei:
-       * Schlägt ein Schreibvorgang wegen eines Konflikts fehl, lädt
-       * `store.tsx` **still** nach — ohne Navigation, mitten in der Arbeit,
-       * also genau dann, wenn ein Zuteilungs-Blatt offen steht. Rutscht das
-       * Fenster dabei (52 Wochen, vorn fällt die älteste heraus), zeigte
-       * `slotSel.wi` danach auf eine andere Woche, und der nächste Klick
-       * schriebe den Namen dorthin. Lautlos, in eine Woche, die niemand offen
-       * hat.
-       *
-       * Ist die Woche gar nicht mehr dabei, wird das Blatt geschlossen: Ein
-       * Platz ohne Woche ist keiner.
-       */
-      const slotKennung = state.slotSel ? state.weeks[state.slotSel.wi]?.start : undefined
-      const slotWi = slotKennung ? weeks.findIndex((w) => w.start === slotKennung) : -1
-      const slotSel = !state.slotSel ? null : slotWi >= 0 ? { ...state.slotSel, wi: slotWi } : null
+      // Der offene Platz meint denselben Platz wie vorher (`auswahlNachgefuehrt`).
+      const slotSel = bisher.slotSel && auswahlNachgefuehrt(bisher.slotSel, bisher, weeks, p.fsWeeks, p.services)
       const geladen: AppState = {
-        ...state,
+        ...bisher,
         congregation: p.congregation,
         congregationId: p.congregationId,
         userId: p.userId,
@@ -183,7 +212,7 @@ export function sitzung(state: AppState, action: SitzungAktion): AppState {
         tauschAnfragen: p.tauschAnfragen ?? [],
         // Und das „Nein, danke" auf Ersatzgesuche.
         abgelehnteGesuche: p.abgelehnteGesuche ?? [],
-        notifs: gelesenBehalten(p.notifications, state.notifs),
+        notifs: gelesenBehalten(p.notifications, bisher.notifs),
         confirmations: p.confirmations,
         // Aus einer alten Momentaufnahme (lib/snapshot.ts) fehlt das Feld — sie
         // wurde geschrieben, bevor es das Tagebuch gab.
@@ -205,7 +234,12 @@ export function sitzung(state: AppState, action: SitzungAktion): AppState {
       // die nächste schon in der Folgewoche. Erst hier, nicht vorher: Die
       // Wochentage kommen aus `p.congregation`, das im Zustand darüber noch
       // der alte ist.
-      return zurNaechstenZusammenkunft(geladen)
+      const gelandet = zurNaechstenZusammenkunft(geladen)
+      // Nimmt das Laden das Recht am offenen Bildschirm, geht es zum Start —
+      // wie beim Wechsel der Ansicht. Sonst bleibt die Ansicht, wie sie ist.
+      return bildschirmErlaubt(bisher) && !bildschirmErlaubt(gelandet)
+        ? ansicht(gelandet, { type: 'navigate', screen: 'start' })
+        : gelandet
     }
     case 'setDataStatus':
       return {

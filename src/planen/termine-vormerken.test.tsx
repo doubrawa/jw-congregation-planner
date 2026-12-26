@@ -110,15 +110,47 @@ describe('Einen Termin vormerken', () => {
     expect(text(start.querySelector('.start-vormerken'))).toBe('Kongress25.–27. September · Messehalle')
   })
 
-  it('ein Ende vor dem Anfang gibt es nicht: Verschiebt sich „Von" dahinter, dauert der Kongress einen Tag', () => {
+  it('verschiebt sich „Von", wandert „Bis" mit: Der Kongress behält seine Dauer', () => {
     zeige({ weeks: [] })
     const blatt = oeffnen()
     fireEvent.click(blatt.getByRole('button', { name: t.kongress }))
-    datum(blatt, t.von, '19')
+    datum(blatt, t.von, '18')
     datum(blatt, t.bis, '20')
-    datum(blatt, t.von, '26')
+    datum(blatt, t.von, '25')
     abschicken(blatt)
-    expect(stand.vorgemerkteAnlaesse[0]).toMatchObject({ woche: '2026-09-21', von: '2026-09-26', bis: '2026-09-26' })
+    expect(stand.vorgemerkteAnlaesse[0]).toMatchObject({ woche: '2026-09-21', von: '2026-09-25', bis: '2026-09-27' })
+  })
+
+  it('ohne gewähltes „Bis" bleibt der Kongress eintägig, auch nach dem Verschieben', () => {
+    zeige({ weeks: [] })
+    const blatt = oeffnen()
+    fireEvent.click(blatt.getByRole('button', { name: t.kongress }))
+    datum(blatt, t.von, '18')
+    datum(blatt, t.von, '25')
+    abschicken(blatt)
+    expect(stand.vorgemerkteAnlaesse[0]).toMatchObject({ von: '2026-09-25', bis: '2026-09-25' })
+  })
+
+  it('nach dem Löschen bleibt der Fokus im Blatt: am nächsten Eintrag, beim letzten an der Überschrift', () => {
+    zeige({
+      weeks: [],
+      vorgemerkteAnlaesse: [
+        { id: 'a1', woche: '2026-09-21', art: 'co' },
+        { id: 'a2', woche: '2026-10-05', art: 'co' },
+      ],
+    })
+    const blatt = oeffnen()
+    const dialog = screen.getByRole('dialog', { name: t.vormerkenTitel })
+    const loeschen = () => {
+      const knopf = dialog.querySelector<HTMLButtonElement>('.termin-karte button')!
+      knopf.focus()
+      fireEvent.click(knopf)
+      bestaetigen(knopf)
+    }
+    loeschen()
+    expect(document.activeElement).toBe(dialog.querySelector('.termin-karte button'))
+    loeschen()
+    expect(document.activeElement).toBe(blatt.getByRole('heading', { name: t.vormerkenTitel }))
   })
 
   it('beim Kreisaufseher wählt man einen Tag und meint seine Woche', () => {

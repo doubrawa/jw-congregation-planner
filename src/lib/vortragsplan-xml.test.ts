@@ -1,5 +1,6 @@
 /** @vitest-environment happy-dom */
 import { describe, expect, it } from 'vitest'
+import { vortragsplanVorschau, type VorgemerkterVortrag } from '../data/vortragsplan'
 import { vortragsplanLesen, type LeseErgebnis } from './vortragsplan-xml'
 
 /**
@@ -102,18 +103,19 @@ describe('Vortragsplan lesen', () => {
       ),
     )
     expect(e.fehler).toEqual([
-      { datum: '2026-02-31', grund: 'datum' },
+      { datum: '2026-02-31', grund: 'datum', redner: 'A' },
       { datum: '2026-11-15', grund: 'redner' },
       { datum: '2026-11-22', grund: 'versammlung' },
       { datum: '2026-11-29', grund: 'lied' },
       { datum: '2026-12-06', grund: 'lied' },
-      { datum: '8.11.2026', grund: 'datum' },
+      { datum: '8.11.2026', grund: 'datum', redner: 'B' },
     ])
     expect(e.plan.vortraege).toEqual([
       { datum: '2026-12-13', redner: 'F', versammlung: 'V', eigener: false, thema: '', lied: '7' },
     ])
     // Die Wochen der lesbaren Daten bleiben unberührt — ein Fehler ist keine Absage.
-    // Ein unlesbares Datum nennt keine Woche.
+    // Ein unlesbares Datum nennt keine Woche: Dann entfällt gar nichts.
+    expect(e.plan.datumUnlesbar).toBe(true)
     expect(e.plan.fehlerWochen).toEqual(['2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30'])
   })
 
@@ -134,13 +136,18 @@ describe('Vortragsplan lesen', () => {
     expect(e.plan.fehlerWochen).toEqual(['2026-11-09'])
   })
 
-  it('der Zeitraum: angegeben, ohne Angabe aus den Vorträgen, von einem Vortrag außerhalb erweitert', () => {
+  it('der Zeitraum: angegeben, ohne Angabe aus den Vorträgen — ein Vortrag außerhalb dehnt eine Angabe nicht', () => {
     const v = '<vortrag datum="2026-11-08"><redner>A</redner><versammlung>V</versammlung></vortrag>'
     expect(gelesen(vortragsplanLesen(datei(v, '<vortragsplan version="1" von="2026-11-01" bis="2026-11-30">'))).plan)
       .toMatchObject({ von: '2026-11-01', bis: '2026-11-30' })
     expect(gelesen(vortragsplanLesen(datei(v))).plan).toMatchObject({ von: '2026-11-08', bis: '2026-11-08' })
     expect(gelesen(vortragsplanLesen(datei(v, '<vortragsplan version="1" von="2026-11-10" bis="2026-11-30">'))).plan)
+      .toMatchObject({ von: '2026-11-10', bis: '2026-11-30' })
+    // Nur ein Ende genannt: Das andere kommt aus den Vorträgen.
+    expect(gelesen(vortragsplanLesen(datei(v, '<vortragsplan version="1" bis="2026-11-30">'))).plan)
       .toMatchObject({ von: '2026-11-08', bis: '2026-11-30' })
+    expect(gelesen(vortragsplanLesen(datei(v, '<vortragsplan version="1" von="2026-11-01">'))).plan)
+      .toMatchObject({ von: '2026-11-01', bis: '2026-11-08' })
     // Kein Vortrag, aber ein Zeitraum: alles darin entfällt — eine gültige Aussage.
     expect(gelesen(vortragsplanLesen(datei('', '<vortragsplan version="1" von="2026-11-01" bis="2026-11-30">'))).plan)
       .toEqual({ von: '2026-11-01', bis: '2026-11-30', vortraege: [], fehlerWochen: [] })
@@ -167,6 +174,48 @@ describe('Vortragsplan lesen', () => {
   })
 })
 
+describe('Was beim Übernehmen entfällt', () => {
+  const eintrag = (datum: string) =>
+    `<vortrag datum="${datum}"><redner>Redner neu</redner><versammlung>V</versammlung></vortrag>`
+  /** Vorgemerkte Vorträge in den Wochen ab diesen Montagen, wie aus einem früheren Import. */
+  const vorgemerkt = (...wochen: string[]): VorgemerkterVortrag[] =>
+    wochen.map((woche) => ({
+      id: woche, woche, redner: 'Redner alt', versammlung: 'V', eigener: false, pid: null, thema: '', lied: '',
+    }))
+  const entfallen = (xml: string, ...wochen: string[]): string[] =>
+    vortragsplanVorschau(gelesen(vortragsplanLesen(xml)).plan, {
+      weeks: [],
+      vormerkungen: vorgemerkt(...wochen),
+      vorgemerkteAnlaesse: [],
+      persons: [],
+      zeiten: { mid: { wd: 2, time: '19:00' }, we: { wd: 0, time: '10:00' } },
+      heute: new Date(2026, 8, 7),
+    })
+      .zeilen.filter((z) => z.art === 'entfaellt')
+      .map((z) => z.woche)
+
+  const ZEITRAUM = '<vortragsplan version="1" von="2026-11-01" bis="2026-11-30">'
+
+  it('ein unlesbares Datum: nichts entfällt — auch nicht, wenn alle Daten so dastehen', () => {
+    expect(entfallen(datei(eintrag('2026-11-08') + eintrag('15.11.2026'), ZEITRAUM), '2026-11-09')).toEqual([])
+    expect(entfallen(datei(eintrag('08.11.2026') + eintrag('15.11.2026'), ZEITRAUM), '2026-11-02', '2026-11-09')).toEqual([])
+    // Gegenprobe: lauter lesbare Daten — was fehlt, entfällt.
+    expect(entfallen(datei(eintrag('2026-11-08'), ZEITRAUM), '2026-11-09')).toEqual(['2026-11-09'])
+  })
+
+  it('ein vertipptes Jahr außerhalb des genannten Zeitraums löscht nichts dazwischen', () => {
+    const xml = datei(eintrag('2026-11-08') + eintrag('2027-11-15'), ZEITRAUM)
+    expect(entfallen(xml, '2026-11-09', '2027-03-01')).toEqual(['2026-11-09'])
+  })
+
+  it('ohne genannten Zeitraum löscht ein einzelnes Ausreißer-Datum nichts dazwischen', () => {
+    const xml = datei(eintrag('2026-11-08') + eintrag('2026-11-22') + eintrag('2027-11-29'))
+    expect(entfallen(xml, '2026-11-09', '2027-03-01')).toEqual(['2026-11-09'])
+    // Gegenprobe: Lücken bis acht Wochen gehören zum Zeitraum.
+    expect(entfallen(datei(eintrag('2026-11-08') + eintrag('2027-01-03')), '2026-11-30')).toEqual(['2026-11-30'])
+  })
+})
+
 describe('Kodierung', () => {
   const inhalt = (enc: string) =>
     `<?xml version="1.0" encoding="${enc}"?><vortragsplan version="1"><vortrag datum="2026-11-08"><redner>Jörg Müller</redner><versammlung>Lörrach-Süd</versammlung></vortrag></vortragsplan>`
@@ -177,6 +226,18 @@ describe('Kodierung', () => {
     const bytes = Uint8Array.from(Array.from(text), (z) => z.charCodeAt(0))
     const e = gelesen(vortragsplanLesen(bytes.buffer))
     expect(e.plan.vortraege[0]).toMatchObject({ redner: 'Jörg Müller', versammlung: 'Lörrach-Süd' })
+  })
+
+  it('ohne richtige Angabe: was kein UTF-8 ist, wird als windows-1252 gelesen — die Umlaute bleiben ganz', () => {
+    for (const kopf of ['<?xml version="1.0"?>', '', '<?xml version="1.0" encoding="UTF-8"?>']) {
+      const text = kopf + inhalt('x').replace(/^<\?xml[^>]*>/, '')
+      const bytes = Uint8Array.from(Array.from(text), (z) => z.charCodeAt(0))
+      const e = gelesen(vortragsplanLesen(bytes.buffer))
+      expect(e.plan.vortraege[0]).toMatchObject({ redner: 'Jörg Müller', versammlung: 'Lörrach-Süd' })
+      // Gegenprobe: dieselbe Datei in echtem UTF-8 bleibt UTF-8.
+      const utf8 = gelesen(vortragsplanLesen(new TextEncoder().encode(text).buffer as ArrayBuffer))
+      expect(utf8.plan.vortraege[0]?.redner).toBe('Jörg Müller')
+    }
   })
 
   it('UTF-8 mit und ohne BOM, UTF-16 mit BOM', () => {

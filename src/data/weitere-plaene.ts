@@ -252,6 +252,38 @@ export function taktWechseln(args: {
 }
 
 /**
+ * **Was ein Wechsel des Takts kostet** — damit der Tipp darauf vorher fragen
+ * kann (`plan` trägt noch den alten Takt). Gezählt wird am Ergebnis von
+ * `taktWechseln`: die Personen, die einen Eintrag verlieren, und die
+ * ausgelassenen Spannen, die nicht ausgelassen bleiben. Erhalten ist ein
+ * Eintrag nur, wenn er vorbei ist und derselbe Monat ihn im neuen Raster
+ * weiter trägt; was noch bevorsteht, geht mit dem alten Raster. Gruppen zählen
+ * nicht: Ihre Reihe läuft im neuen Takt weiter.
+ */
+export function taktVerluste(args: {
+  plan: WeitererPlan
+  eintraege: readonly PlanEintrag[]
+  groups: readonly Group[]
+  heute: Date
+}): { personen: number; ausgelassen: number } {
+  const { plan, eintraege, heute } = args
+  const neu: WeitererPlan = { ...plan, takt: taktVon(plan) === 'monat' ? 'woche' : 'monat' }
+  const nachher = eintraegeVon(
+    eintraegeImZeitraum(taktWechseln({ ...args, plan: neu, neueId: () => '' }).eintraege, neu),
+    plan.id,
+  )
+  const jetzt = spanneVon(taktVon(plan), isoDay(heute))
+  const bleibt = (alt: PlanEintrag): boolean =>
+    alt.datum < jetzt &&
+    nachher.some((e) => monatsErster(e.datum) === monatsErster(alt.datum) && e.pid === alt.pid && !!e.aus === !!alt.aus)
+  const weg = eintraegeVon(eintraege, plan.id).filter((e) => (e.pid || e.aus) && !bleibt(e))
+  return {
+    personen: new Set(weg.flatMap((e) => (e.pid ? [e.pid] : []))).size,
+    ausgelassen: weg.filter((e) => e.aus).length,
+  }
+}
+
+/**
  * **Reihum verteilen**: die Spannen ab der laufenden bis zum Ende des
  * Zeitraums, die Gruppen in ihrer Reihenfolge, beginnend bei `abGruppe`.
  * Vergangene Spannen bleiben, wie sie sind — sie sind gewesen.

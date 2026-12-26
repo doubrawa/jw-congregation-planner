@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useApp } from '../app/context'
+import { ANLASS_TEXTE, anlassName } from '../components/anlass-name'
 import { GesperrterKnopf } from '../bausteine/GesperrterKnopf'
 import { Spur, type SpurSchritt } from '../bausteine/Spur'
 import { Sheet } from '../components/Sheet'
 import { isSong } from '../data/helpers'
 import type { Meeting, SectionColor } from '../data/types'
-import { sprachenListe, useLangNames } from '../i18n/langnames'
+import { langLabel, sprachenListe, useLangNames } from '../i18n/langnames'
 import { fill, programmSpanne, useProgWeeks, useT } from '../i18n/useT'
 import { HeftBefunde } from './HeftBefunde'
 import { type Geholt, useWochenImport } from './useWochenImport'
@@ -95,7 +96,8 @@ function abschnitteMitPunkten(meeting: Meeting): AbschnittZahl[] {
 /**
  * **Das Blatt „Programm holen"** (Entwurf `GImport`): die Spur Holen, Prüfen,
  * Zuteilen; darunter, was kam — was der Parser darin nicht kannte, die Woche,
- * ihre Abschnitte mit der Zahl der Punkte, die Sprachen —, und die Wahl:
+ * ihr Anlass, ihre Abschnitte mit der Zahl der Punkte, die Sprachen, die sie
+ * mitbringt und die ihr fehlen —, und die Wahl:
  * übernehmen und gleich zuteilen, nur übernehmen oder abbrechen. Solange der
  * Abruf läuft, sind beide Übernehmen gesperrt.
  */
@@ -117,6 +119,16 @@ function ProgrammHolenBlatt({
   const p = geholt ? progWeek(geholt.week) : null
   const befunde = geholt?.befunde ?? []
   const abschnitte = p ? abschnitteMitPunkten(p.week.mid) : []
+  // Der Anlass, den die Woche beim Übernehmen hat: ihr eigener, sonst der vorgemerkte (`anlassInNeueWoche`).
+  const anlass = geholt
+    ? (geholt.week.anlass?.art ?? state.vorgemerkteAnlaesse.find((v) => v.woche === geholt.week.start)?.art)
+    : undefined
+  const punkte = abschnitte.reduce((n, a) => n + a.punkte, 0)
+  // Nur nennen, was die geholte Woche wirklich mitbringt (`Week.alt`).
+  const hauptsprache = geholt?.week.lang ?? state.congLang
+  const weitere = [...new Set(state.progLangs)].filter((c) => c !== hauptsprache)
+  const dabei = weitere.filter((c) => geholt?.week.alt?.[c])
+  const fehlen = weitere.filter((c) => !geholt?.week.alt?.[c])
   const spur: SpurSchritt[] = [
     { name: t.spurHolen, lage: p ? 'voll' : 'jetzt' },
     { name: t.spurPruefen, lage: p ? 'jetzt' : 'leer' },
@@ -138,10 +150,15 @@ function ProgrammHolenBlatt({
                 <span className="holen-spanne" lang={p.sprache}>
                   {programmSpanne(p)}
                 </span>
-                <span className="klein-text">
-                  {fill(t.programmpunkteN, { n: abschnitte.reduce((n, a) => n + a.punkte, 0) })}
-                </span>
+                {/* Mit Anlass kann die Woche ohne Programmpunkte sein — „0" läse sich wie ein misslungener Abruf. */}
+                {(punkte > 0 || !anlass) && <span className="klein-text">{fill(t.programmpunkteN, { n: punkte })}</span>}
               </div>
+              {anlass && (
+                <div className="holen-sprachen">
+                  <span>{anlassName(anlass, t)}</span>
+                  <span className="klein-text">{t[ANLASS_TEXTE[anlass][1]]}</span>
+                </div>
+              )}
               {abschnitte.map((a) => (
                 <div key={a.label} className="holen-abschnitt" data-farbe={a.farbe}>
                   <span className="holen-abschnitt-name" lang={p.sprache}>
@@ -152,8 +169,13 @@ function ProgrammHolenBlatt({
               ))}
               <div className="holen-sprachen">
                 <span>{t.programmsprachen}</span>
-                <span className="klein-text">{sprachenListe(state.congLang, state.progLangs, state.lang)}</span>
+                <span className="klein-text">{sprachenListe(hauptsprache, dabei, state.lang)}</span>
               </div>
+              {fehlen.length > 0 && (
+                <p className="klein-text">
+                  {fill(t.holenSprachenFehlen, { sprachen: fehlen.map((c) => langLabel(c, state.lang)).join(', ') })}
+                </p>
+              )}
             </div>
             <p className="klein-text holen-hinweis">{t.holenHinweis}</p>
           </>

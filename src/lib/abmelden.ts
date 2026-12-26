@@ -26,10 +26,26 @@ import { supabase } from './supabase'
  *
  * `keineVersammlung`: Nicht der Nutzer meldet ab, sondern das Laden — das Konto
  * gehört keiner Versammlung mehr an (`hydrate.ts`). Die Anmeldung sagt es.
+ *
+ * Das Versprechen erfüllt sich, wenn die Sitzung beendet ist. Darauf wartet, wer
+ * sich gleich danach neu anmeldet: Sonst beendete das Abmelden die neue Sitzung.
  */
-export function performLogout(dispatch: Dispatch<AppAction>, { keineVersammlung = false }: { keineVersammlung?: boolean } = {}): void {
+export function performLogout(
+  dispatch: Dispatch<AppAction>,
+  { keineVersammlung = false }: { keineVersammlung?: boolean } = {},
+): Promise<void> {
   dispatch({ type: 'logout', ...(keineVersammlung ? { keineVersammlung: true as const } : {}) })
-  void sitzungBeenden()
+  laufende++
+  return sitzungBeenden().finally(() => {
+    laufende--
+  })
+}
+
+let laufende = 0
+
+/** Endet gerade eine Sitzung? Bis dahin meldet sich auf diesem Gerät niemand von selbst an. */
+export function abmeldenLaeuft(): boolean {
+  return laufende > 0
 }
 
 /**

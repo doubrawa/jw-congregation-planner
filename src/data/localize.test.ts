@@ -427,3 +427,33 @@ describe('Sprachvarianten in fremden Schriften', () => {
     ])
   })
 })
+
+describe('Nachgeholte Sprache — was der Planer geändert hat, bleibt', () => {
+  /** Die Variante kommt frisch von jw.org, nachdem die Woche geändert wurde. */
+  const nachgeholt = (kanonisch: Week, frisch: Week): Week => ({ ...kanonisch, alt: frisch.alt })
+
+  it('die Dauer eines Punkts ist die der Woche, nicht die von jw.org', () => {
+    const geaendert = lacMinuten([makeWeek()], 0, 'mid', 1, 0, 10)[0]!
+    const punkt = localizedWeek(nachgeholt(geaendert, makeWeek()), 'en').mid.sections[1]!.items[0] as PartItem
+    expect(punkt.title).toBe('Item A')
+    expect(punkt.meta).toBe('10 min.')
+    expect(punkt.mins).toBe(10)
+  })
+
+  it('die Liednummer am Wochenende auch — die Vorlage der Variante trägt keine', () => {
+    const vorlage = (title: string): Meeting => ({
+      date: '', end: '', helpers: {},
+      sections: [{ label: 'ABSCHLUSS', farbe: 'neutral', items: [{ iid: 'l', title, names: [] }] }],
+    })
+    const mit = (kanonisch: string, variante: string): Week => {
+      const w = makeWeek()
+      w.we = vorlage(kanonisch)
+      w.alt!.en!.we = vorlage(variante)
+      return w
+    }
+    const titel = (w: Week) => (localizedWeek(w, 'en').we.sections[0]!.items[0] as PartItem).title
+    expect(titel(mit('Schlussworte · Lied 66 · Gebet', 'Schlussworte · Lied · Gebet'))).toBe('Schlussworte · Lied 66 · Gebet')
+    // Gegenprobe: Hat die Woche noch kein Lied, bleibt das der Variante.
+    expect(titel(mit('Schlussworte · Lied · Gebet', 'Schlussworte · Lied 151 · Gebet'))).toBe('Schlussworte · Lied 151 · Gebet')
+  })
+})

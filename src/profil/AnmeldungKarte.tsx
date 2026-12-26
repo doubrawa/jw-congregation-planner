@@ -18,14 +18,14 @@ import { useWaehrenddessen } from './useWaehrenddessen'
  *    QR-Code. Eingetippt wird er auf der Anmeldeseite wie der Code vom Zettel —
  *    in der installierten App auf dem iPhone der einzige Weg, ein QR-Code
  *    öffnet dort Safari. Läuft er ab, verschwindet er.
- *  - **Zettel und Link sperren** (zwei Tipps) macht beide ungültig und meldet
- *    alle übrigen Geräte ab; dieses bleibt angemeldet. Der Knopf heißt nach
- *    dem, was er tut.
+ *  - **Zettel und Link sperren** (zwei Tipps) macht beide und das
+ *    Kalender-Abo ungültig und meldet alle übrigen Geräte ab; dieses bleibt
+ *    angemeldet. Der Knopf heißt nach dem, was er tut.
  *
  * Den bisherigen Code zeigt sie nicht: Gespeichert ist nur seine Prüfsumme.
  * Nur für Konten mit Person — ohne sie gibt es weder Zettel noch Code.
  */
-export function AnmeldungKarte() {
+export function AnmeldungKarte({ onGesperrt }: { onGesperrt?: () => void }) {
   const { state, dispatch } = useApp()
   const { t } = useT()
   const [code, setCode] = useState<{ einmal: EinmalCode; qr: QrBild } | null>(null)
@@ -52,6 +52,7 @@ export function AnmeldungKarte() {
     waehrenddessen(async () => {
       if (!(await zugangErneuern())) return false
       setCode(null)
+      onGesperrt?.()
       dispatch({ type: 'showToast', text: t.zugangGesperrt })
     })
 

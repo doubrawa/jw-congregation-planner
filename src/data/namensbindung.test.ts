@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizePriv, pidsNachtragen, renameInWeeks } from './namensbindung'
+import { dropPersonPid, normalizePriv, pidsNachtragen, renameInWeeks } from './namensbindung'
 import type { Meeting, PartItem, Person, Qualifications, Week } from './types'
 import { privWert } from './helpers'
 
@@ -165,3 +165,32 @@ describe('Hilfsdienst-Id-Bindung (helpers)', () => {
 function emptyMeeting(): Meeting {
   return { date: '', end: '', sections: [], helpers: {} }
 }
+
+describe('Umbenannt oder entfernt, während der Kreisaufseher da ist', () => {
+  const leer = (): Meeting => ({ date: '', end: '', sections: [], helpers: {} })
+  const platz = () => ({ name: 'Simon Krüger', pid: 'p1', rolle: 'Leser', bereichsKey: 'leser' as const })
+  const beiseite = (): Week => ({
+    range: '', book: '', start: '2026-09-07', co: true, mid: leer(), we: leer(),
+    coData: {
+      midOrig: { iid: 'm', title: 'Versammlungsbibelstudium', names: [platz()] },
+      weOrig: { iid: 'w', title: 'Artikel', names: [platz()] },
+    },
+  })
+
+  it('das Zurückgelegte trägt den neuen Namen', () => {
+    const next = renameInWeeks([beiseite()], 'p1', 'Simon Krüger', 'Simon Müller')[0]!
+    expect(next.coData!.midOrig!.names[0]!.name).toBe('Simon Müller')
+    expect(next.coData!.weOrig!.names[0]!.name).toBe('Simon Müller')
+  })
+
+  it('nach dem Entfernen bleibt keine Id zurück, die ins Leere zeigt', () => {
+    const next = dropPersonPid([beiseite()], 'p1')[0]!
+    expect(next.coData!.midOrig!.names[0]!.pid).toBeUndefined()
+    expect(next.coData!.weOrig!.names[0]!.pid).toBeUndefined()
+  })
+
+  it('Gegenprobe: eine andere Person lässt die Woche, wie sie ist', () => {
+    const weeks = [beiseite()]
+    expect(renameInWeeks(weeks, 'p9', 'Niemand Da', 'Neu')).toBe(weeks)
+  })
+})

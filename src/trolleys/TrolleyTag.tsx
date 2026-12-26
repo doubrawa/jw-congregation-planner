@@ -15,9 +15,9 @@ import {
   tagLang,
   wochenTage,
   zeitAnStelle,
-  zeitSpanne,
 } from './trolley-anzeige'
 import { TrolleyVorsatz } from './TrolleyVorsatz'
+import { Zeitspanne } from './Zeitspanne'
 
 /**
  * **Die Tage der Woche zur Wahl** (Entwurf `GZeugnis`): Wochentag kurz, die
@@ -169,7 +169,9 @@ function TerminBlock({
       onClick={() => onTermin(termin)}
     >
       <TrolleyVorsatz name={trolley} />
-      <span className="trolley-termin-zeit">{zeitSpanne(termin)}</span>{' '}
+      <span className="trolley-termin-zeit">
+        <Zeitspanne termin={termin} />
+      </span>{' '}
       <span className="trolley-termin-name" dir="auto">
         <Name>{person}</Name>
       </span>

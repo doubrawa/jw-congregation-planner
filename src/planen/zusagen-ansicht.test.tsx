@@ -157,6 +157,13 @@ describe('Die Zusagen der Woche', () => {
     const { container } = zeige({ week: wi })
     expect(ansicht(container).querySelector('.zusagen-karte')).toBeNull()
     expect(ansicht(container).textContent).toContain(t.zusagenLeer)
+    // „Zuteilen 0/0" sagte nichts.
+    expect(ansicht(container).querySelector('.spur')).toBeNull()
+  })
+
+  it('Gegenprobe: in der laufenden Woche steht die Spur da', () => {
+    const { container } = zeige()
+    expect(ansicht(container).querySelector('.spur')).not.toBeNull()
   })
 
   it('auch der Planer, der nicht Admin ist, sieht sie', () => {
@@ -349,8 +356,36 @@ describe('Jetzt erinnern', () => {
   }
 
   it('unter den Wartenden steht, wann die nächste Erinnerung von selbst hinausgeht', () => {
-    const { container } = zeige()
+    const { container } = zeige(gesendet())
     expect(warten(container).textContent).toContain(fill(t.zusagenNaechsteErinnerung, { wann: 'heute' }))
+  })
+
+  it('solange nichts gesendet ist, steht kein Termin einer Erinnerung da — es geht keine raus', () => {
+    const { container } = zeige()
+    expect(warten(container).querySelector('.zusagen-erinnern')).toBeNull()
+    expect(warten(container).textContent).not.toContain(fill(t.zusagenNaechsteErinnerung, { wann: 'heute' }))
+  })
+
+  it('ist nur der Sonntag gesendet, zählt der Dienstag nicht mit — der Termin richtet sich nach dem Sonntag', () => {
+    // Heute ist Montag. Erinnert würde drei Tage vorher: am Dienstag (heute
+    // fällig, aber nie gemeldet) nicht, am Sonntag erst am Donnerstag.
+    const s = demoZustand()
+    const alle = gesendet().sentLog!
+    const sonntag = Object.fromEntries(Object.entries(alle).filter(([k]) => k.startsWith('2026-09-07|we|')))
+    const { container } = zeige({ sentLog: sonntag, reminders: { ...s.reminders, first: 3, last: 0, repeat: false } })
+    expect(warten(container).textContent).toContain(fill(t.zusagenNaechsteErinnerung, { wann: 'in 3 Tagen' }))
+  })
+
+  it('auf dem letzten Stand (ohne Verbindung) gibt es kein „Jetzt erinnern" — der Satz bleibt', () => {
+    const { container } = zeige({ ...gesendet(), staleAt: Date.parse('2026-09-07T06:00:00.000Z') })
+    expect(knopf(container)).toBeUndefined()
+    expect(warten(container).textContent).toContain(fill(t.zusagenNaechsteErinnerung, { wann: 'heute' }))
+  })
+
+  it('wer die App als Planer ansieht, verschickt von dort nichts', () => {
+    const { container } = zeige({ ...gesendet(), ansicht: { stufe: 'planer', gruppe: null } })
+    expect(warten(container)).not.toBeUndefined()
+    expect(knopf(container)).toBeUndefined()
   })
 
   it('ohne gesendete Nachricht gibt es nichts zu erinnern — zuerst kommt „Plan senden"', () => {

@@ -146,6 +146,39 @@ describe('Vortragsplan übernehmen', () => {
     expect(container.querySelector<HTMLInputElement>('.talk-song-input')?.value).toBe('151')
   })
 
+  const blattZu = async (datei: string, over: Partial<AppState> = {}): Promise<Element> => {
+    const { container } = wochenSeite(over)
+    waehle(container, datei)
+    return waitFor(() => {
+      const b = document.querySelector('[role="dialog"]')
+      if (!b) throw new Error('noch keine Vorschau')
+      return b
+    })
+  }
+
+  it('die Vorschau nennt den Zeitraum der Datei, mit Jahr', async () => {
+    const blatt = await blattZu(DATEI)
+    const zeitraum = t.vpZeitraumGilt.split(' {')[0]!
+    expect(blatt.textContent).toContain(zeitraum)
+    expect(blatt.textContent).toContain('2026')
+    expect(blatt.textContent).not.toContain(t.vpNichtsEntfaellt)
+  })
+
+  it('ein unlesbares Datum: die Vorschau nennt den Eintrag und dass nichts entfällt', async () => {
+    const blatt = await blattZu(DATEI.replace('datum="2026-09-13"', 'datum="13.9.2026"'))
+    expect(blatt.textContent).toContain(t.vpNichtsEntfaellt)
+    expect(blatt.textContent).toContain('13.9.2026 · Max Mustermann')
+    expect(blatt.textContent).not.toContain(t.vpZeitraumGilt.split(' {')[0]!)
+  })
+
+  it('eine noch nicht geholte Woche mit vorgemerktem Kreisaufseher heißt „Nicht übernommen"', async () => {
+    const datei = DATEI.replace('von="2026-09-07" bis="2026-09-13"', 'von="2026-11-02" bis="2026-11-08"').replace('datum="2026-09-13"', 'datum="2026-11-08"')
+    const blatt = await blattZu(datei, { vorgemerkteAnlaesse: [{ id: 'a1', woche: '2026-11-02', art: 'co' }] })
+    expect(blatt.textContent).toContain(t.vpNichtUebernommen)
+    expect(blatt.textContent).not.toContain(t.vpVorgemerkt)
+    expect(knopf(blatt, t.vpUebernehmen)!.disabled).toBe(true)
+  })
+
   it('eine Datei in fremdem Format: Meldung, keine Vorschau', async () => {
     const { container } = wochenSeite()
     waehle(container, 'datum;redner;versammlung\n2026-09-13;Max Mustermann;Musterstadt')

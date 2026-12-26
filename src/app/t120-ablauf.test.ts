@@ -117,6 +117,9 @@ beforeEach(() => {
   vi.mocked(saveFsWeek).mockResolvedValue(true)
 })
 
+/** Die Zusagen, die mit den Treffpunkt-Wochen verfallen — das Schreiben fragt sie beim Losgehen. */
+const verfallenMitgeschrieben = () => vi.mocked(saveFsWeek).mock.calls.flatMap((c) => c[3]?.() ?? [])
+
 /** Bis das Schreiben der Woche geantwortet hat (`nachDemSchreiben` in persist.ts). */
 async function geschrieben(): Promise<void> {
   for (let i = 0; i < 5; i++) await Promise.resolve()
@@ -227,7 +230,8 @@ describe('Gruppenbesuche als Ablauf', () => {
     expect(seineSchluessel(a, woche, grp, BESUCHER)).toEqual([])
     expect(saveGruppenbesuche).toHaveBeenCalledWith('c1', [], [besuch.id])
     // Seine Zusagen gehen mit der Woche, in einer Transaktion.
-    expect(saveFsWeek).toHaveBeenCalledWith('c1', woche, a.state.fsWeeks[1], expect.arrayContaining(keys))
+    expect(saveFsWeek).toHaveBeenCalledWith('c1', woche, a.state.fsWeeks[1], expect.any(Function))
+    expect(verfallenMitgeschrieben()).toEqual(expect.arrayContaining(keys))
     await geschrieben()
     expect(deleteConfirmationRows).not.toHaveBeenCalled()
     expect(sendPlanEntzug).toHaveBeenCalledWith(
@@ -243,7 +247,7 @@ describe('Gruppenbesuche als Ablauf', () => {
     for (const k of keys) expect(a.state.confirmations[k]).toBeUndefined()
     expect(saveGruppenbesuche).toHaveBeenCalledWith('c1', [expect.objectContaining({ id: besuch.id, pid: ANDERER })], [])
     await geschrieben()
-    expect(vi.mocked(saveFsWeek).mock.calls.flatMap((c) => c[3] ?? [])).toEqual(expect.arrayContaining(keys))
+    expect(verfallenMitgeschrieben()).toEqual(expect.arrayContaining(keys))
     expect(deleteConfirmationRows).not.toHaveBeenCalled()
     expect(sendPlanEntzug).toHaveBeenCalledWith(
       expect.arrayContaining([expect.objectContaining({ key: keys[0], pid: BESUCHER })]),
@@ -270,7 +274,7 @@ describe('Gruppenbesuche als Ablauf', () => {
     a.tue({ type: 'besuchEntfernen', id: besuch.id })
     expect(a.state.fsWeeks[1]!.find((i) => i.id === inst.id)?.leader).toBe('')
     await geschrieben()
-    expect(vi.mocked(saveFsWeek).mock.calls.flatMap((c) => c[3] ?? [])).toEqual([key])
+    expect(verfallenMitgeschrieben()).toEqual([key])
     expect(sendPlanEntzug).toHaveBeenCalledWith([expect.objectContaining({ key, pid: BESUCHER })])
   })
 })

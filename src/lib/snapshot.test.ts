@@ -4,6 +4,7 @@ import { clearSnapshot, readSnapshot, saveSnapshot } from './snapshot'
 import type { HydratePayload } from '../app/context'
 import { STANDARD_ZEITEN } from '../data/vorgaben'
 import { speicherSpion } from '../../tests/speicher-spion'
+import { alsFreitext } from '../../supabase/functions/_shared/i18n/freitext.ts'
 
 const payload = (over: Partial<HydratePayload> = {}): HydratePayload => ({
   congregationId: 'c1',
@@ -182,5 +183,27 @@ describe('clearSnapshot', () => {
     saveSnapshot(payload())
     clearSnapshot()
     expect(readSnapshot('u1')).toBeNull()
+  })
+})
+
+describe('Die Nachricht zu einer Absage bleibt draußen', () => {
+  const absage = (text: string) => ({ id: 'n1', type: 'verhindert' as const, title: 'Verhindert', text, at: '2026-12-01T10:00:00Z', read: false })
+  const marke = (s: string) => alsFreitext(s)
+
+  it('Aufgabe und Name stehen offline, was dazugeschrieben wurde nicht', () => {
+    saveSnapshot(payload({ notifications: [absage(`Bibellesung · Di, 1. Dezember — ${marke('Konto A')} · ${marke('Bin im Krankenhaus — sorry')}`)] }))
+    expect(readSnapshot('u1')?.payload.notifications[0]!.text).toBe(`Bibellesung · Di, 1. Dezember — ${marke('Konto A')}`)
+    expect(localStorage.getItem('snapshot')).not.toContain('Krankenhaus')
+  })
+
+  it('Gegenprobe: ohne Nachricht und andere Mitteilungen bleiben wortgleich; die frische Nutzlast auch', () => {
+    const ohne = absage(`Mikrofone — ${marke('Konto A')}`)
+    const andere = { ...absage(`Ersatz — ${marke('Konto A')} · ${marke('Ruf mich an')}`), id: 'n2', type: 'ersatz' as never }
+    const roh = payload({ notifications: [ohne, andere] })
+    saveSnapshot(roh)
+    expect(readSnapshot('u1')?.payload.notifications).toEqual([ohne, andere])
+    const mitNachricht = payload({ notifications: [absage(`Ton — ${marke('Konto A')} · ${marke('Urlaub')}`)] })
+    saveSnapshot(mitNachricht)
+    expect(mitNachricht.notifications[0]!.text).toContain('Urlaub')
   })
 })

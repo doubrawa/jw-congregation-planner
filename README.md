@@ -27,15 +27,14 @@ Mitteilungen und Einstellungen.
 > „Meine Aufgaben" und persistenter Bestätigungen. Erfundene Daten enthält die
 > App nicht; die zeigt allein die Entwicklerseite im Dev-Server (siehe
 > „Entwicklerseite").
-> Offen: echter Arbeitsheft-Import (siehe unten).
 
 ## Stack
 
 - **[Vite](https://vite.dev/)** (Build/Dev-Server) + **React 19** + **TypeScript**
 - Styling mit **reinem CSS + CSS-Variablen** (Design-Tokens) — keine UI-Bibliothek,
   da das Design bespoke ist (siehe `src/styles/tokens.css`)
-- Schriften: **Manrope**, für Rechts-nach-links **Vazirmatn**, **Noto Nastaliq Urdu**
-  und **Heebo** — im Bündel über `@fontsource` (OFL), siehe `src/styles/fonts.css`
+- Schriften: **Manrope**, für Rechts-nach-links **Vazirmatn** — im Bündel über
+  `@fontsource` (OFL), siehe `src/styles/fonts.css`
 - Linting: **oxlint** (`npm run lint`)
 
 ## Loslegen
@@ -434,7 +433,11 @@ Entwicklerseite. Für echtes Login mit geschützten Daten:
 
 Der `anon`-Key ist für den Browser gedacht und darf öffentlich sein — der
 Schutz der Daten kommt aus den RLS-Policies (Mitglieder sehen nur die eigene
-Versammlung, schreiben dürfen im Wesentlichen nur Planer).
+Versammlung, schreiben dürfen im Wesentlichen nur Planer). An den Tabellen
+selbst hat `anon` kein Recht: Fragt ein Gerät ohne gültige Anmeldung, scheitert
+die Abfrage (42501), statt leer zu antworten. Wer an welcher Tabelle was darf,
+misst [`supabase/rechte-matrix.test.ts`](supabase/rechte-matrix.test.ts); eine
+neue Tabelle braucht dort eine Zeile.
 
 Eine Richtlinie wählt Zeilen, keine Spalten. Was innerhalb einer sichtbaren
 Zeile nicht jeder lesen soll, sperren **Spaltenrechte** (`grant select (…)`):
@@ -471,8 +474,20 @@ node scripts/neuaufbau-fahren.mjs `
   --name "Musterstadt" --saal "Hauptstraße 12" `
   --mid "2 19:00" --we "0 10:00" `
   --vorname "Anna" --nachname "Beispiel" `
-  --sql C:\DATA\Claude\nws-export\import-live-personen.sql
+  --sql C:\DATA\Claude\nws-export\import-live-personen.sql `
+  --personen "C:\DATA\Claude\nws-export\Personen.csv" `
+  --abwesenheiten "C:\DATA\Claude\nws-export\November 2026 Person Abwesenheiten.docx" `
+  --wochenuebersicht "C:\DATA\Claude\nws-export\November 2026 Wochenübersicht.docx" `
+  --trocken
 ```
+
+**Keine Eingabedatei wird geraten.** Personen-Datei, Exporte oder NWS-Ordner
+stehen immer in der Zeile; die Dateinamen oben sind Beispiele. Ohne sie bricht
+der Lauf vor Schritt 1 ab. Geschrieben wird erst ohne `--trocken`; dann gibt er
+dem Zurücksetzen `--wirklich` mit. Die Exporte aus NWS sind
+`--wochenuebersicht` (mehrere Monate durch Komma getrennt),
+`--leben-und-dienst`, `--abwesenheiten` und `--personen`; wer die
+entschlüsselten Tabellen hat, nennt stattdessen ihren Ordner mit `--daten`.
 
 Er ruft die sechs Einzelskripte in der Reihenfolge auf, die die Daten verlangen,
 und holt dabei **acht Wochenprogramme** von jw.org (`--wochen N` ändert das) —
@@ -491,7 +506,7 @@ hat (unter der Woche rund zehn Monate, Hilfsdienste rund fünf).
 **Was NWS schon gelöscht hat**, haben seine automatischen Sicherungen noch
 (18.10.2026): `scripts/nws-staende-vereinen.mjs` vereint den frischen Stand mit
 den entschlüsselten Sicherungen, und `--daten <ordner>` reicht den vereinten
-Ordner an die drei Schritte, die NWS lesen (3, 5 und 6). Die Personen kommen
+Ordner an die drei Schritte, die NWS lesen (3, 5 und 6); die Exporte gehen vor. Die Personen kommen
 weiter aus dem frischen Stand. Am 18.10.2026 reichten so die Zuteilungen der
 Zusammenkünfte vor das Jahr zurück, Hilfsdienste und Treffpunkte bis Mitte
 November 2025, die Abwesenheiten bis März 2026.
@@ -501,11 +516,11 @@ Was er nacheinander tut — und was fehlte, wenn man einen Schritt ausließe:
 | # | Schritt | Was fehlt sonst |
 | --- | --- | --- |
 | 1 | `scripts/versammlung-anlegen.mjs` | Versammlung, Planer-Person, Standard-Dienste, sein Anmelde-Link |
-| 2 | `scripts/versammlung-zuruecksetzen.mjs --sql <personen.sql>` | Personen, Gruppen, Haushalte |
-| 3 | `scripts/abwesenheiten-importieren.mjs [--ab <Montag>]` | **die Abwesenheiten** — ohne sie plant die App gegen einen leeren Kalender |
+| 2 | `scripts/versammlung-zuruecksetzen.mjs --sql <personen.sql> --wirklich` | Personen, Gruppen, Haushalte |
+| 3 | `scripts/abwesenheiten-importieren.mjs <Quelle> [--ab <Montag>]` | **die Abwesenheiten** — ohne sie plant die App gegen einen leeren Kalender |
 | 4 | `scripts/wochen-importieren.mjs --anzahl 8 [--ab <Montag>]` | die Programme, mit dem festen Leiter des Wachtturm-Studiums |
-| 5 | `scripts/wochenplanung-importieren.mjs` | Zuteilungen, Hilfsdienste, Reinigung |
-| 6 | `scripts/treffpunkte-importieren.mjs` | die Leiter der Treffpunkte |
+| 5 | `scripts/wochenplanung-importieren.mjs <Quelle>` | Zuteilungen, Hilfsdienste, Reinigung |
+| 6 | `scripts/treffpunkte-importieren.mjs <Quelle>` | die Leiter der Treffpunkte |
 
 **Die Reihenfolge ist nicht frei:** Schritt 2 leert `weeks`, `absences` und
 `fs_weeks` mit — die Wochen kommen deshalb danach, und die Zuteilungen brauchen
@@ -517,12 +532,41 @@ und genau deshalb lief ein Neuaufbau ohne die Abwesenheiten durch; seitdem hält
 `neuaufbau-fahren.test.ts` die Reihenfolge fest, statt sie dem Gedächtnis zu
 überlassen.
 
+`versammlung-zuruecksetzen.mjs` verlangt seine Eingabe ausdrücklich (`--sql`)
+und schreibt nur mit `--wirklich`; ohne sagt es, was es täte. Es behält, was nur
+in der App steht und am Namen wiederzufinden ist: die Verknüpfung der Konten,
+die Anmelde-Links, die Vormerkungen für Admin und Planer, seit wann jemand seine
+Bereiche hat, die Gruppen ohne Reinigung und die Gruppen-Treffpunkte. Bricht ein
+Lauf ab, holt derselbe Aufruf alles nach: Bis zum Ende liegt es in Dateien neben
+dem SQL (`<sql>.<versammlung>.*`) — deshalb liegt das SQL außerhalb des Repos.
+
 Jeder Schritt bleibt einzeln aufrufbar (jeweils mit `--trocken`), etwa um später
 nur Wochen nachzuholen:
 
 ```powershell
 node scripts/wochen-importieren.mjs --anzahl 4
 ```
+
+Kommen Wochen und Abwesenheiten einzeln nach (etwa beim Livegang), gehören **die
+Abwesenheiten vor das Holen**: Mit jeder Woche kommt der feste Leiter des
+Wachtturm-Studiums hinein, und wer verreist ist, bliebe sonst dort stehen.
+Danach die Zuteilungen und die Treffpunkte:
+
+```powershell
+node scripts/abwesenheiten-importieren.mjs --abwesenheiten "C:\DATA\Claude\nws-export\November 2026 Person Abwesenheiten.docx" --personen "C:\DATA\Claude\nws-export\Personen.csv" --trocken
+```
+
+```powershell
+node scripts/wochenplanung-importieren.mjs --wochenuebersicht "C:\DATA\Claude\nws-export\November 2026 Wochenübersicht.docx" --personen "C:\DATA\Claude\nws-export\Personen.csv" --trocken
+```
+
+```powershell
+node scripts/treffpunkte-importieren.mjs --wochenuebersicht "C:\DATA\Claude\nws-export\November 2026 Wochenübersicht.docx" --personen "C:\DATA\Claude\nws-export\Personen.csv" --trocken
+```
+
+Was die Importe nicht übernehmen, nennen sie: Eingeteilte über der Platzzahl
+eines Dienstes („Platzzahl prüfen"), die Zusätzliche Klasse aus den Exporten und
+Namen, die sich nicht eindeutig einer Person zuordnen lassen.
 
 **Was bleibt:** sich mit dem Anmelde-Link aus Schritt 1 anmelden (er übersteht
 Schritt 2; verloren: `node scripts/zugang-ausstellen.mjs --person "Vorname
@@ -828,14 +872,17 @@ Entfernen: `Unregister-ScheduledTask -TaskName "Versammlung.app Sicherung"`.
 #### Zurückspielen
 
 ```powershell
-node scripts/zurueckspielen.mjs C:\DATA\Claude\jw-sicherungen\sicherung-….json --ziel-url https://<ref>.supabase.co --trocken
+node scripts/zurueckspielen.mjs C:\DATA\Claude\jw-sicherungen\sicherung-….json --ziel-url https://<ref>.supabase.co
 ```
 
 Erst die leere Datenbank aufbauen (`supabase/schema.sql`, bei Bedarf die
 Zeitpläne daneben), dann dieses Skript: zuerst die Konten, dann die Tabellen in
 der Reihenfolge von `schema.sql`. Es schreibt **nur in eine leere Datenbank**
 und nur in ein Ziel, das ausdrücklich dasteht (`--ziel-url`; das Projekt aus
-`.env.local` nimmt es allein mit `--hierher`). Am Ende zählt es jede Tabelle
+`.env.local` nimmt es allein mit `--hierher`). **Geschrieben wird erst mit
+`--wirklich`**; ohne zählt es nur auf, was es täte. Was die Datenbank dabei
+selbst anlegt oder ändert (die Zeilen in `absagen` zu offenen Absagen, die Ämter
+beim Nachtragen der Gruppe), steht danach wie in der Sicherung. Am Ende zählt es jede Tabelle
 gegen die Sicherung.
 
 `persons.grp` zeigt auf `groups`, `groups.overseer_id` zurück auf `persons` —
@@ -887,7 +934,9 @@ Datenbank**, und es fasst nur die eine Versammlung an. **Die Konten bleiben**:
 Mitgliedschaften, Push-Abos, Anmelde-Links, Einmal-Codes und Fehlermeldungen der
 Geräte (`BLEIBEN`, je mit Grund). Alles andere aus `schema.sql` geht auf die
 Sicherung zurück — Wochen, Personen, Treffpunkte, Abwesenheiten, Zusagen,
-Glocken, Tausche. Eine Person, an der ein Konto oder Link hängt, bleibt, auch
+Glocken, Tausche. Kennt eine ältere Sicherung `anlaesse`, `planer_notizen`,
+`einschraenkungen` oder `nicht_zusammen` noch nicht, werden diese Tabellen
+**geleert**, und das Skript sagt es vorher; fehlt eine andere, hält es an. Eine Person, an der ein Konto oder Link hängt, bleibt, auch
 wenn die Sicherung sie nicht kennt; trägt sie den Namen einer Person aus der
 Sicherung, hält das Skript vor dem ersten Schreiben an und nennt sie. Ein
 Konto, dessen Person in der Beta gelöscht wurde, bekommt sie zurück.
@@ -1115,11 +1164,7 @@ Und drei Takte:
    (`nachricht_at`), „weiß Bescheid" erst mit der Antwort. Gelesen werden Bestätigungen und Tagebuch nur für **diese**
    Woche — die steht im Aufgaben-Schlüssel selbst, in zwei Formen
    (`<Montag>|…` und `fs|<Montag>|…`); beide Tabellen wachsen sonst ungebremst
-   in jeden Knopfdruck hinein. Das **öffentliche Zeugnisgeben** (T120) hat einen
-   eigenen Knopf (Aktion `zeugnis`): über alle kommenden Schichten statt je
-   Woche, nur an Zugeteilte — wer sich selbst einträgt, hat damit zugesagt. Sein
-   Schlüssel `oz|<Montag>|<Eintrag>` gehört deshalb nicht zu den Präfixen der
-   Woche.
+   in jeden Knopfdruck hinein.
 2. **Sofort.** Was eine Zusage bricht oder Eile hat: eine bestätigte Zuteilung
    wird zurückgezogen (`send-plan`, Aktion `entzug`), ein Hilfsdienst wird
    abgesagt und ein Ersatz gesucht, jemand springt ein — oder der Absagende
@@ -1130,12 +1175,11 @@ Und drei Takte:
    seine Absage an den Fragenden, der Tausch an den Fragenden und die Planer —
    beide gelten danach als benachrichtigt (`assignment_log`). Mit jemandem ohne
    Konto tauscht der Fragende nach mündlicher Absprache gleich (Aktion
-   `direkt`, 30.10.2026); Bescheid bekommen nur die Planer. Im
-   **Zeugnisgeben** (5.10.2026) heißt ein Entzug
-   „Schicht fällt aus", wenn die Schicht wegfällt (`entzug` mit `grund`), und
-   eine neue Uhrzeit oder ein neuer Ort geht als „Schicht geändert" hinaus
-   (Aktion `zeugnis-geaendert`) — beides an jeden, der von seinem Eintrag weiß,
-   die Änderung erst, wenn die Eingabe ruht (`ozAenderungen` in `persist.ts`).
+   `direkt`, 30.10.2026); Bescheid bekommen nur die Planer. Die
+   **Trolley-Termine** ([`trolley`](supabase/functions/trolley/)) kennen keine
+   Zusage: Wer eingetragen wird, wer einen Partner gesucht hat und wer allein
+   zurückbleibt, erfährt es beim Eintragen, Dazukommen, Austragen oder
+   Entfernen.
 
    Der Entzug wird an **einer** Stelle erkannt ([`persist.ts`](src/app/persist.ts),
    Vorher/Nachher-Vergleich der Woche) statt an jeder auslösenden Aktion — sonst
@@ -1349,5 +1393,6 @@ nachgesehen, was ginge (überall 0, ein alter Fehlversuch beim Anmelden), dann
 select * from public.alte_daten_loeschen(true);  -- zählt nur
 ```
 
-Gelöscht ist gelöscht: Was der Lauf entfernt, steht nur noch in den
-Sicherungen von Supabase, solange diese reichen.
+Gelöscht ist gelöscht: Was der Lauf entfernt, steht nur noch in den eigenen
+Sicherungen (`scripts/sicherung.mjs`, die letzten acht Stände), solange diese
+reichen.

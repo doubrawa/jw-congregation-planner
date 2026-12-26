@@ -1,5 +1,5 @@
 /** @vitest-environment happy-dom */
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { bestaetigen } from '../../tests/zwei-tipps'
 import {
@@ -12,6 +12,7 @@ import {
 import { demoZustand } from '../../tests/testdaten/demo-start'
 import { GRUPPEN_DURCHEINANDER, IDS_GESPEICHERT, NAMEN_GEZEIGT } from '../../tests/testdaten/gruppen-durcheinander'
 import { syncAuxSlots } from '../data/aux-class'
+import { besetzungText } from '../i18n/useT'
 import { fsTaskKey } from '../data/fs'
 import { emptyQualifications } from '../data/helpers'
 import { ratgeberKey } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
@@ -175,6 +176,7 @@ describe('Treffpunkte planen (T121, Entwurf `GTreffpunktePlanen`)', () => {
     fireEvent.change(container.querySelector('.treff-zeit-wahl')!, { target: { value: '10:00' } })
     expect(dispatch).toHaveBeenCalledWith({ type: 'fsInstUpdate', wi: 0, id: 'f1', patch: { time: '10:00' } })
     fireEvent.change(container.querySelector('.treff-ort-feld')!, { target: { value: 'Marktplatz' } })
+    fireEvent.blur(container.querySelector('.treff-ort-feld')!)
     expect(dispatch).toHaveBeenCalledWith({ type: 'fsInstUpdate', wi: 0, id: 'f1', patch: { place: 'Marktplatz' } })
   })
 
@@ -422,6 +424,12 @@ describe('Der Planer ändert die Treffpunkte der Woche wie der Admin (15.10.2026
 })
 
 describe('„Automatisch" bei den Treffpunkten (T121, Phase 5e)', () => {
+  // Die Uhr steht vor der Testwoche: Für Gewesenes gelten eigene Regeln.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 7, 8, 0))
+  })
+  afterEach(() => vi.useRealTimers())
   const zwei = [[inst({ id: 'f1', grp: 'g1', leader: 'Anton Alt', lpid: 'p-a' }), inst({ id: 'f2', grp: 'g2' })]]
   const zuteilenKnopf = () => blatt()!.querySelector<HTMLButtonElement>('.sheet-fuss .knopf-haupt')!
   const zuteilen = () => fireEvent.click(zuteilenKnopf())
@@ -458,3 +466,68 @@ describe('„Automatisch" bei den Treffpunkten (T121, Phase 5e)', () => {
   })
 })
 
+
+describe('„Automatisch" bei den Treffpunkten: Gewesenes zählt nicht mit', () => {
+  afterEach(() => vi.useRealTimers())
+  const am = (tag: number) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, tag, 8, 0))
+  }
+  const fsWeeks = [[inst({ wd: 1 }), inst({ id: 'f2', wd: 6 })]]
+
+  it('am Freitag zählt nur noch der Samstag', () => {
+    am(11)
+    buehne('fsAuto', { fsWeeks })
+    expect(blatt()?.textContent).toContain(besetzungText(t, 0, 1))
+  })
+
+  it('am Montag zählen beide', () => {
+    am(7)
+    buehne('fsAuto', { fsWeeks })
+    expect(blatt()?.textContent).toContain(besetzungText(t, 0, 2))
+  })
+})
+
+/* 51: Der Ort gilt erst beim Verlassen des Felds. */
+describe('Der Ort eines Treffpunkts gilt erst beim Verlassen des Felds', () => {
+  const tippe = (c: HTMLElement, value: string) => {
+    const feld = c.querySelector<HTMLInputElement>('.treff-ort-feld')!
+    fireEvent.change(feld, { target: { value } })
+    return feld
+  }
+
+  it('Tippen allein ändert nichts, vertippt und zurückgenommen auch beim Verlassen nicht', () => {
+    const { container, dispatch } = buehne('fs', { fsWeeks: [[inst()]] })
+    const feld = tippe(container, 'Saalx')
+    expect(feld.value).toBe('Saalx')
+    tippe(container, 'Saal')
+    fireEvent.blur(feld)
+    expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it('Enter übernimmt — einmal, mit dem letzten Stand', () => {
+    const { container, dispatch } = buehne('fs', { fsWeeks: [[inst()]] })
+    const feld = container.querySelector<HTMLInputElement>('.treff-ort-feld')!
+    feld.focus()
+    tippe(container, 'Markt')
+    tippe(container, 'Marktplatz')
+    fireEvent.keyDown(feld, { key: 'Enter' })
+    expect(dispatch.mock.calls).toEqual([[{ type: 'fsInstUpdate', wi: 0, id: 'f1', patch: { place: 'Marktplatz' } }]])
+  })
+
+  it('verschwindet das Feld, während noch darin getippt wird, geht das Getippte hinaus', () => {
+    const { container, dispatch, unmount } = buehne('fs', { fsWeeks: [[inst()]] })
+    tippe(container, 'Park')
+    unmount()
+    expect(dispatch.mock.calls).toEqual([[{ type: 'fsInstUpdate', wi: 0, id: 'f1', patch: { place: 'Park' } }]])
+  })
+
+  it('ebenso, wenn die App in den Hintergrund geht', () => {
+    const { container, dispatch } = buehne('fs', { fsWeeks: [[inst()]] })
+    tippe(container, 'Park')
+    const sicht = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    fireEvent(document, new Event('visibilitychange'))
+    sicht.mockRestore()
+    expect(dispatch.mock.calls).toEqual([[{ type: 'fsInstUpdate', wi: 0, id: 'f1', patch: { place: 'Park' } }]])
+  })
+})

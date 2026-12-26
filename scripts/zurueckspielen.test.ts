@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ATTRAPPE_URL, type Aufruf, befunde, fahre, tabelleVon } from './schema-attrappe'
 import { AUSGENOMMEN, REPO, tabellenAusSchema } from './sicherung.mjs'
-import { aufHeutigeSpalten, aufgeschobene, fremdeSpalten, fremdschluessel, main, pkFilter, zeileTeilen } from './zurueckspielen.mjs'
+import { aufHeutigeSpalten, aufgeschobene, fremdeSpalten, fremdschluessel, main, pkFilter, TRIGGER_AENDERT, TRIGGER_FUELLT, ueberzaehlige, zeileTeilen } from './zurueckspielen.mjs'
 
 /**
  * **Geprüft wird, ob alles wieder dasteht — und in einer Reihenfolge, die die
@@ -175,7 +175,7 @@ describe('aufHeutigeSpalten — umbenannte Spalten (E4: planner → admin)', () 
   it('eine Sicherung von vor E4: Das Recht steht danach unter seinem heutigen Namen', () => {
     const s = aufHeutigeSpalten(mit([{ user_id: U1, planner: true }], [{ id: P1, planner_vorgemerkt: true }]))
     expect(s.tabellen.members).toEqual([{ user_id: U1, admin: true }])
-    expect(s.tabellen.persons).toEqual([{ id: P1, admin_vorgemerkt: true }])
+    expect(s.tabellen.persons).toEqual([{ id: P1, admin_vorgemerkt: true, priv_seit: {} }])
   })
 
   it('eine aus dem Übergang trägt beide: Es gilt der heutige, der alte fällt weg', () => {
@@ -184,7 +184,7 @@ describe('aufHeutigeSpalten — umbenannte Spalten (E4: planner → admin)', () 
   })
 
   it('eine von heute bleibt, wie sie ist — andere Tabellen ebenso', () => {
-    const heute = mit([{ user_id: U1, admin: false }], [{ id: P1, admin_vorgemerkt: false }])
+    const heute = mit([{ user_id: U1, admin: false }], [{ id: P1, admin_vorgemerkt: false, priv_seit: {} }])
     expect(aufHeutigeSpalten(heute)).toEqual(heute)
   })
 })
@@ -205,6 +205,13 @@ describe('aufHeutigeSpalten — Spalten, die mit gesicherten eine Einheit bilden
     expect(aufHeutigeSpalten(heute)).toEqual(heute)
   })
 
+  it('eine Sicherung ohne „seit wann" meint: Ihre Bereiche haben alle schon länger', () => {
+    const alt = { tabellen: { persons: [{ id: P1, priv: { gebet: true } }] } }
+    expect(aufHeutigeSpalten(alt).tabellen.persons[0]).toMatchObject({ priv_seit: {} })
+    const neu = { tabellen: { persons: [{ id: P1, priv_seit: { gebet: '2026-12-01' } }] } }
+    expect(aufHeutigeSpalten(neu).tabellen.persons[0]).toMatchObject({ priv_seit: { gebet: '2026-12-01' } })
+  })
+
   it('jede Zeile bekommt ihre eigene Liste', () => {
     const [a, b] = aufHeutigeSpalten(mit([GRUNDZEIT, { ...GRUNDZEIT, id: 'c2' }])).tabellen.congregations as Array<{ zeiten_ab: unknown[] }>
     expect(a!.zeiten_ab).not.toBe(b!.zeiten_ab)
@@ -214,6 +221,37 @@ describe('aufHeutigeSpalten — Spalten, die mit gesicherten eine Einheit bilden
     const absage = { congregation_id: C, person_id: P1, task_key: '2026-11-23|mid|part|k3|0', woche: '2026-11-23' }
     const s = aufHeutigeSpalten({ erstellt: '', tabellen: { absagen: [absage] } })
     expect(s.tabellen.absagen).toEqual([{ ...absage, gemeldet_am: null }])
+  })
+})
+
+/**
+ * Was ein Trigger beim Einspielen selbst anlegt oder ändert, muss das Skript
+ * wissen — gelesen aus `schema.sql`, damit ein neuer Trigger auffällt.
+ */
+describe('Trigger, die beim Einspielen mitschreiben', () => {
+  /** Die schreiben nur, wenn sich etwas ändert, das das Zurückspielen nicht ändert. */
+  const NICHT_BEIM_EINSPIELEN: Record<string, string> = {
+    tagebuch_umbenennen: 'nur beim Ändern eines Namens — eingefügt wird er gleich richtig',
+  }
+
+  it('jede Tabelle, in die ein Trigger beim Einfügen oder Ändern schreibt, ist bedacht', () => {
+    const ausloeser = [...SCHEMA.matchAll(/create trigger \w+\s+(?:before|after)\s+([^;]*?)\son public\.\w+[^;]*?execute function public\.(\w+)/g)]
+    const funktionen = new Set(ausloeser.filter((m) => /insert|update/.test(m[1]!)).map((m) => m[2]!))
+    expect(funktionen).toContain('absage_vermerken')
+    const angelegt = new Set<string>()
+    const geaendert = new Set<string>()
+    for (const name of funktionen) {
+      if (name in NICHT_BEIM_EINSPIELEN) continue
+      const rumpf = new RegExp(`create or replace function public\\.${name}\\(\\)[\\s\\S]*?\\$\\$([\\s\\S]*?)\\$\\$`).exec(SCHEMA)![1]!.replace(/--[^\n]*/g, '')
+      for (const m of rumpf.matchAll(/insert into public\.(\w+)/g)) angelegt.add(m[1]!)
+      for (const m of rumpf.matchAll(/(?<!do )\bupdate public\.(\w+)/g)) geaendert.add(m[1]!)
+    }
+    expect([...angelegt].sort()).toEqual([...TRIGGER_FUELLT].sort())
+    expect([...geaendert].sort()).toEqual(Object.keys(TRIGGER_AENDERT).sort())
+  })
+
+  it('überzählig ist, was am Primärschlüssel nicht wiederzufinden ist', () => {
+    expect(ueberzaehlige([{ a: '1', b: 'x' }, { a: '1', b: 'y' }], [{ a: '1', b: 'x', c: 3 }], ['a', 'b'])).toEqual([{ a: '1', b: 'y' }])
   })
 })
 
@@ -231,7 +269,7 @@ describe('pkFilter', () => {
 describe('ein ganzer Lauf', () => {
   it('spielt Konten und Zeilen zurück und trägt den Ring nach', async () => {
     const datei = sicherungsDatei(sicherung(BESTAND, KONTEN))
-    const { tabellen, aufrufe, ausgabe } = await fahre(() => main([datei, '--ziel-url', ATTRAPPE_URL, '--ziel-key', 'sb_secret_probe_000000000000']))
+    const { tabellen, aufrufe, ausgabe } = await fahre(() => main([datei, '--ziel-url', ATTRAPPE_URL, '--ziel-key', 'sb_secret_probe_000000000000', '--wirklich']))
 
     expect(tabellen.congregations).toHaveLength(1)
     expect(tabellen.groups?.[0]).toMatchObject({ id: G1, overseer_id: P1 })
@@ -248,7 +286,7 @@ describe('ein ganzer Lauf', () => {
 
   it('legt das Konto mit seiner alten Kennung an — sonst passte kein Anmelde-Link mehr', async () => {
     const datei = sicherungsDatei(sicherung(BESTAND, KONTEN))
-    await fahre(() => main([datei, '--ziel-url', ATTRAPPE_URL, '--ziel-key', 'sb_secret_probe_000000000000']))
+    await fahre(() => main([datei, '--ziel-url', ATTRAPPE_URL, '--ziel-key', 'sb_secret_probe_000000000000', '--wirklich']))
     // `members.user_id` zeigt auf `auth.users`: Hätte das Konto eine neue Id,
     // stünde die Zeile in der echten Datenbank vor einem leeren Fremdschlüssel.
     expect(BESTAND.members[0]!.user_id).toBe(KONTEN[0]!.id)
@@ -263,10 +301,42 @@ describe('ein ganzer Lauf', () => {
     expect(ausgabe.join('\n')).toMatch(/nichts geschrieben/)
   })
 
+  it('ohne --wirklich wird nichts geschrieben — auch ohne --trocken', async () => {
+    const datei = sicherungsDatei(sicherung(BESTAND, KONTEN))
+    const { aufrufe, ausgabe } = await fahre(() => main([datei, '--ziel-url', ATTRAPPE_URL, '--ziel-key', 'sb_secret_probe_000000000000']))
+    expect(aufrufe.filter((a) => a.method !== 'GET')).toEqual([])
+    expect(ausgabe.join('\n')).toContain('mit --wirklich')
+  })
+
+  it('eine offene Absage: Die Zeile, die die Datenbank schon angelegt hat, bekommt die Werte der Sicherung — und eine, die sie nicht kennt, geht', async () => {
+    const absage = { congregation_id: C, person_id: P1, task_key: '2026-11-09|mid|gebet', woche: '2026-11-09', created_at: '2026-11-01T10:00:00+00:00', gemeldet_am: '2026-11-01T11:00:00+00:00' }
+    const datei = sicherungsDatei(sicherung({ ...BESTAND, absagen: [absage] }, KONTEN))
+    // So antwortet die Datenbank: Neben der gesicherten steht eine, die ihr Trigger angelegt hat.
+    let gelesen = 0
+    const stoerung = (a: Aufruf) =>
+      a.method === 'GET' && a.pfad.startsWith('absagen?select=congregation_id,task_key,person_id') && ++gelesen === 1
+        ? { status: 200, json: [absage, { ...absage, task_key: '2026-11-09|mid|lesung' }] }
+        : undefined
+    const { aufrufe } = await fahre(() => main([datei, '--ziel-url', ATTRAPPE_URL, '--ziel-key', 'sb_secret_probe_000000000000', '--wirklich']), { stoerung })
+    expect(befunde(aufrufe)).toEqual([])
+    const post = aufrufe.find((a) => a.method === 'POST' && tabelleVon(a) === 'absagen')!
+    expect(post.pfad).toBe('absagen?on_conflict=congregation_id,task_key,person_id')
+    expect(post.body).toEqual([absage])
+    const weg = aufrufe.filter((a) => a.method === 'DELETE').map((a) => decodeURIComponent(a.pfad))
+    expect(weg).toEqual([`absagen?congregation_id=eq.${C}&task_key=eq.2026-11-09|mid|lesung&person_id=eq.${P1}`])
+  })
+
+  it('ein Amt, das das Nachtragen der Gruppe genommen hätte, wird noch einmal geschrieben', async () => {
+    const datei = sicherungsDatei(sicherung(BESTAND, KONTEN))
+    const { aufrufe } = await fahre(() => main([datei, '--ziel-url', ATTRAPPE_URL, '--ziel-key', 'sb_secret_probe_000000000000', '--wirklich']))
+    const folge = aufrufe.map((a) => `${a.method} ${tabelleVon(a)}`)
+    expect(folge.lastIndexOf('PATCH groups')).toBeGreaterThan(folge.lastIndexOf('PATCH persons'))
+  })
+
   it('weigert sich, in eine Datenbank zu schreiben, in der schon etwas steht', async () => {
     const datei = sicherungsDatei(sicherung(BESTAND, KONTEN))
     await expect(
-      fahre(() => main([datei, '--ziel-url', ATTRAPPE_URL, '--ziel-key', 'sb_secret_probe_000000000000']), {
+      fahre(() => main([datei, '--ziel-url', ATTRAPPE_URL, '--ziel-key', 'sb_secret_probe_000000000000', '--wirklich']), {
         bestand: { congregations: [{ id: C, name: 'Schon da' }] },
       }),
     ).rejects.toThrow(/process\.exit\(1\)/)
@@ -288,7 +358,7 @@ describe('ein ganzer Lauf', () => {
       persons: BESTAND.persons.map((p) => ({ ...p, planner_vorgemerkt: true })),
     }
     const datei = sicherungsDatei(sicherung(vorE4, KONTEN))
-    const { tabellen, aufrufe, ausgabe } = await fahre(() => main([datei, '--ziel-url', ATTRAPPE_URL, '--ziel-key', 'sb_secret_probe_000000000000']))
+    const { tabellen, aufrufe, ausgabe } = await fahre(() => main([datei, '--ziel-url', ATTRAPPE_URL, '--ziel-key', 'sb_secret_probe_000000000000', '--wirklich']))
     expect(befunde(aufrufe)).toEqual([])
     expect(tabellen.members?.[0]).toMatchObject({ user_id: U1, admin: true })
     expect(tabellen.persons?.[0]).toMatchObject({ id: P1, admin_vorgemerkt: true })
@@ -297,7 +367,7 @@ describe('ein ganzer Lauf', () => {
 
   it('warnt, wenn die Sicherung von einem anderen Schema stammt', async () => {
     const datei = sicherungsDatei({ ...sicherung(BESTAND, KONTEN), schema_sha256: 'a'.repeat(64) })
-    const { ausgabe } = await fahre(() => main([datei, '--ziel-url', ATTRAPPE_URL, '--ziel-key', 'sb_secret_probe_000000000000']))
+    const { ausgabe } = await fahre(() => main([datei, '--ziel-url', ATTRAPPE_URL, '--ziel-key', 'sb_secret_probe_000000000000', '--wirklich']))
     expect(ausgabe.join('\n')).toMatch(/anderen Stand von schema\.sql/)
   })
 })
@@ -318,7 +388,7 @@ describe('Spalten, die das Ziel nicht kennt', () => {
 
   it('lässt eine fort, die in jeder Zeile leer ist, und sagt es', async () => {
     const datei = sicherungsDatei(sicherung(mitAltlast(''), KONTEN))
-    const { tabellen, aufrufe, ausgabe } = await fahre(() => main([datei, '--ziel-url', ATTRAPPE_URL, '--ziel-key', 'sb_secret_probe_000000000000']))
+    const { tabellen, aufrufe, ausgabe } = await fahre(() => main([datei, '--ziel-url', ATTRAPPE_URL, '--ziel-key', 'sb_secret_probe_000000000000', '--wirklich']))
     expect(befunde(aufrufe)).toEqual([])
     expect(tabellen.persons?.[0]).not.toHaveProperty('veraltet')
     expect(ausgabe.join('\n')).toMatch(/persons\.veraltet/)
@@ -333,7 +403,7 @@ describe('Spalten, die das Ziel nicht kennt', () => {
       gesehen.push(`${a.method} ${tabelleVon(a)}`)
     }
     await expect(
-      fahre(() => main([datei, '--ziel-url', ATTRAPPE_URL, '--ziel-key', 'sb_secret_probe_000000000000']), { stoerung: mitschreiben }),
+      fahre(() => main([datei, '--ziel-url', ATTRAPPE_URL, '--ziel-key', 'sb_secret_probe_000000000000', '--wirklich']), { stoerung: mitschreiben }),
     ).rejects.toThrow(/process\.exit\(1\).*persons\.veraltet/)
     expect(gesehen).toEqual([])
   })

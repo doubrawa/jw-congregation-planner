@@ -121,9 +121,8 @@ describe('Gegenprobe: Fremde Zusagen bleiben', () => {
     expect(await bestand()).toHaveLength(3)
   })
 
-  it('ohne Anmeldung ebenso', async () => {
-    const geloescht = await als(null, async () => (await db.query('delete from public.confirmations returning task_key')).rows)
-    expect(geloescht).toEqual([])
+  it('ohne Anmeldung gibt es kein Recht an der Tabelle', async () => {
+    await expect(als(null, () => db.query('delete from public.confirmations'))).rejects.toMatchObject({ code: '42501' })
     expect(await bestand()).toHaveLength(3)
   })
 })

@@ -4,7 +4,7 @@ import { Sheet } from '../components/Sheet'
 import { displayName } from '../data/helpers'
 import type { Person } from '../data/types'
 import { LOCALES } from '../i18n/langs'
-import { useT } from '../i18n/useT'
+import { fill, useT } from '../i18n/useT'
 import { bereichsGruppen } from './bereiche'
 import { PrivToggle } from './PrivToggle'
 import { useAendernMitPlaetzen } from './useAendernMitPlaetzen'
@@ -33,7 +33,15 @@ export function BereicheBlatt({ person, onClose }: { person: Person; onClose: ()
                 <h3 className="abschnitt-titel bereiche-gruppe-titel">{g.titel}</h3>
                 {g.art === 'festeRollen' && <p className="klein-text">{t.wtRollenHint}</p>}
                 {g.bereiche.map((b) => (
-                  <PrivToggle key={b.key} qkey={b.key} label={b.label} person={person} update={update} bruderLabel={t.bruder} />
+                  <PrivToggle
+                    key={b.key}
+                    qkey={b.key}
+                    label={b.label}
+                    person={person}
+                    update={update}
+                    bruderLabel={t.bruder}
+                    abgeleitetHinweis={fill(t.bereichDurch, { bereich: t.privSchulung })}
+                  />
                 ))}
               </section>
             ))}

@@ -10,6 +10,7 @@ import { useT } from '../i18n/useT'
 import type { Weitergabe } from '../lib/weitergeben'
 import { useNachrichtWeitergeben } from './useNachrichtWeitergeben'
 import { useZettelDruck } from './useZettelDruck'
+import type { ZettelSatz } from './zettel-satz'
 
 /** Wie viele Personen wie weit sind — die Spur oben im Blatt. */
 export interface AnmeldeZahlen {
@@ -38,8 +39,13 @@ type Erledigt = 'kopiert' | 'geteilt' | 'zettel'
  * **Oder auf Zetteln:** alle, deren Text noch nicht hinaus ist. Wer seinen Text
  * schon hat, bekommt keinen Zettel — der stellte einen neuen Link aus, und der
  * eben verschickte gälte nicht mehr. Umgekehrt bietet eine Zeile mit Zettel
- * kein Kopieren mehr an. Vermerkt wird nur, wessen Zettel gedruckt ist: Scheitert
- * ein Teil, bleiben die übrigen offen.
+ * kein Kopieren mehr an.
+ *
+ * **Ein Druck ist erst erledigt, wenn man ihn bestätigt**: Ob der Dialog
+ * abgebrochen wurde oder der falsche Drucker lief, sagt der Browser nicht. Bis
+ * dahin steht derselbe Bogen mit denselben Codes bereit — nur im
+ * Arbeitsspeicher und nur, solange das Blatt offen ist. Scheitert beim
+ * Ausstellen ein Teil, bleiben die übrigen offen.
  *
  * Die Liste bleibt, wie sie beim Öffnen war: Wer seinen Text hat, hat jetzt
  * einen Link und fiele sonst aus „Ohne Link" heraus — samt seiner Marke.
@@ -55,8 +61,11 @@ export function LinksSendenBlatt({ personen, zahlen, onClose }: { personen: read
   const [erledigt, setErledigt] = useState<ReadonlyMap<string, Erledigt>>(new Map())
   /** Entsteht gerade ein Link? Solange wartet jeder andere Tipp. */
   const [laeuft, setLaeuft] = useState(false)
+  /** Der Bogen, der am Drucker war und noch nicht bestätigt ist. */
+  const [ungeprueft, setUngeprueft] = useState<ZettelSatz | null>(null)
   const teilbar = typeof navigator.share === 'function'
   const offen = liste.filter((p) => !erledigt.has(p.id))
+  const aufBogen = new Set(ungeprueft?.zettel.map((z) => z.personId))
   const beschaeftigt = laeuft || druck.laeuft
 
   const vermerken = (ids: readonly string[], wie: Erledigt) =>
@@ -78,7 +87,12 @@ export function LinksSendenBlatt({ personen, zahlen, onClose }: { personen: read
 
   const zettel = async () => {
     if (beschaeftigt) return
-    vermerken(await druck.drucken(offen), 'zettel')
+    setUngeprueft(await druck.drucken(offen))
+  }
+
+  const bestaetigen = () => {
+    vermerken([...aufBogen], 'zettel')
+    setUngeprueft(null)
   }
 
   const marke: Record<Erledigt, string> = { kopiert: t.markeKopiert, geteilt: t.markeGeteilt, zettel: t.aufZettel }
@@ -115,7 +129,8 @@ export function LinksSendenBlatt({ personen, zahlen, onClose }: { personen: read
                       {marke[wie]}
                     </span>
                   )}
-                  {wie !== 'zettel' && (
+                  {aufBogen.has(p.id) && <span className="link-marke">{t.aufZettel}</span>}
+                  {wie !== 'zettel' && !aufBogen.has(p.id) && (
                     <span className="link-zeile-knoepfe">
                       {teilbar && (
                         <button
@@ -148,13 +163,24 @@ export function LinksSendenBlatt({ personen, zahlen, onClose }: { personen: read
         {offen.length > 0 && (
           <section className="link-weg" aria-labelledby="links-auf-zetteln">
             <h3 id="links-auf-zetteln" className="link-weg-titel">
-              {t.aufZetteln} · {inAnzeigeZiffern(offen.length)}
+              {t.aufZetteln} · {inAnzeigeZiffern(ungeprueft ? aufBogen.size : offen.length)}
             </h3>
-            <p className="klein-text">{t.zettelListeHint}</p>
+            <p className="klein-text">{ungeprueft ? t.zettelPruefen : t.zettelListeHint}</p>
             <div className="konto-knoepfe">
-              <button type="button" className="knopf-umriss" aria-disabled={beschaeftigt || undefined} onClick={() => void zettel()}>
-                {t.zettelDrucken}
-              </button>
+              {ungeprueft ? (
+                <>
+                  <button type="button" className="knopf-umriss" onClick={() => druck.nochmal(ungeprueft)}>
+                    {t.zettelNochmal}
+                  </button>
+                  <button type="button" className="knopf-umriss" onClick={bestaetigen}>
+                    {t.zettelGedruckt}
+                  </button>
+                </>
+              ) : (
+                <button type="button" className="knopf-umriss" aria-disabled={beschaeftigt || undefined} onClick={() => void zettel()}>
+                  {t.zettelDrucken}
+                </button>
+              )}
             </div>
           </section>
         )}

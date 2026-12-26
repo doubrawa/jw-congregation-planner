@@ -6,8 +6,9 @@ import { fromIso } from '../data/meeting-dates'
 import type { Trolley, TrolleyTermin } from '../data/types'
 import { versammlungsSprache } from '../i18n/langs'
 import { fill, useT } from '../i18n/useT'
-import { nameVon, tagLang, wochenTage, zeitSpanne } from './trolley-anzeige'
+import { nameVon, tagLang, wochenTage } from './trolley-anzeige'
 import { TrolleyVorsatz } from './TrolleyVorsatz'
+import { Zeitspanne } from './Zeitspanne'
 
 /**
  * **Die Woche als Raster** am Desktop (Entwurf `GDesktopTrolleys`): je Tag
@@ -106,7 +107,9 @@ function Buchung({ termin, trolley, onTermin }: { termin: TrolleyTermin; trolley
   return (
     <button type="button" className={termin.partner ? 'trolley-buchung' : 'trolley-buchung is-gesucht'} onClick={() => onTermin(termin)}>
       <TrolleyVorsatz name={trolley} />
-      <span className="trolley-termin-zeit">{zeitSpanne(termin)}</span>{' '}
+      <span className="trolley-termin-zeit">
+        <Zeitspanne termin={termin} />
+      </span>{' '}
       <span className="trolley-termin-name" dir="auto">
         <Name>{partner ? `${person} · ${partner}` : person}</Name>
       </span>

@@ -7,7 +7,7 @@ import { wochenSpanne } from '../components/datum-anzeige'
 import { einschraenkungSatz } from '../components/einschraenkung-anzeige'
 import { Sheet } from '../components/Sheet'
 import { treffpunktTagLabel } from '../components/treffpunkt-beschriftung'
-import { displayName, personLabel } from '../data/helpers'
+import { displayName, personLabel, reinigungsGruppen } from '../data/helpers'
 import { sichtbareNotizen } from '../data/planer-notizen'
 import type { AutoErgebnis } from '../data/planung/auto-ergebnis'
 import type { SlotSelection } from '../data/types'
@@ -132,7 +132,12 @@ function OffenerPlatz({ platz, woche, onZuteilen }: { platz: OffenGeblieben; woc
           {t.spurZuteilen}
         </button>
       </div>
-      {!sel.groups && (
+      {sel.groups ? (
+        // Ein Gruppen-Dienst bleibt offen, wenn weniger Gruppen reinigen, als er Plätze hat.
+        <ul className="auto-gruende">
+          <li>{fill(t.gruppenN, { n: reinigungsGruppen(state.groups).length })}</li>
+        </ul>
+      ) : (
         <ul className="auto-gruende">
           {uebergangen.map(({ person, umstaende }) => (
             <li key={person.id}>

@@ -151,6 +151,20 @@ async function ladenUndEinspielen(
 }
 
 /**
+ * **Was während des Ladens getippt wurde und noch gebündelt wartet, geht hinaus,
+ * bevor der geladene Stand gilt.** `hydrate` verwirft es sonst: Es beruht auf
+ * dem alten Stand und nähme danach den neuen mit. Hier trägt es noch den, zu dem
+ * es gehört; hat inzwischen ein anderer geschrieben, ist das ein Konflikt und
+ * kein stilles Überschreiben. Der geladene Stand kennt es nicht — deshalb lädt
+ * `loadAndHydrate` danach noch einmal (`schreibStand`).
+ *
+ * Höchstens dreimal: Wer dabei weitertippt, hält das Laden nicht endlos auf.
+ */
+async function getipptesHinaus(): Promise<void> {
+  for (let runde = 0; runde < 3 && ausstehendesSchreiben(); runde++) await schreibenAbwarten()
+}
+
+/**
  * Laden — und was dabei wirft, als gescheitertes Laden. Ein unerwarteter Wurf
  * (ein Fehler beim Zusammensetzen der Daten, ein Netzfehler, den supabase-js
  * nicht in eine Antwort fasst) hielte sonst das Startbild für immer stehen,
@@ -158,7 +172,7 @@ async function ladenUndEinspielen(
  */
 async function geladen(userId: string): Promise<LoadResult> {
   try {
-    return await loadCongregationData(userId)
+    return await loadCongregationData(userId, getipptesHinaus)
   } catch (err) {
     console.error('[laden]', err)
     return { ok: false, reason: 'error', message: err instanceof Error ? err.message : String(err) }

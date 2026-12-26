@@ -19,6 +19,7 @@ import {
 } from './TreffpunktFelder'
 import { wochentagNameAusWd } from './wochentage'
 import './planen.css'
+import { ortText } from '../i18n/translate'
 
 /** Welches Blatt offen ist: eine neue Regel oder die mit dieser Id. */
 type Offen = 'neu' | { id: string } | null
@@ -66,7 +67,7 @@ export function FsRulesPanel({ onlyGroup = null }: { onlyGroup?: string | null }
                 <span className="treff-titel">{treffpunktTitel(regel, state.groups, i18n)}</span>
                 {regel.place && (
                   <span className="treff-ort" dir="auto">
-                    {tu(regel.place)}
+                    {ortText(regel.place, tu)}
                   </span>
                 )}
                 {/* Die Karte nennt den Wochentag; wie oft, steht nur da, wo es
@@ -105,9 +106,11 @@ export function FsRulesPanel({ onlyGroup = null }: { onlyGroup?: string | null }
 function RegelFelder({
   regel,
   aendere,
+  ortErstBeimVerlassen = false,
 }: {
   regel: Omit<FsRule, 'id'>
   aendere: (patch: RegelAenderung) => void
+  ortErstBeimVerlassen?: boolean
 }) {
   const { state } = useApp()
   return (
@@ -115,7 +118,12 @@ function RegelFelder({
       <WochentagFeld value={regel.wd} onChange={(wd) => aendere({ wd })} />
       <HaeufigkeitFeld value={regel.monthly} onChange={(monthly) => aendere({ monthly })} />
       <UhrzeitFeld value={regel.time} onChange={(time) => aendere({ time })} />
-      <OrtFeld value={regel.place} placeholder={state.congregation.hall} onChange={(place) => aendere({ place })} />
+      <OrtFeld
+        value={regel.place}
+        placeholder={state.congregation.hall}
+        erstBeimVerlassen={ortErstBeimVerlassen}
+        onChange={(place) => aendere({ place })}
+      />
       {regel.grp !== null && (
         <AusserVersammlungFeld value={regel.skipCong} onChange={(skipCong) => aendere({ skipCong })} />
       )}
@@ -124,8 +132,8 @@ function RegelFelder({
 }
 
 /**
- * Eine Regel ändern — jede Änderung gilt gleich, wie bisher im Grundplan:
- * Er setzt die Wochenpläne neu auf (`fsRuleUpdate`). Die Gruppe bleibt; wer
+ * Eine Regel ändern — jede Änderung gilt gleich (der Ort, sobald sein Feld
+ * verlassen wird): Sie setzt die Wochenpläne neu auf (`fsRuleUpdate`). Die Gruppe bleibt; wer
  * eine andere will, legt eine neue Regel an. Unten „Entfernen", mit Rückfrage.
  */
 function RegelBlatt({ id, onClose }: { id: string; onClose: () => void }) {
@@ -141,7 +149,7 @@ function RegelBlatt({ id, onClose }: { id: string; onClose: () => void }) {
   return (
     <Sheet label={titel} title={titel} onClose={onClose}>
       <div className="sheet-inhalt blatt-felder">
-        <RegelFelder regel={regel} aendere={aendere} />
+        <RegelFelder regel={regel} aendere={aendere} ortErstBeimVerlassen />
       </div>
       <div className="sheet-fuss-ende">
         <EntfernenKnopf

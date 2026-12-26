@@ -89,10 +89,27 @@ self.addEventListener('activate', (event) => {
   )
 })
 
-/** Aus dem Netz holen und (nur erfolgreiche Antworten) in den Cache legen. */
+/**
+ * Die Hülle (`SHELL`), mit oder ohne Parameter — auch die, die ein
+ * Seitenaufruf mit Parametern holt.
+ */
+function istHuelle(request) {
+  const pfad = new URL(request.url).pathname
+  const basis = new URL(self.registration.scope).pathname
+  return pfad === basis || pfad === `${basis}index.html`
+}
+
+/**
+ * Aus dem Netz holen und (nur erfolgreiche Antworten) in den Cache legen.
+ *
+ * **Nicht die Hülle**: Sie legt allein die Installation ab, zusammen mit ihren
+ * Bündeln. Käme die neue `index.html` beim Seitenaufruf in den Cache, bevor
+ * ihr Bündel da ist (ein neuer Stand bei wackligem Netz), lieferte der Worker
+ * offline eine Seite, die nichts lädt.
+ */
 async function fromNetwork(request) {
   const res = await fetch(request)
-  if (res && (res.ok || res.type === 'opaque')) {
+  if (res && (res.ok || res.type === 'opaque') && !istHuelle(request)) {
     const cache = await caches.open(CACHE)
     void cache.put(request, res.clone())
   }

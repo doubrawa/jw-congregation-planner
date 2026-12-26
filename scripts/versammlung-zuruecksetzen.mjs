@@ -26,6 +26,11 @@
  * zurückgeschrieben, wie die Konten. Nur wer im neuen Bestand fehlt, verliert
  * seinen.
  *
+ * Ebenso, was nur in der App an Personen und Gruppen steht und das SQL nicht
+ * kennt (`PERSON_ERHALTEN`, `GRUPPE_ERHALTEN`): die Vormerkungen für Admin und
+ * Planer — ohne sie wäre nach dem Neuaufbau niemand Admin —, seit wann jemand
+ * seine Bereiche hat, und die Gruppen ohne Reinigung. Ebenfalls über den Namen.
+ *
  * Die **Abwesenheiten** sind hier bewusst dabei (ein Zurücksetzen setzt zurück),
  * lassen sich danach aber wiederholen: `abwesenheiten-importieren.mjs` holt sie
  * aus denselben NWS-Daten zurück. Der reine Personen-Neuaufbau
@@ -40,24 +45,36 @@
  * Die Person deines Kontos wird dabei nicht dupliziert: sie bekommt dieselbe
  * feste ID wie im Import, und deine Konto-Verknüpfung zeigt danach darauf.
  *
+ * **Bricht ein Lauf ab**, holt derselbe Aufruf alles nach: Was über das Löschen
+ * hinweg gerettet wird, liegt bis zum Ende in Dateien neben dem SQL
+ * (`<sql>.<versammlung>.*.json`, die Marke `.offen` seit dem Löschen). Darin
+ * steht nur, was die Tabellen haben — bei den Links die Prüfsummen. Deshalb
+ * gehört das SQL samt diesen Dateien nicht in den Projektordner.
+ *
  * ---------------------------------------------------------------- Aufruf ----
  *
  *   node scripts/versammlung-zuruecksetzen.mjs \
  *     --sql C:\DATA\Claude\nws-export\import-live-personen.sql \
- *     [--cong <congregation-id>] [--trocken]
+ *     [--cong <congregation-id>] [--wirklich]
+ *
+ * **Die Eingabe steht immer ausdrücklich da** (`--sql`), und geschrieben wird
+ * nur mit `--wirklich`: Ohne (oder mit `--trocken`) sagt das Skript, was es
+ * täte.
  *
  * **Nichts vorher setzen.** Die Projekt-URL holt sich das Skript aus
  * `.env.local` (`VITE_SUPABASE_URL`), und nach dem Schlüssel fragt es, wenn
  * keiner in der Umgebung steht — verdeckt, mit dem Link aufs Dashboard daneben.
  * Wer `SUPABASE_SECRET_KEY` gesetzt hat, wird nicht gefragt.
  *
- * `--trocken` zeigt nur, was geschähe, und schreibt nichts. **Immer zuerst so
- * ausführen.** Der Service-Role-Key umgeht RLS und darf nie ins Repo.
+ * **Immer zuerst ohne `--wirklich` ausführen.** Der Service-Role-Key umgeht RLS und darf nie ins Repo.
  */
 
 import fs from 'node:fs'
+import path from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import { STANDARD_DIENSTE } from './versammlung-anlegen.mjs'
 import { alsSkript, argumente, gleichnamige, personDisplayName, restKlient, versammlungHolen, zugangsdaten } from './gemeinsam.mjs'
+import { zielGeprueft } from './sicherung.mjs'
 
 /* ===================== Kuratierte Daten aus dem SQL lesen ================= */
 
@@ -240,14 +257,57 @@ export const KASKADIERT = {
 }
 
 /**
+ * **Jede Spalte von `persons` und `groups` ist zugeordnet** — aus dem SQL, über
+ * das Löschen hinweg erhalten (mit ihrer Vorgabe) oder von der Datenbank neu
+ * gesetzt. `versammlung-zuruecksetzen.test.ts` hält das gegen `schema.sql`: Eine
+ * neue Spalte fällt sonst beim Zurücksetzen still auf ihre Vorgabe.
+ */
+export const PERSON_AUS_DEM_SQL = ['id', 'congregation_id', 'fn', 'ln', 'role', 'female', 'priv', 'grp', 'fam']
+export const PERSON_ERHALTEN = { admin_vorgemerkt: false, zuteiler_vorgemerkt: false, priv_seit: {} }
+export const PERSON_NEU = ['created_at']
+export const GRUPPE_AUS_DEM_SQL = ['id', 'congregation_id', 'name', 'position', 'overseer_id', 'assistant_id']
+export const GRUPPE_ERHALTEN = { ohne_reinigung: false }
+export const GRUPPE_NEU = ['created_at']
+
+/** Die Zeilen, die etwas anderes als die Vorgabe tragen — je `name` mit diesen Spalten. */
+export function erhalteneWerte(zeilen, vorgaben, nameVon) {
+  return zeilen
+    .filter((z) => Object.entries(vorgaben).some(([c, v]) => z[c] != null && !isDeepStrictEqual(z[c], v)))
+    .map((z) => ({ name: nameVon(z), ...Object.fromEntries(Object.entries(vorgaben).map(([c, v]) => [c, z[c] ?? v])) }))
+}
+
+/** Die erhaltenen Spalten einer neuen Zeile: die gemerkten Werte, sonst die Vorgaben. */
+function erhalten(gemerkt, name, vorgaben) {
+  const da = gemerkt.find((g) => g.name === name)
+  return Object.fromEntries(Object.entries(vorgaben).map(([c, v]) => [c, da?.[c] ?? v]))
+}
+
+/** Ein Tag je Bereich gilt nur für Bereiche, die die Person hat. */
+const nurAktive = (privSeit, priv) => Object.fromEntries(Object.entries(privSeit).filter(([bereich]) => priv[bereich]))
+
+/**
+ * **Was über das Löschen hinweg gerettet wird**, einmal auf der Platte gehalten.
+ *
+ * Gilt nach keinem Abbruch: die Datenbank — ein bewusst gelöstes Konto bleibt
+ * gelöst, und eine liegengebliebene Datei verschwindet. Nach einem Abbruch
+ * (`abgebrochen`: gelöscht wurde schon) kommt aus der Datei dazu, was die
+ * Datenbank nicht mehr kennt (`inDb`: die Schlüssel, die sie noch hat).
+ */
+export function gemerkt(datei, ausDb, { abgebrochen, schluessel, inDb = new Set(ausDb.map(schluessel)), schreiben }) {
+  const alt = abgebrochen && fs.existsSync(datei) ? JSON.parse(fs.readFileSync(datei, 'utf8')) : []
+  const nachgeholt = alt.filter((e) => !inDb.has(schluessel(e)))
+  const alle = [...nachgeholt, ...ausDb]
+  if (schreiben) {
+    if (alle.length) fs.writeFileSync(datei, JSON.stringify(alle, null, 2))
+    else fs.rmSync(datei, { force: true })
+  }
+  return { alle, nachgeholt: nachgeholt.length }
+}
+
+/**
  * Die Anmelde-Links auf den **Personennamen** umschreiben, bevor die Personen
  * gelöscht werden — und hinterher zurück auf die neuen Ids. Derselbe Weg wie
  * bei den Konto-Verknüpfungen: Die Ids kommen frisch aus dem SQL.
- *
- * **Keine Sicherungsdatei** wie für die Konten: In den Zeilen stehen die
- * Prüfsummen von Token und Code, und die eines achtstelligen Codes lässt sich
- * durchprobieren. Bricht ein Lauf zwischen Löschen und Zurückschreiben ab,
- * stellt der Admin die Links neu aus.
  */
 export function linksAufNamen(links, nameNachId) {
   return links
@@ -302,8 +362,21 @@ export function regelnAufIds(gesichert, idNachGruppenName) {
 /** Exportiert und mit der Aufrufzeile als Parameter — für `schema-probe.test.ts`. */
 export async function main(argv = process.argv.slice(2)) {
   const arg = argumente(argv)
+  const sqlPfad = typeof arg.sql === 'string' ? arg.sql : ''
+  if (!sqlPfad || !fs.existsSync(sqlPfad)) {
+    console.error(sqlPfad ? `Die Datei ${sqlPfad} gibt es nicht.` : 'Welche Personen? --sql <Datei> fehlt.')
+    console.error('Aufruf: node scripts/versammlung-zuruecksetzen.mjs --sql <personen.sql> [--cong <id>] [--wirklich]')
+    process.exit(2)
+  }
+  // Neben dem SQL entstehen Dateien mit Namen und Prüfsummen — nie im Repo.
+  try {
+    zielGeprueft(path.dirname(sqlPfad))
+  } catch {
+    console.error(`${sqlPfad} liegt im Projektordner. Das Repo ist öffentlich — die Datei und was daneben entsteht gehören nicht hinein.`)
+    process.exit(2)
+  }
+  const trocken = Boolean(arg.trocken) || !arg.wirklich
   const { url, key } = await zugangsdaten()
-  const sqlPfad = arg.sql || 'C:/DATA/Claude/nws-export/import-live-personen.sql'
   const kuratiert = parseKuratiert(fs.readFileSync(sqlPfad, 'utf8'))
   if (kuratiert.persons.length === 0) {
     console.error(`Keine Personen im SQL gefunden (${sqlPfad}). Falscher Pfad?`)
@@ -352,59 +425,70 @@ export async function main(argv = process.argv.slice(2)) {
    * der Gruppen.
    */
   const [dbPersonen, members, dbLinks, services, dbGruppen, alleRegeln] = await Promise.all([
-    rest(`persons?select=id,fn,ln&congregation_id=eq.${cong}`),
+    rest(`persons?select=id,fn,ln,admin_vorgemerkt,zuteiler_vorgemerkt,priv_seit&congregation_id=eq.${cong}`),
     rest(`members?select=user_id,email,person_id&congregation_id=eq.${cong}`),
     rest(
       `anmelde_links?select=person_id,congregation_id,token_hash,code_hash,gueltig_bis,erstellt_at,gesendet_at,benutzt_at&congregation_id=eq.${cong}`,
     ),
     rest(`services?select=key&congregation_id=eq.${cong}`),
-    rest(`groups?select=id,name&congregation_id=eq.${cong}`),
+    rest(`groups?select=id,name,ohne_reinigung&congregation_id=eq.${cong}`),
     rest(`fs_rules?select=*&congregation_id=eq.${cong}`),
   ])
 
-  // Konto→Person-Verknüpfung über den Personennamen sichern (vor dem Löschen).
-  // Robust gegen Teilabbrüche: die Zuordnung (Konto → Personenname) wird in einer
-  // Sidecar-Datei gehalten. Läuft das Skript nach einem Abbruch erneut (persons
-  // bereits gelöscht, also aus der DB nicht mehr ableitbar), kommt sie von dort —
-  // sonst ginge die Anmeldung des Planers verloren.
-  //
-  // **Nur dann** (16.10.2026, Review): Stehen die Personen noch da, gilt die
-  // Datenbank — auch wenn gerade niemand verknüpft ist. Bis dahin zog die Datei
-  // schon in diesem Fall, und sie blieb nach jedem Lauf liegen: Ein bewusst
-  // gelöstes Konto war nach dem nächsten Zurücksetzen wieder verknüpft. Der
-  // Name trägt die Versammlung — die Testversammlung nimmt dasselbe SQL.
-  const nameNachId = new Map(dbPersonen.map((p) => [p.id, personDisplayName(p.fn, p.ln)]))
-  const links = linksAufNamen(dbLinks, nameNachId)
-  const sidecar = `${sqlPfad}.${cong}.members.json`
-  let verknuepfungen = members
-    .filter((m) => m.person_id && nameNachId.has(m.person_id))
-    .map((m) => ({ userId: m.user_id, email: m.email, personName: nameNachId.get(m.person_id) }))
-  if (verknuepfungen.length) {
-    if (!arg.trocken) fs.writeFileSync(sidecar, JSON.stringify(verknuepfungen, null, 2)) // vor dem Löschen sichern
-  } else if (dbPersonen.length === 0 && fs.existsSync(sidecar)) {
-    verknuepfungen = JSON.parse(fs.readFileSync(sidecar, 'utf8'))
-    console.log(`(${verknuepfungen.length} Konto-Verknüpfung(en) aus vorherigem Lauf übernommen — DB war schon geleert.)`)
-  }
-
   /*
-   * **Den Grundplan der Gruppen über das Löschen retten** (siehe `KASKADIERT`).
+   * Alles, was mit den Personen und Gruppen geht und zurücksoll, wird auf den
+   * Namen umgeschrieben und in Dateien neben dem SQL gehalten, bevor etwas
+   * gelöscht ist (`gemerkt`). Der Dateiname trägt die Versammlung — die
+   * Testversammlung nimmt dasselbe SQL.
    *
-   * Auf denselben Weg gebracht wie die Konto-Verknüpfungen darüber: auf den
-   * Gruppennamen umgeschrieben und in eine Sidecar-Datei gelegt, bevor
-   * irgendetwas gelöscht ist. Bricht der Lauf zwischen dem Löschen der Gruppen
-   * und dem Zurückschreiben ab, sind die Regeln aus der Datenbank nicht mehr zu
-   * holen — dann kommen sie beim nächsten Lauf von dort. Wie bei den Konten
-   * nur dann: Stehen die Gruppen noch da, gilt die Datenbank.
+   * Bei den Gruppen-Treffpunkten: siehe `KASKADIERT`.
    */
-  const gruppenNachId = new Map(dbGruppen.map((g) => [g.id, g.name]))
-  const regelSidecar = `${sqlPfad}.${cong}.fsrules.json`
-  let gruppenRegeln = regelnAufNamen(alleRegeln, gruppenNachId)
-  if (gruppenRegeln.length) {
-    if (!arg.trocken) fs.writeFileSync(regelSidecar, JSON.stringify(gruppenRegeln, null, 2))
-  } else if (dbGruppen.length === 0 && fs.existsSync(regelSidecar)) {
-    gruppenRegeln = JSON.parse(fs.readFileSync(regelSidecar, 'utf8'))
-    console.log(`(${gruppenRegeln.length} Gruppen-Treffpunkt(e) aus vorherigem Lauf übernommen — DB war schon geleert.)`)
+  const datei = (art) => `${sqlPfad}.${cong}.${art}`
+  const marke = datei('offen') // steht seit dem Löschen bis zum Ende
+  const abgebrochen = dbPersonen.length === 0 || fs.existsSync(marke)
+  const gemerkteArten = [] // was am Ende wieder weg muss
+  const merken = (art, ausDb, schluessel, inDb) => {
+    gemerkteArten.push(art)
+    return gemerkt(datei(art), ausDb, { abgebrochen, schluessel, inDb, schreiben: !trocken })
   }
+  const nameVon = (p) => personDisplayName(p.fn, p.ln)
+  const nameNachId = new Map(dbPersonen.map((p) => [p.id, nameVon(p)]))
+  const gruppenNachId = new Map(dbGruppen.map((g) => [g.id, g.name]))
+
+  const konten = merken(
+    'members.json',
+    members
+      .filter((m) => m.person_id && nameNachId.has(m.person_id))
+      .map((m) => ({ userId: m.user_id, email: m.email, personName: nameNachId.get(m.person_id) })),
+    (v) => v.userId || v.email,
+  )
+  const verknuepfungen = konten.alle
+  const { alle: links, nachgeholt: linksNachgeholt } = merken('links.json', linksAufNamen(dbLinks, nameNachId), (l) => l.personName)
+  const { alle: gruppenRegeln, nachgeholt: regelnNachgeholt } = merken(
+    'fsrules.json',
+    regelnAufNamen(alleRegeln, gruppenNachId),
+    (r) => r.id,
+  )
+  const { alle: personenWerte } = merken(
+    'personen.json',
+    erhalteneWerte(dbPersonen, PERSON_ERHALTEN, nameVon),
+    (p) => p.name,
+    new Set(nameNachId.values()),
+  )
+  const { alle: gruppenWerte } = merken(
+    'gruppen.json',
+    erhalteneWerte(dbGruppen, GRUPPE_ERHALTEN, (g) => g.name),
+    (g) => g.name,
+    new Set(gruppenNachId.values()),
+  )
+  if (konten.nachgeholt) console.log(`(${konten.nachgeholt} Konto-Verknüpfung(en) aus vorherigem Lauf übernommen — er brach ab.)`)
+  if (linksNachgeholt) console.log(`(${linksNachgeholt} Anmelde-Link(s) aus vorherigem Lauf übernommen — er brach ab.)`)
+  if (regelnNachgeholt) console.log(`(${regelnNachgeholt} Gruppen-Treffpunkt(e) aus vorherigem Lauf übernommen — er brach ab.)`)
+  // Erhaltene Werte, für die es im SQL niemanden mehr gibt.
+  const sqlNamen = new Set(kuratiert.persons.map(nameVon))
+  const vormerkungVerloren = personenWerte
+    .filter((p) => (p.admin_vorgemerkt || p.zuteiler_vorgemerkt) && !sqlNamen.has(p.name))
+    .map((p) => p.name)
 
   console.log(`Versammlung:  ${cong}`)
   console.log(`Löschen:      ${LEEREN.join(', ')}, groups, persons`)
@@ -416,8 +500,10 @@ export async function main(argv = process.argv.slice(2)) {
   if (gruppenRegeln.length) {
     console.log(`Treffpunkte:  ${gruppenRegeln.length} Gruppen-Regel(n) gesichert, werden wieder eingespielt`)
   }
+  const vorgemerkt = personenWerte.filter((p) => p.admin_vorgemerkt || p.zuteiler_vorgemerkt).length
+  if (vorgemerkt) console.log(`Vormerkungen: ${vorgemerkt} Person(en) für Admin oder Planer vorgemerkt, bleiben es`)
 
-  if (arg.trocken) {
+  if (trocken) {
     // Prüfen, ob jede erhaltene Verknüpfung im kuratierten Bestand landet.
     const namen = new Set(kuratiert.persons.map((p) => personDisplayName(p.fn, p.ln)))
     for (const v of verknuepfungen) {
@@ -432,7 +518,8 @@ export async function main(argv = process.argv.slice(2)) {
     for (const name of linksAufIds(links, new Map(kuratiert.persons.map((p) => [personDisplayName(p.fn, p.ln), p.id])), cong).verloren) {
       console.log(`  ! ${name} fehlt im SQL — der Link dieser Person ginge verloren.`)
     }
-    console.log('\n--trocken: nichts geschrieben.')
+    for (const name of vormerkungVerloren) console.log(`  ! ${name} fehlt im SQL — die Vormerkung für Admin oder Planer ginge verloren.`)
+    console.log('\nProbelauf: nichts geschrieben — zum Schreiben derselbe Aufruf mit --wirklich.')
     return
   }
 
@@ -440,6 +527,8 @@ export async function main(argv = process.argv.slice(2)) {
   for (const t of LEEREN) {
     await rest(`${t}?congregation_id=eq.${cong}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } })
   }
+  // Ab hier gilt nach einem Abbruch auch, was in den Dateien steht.
+  fs.writeFileSync(marke, '')
   // 2) Personen (nullt per FK groups.overseer/assistant und members.person_id),
   //    dann Gruppen und Haushalte — die Haushalte zuletzt, denn bis hierher
   //    zeigt `persons.fam` noch auf sie.
@@ -452,6 +541,7 @@ export async function main(argv = process.argv.slice(2)) {
     method: 'POST', headers: { Prefer: 'return=minimal' },
     body: JSON.stringify(kuratiert.groups.map((g) => ({
       id: g.id, congregation_id: cong, name: g.name, position: g.position,
+      ...erhalten(gruppenWerte, g.name, GRUPPE_ERHALTEN),
     }))),
   })
   /*
@@ -491,10 +581,14 @@ export async function main(argv = process.argv.slice(2)) {
   }
   await rest('persons', {
     method: 'POST', headers: { Prefer: 'return=minimal' },
-    body: JSON.stringify(kuratiert.persons.map((p) => ({
-      id: p.id, congregation_id: cong, fn: p.fn, ln: p.ln, role: p.role,
-      female: p.female, priv: p.priv, grp: p.grp, fam: p.fam,
-    }))),
+    body: JSON.stringify(kuratiert.persons.map((p) => {
+      const werte = erhalten(personenWerte, nameVon(p), PERSON_ERHALTEN)
+      return {
+        id: p.id, congregation_id: cong, fn: p.fn, ln: p.ln, role: p.role,
+        female: p.female, priv: p.priv, grp: p.grp, fam: p.fam,
+        ...werte, priv_seit: nurAktive(werte.priv_seit, p.priv),
+      }
+    })),
   })
   // 4) Aufseher/Gehilfe setzen
   for (const o of kuratiert.ovas) {
@@ -551,14 +645,15 @@ export async function main(argv = process.argv.slice(2)) {
   )
   if (unverknuepft.length) console.log(`Unverknüpft (Name nicht im SQL): ${unverknuepft.join(', ')}`)
   if (ohneKonto.length) console.log(`Unverknüpft (Konto nicht mehr da): ${ohneKonto.join(', ')}`)
+  if (vormerkungVerloren.length) console.log(`Vormerkung für Admin/Planer verloren — Person nicht mehr im SQL: ${vormerkungVerloren.join(', ')}`)
   if (linksVerloren.length) console.log(`Link verloren — Person nicht mehr im SQL: ${linksVerloren.join(', ')}`)
   if (wieder.length) console.log(`${wieder.length} Gruppen-Treffpunkt(e) wieder eingespielt.`)
   if (verloren.length) {
     console.log(`Treffpunkt verloren — Gruppe nicht mehr im SQL: ${verloren.join(', ')}`)
   }
-  // Erst jetzt weg: Bis hierher waren die Dateien die einzige Kopie der Regeln
-  // und der Verknüpfungen. Liegen geblieben, zögen sie bei einem späteren Lauf.
-  for (const datei of [regelSidecar, sidecar]) if (fs.existsSync(datei)) fs.unlinkSync(datei)
+  // Erst jetzt weg: Bis hierher waren die Dateien die einzige Kopie. Die Marke
+  // zuletzt — ohne sie gilt wieder die Datenbank.
+  for (const art of [...gemerkteArten, 'offen']) fs.rmSync(datei(art), { force: true })
   /*
    * **Die Übergabeliste — vollständig.**
    *
@@ -572,14 +667,14 @@ export async function main(argv = process.argv.slice(2)) {
   console.log('\nNächste Schritte — alle fünf, sonst fehlt etwas:')
   // Die Abwesenheiten vor den Wochen (18.10.2026): Mit jeder Woche kommt der
   // feste Leiter des Wachtturm-Studiums hinein — oder, wo er fehlt, sein Vertreter.
-  console.log('  1. node scripts/abwesenheiten-importieren.mjs   (gelöscht, kommt aus denselben NWS-Daten)')
+  console.log('  1. node scripts/abwesenheiten-importieren.mjs --abwesenheiten <docx> --personen <csv>   (gelöscht, kommt aus NWS wieder)')
   console.log('  2. jw.org-Wochen holen (scripts/wochen-importieren.mjs oder „Holen" in der App)')
-  console.log('  3. node scripts/wochenplanung-importieren.mjs   (Zuteilungen, Hilfsdienste, Reinigung)')
-  console.log('  4. node scripts/treffpunkte-importieren.mjs     (die Leiter der Treffpunkte, ebenso)')
+  console.log('  3. node scripts/wochenplanung-importieren.mjs --wochenuebersicht <docx> --personen <csv>   (Zuteilungen, Hilfsdienste, Reinigung)')
+  console.log('  4. node scripts/treffpunkte-importieren.mjs --wochenuebersicht <docx> --personen <csv>   (die Leiter der Treffpunkte)')
   // Zuletzt: Der Vortragsplan ist führend und überschreibt, was Schritt 3 aus
   // NWS an Rednern, Themen und Liedern eingetragen hat (T122).
   console.log('  5. Vortragsplan in der App übernehmen          (Planung › Vortragsplan; die Vormerkungen sind gelöscht)')
-  console.log('Die Skripte zuerst mit --trocken.')
+  console.log('Die Skripte zuerst mit --trocken. Statt der Exporte geht --daten <ordner mit den NWS-Tabellen>.')
 }
 
 alsSkript(import.meta.url, main)

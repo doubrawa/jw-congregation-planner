@@ -153,6 +153,15 @@ describe('oben: die eigenen Termine und wer einen Partner sucht', () => {
     expect(loadAndHydrate).toHaveBeenCalledWith(dispatch, 'u1', { silent: true })
   })
 
+  it('gibt es den Termin nicht mehr, sagt eine Meldung warum — das Blatt nähme den Grund sonst mit', async () => {
+    trolley.trolleyDazukommen.mockResolvedValue({ ok: false, fehler: 'weg' })
+    const { container, dispatch } = zeige({ userId: 'u1' })
+    oeffne(container)
+    await imBlattDazukommen()
+    expect(dispatch).toHaveBeenCalledWith({ type: 'showToast', text: t.trolleyFehlerWeg })
+    expect(blatt()).toBeNull()
+  })
+
   it('im Offline-Stand geht nichts hinaus — die Function bliebe am Reducer vorbei', async () => {
     const { container } = zeige({ staleAt: Date.now() })
     oeffne(container)
@@ -198,6 +207,14 @@ describe('am Handy: ein Tag mit einer Spalte je Trolley', () => {
     const koepfe = [...container.querySelectorAll('.trolley-tag-kopf .trolley-spaltenkopf')]
     expect(koepfe).toHaveLength(3)
     for (const kopf of koepfe) expect(kopf.getAttribute('lang')).toBe('de')
+  })
+
+  it('die Zeitspanne steht in einem Stück — kein Umbruch am Strich', () => {
+    const { container } = zeige()
+    for (const zeit of container.querySelectorAll('.trolley-termin-zeit')) {
+      expect(zeit.querySelector('.zeitspanne')?.textContent).toBe(zeit.textContent)
+    }
+    expect(container.querySelector('.trolley-termin-zeit')).not.toBeNull()
   })
 
   it('wer einen Partner sucht, steht gestrichelt da', () => {
@@ -270,6 +287,13 @@ describe('am Handy: ein Tag mit einer Spalte je Trolley', () => {
 
 describe('am Desktop: die Woche als Raster, das Formular rechts', () => {
   beforeEach(() => breit(true))
+
+  it('auch im Raster steht die Zeitspanne in einem Stück', () => {
+    const { container } = zeige()
+    const zeiten = [...container.querySelectorAll('.trolley-buchung .trolley-termin-zeit')]
+    expect(zeiten.length).toBeGreaterThan(0)
+    expect(zeiten.every((z) => z.querySelector('.zeitspanne') !== null)).toBe(true)
+  })
 
   it('sieben Tage, je Trolley eine Spalte — und das Formular steht schon da', () => {
     const { container } = zeige()

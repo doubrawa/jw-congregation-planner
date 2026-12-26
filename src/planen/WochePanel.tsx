@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useApp } from '../app/context'
 import { Option } from '../bausteine/Option'
 import { Zeichen } from '../bausteine/Zeichen'
-import { zusammenkunftName } from '../components/anlass-name'
+import { ANLASS_TEXTE, zusammenkunftName } from '../components/anlass-name'
 import { DatePicker } from '../components/DatePicker'
 import { gebundenesDatum } from '../components/datum-anzeige'
 import { anlassArt, ORT_HOECHSTENS } from '../data/anlass'
@@ -22,19 +22,10 @@ import { TerminePanel } from './TerminePanel'
 
 type DictKey = keyof Dict
 
-/**
- * Die vier Anlässe in der Reihenfolge des Entwurfs, je mit dem, was er für die
- * Woche bedeutet. Der Kongress nennt dieselbe Folge wie seine Karte beim
- * Ansehen (`kongressAusfall`).
- *
- * Gegen `AnlassArt` geprüft: Ein neuer Anlass fehlt hier nicht still, sondern
- * beim Übersetzen (Review, Planen #9, 16.10.2026).
- */
+/** Die vier Möglichkeiten in der Reihenfolge des Entwurfs, je mit dem, was sie für die Woche bedeutet. */
 const ANLAESSE = {
   normal: ['anlassNormal', 'anlassNormalText'],
-  co: ['coWoche', 'anlassCoText'],
-  kongress: ['kongress', 'kongressAusfall'],
-  mem: ['memWoche', 'anlassMemText'],
+  ...ANLASS_TEXTE,
 } as const satisfies Record<'normal' | AnlassArt, readonly [DictKey, DictKey]>
 
 /**

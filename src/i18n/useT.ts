@@ -17,7 +17,7 @@ import { deutschesDatum, meetingDate, meetingTime } from '../data/meeting-dates'
 import type { MeetingKey, MeetingTimes, Week } from '../data/types'
 import { anzeigeSpracheSetzen, inAnzeigeZiffern, nurZahl } from './anzeige-ziffern'
 import { APP_TO_JW, congAppCode, versammlungsSprache } from './langs'
-import { bibelbuecherGeladen, makeTr, ohneMarken } from './translate'
+import { alsOrt, bibelbuecherGeladen, makeTr, ohneMarken } from './translate'
 import { dict, overlayGeneration, type Dict } from './ui'
 import { zahlBinden } from './zahl-binden'
 
@@ -274,7 +274,7 @@ export function programmUhrzeit(
   zeiten: MeetingTimes,
   ende: string,
 ): string {
-  return [meetingTime(rawWeek, tab, zeiten), ende, ortDerZusammenkunft(rawWeek, tab)].filter(Boolean).map(tpw).join(' · ')
+  return [meetingTime(rawWeek, tab, zeiten), ende, alsOrt(ortDerZusammenkunft(rawWeek, tab))].filter(Boolean).map(tpw).join(' · ')
 }
 
 /**

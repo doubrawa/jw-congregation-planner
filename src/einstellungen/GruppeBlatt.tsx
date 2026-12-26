@@ -10,11 +10,13 @@ import type { Dict } from '../i18n/ui'
 import { fill, useT } from '../i18n/useT'
 import { gruppenFolgen, zusammenkunftText, type GruppenFolge } from './einstellungen-anzeige'
 import { useNamensFeld } from './useNamensFeld'
+import { ortText } from '../i18n/translate'
 
 /** Der Satz zu jeder Folge des Entfernens. */
 const FOLGE_TEXT = {
   mitglieder: 'gruppeDelMitglieder',
   treffpunkte: 'gruppeDelTreffpunkte',
+  reinigung: 'gruppeDelReinigung',
   besuche: 'gruppeDelBesuche',
   plaene: 'gruppeDelPlaene',
 } as const satisfies Record<GruppenFolge, keyof Dict>
@@ -83,7 +85,7 @@ export function GruppeBlatt({ gruppe, onClose }: { gruppe: Group; onClose: () =>
           <div className="blatt-feld">
             <span className="feld-marke">{t.fsShort}</span>
             {treffpunkte.map((regel) => {
-              const ort = tu(regel.place).trim()
+              const ort = ortText(regel.place, tu)
               return (
                 <span key={regel.id}>
                   {/* Der Ort gehört der Versammlung, der Tag der Oberfläche. Der

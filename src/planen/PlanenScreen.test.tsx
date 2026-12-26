@@ -478,6 +478,12 @@ describe('Die Gruppenbesuche im Predigtdienst (T120, Phase 2)', () => {
 })
 
 describe('Der Gruppenaufseher sieht nur seine Treffpunkte', () => {
+  // Die Uhr steht vor der Testwoche: Für Gewesenes gelten eigene Regeln.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 7, 8, 0))
+  })
+  afterEach(() => vi.useRealTimers())
   amHandy()
   const alsAufseher = (over: Partial<AppState> = {}) =>
     zeige({ admin: false, personId: AUFSEHER.id, ...over })
@@ -540,6 +546,12 @@ describe('Woche einrichten (T64, T121 `GWochePlanen`)', () => {
 })
 
 describe('Der Treffpunkt-Reiter', () => {
+  // Die Uhr steht vor der Testwoche: Für Gewesenes gelten eigene Regeln.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 7, 8, 0))
+  })
+  afterEach(() => vi.useRealTimers())
   amHandy()
   it('zeigt den Treffpunkt-Plan ohne Gruppen-Einschränkung', () => {
     const { container, dispatch } = zeige({ tab: 'fs', fsWeeks: [[offenerTreffpunkt('g1')]] })

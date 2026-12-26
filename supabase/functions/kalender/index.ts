@@ -37,9 +37,11 @@ import {
   kalenderText,
   type Platz,
 } from '../_shared/kalender.ts'
+import { bibelbuecherLaden } from '../_shared/i18n/translate.ts'
 import { personDisplayName, ZEITEN_SPALTEN, zeitenAus, type ZeitenRow } from '../_shared/planung.ts'
 import { CORS, json, restKlient, wert } from '../_shared/rest.ts'
-import { type FsInstance, type ServiceRow, tagebuchSchluessel, uebersetzerFuer, type Week } from '../_shared/zuteilungen.ts'
+import { mitgeteiltAus, type TagebuchZeile } from '../_shared/tagebuch.ts'
+import { type FsInstance, type ServiceRow, uebersetzerFuer, type Week } from '../_shared/zuteilungen.ts'
 import { kalenderNotiz, kalenderTexte } from './texte.ts'
 
 declare const Deno: {
@@ -141,7 +143,7 @@ async function kalenderLiefern(req: Request): Promise<Response> {
   const schluessel = [...new Set(plaetze.map((pl) => pl.key))]
   const [zusagen, tagebuch] = await Promise.all([
     zeilenFuer<{ task_key: string; status: string }>('confirmations', 'task_key,status', cong, schluessel),
-    zeilenFuer<{ task_key: string; name: string }>('assignment_log', 'task_key,name', cong, schluessel),
+    zeilenFuer<TagebuchZeile>('assignment_log', 'task_key,name,person_id', cong, schluessel),
   ])
   const trolleyVon = new Map(trolleys.map((t) => [t.id, t]))
   const eigeneSchichten: KalenderTrolley[] = schichten.map((s) => {
@@ -150,11 +152,13 @@ async function kalenderLiefern(req: Request): Promise<Response> {
   })
   const termine = kalenderTermine(
     plaetze,
-    { zusagen: new Map(zusagen.map((z) => [z.task_key, z.status])), gesendet: new Set(tagebuch.map((z) => tagebuchSchluessel(z.task_key, z.name))) },
+    { zusagen: new Map(zusagen.map((z) => [z.task_key, z.status])), mitgeteilt: mitgeteiltAus(tagebuch) },
     eigeneSchichten,
     ab,
   )
 
+  // Ohne die Tabellen blieben Buchnamen in den Titeln deutsch.
+  await bibelbuecherLaden()
   const tr = uebersetzerFuer()(abo.sprache)
   const t = kalenderTexte(abo.sprache)
   const body = kalenderText(termine, {

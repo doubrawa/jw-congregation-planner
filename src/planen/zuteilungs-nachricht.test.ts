@@ -91,4 +91,10 @@ describe('In der Sprache der Versammlung', () => {
       if (code !== 'de') expect(vorlage, `${code}: noch deutsch oder englisch`).not.toBe(code === 'en' ? dict('de').zuteilungNachricht : dict('en').zuteilungNachricht)
     }
   })
+
+  it('mit mehreren Aufgaben spricht sie auf Persisch und Türkisch nicht von einer', async () => {
+    const zwei = [GESPRAECH, DIENST]
+    expect(await zuteilungsNachricht('Elke', zwei, 'fa')).not.toContain('این وظیفه')
+    expect(await zuteilungsNachricht('Elke', zwei, 'tr')).not.toContain('şu görev ')
+  })
 })

@@ -159,6 +159,20 @@ function gespeicherterName(): string | null {
   return w.mid?.helpers?.[SVC]?.[0]?.name ?? null
 }
 
+/** Die Glocken, wie sie nach den Schreibzugriffen dieses Laufs dastehen — gefiltert nach Platz und Titel. */
+function glockenZeilen(filter: string): { task_key?: string; title: string; body: string }[] {
+  const passt = (z: { task_key?: string; title: string }, path: string): boolean =>
+    (filterWert(path, 'task_key') === null || z.task_key === filterWert(path, 'task_key')) &&
+    (filterWert(path, 'title') === null || z.title === filterWert(path, 'title'))
+  let zeilen: { task_key?: string; title: string; body: string }[] = []
+  for (const w of writes) {
+    if (!w.path.startsWith('notifications')) continue
+    if (w.method === 'POST') zeilen.push(...(w.body as typeof zeilen))
+    if (w.method === 'DELETE') zeilen = zeilen.filter((z) => !passt(z, w.path))
+  }
+  return zeilen.filter((z) => passt(z, filter))
+}
+
 const fakeFetch = async (input: unknown, init?: { method?: string; body?: unknown }): Promise<Response> => {
   const url = ohneFragment(input)
   const method = init?.method ?? 'GET'
@@ -201,6 +215,7 @@ const fakeFetch = async (input: unknown, init?: { method?: string; body?: unknow
     if (wer !== null) return jsonRes(MEMBERS.filter((m) => m.user_id === wer))
     return jsonRes(fremd ? [] : MEMBERS)
   }
+  if (path.startsWith('notifications')) return jsonRes(fremd ? [] : glockenZeilen(path))
   if (path.startsWith('services')) return jsonRes(fremd ? [] : SERVICES)
   if (path.startsWith('persons')) {
     // Fragt die Function nach einer Person, bekommt sie die — nicht den
@@ -514,8 +529,8 @@ describe('substitute: die Versammlung kommt nicht aus dem Rumpf', () => {
       expect(w.path, w.path).not.toContain('cong-fremd')
       expect(JSON.stringify(w.body ?? null), w.path).not.toContain('cong-fremd')
       // Filternde Pfade (PATCH/DELETE) grenzen auf die eigene Versammlung ein;
-      // die beiden POSTs tragen sie stattdessen in jeder Zeile.
-      if (w.path.includes('?')) expect(w.path).toContain(`congregation_id=eq.${CONG}`)
+      // die POSTs tragen sie stattdessen in jeder Zeile.
+      if (w.method !== 'POST') expect(w.path).toContain(`congregation_id=eq.${CONG}`)
       else {
         const rows = w.body as { congregation_id: string }[]
         for (const r of rows) expect(r.congregation_id).toBe(CONG)
@@ -721,11 +736,12 @@ describe('substitute: seek darf nur auslösen, wen es angeht', () => {
     expect(res.status).toBe(200)
   })
 
-  it('wer für genau diesen Slot abgesagt hat, darf ebenfalls', async () => {
-    // Der Slot kann inzwischen neu besetzt sein; die Absage bleibt der Beleg.
+  it('wer abgesagt hat und inzwischen ersetzt ist, darf nicht — er spricht nicht für den Neuen', async () => {
     absagen = [{ user_id: U_UNQUAL, task_key: KEY }]
     const res = await call(seek, { auth: U_UNQUAL })
-    expect(res.status).toBe(200)
+    expect(res.status).toBe(403)
+    expect(writes).toEqual([])
+    expect(sentPush).toEqual([])
   })
 
   it('der Namensvetter darf NICHT — der Platz trägt eine Id', async () => {
@@ -798,11 +814,11 @@ describe('substitute: „Doch bestätigen" zieht das Gesuch zurück (withdraw)',
     expect(writes).toEqual([])
   })
 
-  it('wer für genau diesen Platz abgesagt hat, darf auch zurückziehen', async () => {
+  it('wer abgesagt hat und inzwischen ersetzt ist, beendet das Gesuch des Neuen nicht', async () => {
     absagen = [{ user_id: U_UNQUAL, task_key: KEY }]
     const res = await call(withdraw, { auth: U_UNQUAL })
-    expect(res.status).toBe(200)
-    expect(writesTo('notifications').length).toBe(1)
+    expect(res.status).toBe(403)
+    expect(writes).toEqual([])
   })
 })
 
@@ -1256,16 +1272,16 @@ describe('substitute: „Ersatz gefunden" ohne brauchbare Id im Platz', () => {
     expect(new Set(rows().map((r) => r.user_id))).toEqual(new Set([U_ABSENT, U_ADMIN, U_ZUTEILER]))
   })
 
-  it('Id einer gelöschten Person: nur die Planer erfahren es — nicht der Namensvetter', async () => {
+  it('Id einer gelöschten Person: niemand hat dort abgesagt — nichts zu übernehmen, auch nicht über den Namen', async () => {
     week = {
       start: '2026-09-07',
       mid: { date: '7.–13. September', helpers: { [SVC]: [{ name: 'Otto Riginal', pid: 'p-geloescht' }] } },
       we: { date: '7.–13. September', helpers: {} },
     }
     const res = await call(take())
-    expect(res.status).toBe(200)
-    expect(savedSlotName()).toBe('Ich Selbst')
-    expect(new Set(rows().map((r) => r.user_id))).toEqual(new Set([U_ADMIN, U_ZUTEILER]))
+    expect(res.status).toBe(409)
+    await expect(res.json()).resolves.toEqual({ error: 'not-sought' })
+    expect(writes).toEqual([])
   })
 })
 
@@ -1283,5 +1299,167 @@ describe('substitute: ein inzwischen gelöschter Dienst', () => {
     } finally {
       SERVICES.unshift(...dienst)
     }
+  })
+})
+
+describe('substitute: die Absage des Vorgängers nimmt niemandem den Platz weg', () => {
+  const neuBesetzt = (slot: { name: string; pid?: string }): void => {
+    ;(week as { mid: { helpers: Record<string, unknown[]> } }).mid.helpers[SVC] = [slot]
+  }
+
+  it.each([
+    ['mit Person-Id', { name: 'Paul Aner', pid: 'p-admin' }],
+    ['ohne Id, über den Namen', { name: 'Paul Aner' }],
+  ])('der Planer hat neu eingeteilt (%s): Ottos alte Absage zählt nicht', async (_, slot) => {
+    neuBesetzt(slot)
+    const res = await call(take())
+    expect(res.status).toBe(409)
+    await expect(res.json()).resolves.toEqual({ error: 'not-sought' })
+    expect(writes).toEqual([])
+    expect(sentPush).toEqual([])
+  })
+
+  it.each([
+    ['mit Person-Id', { name: 'Paul Aner', pid: 'p-admin' }],
+    ['ohne Id, über den Namen', { name: 'Paul Aner' }],
+  ])('Gegenprobe (%s): sagt der Neue selbst ab, geht das Einspringen', async (_, slot) => {
+    neuBesetzt(slot)
+    absagen = [{ user_id: U_ORIG, task_key: KEY }, { user_id: U_ADMIN, task_key: KEY }]
+    expect((await call(take())).status).toBe(200)
+    expect(savedSlotName()).toBe('Ich Selbst')
+  })
+})
+
+describe('substitute: ein Platz hinter der verkleinerten Platzzahl wird nicht vergeben', () => {
+  const HINTEN = `${WI}|mid|helper|${SVC}|1`
+  const zweiPlaetze = (): void => {
+    ;(week as { mid: { helpers: Record<string, unknown[]> } }).mid.helpers[SVC] = [
+      { name: 'Uwe Nqual', pid: 'p-unqual' },
+      { name: 'Otto Riginal', pid: 'p-orig' },
+    ]
+    absagen = [{ user_id: U_ORIG, task_key: HINTEN }]
+  }
+  const mitPlatzzahl = async (count: number, lauf: () => Promise<void>): Promise<void> => {
+    const vorher = SERVICES[0]!.count
+    SERVICES[0]!.count = count
+    try {
+      await lauf()
+    } finally {
+      SERVICES[0]!.count = vorher
+    }
+  }
+
+  it.each([
+    ['take', U_ME],
+    ['seek', U_ORIG],
+  ])('%s → 404, nichts geschrieben und niemand benachrichtigt', async (action, wer) => {
+    zweiPlaetze()
+    await mitPlatzzahl(1, async () => {
+      const res = await call({ action, taskKey: HINTEN, heute: HEUTE }, { auth: wer })
+      expect(res.status).toBe(404)
+      await expect(res.json()).resolves.toEqual({ error: 'slot-not-found' })
+      expect(writes).toEqual([])
+      expect(sentPush).toEqual([])
+    })
+  })
+
+  it('zurückziehen geht weiter — es räumt nur auf', async () => {
+    zweiPlaetze()
+    await mitPlatzzahl(1, async () => {
+      expect((await call({ action: 'withdraw', taskKey: HINTEN }, { auth: U_ORIG })).status).toBe(200)
+    })
+  })
+
+  it('Gegenprobe: bei zwei Plätzen ist derselbe zu übernehmen', async () => {
+    zweiPlaetze()
+    expect((await call(take({ taskKey: HINTEN }))).status).toBe(200)
+  })
+})
+
+describe('substitute: wer eingesprungen ist, löst im Versand-Tagebuch den Verdrängten ab', () => {
+  it('er steht mit Person und Konto darin — auch wenn seine Zusage später verfällt, weiß er vom Platz', async () => {
+    expect((await call(take())).status).toBe(200)
+    const [eintrag] = writesTo('assignment_log')
+    expect(eintrag?.method).toBe('POST')
+    // Ohne die Spalten der Eindeutigkeit verwürfe eine schon stehende Zeile den Eintrag.
+    expect(eintrag?.path).toBe('assignment_log?on_conflict=congregation_id,task_key,name')
+    expect(eintrag?.body).toEqual([
+      { congregation_id: CONG, task_key: KEY, name: 'Ich Selbst', person_id: 'p-me', user_id: U_ME },
+    ])
+  })
+
+  it('an dem Platz bleibt nur seine Zeile — sonst meldete „Plan senden" den Verdrängten nach dem Zurückteilen nie', async () => {
+    expect((await call(take())).status).toBe(200)
+    // Erst nach der neuen Zeile: Dazwischen darf die Woche nicht als ungesendet gelten.
+    expect(writesTo('assignment_log').map((w) => w.method)).toEqual(['POST', 'DELETE'])
+    const pfad = writesTo('assignment_log')[1]!.path
+    expect(filterWert(pfad, 'congregation_id')).toBe(CONG)
+    expect(filterWert(pfad, 'task_key')).toBe(KEY)
+    // Alle außer seiner: In der Woche kann der Verdrängte noch unter einem alten Namen stehen.
+    expect(filterWert(pfad, 'name', 'neq')).toBe('Ich Selbst')
+    expect(filterWert(pfad, 'name')).toBeNull()
+  })
+
+  it('Gegenprobe: eine abgewiesene Übernahme lässt das Tagebuch stehen', async () => {
+    absagen = []
+    await call(take())
+    expect(writesTo('assignment_log')).toEqual([])
+  })
+})
+
+describe('substitute: „Ersatz gesucht" geht je offenem Gesuch einmal hinaus', () => {
+  mitVersand({ user_id: U_ORIG_ZWILL, endpoint: 'https://push.test/zwill', p256dh: 'k', auth: 'a' })
+  const seek = { action: 'seek', taskKey: KEY }
+  const gesuche = (): number => writesTo('notifications').filter((w) => w.method === 'POST').length
+
+  it('ein zweiter Aufruf schickt weder Glocke noch Push', async () => {
+    await call(seek, { auth: U_ORIG })
+    const zugestellt = sentPush.length
+    expect(zugestellt).toBeGreaterThan(0)
+    const res = await call(seek, { auth: U_ORIG })
+    await expect(res.json()).resolves.toEqual({ ok: true, notified: 0 })
+    expect(gesuche()).toBe(1)
+    expect(sentPush).toHaveLength(zugestellt)
+  })
+
+  it('nach „Doch bestätigen" sucht eine neue Absage wieder', async () => {
+    await call(seek, { auth: U_ORIG })
+    await call({ action: 'withdraw', taskKey: KEY }, { auth: U_ORIG })
+    await call(seek, { auth: U_ORIG })
+    expect(gesuche()).toBe(2)
+  })
+
+  it('ein stehengebliebenes Gesuch des Vorgängers hält das des Neuen nicht auf', async () => {
+    await call(seek, { auth: U_ORIG })
+    ;(week as { mid: { helpers: Record<string, unknown[]> } }).mid.helpers[SVC] = [{ name: 'Paul Aner', pid: 'p-admin' }]
+    await call(seek, { auth: U_ADMIN })
+    expect(gesuche()).toBe(2)
+  })
+
+  it.each([
+    ['nach der Zusammenkunft', '2026-09-10', 0],
+    ['am Tag selbst', '2026-09-08', 1],
+  ])('%s (%s): %i-mal gesucht', async (_, tag, mal) => {
+    vi.setSystemTime(new Date(`${tag}T10:00:00Z`))
+    expect((await call(seek, { auth: U_ORIG })).status).toBe(200)
+    expect(gesuche()).toBe(mal)
+  })
+})
+
+describe('substitute: der Absage-Push nennt das Bibelbuch in der Sprache des Geräts', () => {
+  mitVersand({ user_id: U_ADMIN, endpoint: 'https://push.test/admin', p256dh: 'k', auth: 'a', lang: 'en' } as (typeof SUBS)[number])
+
+  it('„Jeremiah", nicht „Jeremia"', async () => {
+    week = {
+      start: '2026-09-07',
+      mid: {
+        date: '7.–13. September',
+        sections: [{ label: 'SCHÄTZE AUS GOTTES WORT', items: [{ iid: 'k3', title: 'Bibellesung · Jeremia 32:6-18', names: [{ name: 'Ich Selbst', pid: 'p-me' }] }] }],
+        helpers: {},
+      },
+      we: { date: '7.–13. September', sections: [], helpers: {} },
+    }
+    await call({ action: 'absage', taskKeys: [`${WI}|mid|part|k3|0`], heute: HEUTE })
+    expect(zustellungAn('https://push.test/admin')?.body).toContain('Jeremiah 32:6-18')
   })
 })

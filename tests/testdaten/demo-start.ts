@@ -23,7 +23,7 @@ import { aufgabenAbgeleitet, reducer } from '../../src/app/reducer'
 import { treffpunktAuswahl } from '../../src/components/treffpunkt-beschriftung'
 import { asFontScale, asTheme, type FontScale } from '../../src/data/constants'
 import { fsLeiterBinden } from '../../src/data/fs'
-import { serviceQualKey } from '../../src/data/helpers'
+import { displayName, serviceQualKey } from '../../src/data/helpers'
 import { pidsNachtragen } from '../../src/data/namensbindung'
 import { platzAuswahl } from '../../src/data/offene-plaetze'
 import { offeneMeldungen } from '../../src/data/plan-versand'
@@ -277,14 +277,22 @@ export function parseDebugHash(hash: string, jetzt = Date.now()): DebugHash | nu
 }
 
 /**
- * **Der Plan der ersten Woche ist gesendet** (4.10.2026): Jeder Platz, den
- * „Plan senden" verschicken würde, steht im Versand-Tagebuch. Erst danach
- * bietet „Meine Aufgaben" die freien Plätze dieser Woche an — ohne Tagebuch
- * gäbe es auf der Seite nichts davon zu sehen. Mit der echten Uhr (Tests)
- * liegt die Woche zurück, und das Tagebuch bleibt leer.
+ * **Der Plan der ersten Woche ist gesendet**: Jeder Platz, den „Plan senden"
+ * verschicken würde, steht im Versand-Tagebuch. Erst danach bietet „Meine
+ * Aufgaben" die freien Plätze dieser Woche an — ohne Tagebuch gäbe es auf der
+ * Seite nichts davon zu sehen. Dazu die Plätze der angemeldeten Person (`me=`)
+ * aus allen Wochen: „Meine Aufgaben" zeigt nur, was mitgeteilt ist. Mit der
+ * echten Uhr (Tests) liegen die Wochen zurück, und das Tagebuch bleibt leer.
  */
-function demoVersand(s: AppState): SentLog {
-  const meldungen = offeneMeldungen(s.weeks[0], undefined, s.services, s.confirmations, {}, s.congregation.times)
+function demoVersand(s: AppState, me: string | undefined): SentLog {
+  const person = s.persons.find((p) => p.id === me)
+  const ich = person ? displayName(person) : null
+  const meldungen = s.weeks.flatMap((week, wi) => [
+    ...(wi === 0 ? offeneMeldungen(week, undefined, s.services, s.confirmations, {}, s.congregation.times) : []),
+    ...offeneMeldungen(week, s.fsWeeks[wi], s.services, s.confirmations, {}, s.congregation.times).filter(
+      (m) => m.name === ich,
+    ),
+  ])
   return Object.fromEntries(meldungen.map((m) => [sentKey(m.key, m.name), '2026-09-06T18:00:00.000Z']))
 }
 
@@ -350,7 +358,7 @@ export function entwicklerStart(hash: string = location.hash): AppState {
   // Doku-Screenshots randlos zugeschnitten werden können (siehe shell.css).
   if (debug?.shot) document.documentElement.dataset.shot = '1'
   const basis = demoZustand()
-  const versand = demoVersand(basis)
+  const versand = demoVersand(basis, debug?.me)
   const start = aufgabenAbgeleitet({
     ...basis,
     // Gruppenbesuche (T120) nur hier, nicht in `demoZustand`: Die Tests laufen

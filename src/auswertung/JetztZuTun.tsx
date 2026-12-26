@@ -74,7 +74,9 @@ export function NochNieKarte({ k }: { k: Kontext }) {
  */
 export function SchulungKarte({ k, liste, zeilen }: { k: Kontext; liste: SchulListe; zeilen: readonly SchuelerZeile[] }) {
   const { t } = k
-  const mitTeil = zeilen.filter((z) => z.teile > 0)
+  // „Mit dem Bereich" zählt nur, wer ihn hat — in der Liste steht auch, wer ohne ihn einen Teil hatte.
+  const mitBereich = zeilen.filter((z) => z.hat)
+  const mitTeil = mitBereich.filter((z) => z.teile > 0)
   const wert = (z: SchuelerZeile): string => {
     if (z.geplant !== null) return fill(t.awGeplant, { datum: k.datum(z.geplant) })
     return z.zuletzt ? k.dauer(z.wartend) : t.awNochKeinen
@@ -92,7 +94,7 @@ export function SchulungKarte({ k, liste, zeilen }: { k: Kontext; liste: SchulLi
   }
   const marken = (z: SchuelerZeile): AwMarke[] => (z.zuletzt?.doppelt ? [{ text: fill(t.awLektionZweiterMal, { punkt: k.tp(z.zuletzt.punkt) }) }] : [])
   return (
-    <AwKarte titel={k.bereich(liste)} unter={`${t.awAmLaengstenOhneTeil} · ${fill(t.awMitBereichN, { n: k.zahl(zeilen.length) })}`}>
+    <AwKarte titel={k.bereich(liste)} unter={`${t.awAmLaengstenOhneTeil} · ${fill(t.awMitBereichN, { n: k.zahl(mitBereich.length) })}`}>
       {zeilen.length === 0 && <p className="aw-leer">{t.awKeineSchueler}</p>}
       <KurzListe
         liste={zeilen}
@@ -101,7 +103,7 @@ export function SchulungKarte({ k, liste, zeilen }: { k: Kontext; liste: SchulLi
       />
       {mitTeil.length > 0 && (
         <p className="klein-text aw-fuss">
-          {fill(t.awSchulungFuss, { n: k.zahl(mitTeil.length), m: k.zahl(zeilen.length), d: k.zahl(median(mitTeil.map((z) => z.teile)) ?? 0) })}
+          {fill(t.awSchulungFuss, { n: k.zahl(mitTeil.length), m: k.zahl(mitBereich.length), d: k.zahl(median(mitTeil.map((z) => z.teile)) ?? 0) })}
         </p>
       )}
     </AwKarte>

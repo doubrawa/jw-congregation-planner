@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ohneMarken } from '../i18n/translate'
 import { besuchsTreffpunktText } from './gruppenbesuch-anzeige'
 import { treffpunktTagLabel } from './treffpunkt-beschriftung'
 
@@ -11,7 +12,8 @@ import { treffpunktTagLabel } from './treffpunkt-beschriftung'
  * hier nicht).
  */
 describe('besuchsTreffpunktText', () => {
-  const ohneUebersetzung = (s: string) => s
+  // Was `tu` auf Deutsch tut: nur die Freitext-Marken abnehmen.
+  const ohneUebersetzung = ohneMarken
   const tag = treffpunktTagLabel('2026-09-14', 6, 'de')
 
   it('Tag, Zeit und Ort, durch Punkte getrennt', () => {

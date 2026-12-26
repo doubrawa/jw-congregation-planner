@@ -874,6 +874,8 @@ describe('Links senden', () => {
     // Doras Text ist hinaus: Ein Zettel stellte einen neuen Link aus, und der verschickte gälte nicht mehr.
     expect(linksAusstellen).toHaveBeenLastCalledWith(['p-a', 'p-e'])
     expect([...document.querySelectorAll('.anmelde-zettel .anmelde-name')].map((n) => n.textContent)).toEqual(['Anton Alt', 'Emil Ernst'])
+    await waitFor(() => expect(knopf(b, t.zettelGedruckt)).toBeDefined())
+    fireEvent.click(knopf(b, t.zettelGedruckt))
     await waitFor(() =>
       expect(listenZeilen(b)).toEqual([
         ['Anton Alt', t.aufZettel, ''],
@@ -889,6 +891,38 @@ describe('Links senden', () => {
     expect(document.documentElement.dataset.print).toBeUndefined()
   })
 
+  it('abgebrochener Druck: derselbe Bogen mit denselben Codes noch einmal, erledigt erst auf Bestätigung', async () => {
+    const boegen: string[] = []
+    window.print = vi.fn(() => {
+      boegen.push(document.querySelector('.anmelde-bogen')?.innerHTML ?? '')
+    })
+    linksAusstellen.mockClear()
+    linksAusstellen.mockResolvedValue({ links: [ausgestellt('p-a')], fehler: false })
+    const b = blatt(zeige(MIT_STAENDEN).container)
+    const haken = () => b.querySelectorAll('.link-marke .zeichen, .link-marke svg').length
+    fireEvent.click(knopf(b, t.zettelDrucken))
+    await waitFor(() => expect(window.print).toHaveBeenCalledTimes(1))
+    // Der Dialog wird abgebrochen — der Browser meldet dasselbe wie nach einem Druck.
+    fireEvent(window, new Event('afterprint'))
+    await waitFor(() => expect(document.querySelector('.anmelde-bogen')).toBeNull())
+    expect(haken()).toBe(0)
+    // Ein neuer Zettel (neue Codes) steht nicht zur Wahl, nur derselbe.
+    expect(knopf(b, t.zettelDrucken)).toBeUndefined()
+    fireEvent.click(knopf(b, t.zettelNochmal))
+    await waitFor(() => expect(window.print).toHaveBeenCalledTimes(2))
+    expect(boegen[1]).toBe(boegen[0])
+    expect(boegen[1]).toContain('K7RD 2QWM')
+    expect(linksAusstellen).toHaveBeenCalledTimes(1)
+    fireEvent(window, new Event('afterprint'))
+    await waitFor(() => expect(document.querySelector('.anmelde-bogen')).toBeNull())
+    fireEvent.click(knopf(b, t.zettelGedruckt))
+    expect(listenZeilen(b)).toEqual([['Anton Alt', t.aufZettel, '']])
+    expect(haken()).toBe(1)
+    expect(knopf(b, t.zettelNochmal)).toBeUndefined()
+    // Die Codes liegen nirgends dauerhaft.
+    expect(JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage })).not.toContain('K7RD')
+  })
+
   it('kommt nur ein Teil der Links zurück, steht nur bei ihm „Auf einem Zettel" — die übrigen bleiben offen', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {})
     window.print = vi.fn()
@@ -898,6 +932,8 @@ describe('Links senden', () => {
     const b = blatt(container)
     fireEvent.click(knopf(b, t.zettelDrucken))
     await waitFor(() => expect(window.print).toHaveBeenCalled())
+    await waitFor(() => expect(knopf(b, t.zettelGedruckt)).toBeDefined())
+    fireEvent.click(knopf(b, t.zettelGedruckt))
     await waitFor(() =>
       expect(listenZeilen(b)).toEqual([
         ['Anton Alt', t.aufZettel, ''],

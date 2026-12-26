@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { useApp } from '../app/context'
 import { Punkt } from '../bausteine/Punkt'
 import { Switch } from '../components/Switch'
-import { istBruderBereichBeiSchwester, privWert } from '../data/helpers'
+import { bereichAbgeleitet, isQualified, istBruderBereichBeiSchwester } from '../data/helpers'
 import { rechteDerPerson } from '../data/rechte'
 import type { Member, Person } from '../data/types'
 import { useT } from '../i18n/useT'
@@ -16,6 +16,7 @@ export function PrivToggle({
   person,
   update,
   bruderLabel,
+  abgeleitetHinweis,
 }: {
   qkey: string
   label: string
@@ -27,10 +28,15 @@ export function PrivToggle({
    * ohne App-Kontext nicht mehr aus und ließe sich nicht mehr einzeln prüfen.
    */
   bruderLabel?: string
+  /** Warum der Bereich gesperrt an ist, wenn er aus einem anderen folgt (Prop wie `bruderLabel`). */
+  abgeleitetHinweis?: string
 }) {
   // Keine Geschlechts-Sperre: übernehmen Schwestern Bereiche (z. B. weil
   // Brüder fehlen), steuern das allein diese Schalter.
-  const on = privWert(person.priv, qkey)
+  const on = isQualified(person, qkey)
+  // Folgt der Bereich aus einem anderen, steht er an und gesperrt, mit Grund:
+  // Ein Schalter, der „aus" zeigt, behauptete das Gegenteil.
+  const abgeleitet = bereichAbgeleitet(person, qkey)
   // …aber ein Hinweis, wo der Schalter fachlich nicht passt. Ohne ihn blieb ein
   // versehentlicher Klick stumm: die Auto-Zuteilung nahm ihn ernst und teilte
   // zum Gebet oder Vorsitz ein (F4). Beschriftung aus vorhandenen Bausteinen —
@@ -40,10 +46,12 @@ export function PrivToggle({
     <BereichZeile
       name={label}
       an={on}
+      gesperrt={abgeleitet}
+      unter={abgeleitet ? abgeleitetHinweis : undefined}
       onToggle={() => {
         const priv = { ...person.priv, [qkey]: !on }
-        // Wer Schulungsaufgaben übernimmt, ist standardmäßig auch
-        // Gesprächspartner (lässt sich danach manuell wieder abschalten).
+        // Wer Schulungsaufgaben übernimmt, ist auch Gesprächspartner — und
+        // bleibt es, wenn sie wieder wegfallen, bis man ihn eigens abschaltet.
         if (qkey === 'schulung' && !on) priv.schulungPartner = true
         update({ priv })
       }}
@@ -68,22 +76,30 @@ export function BereichZeile({
   an,
   onToggle,
   dir,
+  gesperrt = false,
+  unter,
   children,
 }: {
   name: string
   an: boolean
   onToggle: () => void
+  gesperrt?: boolean
+  /** Eine Zeile unter dem Namen, etwa warum gesperrt ist. */
+  unter?: string
   /** `auto` bei frei getippten Namen, etwa denen der Gruppen. */
   dir?: 'auto'
   children?: ReactNode
 }) {
   return (
-    <div className="schalter-zeile bereich-zeile">
-      <span className="bereich-name" dir={dir}>
-        {name}
-        {children}
+    <div className={gesperrt ? 'schalter-zeile bereich-zeile is-gesperrt' : 'schalter-zeile bereich-zeile'}>
+      <span className="schalter-text">
+        <span className="bereich-name" dir={dir}>
+          {name}
+          {children}
+        </span>
+        {unter && <span className="klein-text">{unter}</span>}
       </span>
-      <Switch on={an} label={name} onToggle={onToggle} />
+      <Switch on={an} label={name} disabled={gesperrt} onToggle={onToggle} />
     </div>
   )
 }

@@ -25,6 +25,8 @@ type BefundTexte = Pick<
   Dict,
   | 'heftPunkt'
   | 'heftZeitraum'
+  | 'heftOhneSeite'
+  | 'heftStudienartikel'
   | 'heftLied'
   | 'heftLeer'
   | 'heftNummern'
@@ -100,6 +102,10 @@ export function befundZeile(b: Befund, t: BefundTexte, stellen: Stellen, lang: L
     return { stelle: fill(t.heftPunkt, { n: jetzt?.nr ?? imImport.nr }), titel: jetzt?.titel ?? imImport.titel }
   }
   switch (b.art) {
+    case 'ohne-seite':
+      return { stelle: null, text: t.heftOhneSeite }
+    case 'studienartikel':
+      return { stelle: null, text: t.heftStudienartikel }
     case 'zeitraum':
       return { stelle: null, text: t.heftZeitraum }
     case 'lied':

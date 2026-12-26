@@ -6,7 +6,7 @@ import { treffpunktTitel } from '../components/treffpunkt-beschriftung'
 import { useBesuchsLage } from '../components/useBesuchsLage'
 import { eigeneGruppen, fsAbweichungen, fsAnzeigeSort, fsTag, fsVisible } from '../data/fs'
 import { besuchStand } from '../data/gruppenbesuche'
-import { fromIso } from '../data/meeting-dates'
+import { fromIso, wirktAb, wocheDavor } from '../data/meeting-dates'
 import { rechteVon } from '../data/rechte'
 import type { FsInstance, FsRule } from '../data/types'
 import { ziffernDerSprache } from '../i18n/anzeige-ziffern'
@@ -16,6 +16,7 @@ import { Bogen, type DruckBlock } from './Bogen'
 import { Offen } from './DruckBlatt'
 import type { DruckZeile, TabellenForm } from './DruckTabelle'
 import { tabellenBloecke } from './tabellen-bloecke'
+import { ortText } from '../i18n/translate'
 
 /** Gruppenbesuche auf dem Bogen — die nächsten, wie im Entwurf ein halbes Jahr. */
 const BESUCHE_HOECHSTENS = 6
@@ -26,6 +27,11 @@ const BESUCHE_HOECHSTENS = 6
  * darunter, was **anders ist als sonst** — ein Treffpunkt des Grundplans, der
  * entfällt, einer, der dazukommt, einer mit anderer Zeit oder anderem Ort,
  * ein Gruppenbesuch —, und die nächsten Gruppenbesuche.
+ *
+ * Mit dem Grundplan verglichen wird nur ab der laufenden Woche (`wirktAb`):
+ * Die Wochen davor behalten ihre Treffpunkte, wenn sich der Grundplan ändert,
+ * und am heutigen gemessen „entfiele", was damals gar nicht galt. Dort steht
+ * unter „anders als sonst" nur, was ohne Regel dazukam.
  *
  * Auf dem Bogen steht, was der Leser auch am Bildschirm sieht (`fsVisible`):
  * Wer zuteilt, druckt alle Gruppen; wer nicht, die Versammlung und die eigene.
@@ -51,7 +57,7 @@ export function TreffpunktBogen({ wochen, zeitraum }: { wochen: readonly number[
   // Sonst stünde bei einem verlegten Tag „statt" vor denselben Angaben. Der Ort
   // ist frei und darf fehlen, auch einer aus Leerzeichen gilt als keiner.
   const sonst = (kennung: string, inst: FsInstance, regel: FsRule) =>
-    [regel.wd !== inst.wd ? tagText(kennung, regel.wd) : '', zeit(regel.time), tu(regel.place).trim()].filter(Boolean).join(' · ')
+    [regel.wd !== inst.wd ? tagText(kennung, regel.wd) : '', zeit(regel.time), ortText(regel.place, tu)].filter(Boolean).join(' · ')
 
   // Je Woche in der Reihenfolge des Bildschirms: die Gruppen nach ihrem Namen.
   const reihe = fsAnzeigeSort(state.groups)
@@ -65,15 +71,16 @@ export function TreffpunktBogen({ wochen, zeitraum }: { wochen: readonly number[
     .filter(({ inst }) => inst.grp == null)
     .map(({ kennung, inst }) => ({
       key: `${kennung}|${inst.id}`,
-      zellen: [tagText(kennung, inst.wd), zeit(inst.time), tu(inst.place), leiter(inst)],
+      zellen: [tagText(kennung, inst.wd), zeit(inst.time), ortText(inst.place, tu), leiter(inst)],
     }))
   const gruppen: DruckZeile[] = termine
     .filter(({ inst }) => inst.grp != null)
     .map(({ kennung, inst }) => ({
       key: `${kennung}|${inst.id}`,
-      zellen: [tagText(kennung, inst.wd), zeit(inst.time), treffpunktTitel(inst, state.groups, i18n), tu(inst.place), leiter(inst)],
+      zellen: [tagText(kennung, inst.wd), zeit(inst.time), treffpunktTitel(inst, state.groups, i18n), ortText(inst.place, tu), leiter(inst)],
     }))
 
+  const ab = wirktAb(fromIso(useKalendertag()))
   const kennungen = new Set(wochen.map((wi) => state.weeks[wi]?.start ?? ''))
   const anders: DruckZeile[] = [
     ...wochen.flatMap((wi) => {
@@ -81,7 +88,7 @@ export function TreffpunktBogen({ wochen, zeitraum }: { wochen: readonly number[
       const ist = state.fsWeeks[wi]
       if (!kennung || !ist) return []
       return fsAbweichungen(kennung, state.fsRules, ist)
-        .filter(({ inst }) => sichtbar([inst]).length > 0)
+        .filter(({ art, inst }) => sichtbar([inst]).length > 0 && (art === 'zusaetzlich' || !wocheDavor(kennung, ab)))
         .sort((a, b) => reihe(a.inst, b.inst))
         .map(({ art, inst, regel }) => ({
           key: `${kennung}|${art}|${inst.id}`,
@@ -91,7 +98,7 @@ export function TreffpunktBogen({ wochen, zeitraum }: { wochen: readonly number[
             // Blatt der Gruppe und beim Zuteilen eines Treffpunkts.
             [
               treffpunktTitel(inst, state.groups, i18n),
-              ...(art === 'entfaellt' ? [t.druckEntfaellt] : [zeit(inst.time), tu(inst.place).trim()]),
+              ...(art === 'entfaellt' ? [t.druckEntfaellt] : [zeit(inst.time), ortText(inst.place, tu)]),
               ...(art === 'zusaetzlich' ? [t.druckZusaetzlich] : []),
               ...(art === 'anders' && regel ? [fill(t.druckStatt, { alt: sonst(kennung, inst, regel) })] : []),
             ]

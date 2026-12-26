@@ -295,6 +295,42 @@ describe('Jede Zahl ist die des Plans — und jeder Bereich zählt sich', () => 
     expect(problemeDerWoche(a!)).toBe(2)
   })
 
+  it('eine abgesagte Leitung ist ein Problem der Treffpunkte — der Plan zeigt sie rot', () => {
+    const w = fertigeWoche(A)
+    const fsWeeks = [[treffpunkt('sa', 6, { leader: 'p1 Test', lpid: 'p1' })]]
+    const confirmations: ConfirmationMap = { [fsTaskKey(A, 'sa')]: 'verhindert' }
+    const stand = planungsstand(quellen({ weeks: [w], fsWeeks, confirmations, sentLog: gesendet(w) }), am(9))
+    expect(stand.treffpunkte).toMatchObject({ probleme: 1, wi: 0 })
+  })
+
+  it('Gegenprobe: zugesagt, ersetzt, vorbei oder ein Freitext-Leiter — keine Absage zählt', () => {
+    const w = fertigeWoche(A)
+    const fsWeeks = [
+      [
+        treffpunkt('ja', 6, { leader: 'p1 Test', lpid: 'p1' }),
+        treffpunkt('mo', 1, { leader: 'p2 Test', lpid: 'p2' }),
+        treffpunkt('frei', 6, { leader: 'Gast', lext: true }),
+      ],
+    ]
+    const confirmations: ConfirmationMap = {
+      [fsTaskKey(A, 'ja')]: 'bestätigt',
+      [fsTaskKey(A, 'mo')]: 'verhindert',
+      [fsTaskKey(A, 'frei')]: 'verhindert',
+    }
+    const stand = planungsstand(quellen({ weeks: [w], fsWeeks, confirmations, sentLog: gesendet(w) }), am(9))
+    expect(stand.treffpunkte.probleme).toBe(0)
+  })
+
+  it('wer abgesagt hat und an dem Tag doppelt steht, zählt nicht zweimal', () => {
+    const w = fertigeWoche(A)
+    const fsWeeks = [
+      [treffpunkt('a', 6, { leader: 'p1 Test', lpid: 'p1' }), treffpunkt('b', 6, { leader: 'p1 Test', lpid: 'p1' })],
+    ]
+    const ohne = planungsstand(quellen({ weeks: [w], fsWeeks }), am(9)).treffpunkte.probleme
+    const confirmations: ConfirmationMap = { [fsTaskKey(A, 'a')]: 'verhindert' }
+    expect(planungsstand(quellen({ weeks: [w], fsWeeks, confirmations }), am(9)).treffpunkte.probleme).toBe(ohne)
+  })
+
   it('Gegenprobe: zugesagt und ohne Konflikt ist kein Problem', () => {
     const w = fertigeWoche(A)
     const confirmations: ConfirmationMap = { [helferKey(A, 'we', 'mik', 0)]: 'bestätigt' }

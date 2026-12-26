@@ -6,10 +6,10 @@
 
 import { STANDARD_ERINNERUNGEN } from '../../data/vorgaben'
 import { zeitenAus } from '../../../supabase/functions/_shared/planung.ts'
-import { fsLeiterBinden, regenFsWeeks } from '../../data/fs'
+import { fsLeiterBinden, fsNamenAuffrischen, regenFsWeeks } from '../../data/fs'
 import { sentKey } from '../../data/planung/schluessel'
-import { pidsNachtragen } from '../../data/namensbindung'
-import { normalizeChairKeys } from '../../data/helpers'
+import { namenAuffrischen, pidsNachtragen } from '../../data/namensbindung'
+import { displayName, normalizeChairKeys } from '../../data/helpers'
 import { isoDay, montagVon, wirktAb } from '../../data/meeting-dates'
 import { aufbewahrtAb, VERTEILUNG_WOCHEN } from '../../data/aufbewahrung'
 import type {
@@ -104,6 +104,7 @@ export const SENT_LOG_LIMIT = VERTEILUNG_WOCHEN * 60
 interface SentLogRow {
   task_key: string
   name: string
+  person_id: string | null
   sent_at: string
   user_id: string | null
   persoenlich_at: string | null
@@ -254,8 +255,12 @@ export type LoadResult =
  * Lädt alle Daten der Versammlung des eingeloggten Nutzers. Liefert
  * `no-membership`, wenn das Konto keiner Versammlung zugeordnet ist,
  * und `empty`, wenn die Versammlung noch keine Personen/Wochen hat.
+ *
+ * `vorDemErsetzen` läuft, wenn alle Antworten da sind und bevor die Stände der
+ * Wochen ersetzt werden — die letzte Gelegenheit für Schreibvorgänge, die auf
+ * dem Stand davor beruhen (`getipptesHinaus` in `hydrate.ts`).
  */
-export async function loadCongregationData(userId: string): Promise<LoadResult> {
+export async function loadCongregationData(userId: string, vorDemErsetzen?: () => Promise<void>): Promise<LoadResult> {
   if (!supabase) return { ok: false, reason: 'error', message: 'kein Client' }
   // Für die Seiten-Abfragen unten: In einem Rückruf vergisst TypeScript, dass
   // der importierte Client hier schon geprüft ist.
@@ -267,7 +272,19 @@ export async function loadCongregationData(userId: string): Promise<LoadResult> 
     .eq('user_id', userId)
     .maybeSingle()
   if (memberErr) return { ok: false, reason: 'error', message: memberErr.message }
-  if (!member) return { ok: false, reason: 'no-membership' }
+  if (!member) {
+    // **Keine Zeile heißt nur dann „keine Mitgliedschaft", wenn dieses Konto
+    // gefragt hat.** Lässt sich das abgelaufene Token gerade nicht erneuern
+    // (kein Netz, Anmeldedienst gestört — auth-js merkt sich den Fehlschlag
+    // eine Minute, auch wenn das Netz zurück ist), schickt supabase-js die
+    // Abfrage still mit dem öffentlichen Schlüssel. Den lässt RLS nichts sehen,
+    // ohne Fehler. `no-membership` meldet das Gerät ab und löscht seinen
+    // Offline-Stand — das darf nur eine Antwort an das Konto selbst auslösen.
+    const { data } = await supabase.auth.getSession()
+    return data.session?.user.id === userId
+      ? { ok: false, reason: 'no-membership' }
+      : { ok: false, reason: 'error', message: 'ohne gültige Sitzung gefragt' }
+  }
 
   const congregationId = member.congregation_id as string
 
@@ -323,8 +340,11 @@ export async function loadCongregationData(userId: string): Promise<LoadResult> 
         .range(von, bis),
     ),
     // Die Gründe: dem Admin alle, sonst die eigenen. Es sind wenige — die
-    // Datenbank leert sie nach acht Wochen.
-    supabase.rpc('abwesenheit_gruende'),
+    // Datenbank leert sie nach acht Wochen. **Als GET**: Ohne die Angabe ruft
+    // `rpc` per POST, und was kein GET ist, zählt als eigenes Schreiben
+    // (`schreiben-unterwegs.ts`) — jedes Laden löste dann ein zweites aus, das
+    // eine eben gegebene Zusage wieder „offen" zeigt.
+    supabase.rpc('abwesenheit_gruende', {}, { get: true }),
     // Dieselbe Abfrage, die auch das Nachladen beim Öffnen der Glocke benutzt.
     notifAbfrage(supabase, congregationId),
     // Seitenweise (`alleSeiten`): Die Zusagen wachsen über die Zeilengrenze.
@@ -361,7 +381,7 @@ export async function loadCongregationData(userId: string): Promise<LoadResult> 
       (von, bis) =>
         db
           .from('assignment_log')
-          .select('task_key, name, sent_at, user_id, persoenlich_at, nachricht_at', { count: 'exact' })
+          .select('task_key, name, person_id, sent_at, user_id, persoenlich_at, nachricht_at', { count: 'exact' })
           .eq('congregation_id', congregationId)
           .order('sent_at', { ascending: false })
           .order('id')
@@ -485,18 +505,17 @@ export async function loadCongregationData(userId: string): Promise<LoadResult> 
   // Einschränkungen: „Automatisch" teilte sonst ein, als gäbe es keine, und
   // niemand sähe, warum.
   //
-  // Das Versand-Tagebuch steht **nicht** in dieser Liste, und zwar mit Absicht:
-  // Fehlt die Tabelle, bleibt die Anzeige „benachrichtigt am" leer — das ist
-  // eine fehlende Auskunft, kein fehlender Datenbestand, und die App bleibt
-  // benutzbar.
+  // Ebenso das Versand-Tagebuch: Erst was mitgeteilt ist, steht in „Meine
+  // Aufgaben" (`weissBescheid`). Ohne es stünde dort niemandes Einteilung, und
+  // die Momentaufnahme behielte das auch noch offline.
   //
-  // Die Gruppenbesuche ebenso wenig: Eine Datenbank, in der das aktuelle
+  // Die Gruppenbesuche nicht: Eine Datenbank, in der das aktuelle
   // `schema.sql` nicht lief, hat die Tabelle noch nicht. Die App bleibt dann
   // benutzbar, nur ohne Besuche — gespeichert werden können sie erst nach dem
   // Schema (dann meldet der Schreibfehler-Toast).
   const firstErr = [
     cong, persons, services, groups, weeks, absences, notifs, confs, members, fsRulesRows, fsWeeksRows,
-    einschraenkungRows, nichtZusammenRows,
+    einschraenkungRows, nichtZusammenRows, sentLogRows,
   ].find((r) => r.error)?.error
   if (firstErr) return { ok: false, reason: 'error', message: firstErr.message }
   // Die Gründe nicht: Geschrieben wird eine Abwesenheit nur neu, nie
@@ -505,8 +524,22 @@ export async function loadCongregationData(userId: string): Promise<LoadResult> 
   // Ohne die Links fehlt nur der Stand der Anmeldung an den Personen — kein
   // Grund, dem Admin die ganze App zu verweigern.
   if (linkRows.error) console.error('[anmelde_links]', linkRows.error.message)
-  if (sentLogRows.error) console.error('[assignment_log]', sentLogRows.error.message)
-  const tagebuch = sentLogRows.data
+  const personList = ((persons.data ?? []) as unknown as PersonRow[]).map(personFromRow)
+  // Unter dem heutigen Namen der Person, wie gleich die Wochen
+  // (`namenAuffrischen`): An Platz und Name erkennt die App, was mitgeteilt ist.
+  const nameVon = new Map(personList.map((p) => [p.id, displayName(p)]))
+  const tagebuch = sentLogRows.data.map((r) => ({ ...r, name: (r.person_id && nameVon.get(r.person_id)) || r.name }))
+  // **Wem der Planer es selbst sagen muss.** Gesendet, als die Person noch kein
+  // Konto hatte (`user_id` leer) — das Tagebuch bleibt dabei, auch wenn sie sich
+  // danach angemeldet hat. Ab da erreicht die App sie: Sie wartet dann wie alle
+  // auf ihre Zusage, und „Jetzt erinnern" gilt auch ihr. Ein schon gesetzter
+  // Haken bleibt stehen, er zählt als ihre Zusage. Die Konten der anderen sehen
+  // nur Admin und Planer (RLS): Beim Gruppenaufseher bleibt der Name eines
+  // Treffpunkt-Leiters deshalb bis zum Termin stehen.
+  const angemeldet = new Set((members.data ?? []).map((m) => (m as MemberRow).person_id).filter(Boolean))
+  const selbstZuSagen = tagebuch.filter(
+    (r) => r.user_id === null && (r.persoenlich_at !== null || !r.person_id || !angemeldet.has(r.person_id)),
+  )
   if (besuchRows.error) console.error('[gruppenbesuche]', besuchRows.error.message)
   // Ebenso die vorgemerkten Vorträge.
   if (vortragRows.error) console.error('[vortraege]', vortragRows.error.message)
@@ -531,7 +564,6 @@ export async function loadCongregationData(userId: string): Promise<LoadResult> 
   if (notizRows.error) console.error('[planer_notizen]', notizRows.error.message)
 
   const serviceList = (services.data ?? []).map((r) => serviceFromRow(r as ServiceRow))
-  const personList = ((persons.data ?? []) as unknown as PersonRow[]).map(personFromRow)
   // Absteigend geholt, aufsteigend gebraucht (`CongregationData.weeks`).
   const wochenAbsteigend = (weeks.data ?? []) as WeekRow[]
   // Dieselbe Grenze noch einmal am Ergebnis. Sie schneidet nichts weg, was die
@@ -540,6 +572,7 @@ export async function loadCongregationData(userId: string): Promise<LoadResult> 
   const imFenster = <T extends { start: string }>(rows: T[]): T[] =>
     rows.filter((r) => r.start >= verteilungAb).slice().reverse()
   const weekRows = imFenster(wochenAbsteigend)
+  await vorDemErsetzen?.()
   // Stände merken: jeder spätere Schreibvorgang nennt den Stand, auf dem er
   // beruht. Vor dem Füllen leeren — ein zweiter Ladevorgang (Neuanmeldung,
   // Konflikt-Nachladen) darf keine Stände einer anderen Versammlung erben.
@@ -552,10 +585,11 @@ export async function loadCongregationData(userId: string): Promise<LoadResult> 
   //
   // **Der Ladevorgang liest nur** — ein Zurückschreiben träfe mitten in die
   // Arbeit des Planers. Jeder Punkt bekommt seine Kennung beim Entstehen
-  // (`PartItem.iid`) und jede Zuteilung ihre `pid`; es bleibt nur das Binden
-  // loser Namen an ihre Person, und das geschieht rein im Speicher.
+  // (`PartItem.iid`) und jede Zuteilung ihre `pid`; es bleibt nur, Namen und
+  // Personen zueinander zu bringen, und das geschieht rein im Speicher: erst
+  // die Namen aus den Ids auffrischen, dann lose Namen an ihre Person binden.
   const roh = weekRows.map((r) => ({ ...r.data, start: r.start }))
-  const weekList = normalizeChairKeys(pidsNachtragen(roh, personList))
+  const weekList = normalizeChairKeys(pidsNachtragen(namenAuffrischen(roh, personList), personList))
   const confirmations = confirmationMap((confs.data ?? []) as ConfirmationRow[])
 
   const gruppenListe = ((groups.data ?? []) as GroupRow[]).map(groupFromRow)
@@ -595,11 +629,11 @@ export async function loadCongregationData(userId: string): Promise<LoadResult> 
   const ausgerichtet = fsRules.length
     ? regenFsWeeks(weekList.map((w) => w.start), storedFsWeeks, fsRules, { ab: wirktAb() })
     : storedFsWeeks
-  // Leiter ohne `lpid` an ihre Person binden — dasselbe, was `pidsNachtragen`
-  // eine Bildschirmhöhe weiter oben für die Zusammenkünfte tut. Ohne das bliebe
-  // eine gelöschte und neu angelegte Person in ihren Treffpunkten für immer ein
-  // bloßer Name.
-  const fsWeeks = fsLeiterBinden(ausgerichtet, personList)
+  // Namen auffrischen und Leiter ohne `lpid` an ihre Person binden — dasselbe,
+  // was eine Bildschirmhöhe weiter oben für die Zusammenkünfte geschieht. Ohne
+  // das bliebe eine gelöschte und neu angelegte Person in ihren Treffpunkten für
+  // immer ein bloßer Name.
+  const fsWeeks = fsLeiterBinden(fsNamenAuffrischen(ausgerichtet, personList), personList)
   const planListe = ((planRows.data ?? []) as PlanRow[]).map(planFromRow)
   const geladenePlaene = new Set(planListe.map((p) => p.id))
   const grundVon = new Map(((gruende.data ?? []) as { id: string; reason: string }[]).map((g) => [g.id, g.reason]))
@@ -653,13 +687,9 @@ export async function loadCongregationData(userId: string): Promise<LoadResult> 
     })),
     anmeldeLinks: ((linkRows.data ?? []) as AnmeldeLinkRow[]).map(anmeldeLinkAusZeile),
     sentLog: Object.fromEntries(tagebuch.map((r) => [sentKey(r.task_key, r.name), r.sent_at])),
-    persoenlich: Object.fromEntries(
-      tagebuch.filter((r) => r.user_id === null).map((r) => [sentKey(r.task_key, r.name), r.persoenlich_at]),
-    ),
-    // Nur ohne Konto, wie darüber: Wer sich inzwischen angemeldet hat, bekommt
-    // seine Nachrichten von der App.
+    persoenlich: Object.fromEntries(selbstZuSagen.map((r) => [sentKey(r.task_key, r.name), r.persoenlich_at])),
     nachrichten: Object.fromEntries(
-      tagebuch.flatMap((r) => (r.user_id === null && r.nachricht_at ? [[sentKey(r.task_key, r.name), r.nachricht_at]] : [])),
+      selbstZuSagen.flatMap((r) => (r.nachricht_at ? [[sentKey(r.task_key, r.name), r.nachricht_at]] : [])),
     ),
   }
 

@@ -168,6 +168,9 @@ describe('Eine Regel ändern — es gilt gleich', () => {
     fireEvent.change(feld(t.a11yTime)!, { target: { value: '10:00' } })
     expect(dispatch).toHaveBeenCalledWith({ type: 'fsRuleUpdate', id: 'r1', patch: { time: '10:00' } })
     fireEvent.change(feld<HTMLInputElement>(t.ortLbl)!, { target: { value: 'Marktplatz' } })
+    // Der Ort gilt erst beim Verlassen: Ein Zwischenstand ließe die Zusagen verfallen.
+    expect(dispatch).not.toHaveBeenCalledWith({ type: 'fsRuleUpdate', id: 'r1', patch: { place: 'Marktplatz' } })
+    fireEvent.blur(feld<HTMLInputElement>(t.ortLbl)!)
     expect(dispatch).toHaveBeenCalledWith({ type: 'fsRuleUpdate', id: 'r1', patch: { place: 'Marktplatz' } })
   })
 
@@ -351,5 +354,33 @@ describe('Das Sprach-Sheet', () => {
     const { container } = zeige('lang', { langSheetOpen: true, langSearch: 'zzzzzz' })
     expect(zeilen(container)).toHaveLength(0)
     expect(container.querySelector('.sheet-sub')?.textContent).toContain('0')
+  })
+})
+
+describe('Der Ort im Blatt einer Regel', () => {
+  const offen = () => {
+    const buehne = zeige('rules')
+    fireEvent.click(zeilen(buehne.container)[0]!)
+    return buehne
+  }
+  const tippe = (value: string) => {
+    const ort = feld<HTMLInputElement>(t.ortLbl)!
+    ort.focus()
+    fireEvent.change(ort, { target: { value } })
+  }
+
+  it('geht beim Schließen mit Escape nicht verloren', () => {
+    const { dispatch } = offen()
+    tippe('Park')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(dispatch.mock.calls).toEqual([[{ type: 'fsRuleUpdate', id: 'r1', patch: { place: 'Park' } }]])
+  })
+
+  it('unverändert verlassen ändert nichts', () => {
+    const { dispatch } = offen()
+    tippe('Am Marktx')
+    tippe('Am Markt')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(dispatch).not.toHaveBeenCalled()
   })
 })

@@ -14,8 +14,15 @@ import './anwesenheit.css'
  * „Anwesend: 87", darunter im Saal und per Video. Wer eintragen darf, ändert
  * hier — und sieht, wenn die Zahl fehlt, „Anwesende fehlen" mit „Eintragen".
  * Wer nicht eintragen darf, sieht ohne Zahl nichts.
+ *
+ * Je Woche und Zusammenkunft eine eigene Zeile (`key`): Ein offenes Blatt
+ * wandert nicht zu einer anderen Woche mit.
  */
-export function AnwesenheitZeile({ week, tab }: { week: Week; tab: MeetingKey }) {
+export function AnwesenheitZeile(props: { week: Week; tab: MeetingKey }) {
+  return <Zeile key={`${props.week.start}|${props.tab}`} {...props} />
+}
+
+function Zeile({ week, tab }: { week: Week; tab: MeetingKey }) {
   const { state } = useApp()
   const { t } = useT()
   const { eintrag, darf } = useAnwesenheit(week, tab)

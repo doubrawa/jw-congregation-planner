@@ -12,7 +12,12 @@ vi.mock('./push', async (importActual) => ({
   vorhandenesAbo: async () => browser.abo,
 }))
 
-import { pushAboAbgleichen, pushAboLoesen } from './push-abo'
+const server = vi.hoisted(() => ({ sitzungGilt: true }))
+vi.mock('./supabase', () => ({
+  supabase: { auth: { getUser: async () => ({ error: server.sitzungGilt ? null : new Error('session_not_found') }) } },
+}))
+
+import { pushAboAbgleichen, pushAboBeenden, pushAboLoesen } from './push-abo'
 
 /** Ein Abo dieses Browsers, wie `PushSubscription` es liefert. */
 function abo(endpoint = 'https://push.example/abc'): PushSubscription & { unsubscribe: ReturnType<typeof vi.fn> } {
@@ -26,6 +31,7 @@ function abo(endpoint = 'https://push.example/abc'): PushSubscription & { unsubs
 beforeEach(() => {
   vi.clearAllMocks()
   browser.abo = null
+  server.sitzungGilt = true
   daten.deletePushSubscription.mockResolvedValue(undefined)
 })
 
@@ -107,5 +113,43 @@ describe('pushAboAbgleichen', () => {
     await pushAboAbgleichen('c1', 'uB', 'de')
     expect(daten.pushAboEintragen).not.toHaveBeenCalled()
     expect(a.unsubscribe).not.toHaveBeenCalled()
+  })
+})
+
+describe('pushAboBeenden: die Sitzung ist schon fort', () => {
+  it('beendet das Abo im Browser, ohne die Datenbank zu fragen', async () => {
+    const a = abo()
+    browser.abo = a
+    await pushAboBeenden()
+    expect(a.unsubscribe).toHaveBeenCalled()
+    expect(daten.deletePushSubscription).not.toHaveBeenCalled()
+  })
+
+  it('Gegenprobe: ohne Abo geschieht nichts, und ein Fehler bleibt still', async () => {
+    await pushAboBeenden()
+    const a = abo()
+    a.unsubscribe.mockRejectedValueOnce(new Error('weg'))
+    browser.abo = a
+    const fehler = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await expect(pushAboBeenden()).resolves.toBeUndefined()
+    fehler.mockRestore()
+  })
+})
+
+describe('pushAboAbgleichen auf einem gesperrten Gerät', () => {
+  it('trägt das Abo nicht wieder ein, wenn die Sitzung beim Server nicht mehr gilt', async () => {
+    browser.abo = abo()
+    daten.pushAboEigen.mockResolvedValue(false)
+    server.sitzungGilt = false
+    await pushAboAbgleichen('c1', 'u1', 'de')
+    expect(daten.pushAboEintragen).not.toHaveBeenCalled()
+  })
+
+  it('Gegenprobe: mit gültiger Sitzung trägt es ihn ein', async () => {
+    browser.abo = abo()
+    daten.pushAboEigen.mockResolvedValue(false)
+    daten.pushAboEintragen.mockResolvedValue('eingetragen')
+    await pushAboAbgleichen('c1', 'u1', 'de')
+    expect(daten.pushAboEintragen).toHaveBeenCalled()
   })
 })

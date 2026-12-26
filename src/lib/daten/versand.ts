@@ -140,6 +140,9 @@ export async function erinnerungSenden(weekStart: string, heute: string): Promis
  */
 export function sendPlanEntzug(entzuege: EntzogeneZuteilung[]): void {
   if (!supabase || entzuege.length === 0) return
+  // Still Abgegebene bekommen ohnehin nichts — scheitert der Aufruf, fehlt
+  // niemandem eine Nachricht.
+  const meldet = entzuege.some((z) => !z.still)
   // **Kein `run()`**: Dessen Fehlerweg meldet „Änderung konnte nicht gespeichert
   // werden" — hier ist aber nichts zu speichern, sondern eine Nachricht zu
   // schicken. Gespeichert ist die Änderung längst; der Planer erfährt, dass
@@ -155,24 +158,32 @@ export function sendPlanEntzug(entzuege: EntzogeneZuteilung[]): void {
             pid: z.pid,
             label: z.label,
             datum: z.datum,
+            still: z.still,
           })),
         },
       })
-      .then(({ error }) => {
-        if (!error) return
-        console.error('[send-plan/entzug]', error.message)
-        entzugMelder?.()
+      .then(({ data, error }) => {
+        if (error) {
+          console.error('[send-plan/entzug]', error.message)
+          if (meldet) entzugMelder?.()
+          return
+        }
+        // Ohne Konto erreicht sie keine Nachricht — der Planer muss es selbst sagen.
+        const { ohneKonto } = (data ?? {}) as { ohneKonto?: string[] }
+        if (ohneKonto?.length) entzugMelder?.(ohneKonto)
       }),
   )
 }
 
 /**
- * Meldung „die Nachricht über einen Entzug ging nicht hinaus". Wie beim
- * Schreibfehler kennt diese Schicht weder Dispatch noch Sprache; wer es
- * anzeigt, meldet sich hier an (store.tsx).
+ * Meldung zum Entzug: ohne Namen „die Nachricht ging nicht hinaus", mit Namen
+ * die Betroffenen ohne Konto. Wie beim Schreibfehler kennt diese Schicht weder
+ * Dispatch noch Sprache; wer es anzeigt, meldet sich hier an (store.tsx).
  */
-let entzugMelder: (() => void) | null = null
+type EntzugMelder = (ohneKonto?: readonly string[]) => void
 
-export function setEntzugMelder(fn: (() => void) | null): void {
+let entzugMelder: EntzugMelder | null = null
+
+export function setEntzugMelder(fn: EntzugMelder | null): void {
   entzugMelder = fn
 }

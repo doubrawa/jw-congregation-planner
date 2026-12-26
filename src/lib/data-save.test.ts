@@ -97,7 +97,7 @@ describe('Upsert-Schreiber (onConflict)', () => {
   const geschrieben = () => new Promise((r) => setTimeout(r, 0))
 
   it('saveWeek ist kein Upsert — der Stand entscheidet (T39), die Zusagen gehen mit', async () => {
-    saveWeek('c1', { range: 'X', start: '2026-09-07' } as Week, ['2026-09-07|mid|part|a1|0'])
+    saveWeek('c1', { range: 'X', start: '2026-09-07' } as Week, () => ['2026-09-07|mid|part|a1|0'])
     await geschrieben()
     expect(chain.rpc).toHaveBeenCalledWith('woche_speichern', {
       p_cong: 'c1',
@@ -152,6 +152,38 @@ describe('Upsert-Schreiber (onConflict)', () => {
         aus: [],
       },
     ])
+  })
+
+  const regel = { id: 'r1', grp: null, wd: 6, time: '09:30', place: 'Saal', monthly: 0, skipCong: false }
+
+  it('saveFsRules mit dem Stand davor → nur die geänderte Spalte, die übrigen bleiben dem anderen Planer', async () => {
+    saveFsRules('c1', [{ ...regel, time: '10:00' }], [], [regel])
+    await geschrieben()
+    expect(chain.update).toHaveBeenCalledWith({ time: '10:00' })
+    expect(chain.upsert).not.toHaveBeenCalled()
+  })
+
+  it('eine ausgesetzte Woche kommt zu den gespeicherten dazu, statt sie zu ersetzen', async () => {
+    chain.maybeSingle!.mockReturnValueOnce(Promise.resolve({ data: { aus: ['2026-09-21'] }, error: null }) as never)
+    saveFsRules('c1', [{ ...regel, aus: ['2026-09-14'] }], [], [regel])
+    await geschrieben()
+    expect(chain.update).toHaveBeenCalledWith({ aus: ['2026-09-21', '2026-09-14'] })
+  })
+
+  it('zurückgenommen wird nur die eigene', async () => {
+    chain.maybeSingle!.mockReturnValueOnce(
+      Promise.resolve({ data: { aus: ['2026-09-14', '2026-09-21'] }, error: null }) as never,
+    )
+    saveFsRules('c1', [{ ...regel, aus: [] }], [], [{ ...regel, aus: ['2026-09-14'] }])
+    await geschrieben()
+    expect(chain.update).toHaveBeenCalledWith({ aus: ['2026-09-21'] })
+  })
+
+  it('eine neue Regel geht auch dann ganz hinaus', async () => {
+    saveFsRules('c1', [regel], [], [])
+    await geschrieben()
+    expect(chain.upsert).toHaveBeenCalledWith([expect.objectContaining({ id: 'r1', place: 'Saal' })])
+    expect(chain.update).not.toHaveBeenCalled()
   })
 
   it('saveTrolleys → eine Zeile je Trolley, und gelöscht wird nie', async () => {
@@ -810,6 +842,13 @@ describe('Fehlgeschlagene Schreibvorgänge werden gemeldet', () => {
     setKonfliktMelder(null)
   })
 
+  /** Der Server antwortet mit einem Grund — `functions.invoke` legt die Antwort hinter `error.context`. */
+  const abgewiesen = (grund: string) =>
+    Promise.resolve({
+      data: null,
+      error: { message: 'Edge Function returned a non-2xx status code', context: { json: () => Promise.resolve({ error: grund }) } },
+    })
+
   it('Einspringen, das der Server abweist, lädt nach — statt nur zu melden (14.10.2026)', async () => {
     // takeSubstitute ist der Fall, in dem ein stiller Fehlschlag am meisten
     // wehtut: der Aufrufer hat „Übernommen" gesehen, der Slot blieb unverändert.
@@ -819,7 +858,7 @@ describe('Fehlgeschlagene Schreibvorgänge werden gemeldet', () => {
     const konflikt = vi.fn()
     setSchreibfehlerMelder(melder)
     setKonfliktMelder(konflikt)
-    chain.functions.invoke.mockReturnValueOnce(Promise.resolve({ data: null, error: { message: 'slot-taken' } }))
+    chain.functions.invoke.mockReturnValueOnce(abgewiesen('slot-taken'))
     substituteTake('k1')
     await abwarten()
     expect(konflikt).toHaveBeenCalledTimes(1)
@@ -834,7 +873,7 @@ describe('Fehlgeschlagene Schreibvorgänge werden gemeldet', () => {
     const konflikt = vi.fn()
     setSchreibfehlerMelder(melder)
     setKonfliktMelder(konflikt)
-    chain.functions.invoke.mockReturnValueOnce(Promise.resolve({ data: null, error: { message: 'slot-taken' } }))
+    chain.functions.invoke.mockReturnValueOnce(abgewiesen('slot-taken'))
     platzFuellen('k1')
     await abwarten()
     expect(konflikt).toHaveBeenCalledTimes(1)
@@ -846,15 +885,8 @@ describe('Fehlgeschlagene Schreibvorgänge werden gemeldet', () => {
    * **Der Grund kommt mit** (1.11.2026). Beim Testen: abgesagt, Ersatz gesucht,
    * dann doch gekonnt und zurückgezogen — das andere Gerät tippte noch auf
    * „Übernehmen" und las „Änderung konnte nicht gespeichert werden". Der Server
-   * wusste es genauer (`not-sought`); er schickt den Grund in der Antwort, die
-   * `functions.invoke` hinter `error.context` legt.
+   * wusste es genauer (`not-sought`) und schickt den Grund in der Antwort.
    */
-  const abgewiesen = (grund: string) =>
-    Promise.resolve({
-      data: null,
-      error: { message: 'Edge Function returned a non-2xx status code', context: { json: () => Promise.resolve({ error: grund }) } },
-    })
-
   it.each([
     ['Einspringen, Gesuch zurückgezogen', () => substituteTake('k1'), 'not-sought', 'nicht-gesucht'],
     ['Freier Platz, schon vergeben', () => platzFuellen('k1'), 'slot-taken', 'vergeben'],
@@ -874,13 +906,37 @@ describe('Fehlgeschlagene Schreibvorgänge werden gemeldet', () => {
     setKonfliktMelder(null)
   })
 
-  it('ohne lesbare Antwort (kein Netz) bleibt der allgemeine Hinweis', async () => {
+  it('antwortet der Server ohne lesbaren Grund, bleibt der allgemeine Hinweis', async () => {
     const konflikt = vi.fn()
     setKonfliktMelder(konflikt)
-    chain.functions.invoke.mockReturnValueOnce(Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }))
+    const unlesbar = { json: () => Promise.reject(new SyntaxError('kein JSON')) }
+    chain.functions.invoke.mockReturnValueOnce(Promise.resolve({ data: null, error: { message: 'non-2xx', context: unlesbar } }))
     substituteTake('k1')
     await abwarten()
     expect(konflikt).toHaveBeenCalledWith(undefined)
+    setKonfliktMelder(null)
+  })
+
+  /*
+   * Kein Netz: Nachladen scheiterte ebenso — der Aufrufer stünde weiter als
+   * „übernommen" da, und nach zwei Toasts sagte es ihm nichts mehr. Das Banner
+   * „nicht gespeichert" bleibt stehen, bis neu geladen ist.
+   */
+  it.each([
+    ['Einspringen', () => substituteTake('k1')],
+    ['Freier Platz', () => platzFuellen('k1')],
+  ])('%s ohne Netz: gemeldet wie jeder Schreibfehler, nicht als Konflikt', async (_name, ruf) => {
+    const melder = vi.fn()
+    const konflikt = vi.fn()
+    setSchreibfehlerMelder(melder)
+    setKonfliktMelder(konflikt)
+    // Wie supabase-js: Hinter `context` liegt der Fehler von `fetch`, keine Antwort.
+    const keinNetz = { message: 'Failed to send a request to the Edge Function', context: new TypeError('Failed to fetch') }
+    chain.functions.invoke.mockReturnValueOnce(Promise.resolve({ data: null, error: keinNetz }))
+    ruf()
+    await abwarten()
+    expect(melder).toHaveBeenCalledTimes(1)
+    expect(konflikt).not.toHaveBeenCalled()
     setKonfliktMelder(null)
   })
 
@@ -1037,6 +1093,51 @@ describe('send-plan: der Entzug', () => {
       { taskKey: '2026-09-07|mid|helper|mik|0', name: 'A B', pid: 'p1', label: 'Mikrofone', datum: 'Di' },
       { taskKey: '2026-09-07|mid|helper|mik|1', name: 'A B', pid: 'p1', label: 'Mikrofone', datum: 'Di' },
     ])
+  })
+
+  const ENTZUG_EINER = { key: '2026-09-07|mid|helper|mik|0', name: 'A B', label: 'Mikrofone', datum: 'Di' }
+
+  it('verliert jemand ohne Konto seinen Platz, erfährt der Planer die Namen', async () => {
+    const entzug = vi.fn()
+    setEntzugMelder(entzug)
+    try {
+      chain.functions.invoke.mockReturnValueOnce(
+        Promise.resolve({ data: { personen: 0, ohneKonto: ['Konto A', 'Konto B'] }, error: null }),
+      )
+      sendPlanEntzug([ENTZUG_EINER])
+      await abwarten()
+      expect(entzug).toHaveBeenCalledWith(['Konto A', 'Konto B'])
+      // Gegenprobe: Hatten alle ein Konto, sagt niemand etwas.
+      entzug.mockClear()
+      chain.functions.invoke.mockReturnValueOnce(Promise.resolve({ data: { personen: 1, ohneKonto: [] }, error: null }))
+      sendPlanEntzug([ENTZUG_EINER])
+      await abwarten()
+      expect(entzug).not.toHaveBeenCalled()
+    } finally {
+      setEntzugMelder(null)
+    }
+  })
+
+  it('still Abgegebene gehen mit ihrer Marke hinaus — scheitert nur das, fehlt niemandem eine Nachricht', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const entzug = vi.fn()
+    setEntzugMelder(entzug)
+    try {
+      chain.functions.invoke.mockClear()
+      chain.functions.invoke.mockReturnValueOnce(Promise.resolve({ data: null, error: { message: 'boom' } }))
+      sendPlanEntzug([{ ...ENTZUG_EINER, still: true }])
+      await abwarten()
+      const optionen = chain.functions.invoke.mock.calls[0]![1] as { body: { entzuege: { still?: boolean }[] } }
+      expect(optionen.body.entzuege[0]!.still).toBe(true)
+      expect(entzug).not.toHaveBeenCalled()
+      // Gegenprobe: Ist einer dabei, der es erfahren sollte, wird gewarnt.
+      chain.functions.invoke.mockReturnValueOnce(Promise.resolve({ data: null, error: { message: 'boom' } }))
+      sendPlanEntzug([{ ...ENTZUG_EINER, still: true }, ENTZUG_EINER])
+      await abwarten()
+      expect(entzug).toHaveBeenCalledTimes(1)
+    } finally {
+      setEntzugMelder(null)
+    }
   })
 
   it('scheitert der Aufruf, erfährt es der Planer — „nicht benachrichtigt", nicht „nicht gespeichert"', async () => {

@@ -349,11 +349,16 @@ function programmFehlt(text) {
   return p.nr === null && !p.titel && p.min === 0
 }
 
-/** Füllt `w` mit der Zusammenkunft unter der Woche; gibt zurück, ob NWS für die Woche kein Programm führt. */
+/**
+ * Füllt `w` mit der Zusammenkunft unter der Woche. `ohneProgramm`: NWS führt für
+ * die Woche keines. `zweiterRaum`: so viele Namen stehen in den Spalten eines
+ * weiteren Raums (Zusätzliche Klasse) — sie werden nicht übernommen.
+ */
 function mitte(w, zeilen, name) {
   let abschnitt = ''
   let haupt = -1
   let ohneProgramm = false
+  let zweiterRaum = 0
   for (const z of zeilen) {
     const t0 = z[0]?.text ?? ''
     if (t0 === 'Vorsitzender') {
@@ -379,10 +384,16 @@ function mitte(w, zeilen, name) {
     // Bibellesung und Schülerteile führen eine Spalte je Raum; der Hauptsaal
     // zählt, ohne Raumzeile die letzte Spalte.
     const imHauptsaal = z.length > 2 ? z[haupt > 0 ? haupt : z.length - 1] : z[1]
+    const zaehleNebenraum = () => {
+      if (z.length > 2) for (const c of z.slice(1)) if (c !== imHauptsaal) zweiterRaum += namenListe(c).length
+    }
     if (abschnitt === 'Schätze aus Gottes Wort') {
       if (/^1\./.test(t0)) w.treasuresTalk = leer(z[1]) ? null : name(z[1].text)
       else if (/^2\./.test(t0)) w.spiritualGems = leer(z[1]) ? null : name(z[1].text)
-      else if (/Bibellesung/.test(t0)) w.bibleReading = leer(imHauptsaal) ? null : name(imHauptsaal.text)
+      else if (/Bibellesung/.test(t0)) {
+        w.bibleReading = leer(imHauptsaal) ? null : name(imHauptsaal.text)
+        zaehleNebenraum()
+      }
       else if (programmFehlt(t0)) ohneProgramm = true
       else throw new Error(`Wochenübersicht: unbekannter Programmpunkt „${t0}" unter „Schätze aus Gottes Wort".`)
       continue
@@ -390,6 +401,7 @@ function mitte(w, zeilen, name) {
     if (abschnitt === 'Uns im Dienst verbessern') {
       const [student = null, assistant = null] = namenListe(imHauptsaal).map(name)
       w.apply.push({ student, assistant })
+      zaehleNebenraum()
       continue
     }
     if (abschnitt === 'Unser Leben als Christ') {
@@ -422,7 +434,7 @@ function mitte(w, zeilen, name) {
     }
     throw new Error(`Wochenübersicht: Zeile „${t0}" außerhalb eines Abschnitts.`)
   }
-  return ohneProgramm
+  return { ohneProgramm, zweiterRaum }
 }
 
 function helfer(zeilen, name, uebersprungen) {
@@ -500,7 +512,8 @@ function reinigung(zeilen) {
  *
  * Dazu je Woche `besonderheit` — die zweite Kopfzeile, etwa „Kreisaufseher" —,
  * `ohneProgramm`, wenn NWS für die Woche kein Programm führt (`programmFehlt`),
- * und gezählt, was der Import nicht übernimmt. Unter der Woche steht der Ablauf
+ * und gezählt, was der Import nicht übernimmt (`uebersprungen`: eigene Dienste,
+ * je Montag die Namen im zweiten Raum). Unter der Woche steht der Ablauf
  * von „Unser Leben als Christ" in `ablauf` (`programmPunkt` je Zeile, mit `art`
  * „teil", „vbs" oder „ka"); `living` trägt die Namen der Zeilen „teil" in
  * derselben Folge, `kreisaufseher` den Namen hinter „KA:".
@@ -508,12 +521,13 @@ function reinigung(zeilen) {
 export function wochenAusUebersicht(xml, { jahr, monat, person }) {
   const name = (text) => person(namensForm(text)) ?? namensForm(text)
   const wochen = new Map()
-  const uebersprungen = { dienste: 0 }
+  const uebersprungen = { dienste: 0, zweiterRaum: {} }
   let woche = null
+  let montag = null
   for (const zeilen of tabellenVon(xml)) {
     if (zeilen[0]?.[0]?.text === 'Wochenübersicht') {
       const kopf = zeilen[0][1]?.absaetze ?? []
-      const montag = montagAusKopf(kopf[0] ?? '', jahr, monat)
+      montag = montagAusKopf(kopf[0] ?? '', jahr, monat)
       woche = { ...neueWoche(), besonderheit: kopf.slice(1).join(' ') || null, ohneProgramm: false }
       wochen.set(montag, woche)
       continue
@@ -524,8 +538,11 @@ export function wochenAusUebersicht(xml, { jahr, monat, person }) {
     const titel = hatTitel ? zeilen[0][0].text : 'Zusammenkunft unter der Woche'
     if (!ABSCHNITTE.has(titel)) throw new Error(`Wochenübersicht: unbekannter Abschnitt „${titel}".`)
     const rest = hatTitel ? zeilen.slice(1) : zeilen
-    if (titel === 'Zusammenkunft unter der Woche') woche.ohneProgramm = mitte(woche.mid, rest, name)
-    else if (titel === 'Dienste unter der Woche') woche.mid.helpers = helfer(rest, name, uebersprungen)
+    if (titel === 'Zusammenkunft unter der Woche') {
+      const gelesen = mitte(woche.mid, rest, name)
+      woche.ohneProgramm = gelesen.ohneProgramm
+      if (gelesen.zweiterRaum) uebersprungen.zweiterRaum[montag] = gelesen.zweiterRaum
+    } else if (titel === 'Dienste unter der Woche') woche.mid.helpers = helfer(rest, name, uebersprungen)
     else if (titel === 'Zusammenkunft am Wochenende') wochenende(woche.we, rest, name, person)
     else if (titel === 'Dienste am Wochenende') woche.we.helpers = helfer(rest, name, uebersprungen)
     // Die Reinigung hängt an der Zusammenkunft unter der Woche, wie beim Import aus den NWS-Tabellen.

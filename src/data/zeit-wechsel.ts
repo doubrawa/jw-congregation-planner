@@ -28,13 +28,18 @@ const gleich = (a: Regelzeit, b: Regelzeit): boolean => a.wd === b.wd && a.time 
 function geordnet(grund: Regelzeit, wechsel: readonly ZeitWechsel[]): MeetingTime {
   const spaeter: ZeitWechsel[] = []
   let gilt: Regelzeit = grund
-  for (const w of [...wechsel].sort((a, b) => a.ab.localeCompare(b.ab))) {
+  for (const w of nachMontag(wechsel)) {
     if (gleich(w, gilt)) continue
     spaeter.push({ ab: w.ab, wd: w.wd, time: w.time })
     gilt = w
   }
-  return spaeter.length > 0 ? { wd: grund.wd, time: grund.time, spaeter } : { wd: grund.wd, time: grund.time }
+  return mitWechseln(grund, spaeter)
 }
+
+const nachMontag = (wechsel: readonly ZeitWechsel[]): ZeitWechsel[] => [...wechsel].sort((a, b) => a.ab.localeCompare(b.ab))
+
+const mitWechseln = ({ wd, time }: Regelzeit, spaeter: ZeitWechsel[]): MeetingTime =>
+  spaeter.length > 0 ? { wd, time, spaeter } : { wd, time }
 
 /**
  * **Ab der Woche mit dem Montag `ab` gilt `wert`.**
@@ -47,11 +52,15 @@ function geordnet(grund: Regelzeit, wechsel: readonly ZeitWechsel[]): MeetingTim
  * Ein schon eingetragener Wechsel derselben Woche wird ersetzt. Spätere
  * bleiben stehen: Wer heute die Uhrzeit verschiebt, nimmt den für Januar
  * geplanten Tageswechsel nicht zurück — er steht weiter im Blatt und lässt
- * sich dort streichen.
+ * sich dort streichen. Das gilt auch, wenn die Eingabe ihn gerade gleich
+ * macht: Sonst wäre er nach dem Zurückstellen verloren. Nur die Eingabe selbst
+ * wird nicht eingetragen, wenn sie nichts ändert.
  */
 export function zeitAb(zeit: MeetingTime, ab: string, wert: Regelzeit): MeetingTime {
-  const andere = (zeit.spaeter ?? []).filter((w) => w.ab !== ab)
-  return geordnet(zeit, [...andere, { ab, wd: wert.wd, time: wert.time }])
+  const andere = nachMontag((zeit.spaeter ?? []).filter((w) => w.ab !== ab))
+  const davor = andere.filter((w) => w.ab < ab).at(-1) ?? zeit
+  const neu = gleich(davor, wert) ? [] : [{ ab, wd: wert.wd, time: wert.time }]
+  return mitWechseln(zeit, nachMontag([...andere, ...neu]))
 }
 
 /** Den Wechsel dieser Woche streichen — ab dort gilt wieder, was davor galt. */

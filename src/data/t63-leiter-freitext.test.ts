@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   deriveMyFsTasks,
   fsAutoAssign,
@@ -76,6 +76,12 @@ describe('T63 · Freitext-Leiter: setzen und zurücknehmen', () => {
 })
 
 describe('T63 · der Freitext wird nicht zur gleichnamigen Person', () => {
+  // Die Uhr steht vor der Testwoche: Für Gewesenes gelten eigene Regeln.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 7, 8, 0))
+  })
+  afterEach(() => vi.useRealTimers())
   it('er übersteht das Laden: erst die Neu-Ausrichtung am Grundplan, dann der Backfill', () => {
     /*
      * Genau die Reihenfolge von `loadCongregationData`. Bis zum 15. September

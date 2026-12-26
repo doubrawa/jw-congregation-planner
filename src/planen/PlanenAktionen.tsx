@@ -11,7 +11,7 @@ import { AutomatischBlatt } from './AutomatischBlatt'
 import { type PlanArt, versandBereichVon } from './planen-raster'
 import { PlanSendenBlatt } from './PlanSendenBlatt'
 import { TreffpunkteAutomatikBlatt } from './TreffpunkteAutomatikBlatt'
-import { sendeUmfang, useOffeneMeldungen, useWocheSenden } from './wochen-versand'
+import { ansichtSperrtVersand, sendeUmfang, useOffeneMeldungen, useWocheSenden } from './wochen-versand'
 
 /** Welches Blatt die Leiste geöffnet hat. */
 type Offen = 'automatisch' | 'senden' | null
@@ -26,6 +26,9 @@ type Offen = 'automatisch' | 'senden' | null
  * (`art`), und beide Knöpfe wirken nur dort: „Automatisch" öffnet das Blatt
  * des Bereichs, „Plan senden" gibt seine Plätze frei — beim Gruppenaufseher,
  * der nicht zuteilt, die Treffpunkte seiner Gruppe (`sendeUmfang`).
+ *
+ * In der Ansicht als andere Stufe steht an der Stelle von „Plan senden" ein
+ * Satz, warum (`ansichtSperrtVersand`).
  *
  * Am Abend des Gedächtnismahls fehlt „Automatisch": Er wird von Hand geplant.
  *
@@ -45,11 +48,12 @@ export function PlanenAktionen({ art, leiste = false }: { art: PlanArt; leiste?:
   const umfang = sendeUmfang(state)
   const gruppe = umfang?.gruppe ?? null
   const bereich = versandBereichVon(art)
-  const { week, offen: meldungen, zuletzt } = useOffeneMeldungen(tag, bereich, gruppe)
+  const { week, offen: meldungen, zuletzt, ohneBescheid } = useOffeneMeldungen(tag, bereich, gruppe)
+  const nurAnsicht = ansichtSperrtVersand(state)
   const versand = useWocheSenden(week, tag, bereich)
   const schliessen = (): void => setOffen(null)
   const vonHand = art === 'zusammenkuenfte' && istMahlAbend(week?.[mtab(state.tab)])
-  if (vonHand && !umfang) return null
+  if (vonHand && !umfang && !nurAnsicht) return null
 
   return (
     <div className={leiste ? 'planen-aktionen planen-leiste' : 'planen-aktionen'}>
@@ -65,6 +69,7 @@ export function PlanenAktionen({ art, leiste = false }: { art: PlanArt; leiste?:
           {meldungen.length > 0 && <span className="zahl-marke">{inAnzeigeZiffern(meldungen.length)}</span>}
         </button>
       )}
+      {nurAnsicht && <p className="klein-text planen-ansicht-satz">{t.ansichtKeinVersand}</p>}
       {offen === 'automatisch' &&
         createPortal(
           art === 'treffpunkte' ? <TreffpunkteAutomatikBlatt onClose={schliessen} /> : <AutomatischBlatt onClose={schliessen} />,
@@ -76,6 +81,7 @@ export function PlanenAktionen({ art, leiste = false }: { art: PlanArt; leiste?:
             art={art}
             meldungen={meldungen}
             zuletzt={zuletzt}
+            ohneBescheid={ohneBescheid}
             versand={versand}
             gruppe={gruppe !== null}
             onClose={schliessen}

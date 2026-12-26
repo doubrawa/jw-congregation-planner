@@ -7,7 +7,25 @@
  */
 
 import { isSong } from './helpers'
-import type { Meeting, Week } from './types'
+import type { Meeting, PartItem, Week } from './types'
+import { zahlErsetzen } from './ziffern'
+
+/** Das Lied-Atom der deutschen Vorlage: „Lied" oder „Lied 78". */
+const VORLAGEN_LIED = /^Lied( \d+)?$/
+
+/**
+ * **Titel und Meta-Zeile eines Punkts aus der Variante** — nur, was Sprache ist.
+ * Dauer und Liednummer gehören der Woche: Der Planer ändert sie, und eine später
+ * nachgeholte Variante bringt noch die von jw.org bzw. die leere Vorlage mit.
+ */
+function textUebernehmen(item: PartItem, alt: PartItem): void {
+  const lied = item.title.split(' · ').find((a) => VORLAGEN_LIED.test(a) && a !== 'Lied')
+  item.title = lied
+    ? alt.title.split(' · ').map((a) => (VORLAGEN_LIED.test(a) ? lied : a)).join(' · ')
+    : alt.title
+  if (!alt.meta) return
+  item.meta = item.mins !== undefined && alt.mins !== undefined ? zahlErsetzen(alt.meta, alt.mins, item.mins) : alt.meta
+}
 
 /** Texte einer Zusammenkunft aus der Variante übernehmen (Struktur muss passen). */
 function mergeMeeting(target: Meeting, alt: Meeting): void {
@@ -53,8 +71,7 @@ function mergeMeeting(target: Meeting, alt: Meeting): void {
       if (isSong(item) && isSong(altItem)) {
         item.song = altItem.song
       } else if (!isSong(item) && !isSong(altItem)) {
-        item.title = altItem.title
-        if (altItem.meta) item.meta = altItem.meta
+        textUebernehmen(item, altItem)
       }
     })
   })

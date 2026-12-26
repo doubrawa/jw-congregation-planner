@@ -8,6 +8,20 @@ export interface FehlerAntwort {
   ende?: boolean
 }
 
+/** Die Antwort hinter dem Fehler — `undefined`, wenn gar keine kam. */
+function antwortVon(error: unknown): { json?: () => Promise<unknown> } | undefined {
+  return (error as { context?: { json?: () => Promise<unknown> } } | null)?.context
+}
+
+/**
+ * **Kam überhaupt keine Antwort?** Kein Netz: supabase-js legt dann den Fehler
+ * von `fetch` hinter `error.context`, sonst die Antwort des Servers. Ohne sie
+ * weiß die App nicht, ob der Aufruf ankam — und ein Nachladen scheiterte ebenso.
+ */
+export function ohneAntwort(error: unknown): boolean {
+  return typeof antwortVon(error)?.json !== 'function'
+}
+
 /**
  * **Was eine Function zu einer Antwort mit Status ≠ 2xx sagt.**
  * `functions.invoke` meldet dann selbst nur einen festen englischen Satz und
@@ -18,7 +32,6 @@ export interface FehlerAntwort {
  * Trolleys und beim Anmelden (Review, App #6).
  */
 export async function fehlerAntwort(error: unknown): Promise<FehlerAntwort | null> {
-  const antwort = (error as { context?: { json?: () => Promise<unknown> } } | null)?.context
-  const body = await antwort?.json?.().catch(() => null)
+  const body = await antwortVon(error)?.json?.().catch(() => null)
   return body && typeof body === 'object' ? (body as FehlerAntwort) : null
 }

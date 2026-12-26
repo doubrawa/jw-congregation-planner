@@ -33,10 +33,12 @@
  * Trüge der Import ersatzweise das Konto des Planers ein, stünden dessen „Deine
  * Einträge" voll mit den Abwesenheiten der ganzen Versammlung.
  *
- * **Zuordnung.** Über die stabile Id, nicht über den Namen: Die App-Person
- * trägt `uuid5("person:<NWS-ID>")` (so vergibt sie `build-personen-sql.mjs`).
- * Damit trifft auch eine Namensdublette die richtige Person. Wer in der App
- * fehlt, wird gemeldet und übersprungen — nie geraten.
+ * **Zuordnung.** Über die stabile Id: Die App-Person trägt
+ * `uuid5("person:<NWS-ID>")` (so vergibt sie `build-personen-sql.mjs`). Damit
+ * trifft auch eine Namensdublette die richtige Person. Eine in der App von Hand
+ * angelegte Person trägt diese Id nicht; sie wird über den Namen gefunden, wenn
+ * er eindeutig ist (`personenFinder`). Wer in der App fehlt oder mehrdeutig
+ * ist, wird gemeldet und übersprungen — nie geraten.
  *
  * **Zweimal laufen lassen schadet nicht.** Vorhandene Zeilen werden an
  * (Person, von, bis) erkannt und übersprungen; das gilt auch für Einträge, die
@@ -55,7 +57,7 @@
  *     [--cong <congregation-id>] [--ab 2026-11-08] [--nws-gilt] [--trocken]
  *
  *   node scripts/abwesenheiten-importieren.mjs \
- *     [--daten C:\DATA\Claude\nws-export\MyData-decrypted] \
+ *     --daten C:\DATA\Claude\nws-export\MyData-decrypted \
  *     [--cong <congregation-id>] [--ab 2026-08-22] [--auch-unverfuegbar] [--trocken]
  *
  * `--nws-gilt` löscht, was der Export nicht führt (nur mit `--abwesenheiten`) —
@@ -89,7 +91,7 @@ import {
   versammlungHolen,
   zugangsdaten,
 } from './gemeinsam.mjs'
-import { abwesenheitenAusExport, csvLesen, docxDokument, exportNamensAufloeser, monatAusDateiname } from './nws-exporte.mjs'
+import { abwesenheitenAusExport, csvLesen, docxDokument, exportNamensAufloeser, monatAusDateiname, namensForm } from './nws-exporte.mjs'
 import { lebend, nameAufloeser, nurDatum, personIdAufloeser } from './nws-personen.mjs'
 import { uuid5 } from './wochenplanung-importieren.mjs'
 
@@ -165,6 +167,47 @@ export function verschmelzeZeitraeume(liste) {
     out.push({ ...z })
   }
   return out
+}
+
+/**
+ * **NWS-Referenz → App-Person.** Zuerst über die stabile Id (`personIdOf`).
+ * Trägt keine Person sie, zählt der Name — nur unter den App-Personen, deren Id
+ * zu keiner NWS-Person gehört (in der App angelegt), und nur, wenn NWS den
+ * Namen höchstens einmal führt. Sonst steht er in `mehrdeutig`.
+ *
+ * `nwsPersonen`: je Person `{ id (App-Id aus der NWS-Id), namen }`. Reine Funktion.
+ */
+export function personenFinder({ personIdOf, nameOf, appPersonen, nwsPersonen }) {
+  const schluessel = (text) => namensForm(text).toLowerCase()
+  const appIds = new Set(appPersonen.map((p) => p.id))
+  const nwsIds = new Set(nwsPersonen.map((p) => p.id))
+  const nachName = (liste) => {
+    const out = new Map()
+    for (const [name, id] of liste) {
+      const k = schluessel(name)
+      if (!k) continue
+      if (!out.has(k)) out.set(k, new Set())
+      out.get(k).add(id)
+    }
+    return out
+  }
+  const eigene = nachName(appPersonen.filter((p) => !nwsIds.has(p.id)).map((p) => [`${p.fn ?? ''} ${p.ln ?? ''}`, p.id]))
+  const inNws = nachName(nwsPersonen.flatMap((p) => p.namen.map((n) => [n, p.id])))
+  const mehrdeutig = new Set()
+  const finde = (ref) => {
+    const id = personIdOf(ref)
+    if (id && appIds.has(id)) return id
+    const name = nameOf(ref)
+    const k = schluessel(name ?? '')
+    const treffer = eigene.get(k)
+    if (!treffer) return id
+    if (treffer.size > 1 || (inNws.get(k)?.size ?? 0) > 1) {
+      mehrdeutig.add(name)
+      return id
+    }
+    return [...treffer][0]
+  }
+  return { finde, mehrdeutig }
 }
 
 /**
@@ -272,7 +315,7 @@ export function heuteISO(jetzt = new Date()) {
  * `sammleZeitraeume`, die Referenz ist die NWS-`PersonID` aus der Personenliste
  * (ein Name, den sie nicht trifft, bleibt als `?Name` stehen und wird gemeldet).
  * Dazu `gelistet`: jede App-Person, die der Export führt, auch ohne
- * Abwesenheit, und `beginn`: der erste Tag seines Monats — was davor endete,
+ * Abwesenheit, `refs`: alle Personen des Exports, und `beginn`: der erste Tag seines Monats — was davor endete,
  * nennt er nicht.
  */
 export function ausExport({ name, xml }, personenZeilen) {
@@ -287,6 +330,7 @@ export function ausExport({ name, xml }, personenZeilen) {
     zeitraeume: zeitraeume.map((z) => ({ ref: ref(z.name), von: z.von, bis: z.bis, herkunft: 'abwesend' })),
     personIdOf: (r) => (r.startsWith('?') ? null : uuid5(`person:${r}`)),
     nameOf: (r) => namen.get(r) ?? null,
+    refs: [...namen.keys()],
     gelistet: new Set(personen.map(idZu).filter(Boolean).map((id) => uuid5(`person:${id}`))),
     beginn: `${datum.jahr}-${String(datum.monat).padStart(2, '0')}-01`,
   }
@@ -308,8 +352,12 @@ export async function main(argv = process.argv.slice(2)) {
     console.error('--auch-eingetragene gehört zu --nws-gilt: Ohne es wird nichts gelöscht.')
     process.exit(2)
   }
+  const datenDir = typeof arg.daten === 'string' ? arg.daten : null
+  if (!exportDatei && !datenDir) {
+    console.error('Woher die Abwesenheiten kommen, muss dastehen: --abwesenheiten "<…Person Abwesenheiten….docx>" --personen "<Personen.csv>" oder --daten <ordner mit den NWS-Tabellen>.')
+    process.exit(2)
+  }
   const { url, key } = await zugangsdaten()
-  const datenDir = arg.daten || 'C:/DATA/Claude/nws-export/MyData-decrypted'
   appCodeBereit()
   const { aufbewahrtAb, VERTEILUNG_WOCHEN } = await import('../src/data/aufbewahrung.ts')
   const ab = nichtVorDerFrist(typeof arg.ab === 'string' ? arg.ab : heuteISO(), aufbewahrtAb(VERTEILUNG_WOCHEN))
@@ -319,11 +367,14 @@ export async function main(argv = process.argv.slice(2)) {
   // hieße, zwei Stände derselben Zeiträume nebeneinander zu legen.
   let zeitraeume, verdreht, personIdOf, nameOf, quellen
   let export_ = null
+  let nwsPersonen
   if (exportDatei) {
-    export_ = ausExport(
-      { name: path.basename(exportDatei), xml: docxDokument(exportDatei) },
-      csvLesen(fs.readFileSync(arg.personen, 'utf8')),
-    )
+    const personenZeilen = csvLesen(fs.readFileSync(arg.personen, 'utf8'))
+    export_ = ausExport({ name: path.basename(exportDatei), xml: docxDokument(exportDatei) }, personenZeilen)
+    nwsPersonen = personenZeilen.map((z) => ({
+      id: uuid5(`person:${String(z.PersonID ?? '').trim()}`),
+      namen: [`${z.FirstName ?? ''} ${z.LastName ?? ''}`, z.DisplayName ?? ''],
+    }))
     ;({ zeitraeume, personIdOf, nameOf } = export_)
     verdreht = zeitraeume.filter((z) => z.bis < z.von)
     zeitraeume = zeitraeume.filter((z) => z.bis >= z.von)
@@ -338,6 +389,7 @@ export async function main(argv = process.argv.slice(2)) {
     verdreht = gelesen.flatMap((q) => q.verdreht)
     personIdOf = personIdAufloeser(tabellen.persons)
     nameOf = nameAufloeser(tabellen.persons)
+    nwsPersonen = lebend(tabellen.persons).map((p) => ({ id: uuid5(`person:${p.ID}`), namen: [p.d || `${p.a ?? ''} ${p.b ?? ''}`] }))
     quellen = gelesen.length
   }
   const cong = (await versammlungHolen(rest, arg)).id
@@ -357,12 +409,16 @@ export async function main(argv = process.argv.slice(2)) {
       .map((r) => abwSchluessel(r.person_id, r.from_date, r.to_date)),
   )
 
-  const plan = planeImport(zeitraeume, vorhanden, appIds, personIdOf, ab)
+  const { finde, mehrdeutig } = personenFinder({ personIdOf, nameOf, appPersonen: personen, nwsPersonen })
+  const plan = planeImport(zeitraeume, vorhanden, appIds, finde, ab)
+  // Die Meldung gilt den Abwesenheiten — vor `gelistet`, das auch nach Personen ohne fragt.
+  const nichtZugeordnet = [...mehrdeutig].sort()
+  const gelistet = export_ && new Set([...export_.gelistet, ...export_.refs.map(finde)])
   // Das Fenster des Exports: ab seinem Monat, nie vor `ab`. Gezeigt wird alles,
   // was nur in der App steht; gelöscht nur mit --nws-gilt, und was jemand in der
   // App eingetragen hat, erst mit --auch-eingetragene.
   const fensterAb = export_ && ab < export_.beginn ? export_.beginn : ab
-  const entfernen = export_ ? nurInDerApp(vorhandenRows, plan.nws, export_.gelistet, fensterAb, { auchEingetragene: true }) : []
+  const entfernen = export_ ? nurInDerApp(vorhandenRows, plan.nws, gelistet, fensterAb, { auchEingetragene: true }) : []
 
   console.log(`NWS: ${zeitraeume.length} Zeiträume (${export_ ? 'Export' : `Quellen: ${quellen}`}).`)
   console.log(`App: ${personen.length} Personen, ${vorhanden.size} Abwesenheiten bis ${ab} oder später bereits gespeichert.`)
@@ -377,9 +433,14 @@ export async function main(argv = process.argv.slice(2)) {
     console.log(`! ${verdreht.length} Zeiträume mit „bis" vor „von" — übersprungen:`)
     for (const v of verdreht.slice(0, 5)) console.log(`    ${nameOf(v.ref) ?? v.ref}: ${v.von} → ${v.bis}`)
   }
-  if (plan.fehlende.length) {
-    console.log('\nNWS-Personen ohne App-Person (Personen neu importieren?):')
-    console.log(`  ${plan.fehlende.map((r) => nameOf(r) ?? `#${r}`).sort().join(', ')}`)
+  const ohneTreffer = plan.fehlende.map((r) => nameOf(r) ?? `#${r}`).filter((n) => !mehrdeutig.has(n))
+  if (ohneTreffer.length) {
+    console.log('\nNWS-Personen ohne App-Person (in der App anlegen und erneut laufen lassen):')
+    console.log(`  ${ohneTreffer.sort().join(', ')}`)
+  }
+  if (nichtZugeordnet.length) {
+    console.log('\n! Name mehrdeutig, nicht zugeordnet — die Abwesenheiten in der App eintragen:')
+    console.log(`  ${nichtZugeordnet.join(', ')}`)
   }
 
   for (const e of plan.neu.slice(0, 10)) {

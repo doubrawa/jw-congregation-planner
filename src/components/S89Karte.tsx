@@ -1,7 +1,6 @@
 import { useAppSelector } from '../app/context'
 import { Zeichen } from '../bausteine/Zeichen'
-import { versammlungsSprache } from '../i18n/langs'
-import { useT } from '../i18n/useT'
+import { aufgabenSprache, aufgabenTp, useT } from '../i18n/useT'
 import type { S89Payload } from '../data/types'
 
 /**
@@ -13,11 +12,15 @@ import type { S89Payload } from '../data/types'
  * unterscheiden, sonst zeigt das Papier etwas anderes als der Bildschirm.
  */
 export function S89Karte({ payload }: { payload: S89Payload }) {
-  const { t, tp } = useT()
+  const i18n = useT()
+  const { t } = i18n
+  const lang = useAppSelector((s) => s.lang)
   const congLang = useAppSelector((s) => s.congLang)
-  // Datum, Aufgabe und Punkt kommen über `tp` aus dem Programm — mit dessen
-  // `lang`; die Namen haben keine Sprache.
-  const programm = versammlungsSprache(congLang)
+  // Datum, Aufgabe und Punkt stehen in **einer** Sprache, mit deren `lang`: in
+  // der des Lesers, wenn die Aufgabe aus seiner Sprachvariante kommt, sonst in
+  // der der Versammlung. Die Namen haben keine Sprache.
+  const tp = aufgabenTp(payload, i18n)
+  const programm = aufgabenSprache(payload, lang, congLang)
   const rows: Array<[string, string, string?]> = [
     [t.s89Name, payload.name],
     ...(payload.partner ? ([[t.s89Partner, payload.partner]] as [string, string][]) : []),

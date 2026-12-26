@@ -10,6 +10,7 @@ import type { FsInstance, Person } from '../data/types'
 import { inAnzeigeZiffern } from '../i18n/anzeige-ziffern'
 import { useT } from '../i18n/useT'
 import { PersonZeile } from './PersonZeile'
+import { ortText } from '../i18n/translate'
 
 /**
  * **Die Treffpunkte der Woche** (Thema Predigtdienst; T121, Entwurf
@@ -101,11 +102,9 @@ function Treffpunkt({
       <span className="treff-zeit">{inAnzeigeZiffern(inst.time)}</span>
       <div className="treff-text">
         <div className="treff-titel">{treffpunktTitel(inst, state.groups, i18n)}</div>
-        {/* Der Ort ist Freitext, aber der Vorgabewert („Königreichssaal")
-            steht im Wörterbuch — ohne tu bliebe er als einziges Feld deutsch.
-            Freitext der Versammlung: eigene Schreibrichtung. */}
+        {/* Freitext der Versammlung: eigene Schreibrichtung. */}
         <div className="treff-ort" dir="auto">
-          {i18n.tu(inst.place)}
+          {ortText(inst.place, i18n.tu)}
         </div>
         {deine && <span className="treff-deine">{i18n.t.gbDeineGruppe}</span>}
         <BesuchsMarke woche={kennung} grp={inst.grp} />

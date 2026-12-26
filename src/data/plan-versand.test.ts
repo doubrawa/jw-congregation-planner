@@ -341,14 +341,18 @@ describe('Wem ein Platz genommen wurde, von dem er wusste', () => {
     expect(raus.map((z) => z.name)).toEqual(['A. Berg'])
   })
 
-  it('gemeldet, aber abgesagt: nichts — er hat den Platz selbst abgegeben', () => {
+  it('gemeldet, aber abgesagt: still — nur die Tagebuchzeile geht, keine Nachricht', () => {
     const nachher = woche(zusammenkunft([punkt('Bibellesung', 'C. Dorn')]))
     const raus = entzug({
       nachher,
       confirmations: { [KEY_ERSTER]: 'verhindert' },
       sentLog: gemeldet(KEY_ERSTER, 'A. Berg'),
     })
-    expect(raus).toEqual([])
+    expect(raus).toEqual([expect.objectContaining({ name: 'A. Berg', still: true })])
+    // Gegenprobe: Ohne Absage erfährt er es.
+    const offen = entzug({ nachher, confirmations: {}, sentLog: gemeldet(KEY_ERSTER, 'A. Berg') })
+    expect(offen).toHaveLength(1)
+    expect(offen[0]).not.toHaveProperty('still')
   })
 
   it('gemeldet war ein anderer: nichts — der jetzige Inhaber weiß noch nicht von dem Platz', () => {

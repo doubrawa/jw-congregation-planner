@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   buildFsWeeks,
   fsAddInst,
@@ -309,6 +309,12 @@ describe('fs-Wochenbearbeitung (Planen)', () => {
 })
 
 describe('fsAutoAssign (Treffpunkt-Leiter automatisch)', () => {
+  // Die Uhr steht vor der Testwoche: Für Gewesenes gelten eigene Regeln.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 7, 8, 0))
+  })
+  afterEach(() => vi.useRealTimers())
   it('besetzt offene Leiter ausgewogen mit qualifizierten Personen', () => {
     const week = [inst({ id: 'a', wd: 1 }), inst({ id: 'b', wd: 3 })]
     const persons = [tpLeader({ id: 'p1', fn: 'Anton' }), tpLeader({ id: 'p2', fn: 'Bernd' })]
@@ -699,8 +705,11 @@ describe('fsVerwaisteZusagen — wann eine Treffpunkt-Zusage verfällt', () => {
     expect(fsVerwaisteZusagen([alt], [{ ...alt, leader: 'Bernd Muster' }], MONTAG)).toEqual([SCHLUESSEL])
   })
 
-  it('war der Platz vorher offen, gibt es nichts abzuräumen', () => {
-    expect(fsVerwaisteZusagen([inst({ id: 'a', wd: 6, leader: '' })], [anton()], MONTAG)).toEqual([])
+  it('war der Platz vorher offen, gehört eine Zusage, die dort noch liegt, niemandem', () => {
+    const offen = inst({ id: 'a', wd: 6, leader: '' })
+    expect(fsVerwaisteZusagen([offen], [anton()], MONTAG)).toEqual([fsTaskKey(MONTAG, 'a')])
+    // Bleibt er offen, geschieht nichts.
+    expect(fsVerwaisteZusagen([offen], [{ ...offen, time: '15:00' }], MONTAG)).toEqual([])
   })
 
   it('über mehrere Wochen: nur die geänderte, unter ihrem eigenen Montag', () => {
@@ -847,5 +856,26 @@ describe('fsKonfliktVon — ein Konflikt trifft die Treffpunkte seines Tages', (
   it('ein offener Treffpunkt steht in keinem Konflikt', () => {
     const offen = inst({ wd: 6, leader: '' })
     expect(fsKonfliktVon([{ kind: 'fsDouble', name: '', kennung: 'name:', wd: 6, count: 2 }])(offen)).toBeUndefined()
+  })
+})
+
+describe('„Automatisch" lässt gewesene Tage aus', () => {
+  afterEach(() => vi.useRealTimers())
+  const woche = () => [inst({ id: 'mo', wd: 1 }), inst({ id: 'fr', wd: 5 }), inst({ id: 'sa', wd: 6 })]
+  const leiter = () => [tpLeader({ id: 'p1', fn: 'Anton' }), tpLeader({ id: 'p2', fn: 'Bernd' })]
+
+  it('am Freitag besetzt sie Freitag und Samstag, nicht den Montag — und meldet ihn nicht als offen', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 11, 8, 0))
+    const { fsWeeks } = fsAutoAssign([woche()], 0, leiter(), null, [], '2026-09-07')
+    expect(fsWeeks[0]!.map((i) => Boolean(i.leader))).toEqual([false, true, true])
+    expect(fsAutoAssign([woche()], 0, [], null, [], '2026-09-07').offen).toEqual(['fr', 'sa'])
+  })
+
+  it('vor der Woche besetzt sie alle drei', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 6, 8, 0))
+    const { fsWeeks } = fsAutoAssign([woche()], 0, leiter(), null, [], '2026-09-07')
+    expect(fsWeeks[0]!.every((i) => i.leader)).toBe(true)
   })
 })

@@ -399,6 +399,11 @@ export interface AppState {
   /** Ein Schreibvorgang ist fehlgeschlagen — das Banner steht, bis man neu lädt oder es schließt (T187). */
   speicherFehler: boolean
   /**
+   * Namen ohne Konto, denen ein Platz genommen wurde: Der Planer muss es ihnen
+   * selbst sagen. Die Leiste steht, bis er sie schließt.
+   */
+  bescheidSagen: readonly string[]
+  /**
    * **Heute ausgeschaltete Bereiche** (T226): Person → Bereich → wann und mit
    * welchem Tag (`bereicheWegMerken`). Geht derselbe Bereich am selben Tag
    * wieder an, gilt sein alter Tag (`bereicheSeit`) — ein versehentliches Aus
@@ -662,6 +667,7 @@ export type AppAction =
   | { type: 'fsAutoAssign'; onlyGroup: string | null } // Treffpunkt-Leiter der aktuellen Woche automatisch besetzen
   | { type: 'fsInstUpdate'; wi: number; id: string; patch: Partial<Pick<FsInstance, 'time' | 'place'>> }
   | { type: 'fsInstRemove'; wi: number; id: string }
+  | { type: 'fsInstZurueck'; woche: string; inst: FsInstance } // „Rückgängig" nach dem Entfernen
   | { type: 'fsInstAdd'; inst: FsInstance }
   // Treffpunkte-Grundplan (Predigtdienst › Planen › Grundplan). Eine neue Regel
   // bringt alles mit, was ihr Blatt gefragt hat (`neueRegel`).
@@ -693,6 +699,8 @@ export type AppAction =
   // Ein Schreibvorgang schlug fehl (T187): Banner mit „Neu laden" statt Toast.
   | { type: 'speicherFehler' }
   | { type: 'speicherFehlerWeg' }
+  | { type: 'bescheidSagen'; namen: readonly string[] }
+  | { type: 'bescheidSagenWeg' }
   | { type: 'tauschAngefragt'; anfrage: TauschAnfrage }
   | { type: 'tauschWeg'; id: string } // zurückgezogen, abgelehnt oder nicht mehr gültig
   /**
@@ -805,7 +813,14 @@ export type AppAction =
  *   jeden — als letzte Nachricht vor dem Ende seines Kontos. Die Zusagen
  *   dieser Plätze räumt die Aktion selbst ab.
  */
-export const OHNE_ENTZUG: ReadonlySet<AppAction['type']> = new Set(['hydrate', 'getauscht', 'removePerson'])
+export const OHNE_ENTZUG: ReadonlySet<AppAction['type']> = new Set([
+  'hydrate',
+  'getauscht',
+  'removePerson',
+  // Übernehmen erledigt der Server; wer übernimmt, darf keinen Entzug melden.
+  'takeSubstitute',
+  'platzUebernehmen',
+])
 
 export interface AppContextValue {
   state: AppState

@@ -187,6 +187,12 @@ describe('Die Aufgaben: die nächste groß, die übrigen je eine Zeile', () => {
     fireEvent.click(knopf(container.querySelector('.aufgabe-karte'), t.s89Kurz)!)
     expect(dispatch).toHaveBeenCalledWith({ type: 'openS89', payload: S89 })
   })
+
+  it('aus der Sprachvariante nimmt das S-89 die Sprache des Lesers mit', () => {
+    const { container, dispatch } = zeige({ myTasks: [task({ id: 'T1', s89: S89, lesersprache: true })] })
+    fireEvent.click(knopf(container.querySelector('.aufgabe-karte'), t.s89Kurz)!)
+    expect(dispatch).toHaveBeenCalledWith({ type: 'openS89', payload: { ...S89, lesersprache: true } })
+  })
 })
 
 /**

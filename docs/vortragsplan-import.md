@@ -36,7 +36,7 @@ Ein Beispiel liegt daneben: [vortragsplan-beispiel.xml](vortragsplan-beispiel.xm
 | --- | --- | --- |
 | `<vortragsplan>` | ja | Wurzel der Datei. |
 | `version` | ja | `1`. Eine andere Version weist die App ab. |
-| `von`, `bis` | nein | Zeitraum, den die Datei abdeckt (`JJJJ-MM-TT`). Siehe „Was entfällt". Ohne Angabe gilt der erste bis letzte Vortrag. |
+| `von`, `bis` | nein | Zeitraum, den die Datei abdeckt (`JJJJ-MM-TT`). Siehe „Was entfällt". |
 | `<vortrag>` | — | Ein öffentlicher Vortrag. Beliebig viele. |
 | `datum` | ja | Tag des Vortrags (`JJJJ-MM-TT`). Die App ordnet ihn der Woche Montag bis Sonntag zu, in der er liegt. |
 | `<redner>` | ja | Name des Redners. |
@@ -46,7 +46,8 @@ Ein Beispiel liegt daneben: [vortragsplan-beispiel.xml](vortragsplan-beispiel.xm
 | `<lied>` | nein | Nummer des Lieds vor dem Vortrag, bis zu drei Ziffern. |
 
 Kodierung: UTF-8. Eine andere Kodierung geht, wenn die XML-Deklaration sie nennt
-(`encoding="windows-1252"`). Namensräume sind erlaubt, die App liest die
+(`encoding="windows-1252"`). Eine Datei, die kein gültiges UTF-8 ist und keine
+andere Kodierung nennt, liest die App als windows-1252. Namensräume sind erlaubt, die App liest die
 lokalen Namen.
 
 ## Regeln beim Übernehmen
@@ -63,19 +64,24 @@ lokalen Namen.
 - **Vorträge, deren Tag vorbei ist,** bleiben unberührt. Die Datei darf sie
   enthalten.
 - **Sonderwochen** bleiben unberührt: Besuch des Kreisaufsehers, Kongress,
-  Gedächtnismahl am Wochenende, eine ausgefallene Zusammenkunft. Die Vorschau
-  nennt sie.
+  Gedächtnismahl am Wochenende, eine ausgefallene Zusammenkunft — auch bei
+  Wochen, für die der Anlass erst vorgemerkt ist. Die Vorschau nennt sie.
 - **Das Planungsprogramm ist führend.** Ein erneuter Import überschreibt, was in
   der App am Vortrag geändert wurde.
 - **Was entfällt:** Steht im Zeitraum der Datei (`von` bis `bis`) in der App ein
   Vortrag, den die Datei nicht mehr nennt, wird er entfernt. Maßgeblich ist der
   Tag der Zusammenkunft am Wochenende, nicht die Woche: Eine Datei bis Montag,
   30. November, lässt den Vortrag vom Sonntag, 6. Dezember, stehen. Wer nur
-  einen Monat ausgibt, ändert also nur diesen Monat.
+  einen Monat ausgibt, ändert also nur diesen Monat. Ein Vortrag außerhalb
+  eines angegebenen Zeitraums wird übernommen, dehnt ihn aber nicht. Fehlt
+  `von` oder `bis`, kommt das Ende aus den Vorträgen: aus dem größten Block, in
+  dem keine zwei Vorträge mehr als acht Wochen auseinanderliegen. Die Vorschau
+  zeigt den Zeitraum.
 - **Fehlerhafte Vorträge** (Datum ungültig, Redner fehlt, Gastredner ohne
   Versammlung, Lied keine Nummer) übernimmt die App nicht; die Vorschau nennt
   sie mit ihrem Datum. Ihre Woche bleibt, wie sie ist — ein Fehler in der Datei
-  ist keine Absage. Der Rest der Datei wird trotzdem übernommen.
+  ist keine Absage. Ist ein **Datum** ungültig, ist die Woche unbekannt: Dann
+  entfällt gar nichts. Der Rest der Datei wird trotzdem übernommen.
 
 Vor dem Übernehmen zeigt die App eine Vorschau: neu, geändert, unverändert,
 entfällt, nicht übernommen. Erst „Übernehmen" schreibt.

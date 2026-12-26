@@ -30,6 +30,7 @@ import { termineDieserWoche, type Termin } from './diese-woche'
 import { PlanungsKarte } from './PlanungsKarte'
 import { ZumVormerken } from './ZumVormerken'
 import './dashboard.css'
+import { ortText } from '../i18n/translate'
 
 /** So viele Zeilen stehen unter der großen Karte, bis man alle aufklappt. */
 const WEITERE_AUFGABEN = 3
@@ -224,16 +225,12 @@ function DieseWoche({ termine }: { termine: readonly Termin[] }) {
   const i18n = useT()
   const { t } = i18n
   const kurz = datumsFormat(state.lang, 'wochentagZahl')
+  const mitOrt = (titel: string, ort: string): string => [titel, ortText(ort, i18n.tu)].filter(Boolean).join(' · ')
   const was = (termin: Termin): string => {
     if (termin.art === 'zusammenkunft') {
-      const name = zusammenkunftName(termin.week, termin.tab, t)
-      const ort = ortDerZusammenkunft(termin.week, termin.tab)
-      return ort ? `${name} · ${i18n.tu(ort)}` : name
+      return mitOrt(zusammenkunftName(termin.week, termin.tab, t), ortDerZusammenkunft(termin.week, termin.tab))
     }
-    const titel = treffpunktTitel(termin.inst, state.groups, i18n)
-    // Der Ort durch `tu` wie im Programm: Der Vorgabewert („Königreichssaal")
-    // steht im Wörterbuch und blieb hier als einziges Wort deutsch.
-    return termin.inst.place ? `${titel} · ${i18n.tu(termin.inst.place)}` : titel
+    return mitOrt(treffpunktTitel(termin.inst, state.groups, i18n), termin.inst.place)
   }
   return (
     <section className="start-woche">

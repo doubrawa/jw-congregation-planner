@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildAbsences } from './absence'
 import { emptyQualifications, serviceQualKey } from './helpers'
-import { offenePlaetze, planGesendet, platzAuswahl } from './offene-plaetze'
+import { gesendeteWochen, offenePlaetze, platzAuswahl } from './offene-plaetze'
 import { montagNach } from './meeting-dates'
 import { sentKey } from './planung/schluessel'
 import { helferKey, punktKey, ratgeberKey } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
@@ -166,7 +166,7 @@ describe('offenePlaetze — was angeboten wird', () => {
   })
 })
 
-describe('planGesendet', () => {
+describe('gesendeteWochen', () => {
   it('offenePlaetze liest das Tagebuch einmal, nicht je Woche (16.10.2026)', () => {
     // Bis dahin lief für jede geladene Woche ein Durchlauf über das ganze
     // Tagebuch — bei 52 Wochen und bis zu 3120 Einträgen 41 bis 112 ms je
@@ -187,9 +187,9 @@ describe('planGesendet', () => {
   })
 
   it('liest nur die Zusammenkünfte der Woche', () => {
-    expect(planGesendet(GESENDET, MONTAG)).toBe(true)
-    expect(planGesendet(GESENDET, '2026-09-14')).toBe(false)
-    expect(planGesendet({ [`fs|${MONTAG}|i1 X`]: 'z' }, MONTAG)).toBe(false)
+    expect(gesendeteWochen(GESENDET).has(MONTAG)).toBe(true)
+    expect(gesendeteWochen(GESENDET).has('2026-09-14')).toBe(false)
+    expect(gesendeteWochen({ [`fs|${MONTAG}|i1 X`]: 'z' }).has(MONTAG)).toBe(false)
   })
 })
 

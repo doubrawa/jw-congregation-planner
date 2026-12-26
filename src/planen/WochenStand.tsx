@@ -3,7 +3,8 @@ import { useApp } from '../app/context'
 import { useAbwesend } from '../app/useAbwesend'
 import { useDienste } from '../app/useDienste'
 import { useKalendertag } from '../app/useKalendertag'
-import { SatzMitNamen } from '../bausteine/Name'
+import { AufgabeText } from '../aufgaben/AufgabeText'
+import { Name, SatzMitNamen } from '../bausteine/Name'
 import type { Satz } from '../bausteine/satz-mit'
 import { Saal } from '../bausteine/Saal'
 import { Spur } from '../bausteine/Spur'
@@ -12,16 +13,18 @@ import { wochentagDer } from '../components/datum-anzeige'
 import { engpaesse } from '../data/bedarf'
 import { istAusgefallen } from '../data/helpers'
 import { fromIso } from '../data/meeting-dates'
+import { platzAuswahl } from '../data/offene-plaetze'
 import type { Conflict, ConflictKind } from '../data/planung/konflikte'
 import { openSlotLabels } from '../data/planung/offen'
 import { besetztVon, besetzung, saalLagen, type PlatzLage } from '../data/saal'
 import type { MeetingKey, Week } from '../data/types'
+import { type ZusagePlatz, zusagenDerWoche } from '../data/zusagen'
 import { inAnzeigeZiffern } from '../i18n/anzeige-ziffern'
 import type { Dict } from '../i18n/ui'
 import { besetzungText, fill, useT } from '../i18n/useT'
 import { bereichsName } from '../personen/priv-label'
 import { spurDerWoche, zahlenDerWoche } from './plan-spur'
-import { LAGE_KLASSE } from './platz-anzeige'
+import { LAGE_KLASSE, problemGrund } from './platz-anzeige'
 import { konfliktJeZusammenkunft, useKonflikte } from './useKonflikte'
 
 /**
@@ -83,7 +86,7 @@ const LEGENDE: ReadonlyArray<readonly [PlatzLage, 'zusageBestaetigt' | 'zusageWa
  * **Die Besetzung der Zusammenkunft** (T121, Entwurf `GPlanen`): der Saal —
  * voll zugesagt, blass wartend, rot ein Problem, gestrichelt offen —, die Zahl,
  * die Legende und darunter, was zu klären ist: wer abwesend oder doppelt
- * eingeteilt ist, was mangels Leuten nicht besetzbar ist, was noch offen ist.
+ * eingeteilt ist oder abgesagt hat, was mangels Leuten nicht besetzbar ist, was noch offen ist.
  *
  * Steht an der Stelle der früheren Banner (Konflikte, nicht besetzbar, offene
  * Zuteilungen) und ihrer Legende; deren Zahlen und Sätze bleiben dieselben.
@@ -94,7 +97,9 @@ export function BesetzungKarte({ tab, tpw, sprache }: { tab: MeetingKey; tpw: (s
   const abwesend = useAbwesend()
   const konflikte = useKonflikte(tab)
   const week = state.weeks[state.week]
-  const { confirmations, persoenlich, persons } = state
+  const { confirmations, persoenlich, persons, sentLog, nachrichten } = state
+  const zeiten = state.congregation.times
+  const tag = useKalendertag()
   // Alphabetisch: Offene Plätze und Engpässe nennen die Dienste der Reihe nach.
   const dienste = useDienste()
   /*
@@ -113,6 +118,29 @@ export function BesetzungKarte({ tab, tpw, sprache }: { tab: MeetingKey; tpw: (s
   const engpass = useMemo(
     () => (da ? engpaesse(da[tab], dienste, persons, abwesend, state.week, tab) : []),
     [da, tab, dienste, persons, abwesend, state.week],
+  )
+  /*
+   * Die Absagen, die kein Konflikt schon nennt — aus derselben Aufzählung wie
+   * „Zu klären" in den Zusagen der Woche (`zusagenDerWoche`): Was vorbei ist,
+   * fehlt dort wie in der Zahl der Wochenkarte, und wer ersetzt ist, hat keine
+   * Absage mehr.
+   */
+  const absagen = useMemo(
+    () =>
+      da
+        ? zusagenDerWoche({
+            week: da,
+            services: dienste,
+            confirmations,
+            sentLog,
+            persoenlich,
+            nachrichten,
+            zeiten,
+            konfliktVon: (art, slot, key) => (art === tab ? konflikte.von(slot, key) : undefined),
+            heute: fromIso(tag),
+          }).filter((p) => p.tab === tab && p.lage === 'problem' && !p.konflikt)
+        : [],
+    [da, tab, dienste, confirmations, sentLog, persoenlich, nachrichten, zeiten, konflikte, tag],
   )
   if (!b || !da) return null
 
@@ -136,13 +164,16 @@ export function BesetzungKarte({ tab, tpw, sprache }: { tab: MeetingKey; tpw: (s
           </li>
         ))}
       </ul>
-      {(konfliktListe.length > 0 || engpass.length > 0 || offenGesamt > 0) && (
+      {(konfliktListe.length > 0 || absagen.length > 0 || engpass.length > 0 || offenGesamt > 0) && (
         <ul className="klaeren" aria-label={t.zuKlaeren}>
           {konfliktListe.map((c, i) => (
             <li key={`k${i}`} className="klaeren-zeile is-problem" data-art="konflikt">
               <span className="platz-punkt" aria-hidden="true" />
               <KonfliktSatz c={c} week={da} t={t} />
             </li>
+          ))}
+          {absagen.map((p) => (
+            <AbsageZeile key={p.key} platz={p} />
           ))}
           {engpass.map((e) => (
             <li key={`e${e.key}`} className="klaeren-zeile is-problem" data-art="engpass">
@@ -181,6 +212,43 @@ export function BesetzungKarte({ tab, tpw, sprache }: { tab: MeetingKey; tpw: (s
         </ul>
       )}
     </section>
+  )
+}
+
+/**
+ * **Eine Absage unter „Zu klären"**: wer, welche Aufgabe, und „Zuteilen", das
+ * den Platz gleich im Zuteilen-Blatt öffnet — Wortlaut und Grund wie in den
+ * Zusagen der Woche (`problemGrund`).
+ */
+function AbsageZeile({ platz }: { platz: ZusagePlatz }) {
+  const { state, dispatch } = useApp()
+  const { t } = useT()
+  const dienste = useDienste()
+  const name = platz.slot.name
+  const sel = platzAuswahl(state.weeks, dienste, platz.key)
+  return (
+    <li className="klaeren-zeile is-problem" data-art="absage">
+      <span className="platz-punkt" aria-hidden="true" />
+      <span>
+        <span dir="auto">
+          <Name>{name}</Name>
+        </span>
+        <span className="klaeren-wo">
+          <AufgabeText task={platz.aufgabe()} />
+          {` · ${problemGrund(undefined, t, platz.hilfsdienst ? t.spurErsatzGesucht : undefined)}`}
+        </span>
+      </span>
+      {sel && (
+        <button
+          type="button"
+          className="knopf-pille"
+          aria-label={`${name}: ${t.spurZuteilen}`}
+          onClick={() => dispatch({ type: 'openSlot', sel })}
+        >
+          {t.spurZuteilen}
+        </button>
+      )}
+    </li>
   )
 }
 

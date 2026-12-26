@@ -38,8 +38,9 @@
  *    alle verteilt wäre, die ihn in dieser Zusammenkunft hätten haben können:
  *    die den Bereich haben, da sind, schon dabei sind und nicht auf einem
  *    festen Platz stehen (`grundlage`) — und den Bereich da schon hatten
- *    (`Person.privSeit`). Eine Einteilung in einem Bereich, den die Person
- *    nicht hat, zählt nicht gegen sie.
+ *    (`Person.privSeit`). Verglichen wird damit nur, was sie ab diesem Tag
+ *    hatte; eine Einteilung davor oder in einem Bereich, den sie nicht hat,
+ *    zählt nicht gegen sie.
  *  - **Hilfsdienste** vergibt die Automatik nach der Gesamtlast (`byTotal`):
  *    Wer viele Aufgaben hat, bekommt weniger. Verglichen wird dort deshalb die
  *    Summe aus Aufgaben und Hilfsdiensten.
@@ -62,9 +63,9 @@ import { schluesselTeile } from '../../supabase/functions/_shared/aufgaben-schlu
 import { istAbwesend, type AbsenceSet } from './absence'
 import { KEINE_EINSCHRAENKUNGEN, warZugelassen } from './einschraenkungen'
 import { reihumGeplant } from './gedaechtnismahl'
-import { idAufloeser, isQualified, isSpeakerRole, istArt, istAusgefallen, MEETING_TABS, qualifiziertSeit } from './helpers'
+import { idAufloeser, isGuestRole, isQualified, isSpeakerRole, istArt, istAusgefallen, MEETING_TABS, qualifiziertSeit } from './helpers'
 import { meetingOffset, montagVon, tagNach, versatzAbMontag, wochenZwischen } from './meeting-dates'
-import { allePlaetze, platzKey, platzMitZusage, type Platz } from './plaetze'
+import { allePlaetze, leerVorOrt, platzKey, platzMitZusage, type Platz } from './plaetze'
 import { folgtDemVorsitzIn, vorsitzPlatz } from './planung/vorsitz'
 import { bereichVon } from './planung/zuteilen'
 import type { Absage, Einschraenkungen, FsInstance, Group, Gruppenbesuch, MeetingKey, MeetingTimes, Person, Service, Week } from './types'
@@ -161,7 +162,10 @@ export type Erwartung = ReadonlyMap<string, ReadonlyMap<string, number>>
 export interface Grundlage {
   fenster: Zeitfenster
   einteilungen: Einteilung[]
-  /** Besetzte, gezählte Plätze je Bereich. */
+  /**
+   * Besetzte, gezählte Plätze je Bereich — bei einem Bereich, den niemand hat,
+   * auch die offenen: Er bliebe sonst unsichtbar, obwohl er am dringendsten fehlt.
+   */
   plaetze: ReadonlyMap<string, number>
   /** Zusammenkünfte, die im Zeitraum stattfanden. */
   zusammenkuenfte: number
@@ -331,9 +335,10 @@ export function grundlage(eingabe: {
 
   /**
    * Die gezählten Plätze einer Zusammenkunft, die stattfindet, nach `ziel` —
-   * zurück kommt, wer dort auf einem Platz steht, der nicht zählt.
+   * zurück kommt, wer dort auf einem Platz steht, der nicht zählt. Nach
+   * `offen` die Bereiche der Plätze, die noch jemand besetzen müsste.
    */
-  const zaehlen = (week: Week, wi: number, tab: MeetingKey, ziel: Einteilung[]): Set<string> => {
+  const zaehlen = (week: Week, wi: number, tab: MeetingKey, ziel: Einteilung[], offen?: string[]): Set<string> => {
     const meeting = week[tab]
     const vorsitzSlot = vorsitzPlatz(meeting)
     const vorsitz: VorsitzDerZusammenkunft = { pid: wer(vorsitzSlot), key: null }
@@ -350,6 +355,7 @@ export function grundlage(eingabe: {
       const bereich = bereichVon(platz) ?? null
       const folgt = platz.art === 'programm' && folgtDemVorsitzIn(meeting, platz.section, platz.slot)
       platzJeSchluessel.set(key, { bereich, vorsitz: folgt ? vorsitz : null })
+      if (bereich && !platz.slot?.name && !leerVorOrt(meeting, platz) && !isGuestRole(platz.slot?.rolle)) offen?.push(bereich)
       if (!platzMitZusage(platz)) continue
       const pid = wer(platz.slot)
       // Was dem Vorsitz folgt und der Vorsitzende selbst hat, kam mit dem Vorsitz.
@@ -360,6 +366,7 @@ export function grundlage(eingabe: {
   }
 
   const einteilungen: Einteilung[] = []
+  const offen: string[] = []
   for (const wi of fenster.wochen) {
     const week = weeks[wi]
     if (!week) continue
@@ -374,7 +381,7 @@ export function grundlage(eingabe: {
       // Redner), kann in dieser Zusammenkunft nichts anderes übernehmen — von
       // ihm wird dort nichts erwartet (Jahresprobe: Der feste Leiter „wartete
       // lange" auf den Vorsitz am Wochenende).
-      const fest = zaehlen(week, wi, tab, hier)
+      const fest = zaehlen(week, wi, tab, hier, offen)
       einteilungen.push(...hier)
       const frei: Person[] = []
       for (const p of persons) {
@@ -398,6 +405,7 @@ export function grundlage(eingabe: {
   }
   const plaetze = new Map<string, number>()
   for (const e of einteilungen) if (e.bereich) plaetze.set(e.bereich, (plaetze.get(e.bereich) ?? 0) + 1)
+  for (const bereich of offen) if (!persons.some((p) => isQualified(p, bereich))) plaetze.set(bereich, (plaetze.get(bereich) ?? 0) + 1)
 
   // Ab der laufenden Woche, was schon eingeteilt ist — nach derselben Regel.
   const geplant: Einteilung[] = []
@@ -507,9 +515,9 @@ export function verteilung(g: Grundlage, persons: readonly Person[], vergleich: 
     if (!dabei) continue
     let n = 0
     for (const e of jePerson.get(p.id) ?? []) {
-      // Eine Einteilung in einem Bereich, den die Person nicht hat, zählt nicht
-      // gegen ihre Erwartung — die Person zeigt sie hinten (`personBild`).
-      if (!e.bereich || !isQualified(p, e.bereich) || !gehoertZumVergleich(e.bereich, vergleich)) continue
+      // Ist und Erwartung zählen ab demselben Tag. Eine Einteilung in einem
+      // Bereich, den die Person nicht hat, zeigt `personBild` hinten.
+      if (!e.bereich || !gehoertZumVergleich(e.bereich, vergleich) || !hatBereichAm(p, e.bereich, e.start)) continue
       n++
     }
     let summe = 0
@@ -951,7 +959,7 @@ function feldArt(hier: readonly Einteilung[], abgesagt: boolean, abwesend: boole
 
 export interface PersonBild {
   pid: string
-  /** Aufgaben in den eigenen Bereichen — so, wie „Zu oft, zu selten" sie zählt. */
+  /** Aufgaben in den eigenen Bereichen, jeder ab seinem Tag — so, wie „Zu oft, zu selten" sie zählt. */
   aufgaben: number
   erwartetAufgaben: number
   hilfsdienste: number
@@ -961,8 +969,9 @@ export interface PersonBild {
   absagen: number
   /**
    * Je Bereich der Person — und je Bereich, in dem sie ohne ihn eingeteilt war
-   * (`hat: false`): wie oft, wie oft erwartet, das letzte Mal (Montag, ISO) und
-   * wie viele Wochen das vor der laufenden war.
+   * (`hat: false`): wie oft (beim eigenen Bereich ab seinem Tag, wie die
+   * Erwartung), wie oft erwartet, das letzte Mal (Montag, ISO) und wie viele
+   * Wochen das vor der laufenden war.
    */
   bereiche: { bereich: string; hat: boolean; n: number; erwartet: number; zuletzt: string | null; vorWochen: number | null }[]
   /**
@@ -995,10 +1004,11 @@ export function personBild(
     .map((bereich) => {
       const hier = eigene.filter((e) => e.bereich === bereich)
       const zuletzt = hier.reduce<string | null>((z, e) => (z === null || e.start > z ? e.start : z), null)
+      const hat = isQualified(p, bereich)
       return {
         bereich,
-        hat: isQualified(p, bereich),
-        n: hier.length,
+        hat,
+        n: hat ? hier.filter((e) => hatBereichAm(p, bereich, e.start)).length : hier.length,
         erwartet: erwartetVon(g, bereich, pid),
         zuletzt,
         vorWochen: zuletzt ? wochenZwischen(zuletzt, g.fenster.bis) : null,

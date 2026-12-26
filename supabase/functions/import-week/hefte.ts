@@ -40,7 +40,8 @@ export type Holen = (url: string) => Promise<string>
  * `url === null` heißt: **es gibt keine Seite** — die Woche des
  * Gedächtnismahls, die das Heft auslässt (siehe gedaechtnismahl.ts). `mem`
  * trägt das Datum des Mahls, sobald es in diese Woche fällt; das gilt auch für
- * Wochen, die ganz normal eine Seite haben (Mahl am Wochenende).
+ * Wochen, die ganz normal eine Seite haben (Mahl am Wochenende). Ohne Seite
+ * und ohne `mem` ließ sich das Datum nicht lesen (`mitLueckenWochen`).
  */
 export interface Wocheneintrag {
   start: Date
@@ -71,7 +72,7 @@ async function mitGedaechtnismahl(holen: Holen, slug: string, seite: string, woc
   try {
     mem = gedaechtnismahlDatum(await holen(BASE + pfad), jahr)
   } catch {
-    return // Seite nicht abrufbar: dann eben ohne — der Import bricht deswegen nicht ab
+    return // Seite nicht abrufbar: Der Import bricht nicht ab, die fehlende Woche füllt `mitLueckenWochen`
   }
   if (!mem) return
 
@@ -82,6 +83,24 @@ async function mitGedaechtnismahl(holen: Holen, slug: string, seite: string, woc
     return
   }
   wochen.push({ start: new Date(`${montag}T00:00:00Z`), url: null, mem })
+}
+
+/**
+ * **Fehlt zwischen zwei Wochenseiten genau eine Woche, steht sie trotzdem in
+ * der Liste** — ohne Seite. Das ist die Woche des Gedächtnismahls, deren Datum
+ * sich nicht lesen ließ (Leseprogramm-Seite antwortet nicht oder schreibt
+ * anders). Übersprungen käme sie nie wieder: Die App sucht nach der spätesten
+ * geladenen Woche.
+ *
+ * Nur eine einzelne: Fehlen mehrere, fehlt eine ganze Ausgabe, und deren
+ * Wochen haben ein Programm, das eine leere Woche nicht ersetzen darf.
+ */
+function mitLueckenWochen(wochen: Wocheneintrag[]): Wocheneintrag[] {
+  return wochen.flatMap((woche, i) => {
+    const davor = wochen[i - 1]
+    const fehltEine = davor && woche.start.getTime() - davor.start.getTime() === 14 * 864e5
+    return fehltEine ? [{ start: new Date(woche.start.getTime() - 7 * 864e5), url: null }, woche] : [woche]
+  })
 }
 
 /**
@@ -164,7 +183,7 @@ export async function discoverWeeks(holen: Holen, ab = new Date(), heute = new D
   }
   weeks.sort((a, b) => a.start.getTime() - b.start.getTime())
   // Die Ausgabe der Frist beginnt vor ihr — was davor liegt, liefert die Suche nicht.
-  return weeks.filter((w) => w.start >= frist)
+  return mitLueckenWochen(weeks).filter((w) => w.start >= frist)
 }
 
 /**

@@ -15,6 +15,7 @@ import { emptyQualifications } from '../data/helpers'
 import { darfAbwesenheitBearbeiten, darfPersonEntfernen } from '../data/rechte'
 import type { Member, Person } from '../data/types'
 import { dict } from '../i18n/ui'
+import { PlanerNotizBlatt } from './PlanerNotiz'
 
 /**
  * **Der Planer pflegt die Personen** — und die Planer-Notiz.
@@ -220,5 +221,32 @@ describe('Wer welche Person entfernen und wessen Abwesenheiten er pflegen darf',
     expect(darfAbwesenheitBearbeiten(quelle({ admin: true, zuteiler: false }), ANNA.id)).toBe(true)
     expect(darfAbwesenheitBearbeiten(quelle({ admin: false, zuteiler: false }, BERND.id), ANNA.id)).toBe(false)
     expect(darfAbwesenheitBearbeiten(quelle({ admin: false, zuteiler: false }, BERND.id), BERND.id)).toBe(true)
+  })
+})
+
+describe('Die Notiz ändert inzwischen ein anderer', () => {
+  function offen() {
+    const dispatch = vi.fn()
+    const mit = (notiz: string) => (
+      <Buehne state={zustand({ ...PLANER, planerNotizen: { [BERND.id]: notiz } })} dispatch={dispatch}>
+        <PlanerNotizBlatt person={BERND} onClose={() => {}} />
+      </Buehne>
+    )
+    const r = render(mit('alt'))
+    r.rerender(mit('neu vom anderen Planer'))
+    return { dispatch, b: notizBlatt()! }
+  }
+
+  it('unberührt geschlossen bleibt die fremde Notiz stehen', () => {
+    const { dispatch, b } = offen()
+    fireEvent.click(knopf(b, t.fertig)!)
+    expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it('Gegenprobe: Wer selbst getippt hat, dessen Notiz gilt', () => {
+    const { dispatch, b } = offen()
+    fireEvent.change(b.querySelector('textarea')!, { target: { value: 'meine' } })
+    fireEvent.click(knopf(b, t.fertig)!)
+    expect(dispatch).toHaveBeenCalledWith({ type: 'planerNotizSetzen', personId: BERND.id, notiz: 'meine' })
   })
 })

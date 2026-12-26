@@ -1,6 +1,7 @@
 import type { AppState } from '../app/context'
 import { gebundenesDatum, zeitspanne } from '../components/datum-anzeige'
 import { fsGruppeEntfernen } from '../data/fs'
+import { gruppeAusWochenEntfernen } from '../data/dienste'
 import { isQualified, personCompare, reinigungsGruppen, serviceQualKey } from '../data/helpers'
 import { fromIso, regelzeit, tagNach, versatzAbMontag, wirktAb } from '../data/meeting-dates'
 import { rechteDerPerson } from '../data/rechte'
@@ -159,17 +160,18 @@ export function doppelterName<T extends { id: string; name: string }>(
 }
 
 /** Was mit einer Gruppe verloren geht, je eine Folge. */
-export type GruppenFolge = 'mitglieder' | 'treffpunkte' | 'besuche' | 'plaene'
+export type GruppenFolge = 'mitglieder' | 'treffpunkte' | 'reinigung' | 'besuche' | 'plaene'
 
 /**
  * **Was beim Entfernen einer Gruppe mitgeht** — gefragt wird dieselbe Stelle,
- * die beim Entfernen streicht (`removeGroup`, `fsGruppeEntfernen`). Eine eigene
+ * die beim Entfernen streicht (`removeGroup`, `fsGruppeEntfernen`,
+ * `gruppeAusWochenEntfernen`). Eine eigene
  * Zählung hier könnte eines Tages Treffpunkte nennen, die gar nicht gehen, oder
  * die verschweigen, die gehen. Eine leere Gruppe ohne Treffpunkte und Besuche
  * hat keine Folgen — erfunden wird keine.
  */
 export function gruppenFolgen(
-  daten: Pick<AppState, 'persons' | 'fsRules' | 'fsWeeks' | 'weeks' | 'gruppenbesuche' | 'planEintraege'>,
+  daten: Pick<AppState, 'persons' | 'fsRules' | 'fsWeeks' | 'weeks' | 'gruppenbesuche' | 'planEintraege' | 'groups' | 'services'>,
   gruppeId: string,
 ): GruppenFolge[] {
   const folgen: GruppenFolge[] = []
@@ -177,6 +179,8 @@ export function gruppenFolgen(
   const kennungen = daten.weeks.map((w) => w.start)
   const rest = fsGruppeEntfernen(daten.fsRules, daten.fsWeeks, gruppeId, kennungen, wirktAb())
   if (rest.fsRules !== daten.fsRules || rest.fsWeeks !== daten.fsWeeks) folgen.push('treffpunkte')
+  const name = daten.groups.find((g) => g.id === gruppeId)?.name ?? ''
+  if (gruppeAusWochenEntfernen(daten.weeks, daten.services, name, wirktAb()) !== daten.weeks) folgen.push('reinigung')
   if (daten.gruppenbesuche.some((b) => b.grp === gruppeId)) folgen.push('besuche')
   // Ihre Zeiträume in den weiteren Plänen bleiben, nur ohne Gruppe (`removeGroup`).
   if (daten.planEintraege.some((e) => e.grp === gruppeId)) folgen.push('plaene')

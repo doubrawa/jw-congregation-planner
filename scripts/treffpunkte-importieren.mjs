@@ -54,7 +54,7 @@
  * ---------------------------------------------------------------- Aufruf ----
  *
  *   node scripts/treffpunkte-importieren.mjs \
- *     [--daten C:\DATA\Claude\nws-export\MyData-decrypted] \
+ *     --daten C:\DATA\Claude\nws-export\MyData-decrypted \
  *     [--cong <congregation-id>] [--nur-leere] [--trocken]
  *
  *   node scripts/treffpunkte-importieren.mjs \
@@ -426,13 +426,18 @@ export async function main(argv = process.argv.slice(2)) {
     console.error('Zur Wochenübersicht gehören die Dateien und die Personenliste: --wochenuebersicht "<a.docx>,<b.docx>" --personen "<Personen.csv>"')
     process.exit(2)
   }
+  const datenDir = typeof arg.daten === 'string' ? arg.daten : null
+  if (!exporte && !datenDir) {
+    console.error('Woher die Treffpunkte kommen, muss dastehen: --wochenuebersicht "<a.docx>,<b.docx>" --personen "<Personen.csv>" oder --daten <ordner mit den NWS-Tabellen>.')
+    process.exit(2)
+  }
   const { url, key } = await zugangsdaten()
   const nurLeere = Boolean(arg['nur-leere'])
   const rest = restKlient(url, key)
 
   // Aus dem entschlüsselten NWS-Bestand nur ohne Exporte — beides zu mischen
   // hieße, zwei Stände derselben Termine nebeneinander zu legen.
-  const tabellen = exporte ? null : ladeTabellen(arg.daten || 'C:/DATA/Claude/nws-export/MyData-decrypted', TABELLEN)
+  const tabellen = exporte ? null : ladeTabellen(datenDir, TABELLEN)
   const congRow = await versammlungHolen(rest, arg, 'id,hall')
   const cong = congRow.id
   // Ort eines selbst angelegten Treffpunkts, wenn NWS keinen führt — wie in der

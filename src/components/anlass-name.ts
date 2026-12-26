@@ -3,6 +3,20 @@ import type { AnlassArt, MeetingKey, Week } from '../data/types'
 import type { Dict } from '../i18n/ui'
 
 /**
+ * Je Anlass sein Name und was er für die Woche bedeutet, in der Reihenfolge der
+ * Wahl unter „Woche einrichten". Der Kongress nennt dieselbe Folge wie seine
+ * Karte beim Ansehen (`kongressAusfall`).
+ *
+ * Gegen `AnlassArt` geprüft: Ein neuer Anlass fehlt hier nicht still, sondern
+ * beim Übersetzen.
+ */
+export const ANLASS_TEXTE = {
+  co: ['coWoche', 'anlassCoText'],
+  kongress: ['kongress', 'kongressAusfall'],
+  mem: ['memWoche', 'anlassMemText'],
+} as const satisfies Record<AnlassArt, readonly [keyof Dict, keyof Dict]>
+
+/**
  * Wie eine besondere Woche heißt — Kreisaufseher, Gedächtnismahl, Kongress —,
  * oder `null` für eine gewöhnliche. Für die Wochenwahl und die Druckbögen:
  * dieselbe Woche soll an beiden Stellen gleich heißen.
@@ -11,7 +25,7 @@ export function anlassName(
   art: AnlassArt | undefined,
   t: Pick<Dict, 'coWoche' | 'memWoche' | 'kongress'>,
 ): string | null {
-  return art === 'co' ? t.coWoche : art === 'mem' ? t.memWoche : art === 'kongress' ? t.kongress : null
+  return art ? t[ANLASS_TEXTE[art][0]] : null
 }
 
 /**

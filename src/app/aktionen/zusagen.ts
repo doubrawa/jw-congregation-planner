@@ -38,6 +38,17 @@ function nachrichtAtom(nachricht: string | undefined): string {
   return text ? ` · ${alsFreitext(text)}` : ''
 }
 
+/**
+ * **Das Versand-Tagebuch mit einem übernommenen oder getauschten Platz** — wie
+ * die Function es führt. Der Neue weiß davon: Verfällt seine Zusage mit einer
+ * Verlegung, bleibt der Platz in „Meine Aufgaben". Wer vorher dort stand, gilt
+ * nicht mehr als benachrichtigt — teilt der Planer ihn zurück, zählt „Plan
+ * senden" ihn wieder.
+ */
+function mitgeteilt(log: AppState['sentLog'], key: string, name: string): AppState['sentLog'] {
+  const andere = Object.entries(log).filter(([zeile]) => !zeile.startsWith(`${key} `))
+  return { ...Object.fromEntries(andere), [sentKey(key, name)]: new Date().toISOString() }
+}
 
 type ZusagenAktion = Extract<
   AppAction,
@@ -102,15 +113,16 @@ export function zusagen(state: AppState, action: ZusagenAktion): AppState {
       const { gibtAb, nimmt, von, an } = action.tausch
       const beide = new Set([gibtAb, nimmt])
       const name = (pid: string) => nameVon(state.persons, pid)
-      const jetzt = new Date().toISOString()
       return {
         ...state,
         weeks: tauschLokal(state.weeks, state.services, state.persons, action.tausch),
         confirmations: action.ohneKonto
           ? { ...dropConfirmations(state.confirmations, [gibtAb]), [nimmt]: 'bestätigt' }
           : { ...state.confirmations, [gibtAb]: 'bestätigt', [nimmt]: 'bestätigt' },
-        sentLog: { ...state.sentLog, [sentKey(gibtAb, name(an))]: jetzt, [sentKey(nimmt, name(von))]: jetzt },
-        persoenlich: action.ohneKonto ? { ...state.persoenlich, [sentKey(gibtAb, name(an))]: jetzt } : state.persoenlich,
+        sentLog: mitgeteilt(mitgeteilt(state.sentLog, gibtAb, name(an)), nimmt, name(von)),
+        persoenlich: action.ohneKonto
+          ? { ...state.persoenlich, [sentKey(gibtAb, name(an))]: new Date().toISOString() }
+          : state.persoenlich,
         tauschAnfragen: state.tauschAnfragen.filter((a) => !beide.has(a.gibtAb) && !beide.has(a.nimmt)),
         // Das Blatt, aus dem getauscht wurde, ist fertig: Sein Platz gehört jetzt dem anderen.
         tauschId: null,
@@ -213,6 +225,7 @@ export function zusagen(state: AppState, action: ZusagenAktion): AppState {
         ...state,
         weeks,
         confirmations: { ...state.confirmations, [action.key]: 'bestätigt' },
+        sentLog: mitgeteilt(state.sentLog, action.key, name),
         myTaskId: null,
         uebernehmen: null,
         toast: toastKey(state, clash ? 'toastUebernommenKonflikt' : 'toastUebernommen'),
@@ -242,6 +255,7 @@ export function zusagen(state: AppState, action: ZusagenAktion): AppState {
         weeks,
         // Wer sich selbst einträgt, hat zugesagt — wie beim Einspringen.
         confirmations: { ...state.confirmations, [action.key]: 'bestätigt' },
+        sentLog: mitgeteilt(state.sentLog, action.key, displayName(me)),
         uebernehmen: null,
         toast: toastKey(state, platz.schonHeute.length > 0 ? 'toastUebernommenKonflikt' : 'toastPlatzUebernommen'),
       }

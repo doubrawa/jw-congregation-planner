@@ -12,8 +12,8 @@
  * `fs.ts` (`fsRenameLeader`, `fsDropPersonPid`, `fsLeiterBinden`).
  */
 
-import { eindeutigeNamen, emptyQualifications, isGuestRole, privSetzen } from './helpers'
-import type { MahlStand, Meeting, Person, Qualifications, SlotAssignment, Week } from './types'
+import { displayName, eindeutigeNamen, emptyQualifications, isGuestRole, privSetzen } from './helpers'
+import type { Dienstwoche, MahlStand, Meeting, PartItem, Person, Qualifications, SlotAssignment, Week } from './types'
 
 /**
  * Gespeicherte Qualifikationen auf die feste Form bringen: die
@@ -98,31 +98,34 @@ function plaetzeMappen(
   fix: (slot: SlotAssignment) => SlotAssignment,
 ): Week[] {
   let anyChanged = false
+  /** Eine Platzreihe (Hauptsaal oder Klasse); gibt dieselbe zurück, wenn nichts passt. */
+  const mapReihe = <T extends SlotAssignment>(arr: T[] | undefined): T[] | undefined => {
+    if (!arr) return arr
+    let reiheChanged = false
+    const next = arr.map((slot) => {
+      if (!passt(slot)) return slot
+      const neu = fix(slot) as T
+      if (neu !== slot) reiheChanged = true
+      return neu
+    })
+    return reiheChanged ? next : arr
+  }
+  const mapPunkt = (item: PartItem): PartItem => {
+    const names = mapReihe(item.names) ?? item.names
+    const aux = mapReihe(item.aux)
+    if (names === item.names && aux === item.aux) return item
+    return { ...item, names, ...(aux ? { aux } : {}) }
+  }
   const mapMeeting = (m: Week['mid']): Week['mid'] => {
     let changed = false
-    /** Eine Platzreihe (Hauptsaal oder Klasse); gibt dieselbe zurück, wenn nichts passt. */
-    const mapReihe = <T extends SlotAssignment>(arr: T[] | undefined): T[] | undefined => {
-      if (!arr) return arr
-      let reiheChanged = false
-      const next = arr.map((slot) => {
-        if (!passt(slot)) return slot
-        const neu = fix(slot) as T
-        if (neu !== slot) reiheChanged = true
-        return neu
-      })
-      if (!reiheChanged) return arr
-      changed = true
-      return next
-    }
 
     const sections = m.sections.map((section) => ({
       ...section,
       items: section.items.map((item) => {
         if ('song' in item) return item
-        const names = mapReihe(item.names) ?? item.names
-        const aux = mapReihe(item.aux)
-        if (names === item.names && aux === item.aux) return item
-        return { ...item, names, ...(aux ? { aux } : {}) }
+        const neu = mapPunkt(item)
+        if (neu !== item) changed = true
+        return neu
       }),
     }))
 
@@ -161,11 +164,22 @@ function plaetzeMappen(
     const mid = mapMeeting(week.mid)
     const we = mapMeeting(week.we)
     const memData = mapMahlStand(week.memData, mapMeeting)
-    return mid === week.mid && we === week.we && memData === week.memData
+    const coData = mapDienstwoche(week.coData, mapPunkt)
+    if (coData !== week.coData) anyChanged = true
+    return mid === week.mid && we === week.we && memData === week.memData && coData === week.coData
       ? week
-      : { ...week, mid, we, ...(memData ? { memData } : {}) }
+      : { ...week, mid, we, ...(memData ? { memData } : {}), ...(coData ? { coData } : {}) }
   })
   return anyChanged ? next : weeks
+}
+
+/** Auch die Punkte, die während der Kreisaufseher-Woche beiseiteliegen (`Week.coData`). */
+function mapDienstwoche(stand: Dienstwoche | undefined, map: (item: PartItem) => PartItem): Dienstwoche | undefined {
+  if (!stand) return stand
+  const midOrig = stand.midOrig && map(stand.midOrig)
+  const weOrig = stand.weOrig && map(stand.weOrig)
+  if (midOrig === stand.midOrig && weOrig === stand.weOrig) return stand
+  return { ...stand, ...(midOrig ? { midOrig } : {}), ...(weOrig ? { weOrig } : {}) }
 }
 
 /**
@@ -214,6 +228,32 @@ function mapPersonSlots(
     return oldName !== null && !isGuestRole(slot.rolle) && slot.name === oldName
   }
   return plaetzeMappen(weeks, meins, fix)
+}
+
+/**
+ * **Die Namen aus den Ids auffrischen — beim Laden.**
+ *
+ * Umbenennen und Entfernen ziehen durch jede geplante Woche, und jede wird für
+ * sich geschrieben. Trifft eine davon einen Konflikt, lädt die App nach, und in
+ * dieser einen Woche stünde weiter der alte Name — oder die Id einer Person,
+ * die es nicht mehr gibt: Der Platz gälte als besetzt, und „Plan senden" nennte
+ * sie. Die Id weiß es besser: Sie zeigt auf den heutigen Namen oder auf
+ * niemanden; dann bleibt der Name als Text stehen, wie beim Entfernen
+ * (`dropPersonPid`).
+ *
+ * Rein im Speicher und idempotent, wie `pidsNachtragen` — und vor ihm, damit
+ * eine neu angelegte Person gleichen Namens den Platz wiederbekommt.
+ */
+export function namenAuffrischen(weeks: Week[], persons: readonly Person[]): Week[] {
+  const heute = new Map(persons.map((p) => [p.id, displayName(p)]))
+  return plaetzeMappen(weeks, (slot) => Boolean(slot.pid), (slot) => {
+    const name = heute.get(slot.pid ?? '')
+    if (name === undefined) {
+      const { pid: _weg, ...ohne } = slot
+      return ohne
+    }
+    return name === slot.name ? slot : { ...slot, name }
+  })
 }
 
 /**

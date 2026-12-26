@@ -329,7 +329,7 @@ describe('absage: ein Programmpunkt', () => {
     const platz = punktKey(MONTAG, 'mid', 'g2', 0)
     expect(await antwort(await absagen(platz))).toEqual({ status: 200, body: { ok: true, gemeldet: 2 } })
     expect(glocken[0]!.body).toBe(`Gedächtnismahl · Türordner — ${ICH}`)
-    expect(pushes[0]!.body).toBe(`Gedächtnismahl · Türordner · Dienstag, 8. September · 19:00 · Stadthalle · ${ICH}`)
+    expect(pushes[0]!.body).toBe(`Gedächtnismahl · Türordner · Dienstag, 8. September · 19:00 · ${alsFreitext('Stadthalle')} · ${ICH}`)
   })
 
   it('die Nachricht an den Planer hängt als ein Atom an — ohne „ · " darin und begrenzt', async () => {
@@ -365,13 +365,13 @@ describe('absage: ein Treffpunkt', () => {
     expect(glocken[0]!.body).toBe(`Treffpunkt-Leiter — ${ICH}`)
     expect(glocken[0]!.task_key).toBe(K_GRUPPE)
     expect([...pushes[0]!.an].sort()).toEqual(erwartet)
-    expect(pushes[0]!.body).toBe(`Treffpunkt-Leiter · Samstag, 12. September · 09:30 · Bei Familie A · ${ICH}`)
+    expect(pushes[0]!.body).toBe(`Treffpunkt-Leiter · Samstag, 12. September · 09:30 · ${alsFreitext('Bei Familie A')} · ${ICH}`)
   })
 
   it('der Versammlung: nur Admin und Planer — eine Gruppe hat er nicht', async () => {
     await absagen(K_VERSAMMLUNG)
     expect(anWen()).toEqual([U_ADMIN, U_PLANER].sort())
-    expect(pushes[0]!.body).toBe(`Treffpunkt-Leiter · Mittwoch, 9. September · 09:30 · Saal · ${ICH}`)
+    expect(pushes[0]!.body).toBe(`Treffpunkt-Leiter · Mittwoch, 9. September · 09:30 · ${alsFreitext('Saal')} · ${ICH}`)
   })
 })
 
@@ -412,7 +412,7 @@ describe('absage: mehrere Plätze auf einmal', () => {
     // Ohne den Hilfsdienst: Dort sucht die App selbst Ersatz.
     expect(anPlaner.body).toBe(
       `${ICH} — Dienstag, 8. September · 19:00: Bibellesung · ` +
-        'Samstag, 12. September · 09:30 · Bei Familie A: Treffpunkt-Leiter · ' +
+        `Samstag, 12. September · 09:30 · ${alsFreitext('Bei Familie A')}: Treffpunkt-Leiter · ` +
         'Dienstag, 15. September · 19:00: Bibellesung',
     )
     expect(anPlaner.titel(null)).toBe(TITEL_ABGESAGT)
@@ -421,7 +421,7 @@ describe('absage: mehrere Plätze auf einmal', () => {
     // Die Gruppe erfährt nur von ihrem Treffpunkt — wie bei einer einzelnen Absage.
     const anGruppe = pushes.find((p) => p.an.includes(U_AUFSEHER))!
     expect([...anGruppe.an].sort()).toEqual([U_AUFSEHER, U_GEHILFE].sort())
-    expect(anGruppe.body).toBe(`Treffpunkt-Leiter · Samstag, 12. September · 09:30 · Bei Familie A · ${ICH}`)
+    expect(anGruppe.body).toBe(`Treffpunkt-Leiter · Samstag, 12. September · 09:30 · ${alsFreitext('Bei Familie A')} · ${ICH}`)
     expect(anGruppe.tag).toBe(K_GRUPPE)
     expect(pushes.flatMap((p) => p.an)).not.toContain(U_ICH)
   })

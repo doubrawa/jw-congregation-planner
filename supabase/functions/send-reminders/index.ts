@@ -80,11 +80,11 @@ import {
   rumpfVon,
   type ServiceRow,
   type SubscriptionRow,
-  tagebuchSchluessel,
   uebersetzerFuer,
   uebersetzt,
   type Week,
 } from '../_shared/zuteilungen.ts'
+import { tagebuchAufloeser, type TagebuchZeile } from '../_shared/tagebuch.ts'
 import { alsFreitext } from '../_shared/i18n/freitext.ts'
 import { bibelbuecherLaden } from '../_shared/i18n/translate.ts'
 import { trolleyRumpf } from '../_shared/trolley.ts'
@@ -125,42 +125,6 @@ async function loadSentToday(todayISO: string, cong: string): Promise<Set<string
     // Fehlt die Tabelle (Migration nicht eingespielt), lieber senden als crashen.
     console.error(`reminder_log nicht lesbar: ${(err as Error).message}`)
     return new Set()
-  }
-}
-
-/** Eine Zeile des Versand-Tagebuchs, wie „Plan senden" sie schreibt. */
-interface TagebuchZeile {
-  task_key: string
-  name: string
-  person_id: string | null
-  persoenlich_at: string | null
-}
-
-/**
- * **Die Zeilen des Tagebuchs zu einem Platz und seiner Person** — Id zuerst,
- * wie überall (`kontoAufloeser`). Trägt der Platz eine Id, entscheidet sie;
- * der Name nur bei Zeilen, die keine Id tragen. Nach einer Umbenennung steht
- * im Platz der neue Name, im Tagebuch der, unter dem gemeldet wurde: Über den
- * Namen allein gälte der Platz als nie gemeldet, und die Erinnerungen blieben
- * bis zum nächsten „Plan senden" aus.
- */
-function tagebuchAufloeser(zeilen: readonly TagebuchZeile[]): (taskKey: string, p: Pending) => TagebuchZeile[] {
-  const jeSchluessel = (wer: (z: TagebuchZeile) => string | null) => {
-    const m = new Map<string, TagebuchZeile[]>()
-    for (const z of zeilen) {
-      const w = wer(z)
-      if (!w) continue
-      const k = tagebuchSchluessel(z.task_key, w)
-      m.set(k, [...(m.get(k) ?? []), z])
-    }
-    return m
-  }
-  const nachId = jeSchluessel((z) => z.person_id)
-  const nachName = jeSchluessel((z) => z.name)
-  return (taskKey, { name, pid }) => {
-    const ueberName = nachName.get(tagebuchSchluessel(taskKey, name)) ?? []
-    if (!pid) return ueberName
-    return [...(nachId.get(tagebuchSchluessel(taskKey, pid)) ?? []), ...ueberName.filter((z) => !z.person_id)]
   }
 }
 
@@ -416,7 +380,7 @@ Deno.serve(async (req: Request) => {
        * Versammlung heute aus (unten) — ohne Tagebuch ist nicht zu sagen,
        * woran erinnert werden darf.
        */
-      const tagebuch = await zeilenJePraefix<TagebuchZeile>(
+      const tagebuch = await zeilenJePraefix<TagebuchZeile & { persoenlich_at: string | null }>(
         klient,
         cong.id,
         'assignment_log',
@@ -747,8 +711,8 @@ Deno.serve(async (req: Request) => {
       // sendet. Nach dem eigentlichen Versand — scheitert das Schreiben, wurde
       // immerhin gesendet (schlimmstenfalls eine Wiederholung, nie Verlust).
       // Was ein Lauf daneben schon eingetragen hat, bleibt stehen
-      // (`ignoreDuplicates`); sonst verwürfe eine Dublette den ganzen Stapel.
-      await Promise.all(jeVersammlung(logRows).map((zeilen) => klient.insert('reminder_log', zeilen, { ignoreDuplicates: true })))
+      // (`nurNeueJe`); sonst verwürfe eine Dublette den ganzen Stapel.
+      await Promise.all(jeVersammlung(logRows).map((zeilen) => klient.insert('reminder_log', zeilen, { nurNeueJe: 'user_id,kind,sent_on' })))
       // Wartung im selben Lauf: alte Mitteilungen nach Aufbewahrungsfrist löschen
       await pruneNotifications()
     }

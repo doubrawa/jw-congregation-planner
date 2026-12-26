@@ -51,6 +51,9 @@ function standMerken(staende: Map<string, string>, woche: string, stand: string,
   if (geladen === ladung) staende.set(woche, stand)
 }
 
+/** Die Schlüssel der Zusagen, die mit einer Fassung verfallen — gefragt, wenn ihr Schreiben losgeht. */
+export type Verfallen = () => readonly string[]
+
 /**
  * **Eine Tabelle „eine Zeile je Woche", geschrieben mit Stand** — die
  * Zusammenkünfte (`weeks`) und die Treffpunkte (`fs_weeks`) nach derselben
@@ -107,7 +110,9 @@ function wochenTabelle(tabelle: 'weeks' | 'fs_weeks') {
    * `verfallen`: die Zusagen, die mit dieser Fassung nicht mehr gelten — der
    * Platz hat den Inhaber gewechselt. Sie gehen in derselben Transaktion
    * (`woche_speichern`): Ginge ihr Löschen als zweiter Aufruf verloren, erbte
-   * der Neue die Zusage des Alten.
+   * der Neue die Zusage des Alten. **Gefragt wird beim Losgehen**, nicht beim
+   * Einreihen: Ist das Schreiben davor gescheitert, trägt dieses auch dessen
+   * Änderung hinaus und muss mitnehmen, was jenes liegen ließ.
    *
    * `true`: Die Woche steht so in der Datenbank. Erst dann darf geschehen, was
    * sonst an ihr hängt — die Meldung „zurückgezogen" (`persist.ts`).
@@ -166,12 +171,12 @@ function wochenTabelle(tabelle: 'weeks' | 'fs_weeks') {
      * Anhängen, sonst risse ein Fehlschlag die Kette ab, und die Woche schriebe
      * nie wieder; gemeldet wird er als Schreibfehler.
      */
-    speichern(congregationId: string, woche: string, data: unknown, verfallen: readonly string[] = []): Promise<boolean> {
+    speichern(congregationId: string, woche: string, data: unknown, verfallen: Verfallen = () => []): Promise<boolean> {
       if (!supabase || !woche) return Promise.resolve(false)
       const vorher = kette.get(woche) ?? Promise.resolve()
       const geladen = ladung
       const ergebnis = vorher.then(() =>
-        schreiben(congregationId, woche, data, verfallen, geladen).catch((err: unknown) => {
+        schreiben(congregationId, woche, data, verfallen(), geladen).catch((err: unknown) => {
           schreibfehler({ message: err instanceof Error ? err.message : String(err) })
           return false
         }),
@@ -191,7 +196,7 @@ export const fsWochen = wochenTabelle('fs_weeks')
  * kein Index von außen. Admin und Planer schreiben sie gleich — unmittelbar in
  * die Tabelle (`weeks_write`).
  */
-export function saveWeek(congregationId: string, week: Week, verfallen: readonly string[] = []): Promise<boolean> {
+export function saveWeek(congregationId: string, week: Week, verfallen?: Verfallen): Promise<boolean> {
   return wochen.speichern(congregationId, week.start, week, verfallen)
 }
 
@@ -206,7 +211,7 @@ export function saveWeek(congregationId: string, week: Week, verfallen: readonly
  * einem veralteten Stand, die Oberfläche bietet beides nicht an — also wird
  * nachgeladen.
  */
-export function saveFsWeek(congregationId: string, woche: string, insts: FsInstance[], verfallen: readonly string[] = []): Promise<boolean> {
+export function saveFsWeek(congregationId: string, woche: string, insts: FsInstance[], verfallen?: Verfallen): Promise<boolean> {
   return fsWochen.speichern(congregationId, woche, insts, verfallen)
 }
 

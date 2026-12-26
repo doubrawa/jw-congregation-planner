@@ -8,6 +8,7 @@
  * gesetzt); Demo-/Vorlagen-Wochen haben keins → kein Countdown.
  */
 import { ortDerZusammenkunft, zeitDerWoche } from '../../supabase/functions/_shared/planung.ts'
+import { alsOrt } from '../../supabase/functions/_shared/i18n/freitext.ts'
 import { abweichung, istAusgefallen, MEETING_TABS } from './helpers'
 import type { MeetingKey, MeetingTimes, Week } from './types'
 
@@ -154,7 +155,7 @@ export function montagNach(start: string, wochen: number): string {
 /**
  * **Ganze Wochen von Montag `a` bis Montag `b`** (beide ISO), mit Vorzeichen —
  * das Gegenstück zu `montagNach`, über UTC gerechnet. Eine Stelle für den
- * Abstand zweier Wochen: Die Auslastung (`wochenAbstand`, `wochenVersatz`,
+ * Abstand zweier Wochen: Die Auslastung (`wochenVersatz`,
  * `laufendeWoche`) und die Auswertung rechneten ihn bis zum 17.10.2026 je für
  * sich. Ohne lesbares Datum `NaN` — den Rückfall wählt der Aufrufer.
  */
@@ -241,7 +242,7 @@ export function deutschesDatum(d: Date): string {
  */
 export function meetingDateText(week: Week, tab: MeetingKey, zeiten: MeetingTimes): string {
   const tagText = deutschesDatum(meetingDate(week, tab, zeiten))
-  return [tagText, meetingTime(week, tab, zeiten), ortDerZusammenkunft(week, tab)].filter(Boolean).join(' · ')
+  return [tagText, meetingTime(week, tab, zeiten), alsOrt(ortDerZusammenkunft(week, tab))].filter(Boolean).join(' · ')
 }
 
 /**
@@ -325,15 +326,17 @@ export function istVorbei(at: number | null | undefined, heute = new Date()): bo
  *  - **Woche und Reiter gehören zusammen.** Am Sonntagabend ist die nächste
  *    Zusammenkunft die der Folgewoche; der Reiter allein spränge dann auf einen
  *    Termin, der schon vorbei ist.
- *  - **Entfallenes ist nichts, was ansteht** (T30): Kongresswochen und die
- *    Woche des Gedächtnismahls werden übersprungen.
+ *  - **Entfallenes ist nichts, was ansteht** (T30): Ausgefallene
+ *    Zusammenkünfte (in der Kongresswoche alle) werden übersprungen. Der Abend
+ *    des Gedächtnismahls steht an der Stelle der verdrängten Zusammenkunft und
+ *    zählt wie sie.
  *  - **Der Wochentag steht nicht fest.** Er kommt je Versammlung aus den
  *    Einstellungen und kann in einer einzelnen Woche abweichen — `meetingDateMs`
  *    kennt beide Quellen; hier wird nichts geraten.
  *
  * Gesucht wird über **alle** Wochen und in jeder über beide Zusammenkünfte, nicht
- * die erste passende genommen: In der Woche des Gedächtnismahls liegt der
- * Sondertermin auch mal vor dem der Wochenmitte.
+ * die erste passende genommen: Eine Abweichung, auch der Abend des
+ * Gedächtnismahls, kann die Reihenfolge innerhalb der Woche ändern.
  */
 export function naechsteZusammenkunft(
   weeks: readonly Week[],

@@ -35,11 +35,12 @@ import {
   ROLE_GUEST_SPEAKER,
   ROLE_OWN_SPEAKER,
 } from './helpers'
-import { istMahlAbend } from './gedaechtnismahl'
+import { istMahlAbend, MAHL_TERMINE, verdraengteZusammenkunft } from './gedaechtnismahl'
 import { isoDay, meetingDate, montagVon, regelzeit, tagNach, versatzAbMontag } from './meeting-dates'
 import { editTalkTheme, openingSongNr, setOpeningSong, TALK_PLACEHOLDER } from './meeting-edit'
 import { assignSlot } from './planung/zuteilen'
 import type { MeetingTimes, PartItem, PartSlotSelection, Person, Week } from './types'
+import type { VorgemerkterAnlass } from './vorgemerkte-anlaesse'
 
 /** Was am Vortragsplatz einer Woche steht — so, wie der Import es setzt. */
 export interface Vortrag {
@@ -64,7 +65,8 @@ export interface PlanVortrag extends Omit<Vortrag, 'pid'> {
 
 /**
  * Der gelesene Plan. `von`/`bis` ist der Zeitraum, den die Datei abdeckt
- * (ISO, beide leer bei einer Datei ohne Vorträge und ohne Angabe): Was darin
+ * (ISO, beide leer bei einer Datei ohne Vorträge und ohne Angabe; Vorträge
+ * außerhalb sind möglich): Was darin
  * in der App steht, aber nicht in der Datei, entfällt — gemessen am Tag der
  * Zusammenkunft, nicht an der Woche.
  */
@@ -78,6 +80,11 @@ export interface Vortragsplan {
    * Fehler in der Datei ist keine Absage.
    */
   fehlerWochen?: string[]
+  /**
+   * Mindestens ein Eintrag hat ein unlesbares Datum. Welche Woche er meint, ist
+   * offen — deshalb entfällt dann nichts.
+   */
+  datumUnlesbar?: boolean
 }
 
 /** Ein Vortrag für eine Woche, die noch nicht angelegt ist (Tabelle `vortraege`). */
@@ -187,6 +194,18 @@ export function uebersprungen(week: Week): Uebersprungen | null {
   return null
 }
 
+/**
+ * Dieselbe Grenze für eine Woche, die noch nicht geholt ist, aber einen
+ * vorgemerkten Anlass hat: Er wird beim Anlegen ihr Anlass, vor dem Vortrag
+ * (`neueWocheEinordnen`). Das Gedächtnismahl zählt nur am Wochenende.
+ */
+function uebersprungenVorgemerkt(anlass: VorgemerkterAnlass): Uebersprungen | null {
+  if (anlass.art === 'co') return 'kreisaufseher'
+  if (anlass.art === 'kongress') return 'kongress'
+  const tag = anlass.von ?? MAHL_TERMINE.find((t) => montagVon(t) === anlass.woche)
+  return verdraengteZusammenkunft(tag) === 'we' ? 'gedaechtnismahl' : null
+}
+
 export type Vorschauart = 'neu' | 'geaendert' | 'unveraendert' | 'entfaellt' | 'uebersprungen'
 
 /** Eine Woche der Vorschau. */
@@ -216,6 +235,8 @@ export interface Vorschau {
 export interface VorschauKontext {
   weeks: readonly Week[]
   vormerkungen: readonly VorgemerkterVortrag[]
+  /** Vorgemerkte Termine für Wochen, die noch nicht geholt sind. */
+  vorgemerkteAnlaesse: readonly VorgemerkterAnlass[]
   persons: readonly Person[]
   /** Die Zusammenkunftszeiten der Versammlung — sie geben den Tag jeder Woche. */
   zeiten: MeetingTimes
@@ -243,7 +264,7 @@ export function vortragsplanVorschau(plan: Vortragsplan, k: VorschauKontext): Vo
     return week ? isoDay(meetingDate(week, 'we', k.zeiten)) : tagNach(woche, versatzAbMontag(regelzeit(k.zeiten, 'we', woche).wd))
   }
   const wochen = new Set(ausDatei.keys())
-  if (plan.von && plan.bis) {
+  if (plan.von && plan.bis && !plan.datumUnlesbar) {
     for (const woche of [...angelegt.keys(), ...vorgemerkt.keys()]) {
       const tag = tagDer(woche)
       if (tag >= plan.von && tag <= plan.bis && !fehlerhaft.has(woche)) wochen.add(woche)
@@ -271,6 +292,13 @@ export function vortragsplanVorschau(plan: Vortragsplan, k: VorschauKontext): Vo
       const zeile = vergleich(woche, tag, true, vortragDerWoche(week), nachher)
       if (zeile) zeilen.push(zeile)
     } else {
+      const anlass = k.vorgemerkteAnlaesse.find((a) => a.woche === woche)
+      const grund = anlass ? uebersprungenVorgemerkt(anlass) : null
+      // Ohne Vortrag in der Datei bleibt der Vergleich: Eine alte Vormerkung entfällt.
+      if (grund && nachher) {
+        zeilen.push({ woche, tag, art: 'uebersprungen', angelegt: false, vorher: null, nachher, grund })
+        continue
+      }
       const m = vorgemerkt.get(woche)
       const zeile = vergleich(woche, tag, false, m ? ohneKennung(m) : null, nachher)
       if (zeile) zeilen.push(zeile)
@@ -394,8 +422,9 @@ export function vortragsplanAnwenden(args: {
 
 /**
  * Den vorgemerkten Vortrag einer frisch angelegten Woche eintragen (aus
- * `neueWocheEinordnen`). Eine Woche, die übersprungen würde — beim Anlegen
- * kann das nur das Gedächtnismahl am Wochenende sein —, bleibt, wie sie ist.
+ * `neueWocheEinordnen`). Eine Woche, die übersprungen würde — der Anlass steht
+ * zu diesem Zeitpunkt schon an ihr (Kreisaufseher, Kongress, Gedächtnismahl am
+ * Wochenende) —, bleibt, wie sie ist.
  * Der eigene Redner wird erneut über seine Person gebunden: Sie kann seit dem
  * Import gelöscht oder umbenannt worden sein. Ohne Vormerkung dieselbe Woche.
  */

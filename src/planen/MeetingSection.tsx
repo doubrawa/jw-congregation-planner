@@ -12,6 +12,7 @@ import { useKonflikte } from './useKonflikte'
 import { useZusage } from './useZusage'
 import { SONG_WORD } from '../../supabase/functions/_shared/i18n/translate-data.ts'
 import { schlussgebetVorOrt } from '../../supabase/functions/_shared/planung.ts'
+import { LOCALES } from '../i18n/langs'
 import { useT } from '../i18n/useT'
 import type { PartItem, Section, SlotAssignment } from '../data/types'
 import { geratenePunkte } from './heft-befunde'
@@ -89,7 +90,7 @@ export function MeetingSection({
   // nennen 8 davon Lied und Gebet mit *einem* Schlusswort, Französisch mit gar
   // keinem. „Lied“ liegt dagegen überall gemessen vor — unter der ebenfalls
   // gemessenen Überschrift ABSCHLUSS ist es eindeutig.
-  const schlussliedLbl = (SONG_WORD[state.lang] ?? 'Lied').toUpperCase()
+  const schlussliedLbl = (SONG_WORD[state.lang] ?? 'Lied').toLocaleUpperCase(LOCALES[state.lang])
   // Lied aus dem ERÖFFNUNG/ABSCHLUSS-Sammeltitel mittig+kursiv herausziehen —
   // außer dort, wo es als editierbares Nummernfeld bleibt („beim Planen am
   // Sonntag"): Wochenend-Eröffnung und Wochenend-Abschluss.

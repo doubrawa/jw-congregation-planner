@@ -1,5 +1,5 @@
 /**
- * **Freitext, den kein Übersetzer anfassen darf** — Personennamen.
+ * **Freitext, den kein Übersetzer anfassen darf** — Personennamen und Orte.
  *
  * Mitteilungen stehen kanonisch deutsch in der Datenbank; übersetzt wird erst
  * beim Anzeigen, und zwar Atom für Atom entlang der „ · “-Grenzen
@@ -47,9 +47,32 @@ export function alsFreitext(s: string): string {
   return s ? `${AUF}${s}${ZU}` : s
 }
 
+/**
+ * Einen Ort als unübersetzbar kennzeichnen: „Römer 12" ist eine Anschrift,
+ * keine Schriftstelle. Nur der vorgegebene „Königreichssaal" bleibt offen für
+ * das Wörterbuch. Ein Ort mit „ · " bekommt die Marke je Stück, denn dort
+ * teilt der Übersetzer. Nur Leerraum ist kein Ort.
+ */
+export function alsOrt(ort: string): string {
+  if (!ort.trim()) return ''
+  return ort === 'Königreichssaal' ? ort : ort.split(' · ').map(alsFreitext).join(' · ')
+}
+
 /** Ist dieses Atom gekennzeichneter Freitext? */
 export function istFreitext(s: string): boolean {
   return s.startsWith(AUF) && s.endsWith(ZU) && s.length > AUF.length + ZU.length
+}
+
+/**
+ * Den Text hinter dem ersten gekennzeichneten Atom nach `trenner` abschneiden —
+ * so bleibt von „Aufgabe — Name · Nachricht" (mit `trenner` „ — ") „Aufgabe —
+ * Name". Ohne Marke bleibt der Text, wie er ist.
+ */
+export function bisEndeFreitext(s: string, trenner: string): string {
+  const ab = s.indexOf(`${trenner}${AUF}`)
+  if (ab < 0) return s
+  const ende = s.indexOf(ZU, ab)
+  return ende < 0 ? s : s.slice(0, ende + ZU.length)
 }
 
 /**

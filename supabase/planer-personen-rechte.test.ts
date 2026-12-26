@@ -454,3 +454,127 @@ describe('Wer die Gruppe wechselt, verliert sein Amt in der alten', () => {
     ])
   })
 })
+
+/** Was einer Person ohne Anmeldung offensteht: Link, Einmal-Code, Kalender. */
+const zugaengeAnlegen = async (person: string): Promise<void> => {
+  await db.query(`insert into public.anmelde_links (person_id, congregation_id, token_hash, code_hash, gueltig_bis) values ($1, $2, $3, $4, '2099-01-01')`, [person, A, `t-${person}`, `c-${person}`])
+  await db.query(`insert into public.anmelde_einmalcodes (person_id, congregation_id, code_hash, gueltig_bis) values ($1, $2, $3, '2099-01-01')`, [person, A, `e-${person}`])
+  await db.query(`insert into public.kalender_abos (person_id, congregation_id, token_hash) values ($1, $2, $3)`, [person, A, `k-${person}`])
+}
+const zugaengeVon = async (person: string): Promise<number[]> => {
+  const zahl = []
+  for (const tabelle of ['anmelde_links', 'anmelde_einmalcodes', 'kalender_abos']) {
+    zahl.push((await stand(`select 1 from public.${tabelle} where person_id = $1`, [person])).length)
+  }
+  return zahl
+}
+
+describe('Ein entferntes Konto kommt nicht zurück', () => {
+  beforeEach(async () => {
+    await zugaengeAnlegen(P_VERK)
+    await zugaengeAnlegen(P_AUFSEHER)
+  })
+
+  it('entfernt der Admin ein Konto, enden Link, Zettel-Code und Kalender-Abo der Person — die der anderen bleiben', async () => {
+    expect(await versuch(ADMIN, `delete from public.members where user_id = $1`, [VERKUENDIGER])).toBeNull()
+    expect(await zugaengeVon(P_VERK)).toEqual([0, 0, 0])
+    expect(await zugaengeVon(P_AUFSEHER)).toEqual([1, 1, 1])
+  })
+
+  it('auch wenn das Konto selbst gelöscht wird, etwa im Dashboard', async () => {
+    await stand(`delete from auth.users where id = $1`, [VERKUENDIGER])
+    expect(await zugaengeVon(P_VERK)).toEqual([0, 0, 0])
+  })
+
+  it('löscht der Admin eine Person, deren Konto seine App noch nicht kennt, geht das Konto mit', async () => {
+    // Die App schickt nur das Löschen der Person — die Mitgliedschaft kennt sie nicht.
+    expect(await versuch(ADMIN, `delete from public.persons where id = $1`, [P_VERK])).toBeNull()
+    expect(await stand(`select user_id from public.members where user_id = $1`, [VERKUENDIGER])).toEqual([])
+    expect(await stand(`select id from auth.users where id = $1`, [VERKUENDIGER])).toEqual([])
+    expect(await stand(`select user_id from public.members where user_id = $1`, [AUFSEHER])).toHaveLength(1)
+  })
+
+  it('Gegenprobe: das eigene Konto bleibt, ohne Person — der letzte Admin geht nicht verloren', async () => {
+    expect(await versuch(ADMIN, `delete from public.persons where id = $1`, [P_ADMIN])).toBeNull()
+    expect(await stand(`select person_id, admin from public.members where user_id = $1`, [ADMIN])).toEqual([{ person_id: null, admin: true }])
+    expect(await stand(`select id from auth.users where id = $1`, [ADMIN])).toHaveLength(1)
+  })
+
+  it('Gegenprobe: Ersetzt ein Wartungsskript die Personen mit dem Dienstschlüssel, bleiben die Konten', async () => {
+    await db.exec('set role postgres')
+    await db.query(`delete from public.persons where id = $1`, [P_VERK])
+    expect(await stand(`select person_id from public.members where user_id = $1`, [VERKUENDIGER])).toEqual([{ person_id: null }])
+  })
+})
+
+describe('Der Grund einer Abwesenheit bleibt verschlossen', () => {
+  beforeEach(async () => {
+    await db.query(`insert into public.absences (congregation_id, user_id, person_id, from_date, to_date, reason) values ($1, $2, $3, '2026-12-07', '2026-12-13', 'Krankenhaus')`, [A, VERKUENDIGER, P_VERK])
+  })
+
+  it('niemand hängt eine fremde Abwesenheit an sein Konto, um ihren Grund zu lesen', async () => {
+    expect(await versuch(PLANER, `update public.absences set user_id = $1`, [PLANER])).toBe('42501')
+    expect(await lesen(PLANER, `select reason from public.abwesenheit_gruende()`)).toEqual([])
+    expect(await versuch(ADMIN, `update public.absences set from_date = '2026-12-08'`)).toBe('42501')
+    // Gegenprobe: Wem sie gehört, liest den Grund, und löschen darf der Planer weiter.
+    expect(await lesen(VERKUENDIGER, `select reason from public.abwesenheit_gruende()`)).toEqual([{ reason: 'Krankenhaus' }])
+    expect(await versuch(PLANER, `delete from public.absences where person_id = $1`, [P_VERK])).toBeNull()
+  })
+})
+
+describe('„Eingetragen von" bei den Anwesenden', () => {
+  const EINTRAGEN = `insert into public.anwesenheit (congregation_id, woche, zusammenkunft, saal) values ($1, '2020-01-06', 'mid', $2)
+                     on conflict (congregation_id, woche, zusammenkunft) do update set saal = excluded.saal`
+  const vermerk = async () => (await stand(`select person_id, saal from public.anwesenheit`))[0]
+
+  beforeEach(async () => {
+    await db.exec('delete from public.anwesenheit')
+    expect(await versuch(PLANER, EINTRAGEN, [A, 40])).toBeNull()
+  })
+
+  it('wird die Person gelöscht, die eingetragen hat, steht nicht der Löschende darunter', async () => {
+    await stand(`delete from public.members where user_id = $1`, [PLANER])
+    expect(await versuch(ADMIN, `delete from public.persons where id = $1`, [P_PLANER])).toBeNull()
+    expect(await vermerk()).toEqual({ person_id: null, saal: 40 })
+  })
+
+  it('dieselbe Zahl noch einmal lässt den Vermerk, und niemand setzt einen fremden Namen darunter', async () => {
+    expect(await versuch(ADMIN, EINTRAGEN, [A, 40])).toBeNull()
+    expect(await vermerk()).toEqual({ person_id: P_PLANER, saal: 40 })
+    expect(await versuch(ADMIN, `update public.anwesenheit set person_id = $1`, [P_VERK])).toBeNull()
+    expect(await vermerk()).toEqual({ person_id: P_PLANER, saal: 40 })
+  })
+
+  it('Gegenprobe: Eine neue Zahl trägt ein, wer sie geschrieben hat', async () => {
+    expect(await versuch(ADMIN, EINTRAGEN, [A, 41])).toBeNull()
+    expect(await vermerk()).toEqual({ person_id: P_ADMIN, saal: 41 })
+  })
+})
+
+describe('Ein Trolley-Termin nach entzogenem Recht', () => {
+  const TERMIN = `insert into public.trolley_termine (id, congregation_id, trolley_id, datum, von, bis, person_id) values ('r1', $1, 't1', '2027-01-04', '10:00', '11:00', $2)`
+
+  beforeEach(async () => {
+    await db.exec('set role postgres')
+    await db.exec('delete from public.trolleys')
+    await db.query(`insert into public.trolleys (id, congregation_id, name) values ('t1', $1, 'T')`, [A])
+  })
+
+  it('lässt sich aus einer Sicherung zurückspielen — der Dienstschlüssel schreibt ihn', async () => {
+    await db.exec('set role postgres')
+    await db.query(TERMIN, [A, P_OHNE])
+    expect(await stand(`select person_id from public.trolley_termine`)).toEqual([{ person_id: P_OHNE }])
+  })
+
+  it('Gegenprobe: Schriebe ein angemeldetes Konto, prüfte die Datenbank das Recht', async () => {
+    // Heute schreibt keines selbst (keine Richtlinie); die Probe öffnet sie kurz.
+    await db.exec('set role postgres')
+    await db.exec('create policy probe on public.trolley_termine for insert with check (true)')
+    try {
+      expect(await versuch(ADMIN, TERMIN, [A, P_OHNE])).toBe('23514')
+    } finally {
+      await db.exec('set role postgres')
+      await db.exec('drop policy probe on public.trolley_termine')
+    }
+  })
+})

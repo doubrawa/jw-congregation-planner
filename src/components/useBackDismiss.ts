@@ -63,6 +63,9 @@ interface Lage {
   schliessen: () => void
 }
 
+/** Im Zustand eines Eintrags: der wievielte eigene er ist — daran zeigt sich die Richtung. */
+const TIEFE = 'cpTiefe'
+
 /** Die offenen Ebenen, in der Reihenfolge ihrer Einhängung. */
 const stapel: Lage[] = []
 let einhaengungen = 0
@@ -109,6 +112,9 @@ export function nachDemSchliessen(melden: () => void): () => void {
  *   Eintrag erst danach an (`nachzutragen`).
  * - Ein einziger Horcher entscheidet: eigener Rückschritt oder Druck des
  *   Nutzers. Ein Druck schließt die oberste Ebene.
+ * - **Nicht jedes `popstate` ist ein Druck.** Auch ein Sprung auf `#go=…` (ein
+ *   Push-Tipp bei offener App, sw.js) und die Vor-Taste lösen eines aus. Beide
+ *   werden zurückgenommen, ohne etwas zu schließen.
  *
  * Hier stand anfangs noch ein Ausgleich (die neue Ebene übernimmt den Eintrag
  * der eben geschlossenen). Die Mutationsprobe zeigte: Ohne ihn ändert sich
@@ -120,8 +126,23 @@ let nachzutragen = 0
 let geplant = false
 let horcht = false
 
+/** Die Tiefe des Eintrags, auf dem der Verlauf zuletzt stand. */
+let tiefe = 0
+
+function tiefeJetzt(): number {
+  return (history.state as Record<string, number> | null)?.[TIEFE] ?? 0
+}
+
 function eintragAnlegen(): void {
-  history.pushState({ ...history.state, [MARKER]: true }, '')
+  tiefe = tiefeJetzt() + 1
+  history.pushState({ ...history.state, [MARKER]: true, [TIEFE]: tiefe }, '')
+}
+
+/** Selbst einen Schritt (oder `n`) zurückgehen; das folgende `popstate` ist dann kein Druck. */
+function zurueckgehen(n = 1): void {
+  unterwegs++
+  if (n === 1) history.back()
+  else history.go(-n)
 }
 
 /** Eine Ebene ist aufgegangen und braucht einen Eintrag. */
@@ -158,9 +179,7 @@ function aufraeumen(): void {
   if (abzuraeumen === 0 || unterwegs > 0) return // nach dem laufenden Rückschritt (siehe `beimPopstate`)
   const n = abzuraeumen
   abzuraeumen = 0
-  unterwegs++
-  if (n === 1) history.back()
-  else history.go(-n)
+  zurueckgehen(n)
 }
 
 /**
@@ -178,12 +197,27 @@ function oberste(): Lage | undefined {
 }
 
 function beimPopstate(): void {
+  const vorher = tiefe
+  tiefe = tiefeJetzt()
+  // Ein Sprung auf `#go=…` hat einen Eintrag angehängt, den niemand braucht.
+  // Zurück geht es erst nach `hashchange`: Dann hat die App das Ziel gelesen
+  // (`AppShell`). Bis dahin gilt der Rückschritt schon als unterwegs.
+  if (location.hash.startsWith('#go=')) {
+    unterwegs++
+    window.addEventListener('hashchange', () => history.back(), { once: true })
+    return
+  }
   if (unterwegs > 0) {
     // Der eigene Rückschritt ist angekommen. Was inzwischen aufging, bekommt
     // jetzt seinen Eintrag; was inzwischen zuging, geht jetzt.
     unterwegs--
     for (; nachzutragen > 0; nachzutragen--) eintragAnlegen()
     if (abzuraeumen > 0) planen()
+    return
+  }
+  // Vorwärts: Die Ebene dieses Eintrags ist längst zu.
+  if (tiefe > vorher) {
+    zurueckgehen()
     return
   }
   const lage = oberste()
@@ -314,11 +348,14 @@ export function useBackDismiss(active: boolean, onDismiss: () => void, ebene: Eb
   dismiss.current = onDismiss
 
   useEffect(() => {
-    if (!active) return
+    // Gehorcht wird auch ohne offene Ebene: Ein Push-Sprung auf Start hängt
+    // ebenfalls einen Eintrag an.
     if (!horcht) {
+      tiefe = tiefeJetzt()
       window.addEventListener('popstate', beimPopstate)
       horcht = true
     }
+    if (!active) return
     const lage: Lage = {
       rang: RANG[ebene],
       nr: ++einhaengungen,

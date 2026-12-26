@@ -408,16 +408,14 @@ describe('Das Blatt zeigt, was kam (Entwurf `GImport`)', () => {
   })
 
   it('die Woche, ihre Abschnitte mit der Zahl der Punkte und die Sprachen', async () => {
-    importNextWeek.mockResolvedValue({
-      ok: true,
-      week: woche('2026-09-14', '14.–20. September', [
-        abschnitt('SCHÄTZE AUS GOTTES WORT', 'petrol', 3),
-        abschnitt('UNS IM DIENST VERBESSERN', 'gold', 3),
-        abschnitt('UNSER LEBEN ALS CHRIST', 'wein', 2),
-        // Ohne nummerierte Punkte (Eröffnung, Lied): kein eigener Abschnitt im Blatt.
-        { label: 'ABSCHLUSS', farbe: 'neutral', items: [{ song: 'Lied 2' }] },
-      ]),
-    })
+    const nurDeutsch = woche('2026-09-14', '14.–20. September', [
+      abschnitt('SCHÄTZE AUS GOTTES WORT', 'petrol', 3),
+      abschnitt('UNS IM DIENST VERBESSERN', 'gold', 3),
+      abschnitt('UNSER LEBEN ALS CHRIST', 'wein', 2),
+      // Ohne nummerierte Punkte (Eröffnung, Lied): kein eigener Abschnitt im Blatt.
+      { label: 'ABSCHLUSS', farbe: 'neutral', items: [{ song: 'Lied 2' }] },
+    ])
+    importNextWeek.mockResolvedValue({ ok: true, week: { ...nurDeutsch, alt: { en: {} } } as unknown as Week })
     const { container } = zeige({ congLang: 'de', progLangs: ['en'] })
     holen(container)
     await geholt()
@@ -433,6 +431,48 @@ describe('Das Blatt zeigt, was kam (Entwurf `GImport`)', () => {
     expect(dialog.querySelector('.holen-sprachen')?.textContent).toBe(`${t.programmsprachen}Deutsch, Englisch`)
     expect(dialog.textContent).toContain(t.holenHinweis)
     expect(dialog.querySelector('[aria-current="step"]')?.textContent).toBe(t.spurPruefen)
+  })
+
+  /** Die Woche des Gedächtnismahls an einem Werktag: keine Seite, unter der Woche nichts. */
+  const mahlWoche = () => ({ ...woche('2027-03-22', '22.–28. März'), lang: 'de', anlass: { art: 'mem', von: '2027-03-25' } }) as Week
+
+  it('die Woche des Gedächtnismahls nennt das Mahl — nicht „Programmpunkte: 0"', async () => {
+    importNextWeek.mockResolvedValue({ ok: true, week: mahlWoche() })
+    const { container } = zeige()
+    holen(container)
+    await geholt()
+    const text = blatt()!.textContent ?? ''
+    expect(text).toContain(t.memWoche)
+    expect(text).toContain(t.anlassMemText)
+    expect(text).not.toContain(zahlBinden('Programmpunkte: 0'))
+  })
+
+  it('ein vorgemerkter Anlass steht schon im Blatt, nicht erst nach dem Übernehmen', async () => {
+    importNextWeek.mockResolvedValue({ ok: true, week: woche('2026-09-14') })
+    const { container } = zeige({ vorgemerkteAnlaesse: [{ id: 'v', woche: '2026-09-14', art: 'co' }] as AppState['vorgemerkteAnlaesse'] })
+    holen(container)
+    await geholt()
+    expect(blatt()!.textContent).toContain(t.coWoche)
+  })
+
+  it('Gegenprobe: eine gewöhnliche Woche nennt keinen Anlass', async () => {
+    const { container } = zeige({ vorgemerkteAnlaesse: [{ id: 'v', woche: '2026-09-21', art: 'co' }] as AppState['vorgemerkteAnlaesse'] })
+    holen(container)
+    await geholt()
+    expect(blatt()!.textContent).not.toContain(t.coWoche)
+    expect(blatt()!.textContent).toContain(zahlBinden('Programmpunkte: 0'))
+  })
+
+  it('eine Programmsprache, die nicht mitkam, steht als fehlend da — nicht als vorhanden', async () => {
+    importNextWeek.mockResolvedValue({
+      ok: true,
+      week: { ...woche('2026-09-14'), lang: 'de', alt: { fr: {} } } as unknown as Week,
+    })
+    const { container } = zeige({ congLang: 'de', progLangs: ['en', 'fr'] })
+    holen(container)
+    await geholt()
+    expect(blatt()!.querySelector('.holen-sprachen .klein-text')?.textContent).toBe('Deutsch, Französisch')
+    expect(blatt()!.textContent).toContain('Noch nicht dabei: Englisch')
   })
 
   it('in einer fremden Sprache steht das Blatt in ihr — kein deutsches Wort aus dem Wörterbuch', async () => {

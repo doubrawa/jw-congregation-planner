@@ -216,7 +216,7 @@ describe('Die Fragen', () => {
     expect(seite.map(([titel]) => titel)).toEqual(expect.arrayContaining([t.awNochNieTitel, t.fsGruppenbesucheTab, t.fsTrolleysTab]))
     expect(seite.filter(([, n]) => n !== 1)).toEqual([])
     cleanup()
-    const schueler = schuelerListen(s.weeks, s.persons, rechnung(s).grundlage).schulung.find((z) => z.teile > 0)!
+    const schueler = schuelerListen(s.weeks, s.persons, rechnung(s).grundlage, s.congregation.times).schulung.find((z) => z.teile > 0)!
     const person = ueberschriften(personZeigen(s, schueler.pid))
     expect(person.map(([titel]) => titel)).toContain(t.awSchulungImJahr)
     expect(person.filter(([, n]) => n !== 1)).toEqual([])
@@ -348,9 +348,9 @@ describe('Schulungsaufgaben und Bibellesung', () => {
     const s = zustand()
     const { container } = zeige(s)
     for (const liste of ['schulung', 'bibellesung'] as const) {
-      const soll = schuelerListen(s.weeks, s.persons, rechnung(s).grundlage)[liste]
+      const soll = schuelerListen(s.weeks, s.persons, rechnung(s).grundlage, s.congregation.times)[liste]
       const k = karte(container, bereich(liste))
-      expect(k.querySelector('.aw-karte-kopf .klein-text')?.textContent).toBe(`${t.awAmLaengstenOhneTeil} · ${zahlBinden(fill(t.awMitBereichN, { n: soll.length }))}`)
+      expect(k.querySelector('.aw-karte-kopf .klein-text')?.textContent).toBe(`${t.awAmLaengstenOhneTeil} · ${zahlBinden(fill(t.awMitBereichN, { n: soll.filter((z) => z.hat).length }))}`)
       fireEvent.click(k.querySelector('.aw-mehr')!)
       expect(zeilen(k).map((z) => z.name)).toEqual(soll.map((z) => name(z.pid)))
     }
@@ -368,9 +368,26 @@ describe('Schulungsaufgaben und Bibellesung', () => {
     })
   })
 
+  it('wem der Bereich entzogen ist, der steht seines Teils wegen da — „mit dem Bereich" zählt ihn nicht', () => {
+    const s = mitElke()
+    const persons = s.persons.map((p) => (p.id === elke.id ? { ...p, priv: { ...p.priv, schulung: false, schulungVortrag: false } } : p))
+    const ohne = { ...s, persons }
+    const { container } = zeige(ohne)
+    const k = karte(container, bereich('schulung'))
+    const liste = schuelerListen(ohne.weeks, ohne.persons, rechnung(ohne).grundlage, ohne.congregation.times).schulung
+    const mit = liste.filter((z) => z.hat)
+    expect(mit.map((z) => z.pid)).not.toContain(elke.id)
+    fireEvent.click(k.querySelector('.aw-mehr')!)
+    // Gegenprobe: In der Liste steht sie weiter.
+    expect(zeilen(k).map((z) => z.name)).toContain(displayName(elke))
+    expect(k.querySelector('.aw-karte-kopf .klein-text')?.textContent).toBe(`${t.awAmLaengstenOhneTeil} · ${zahlBinden(fill(t.awMitBereichN, { n: mit.length }))}`)
+    const fuss = k.querySelector('.aw-fuss')?.textContent ?? ''
+    expect(fuss).toContain(zahlBinden(fill(t.awSchulungFuss, { n: mit.filter((z) => z.teile > 0).length, m: mit.length, d: '' })).split('·')[0]!.trim())
+  })
+
   it('wer noch keinen Teil hatte, steht mit „noch keinen" da', () => {
     const s = zustand()
-    const ohne = schuelerListen(s.weeks, s.persons, rechnung(s).grundlage).schulung.find((z) => z.zuletzt === null)!
+    const ohne = schuelerListen(s.weeks, s.persons, rechnung(s).grundlage, s.congregation.times).schulung.find((z) => z.zuletzt === null)!
     const { container } = zeige(s)
     expect(zeilen(karte(container, bereich('schulung'))).find((z) => z.name === name(ohne.pid))).toMatchObject({ wert: t.awNochKeinen, unter: t.awNochKeinTeil })
   })

@@ -40,6 +40,7 @@ import {
   type ZeitenRow,
 } from '../_shared/planung.ts'
 import type { ServiceRow, Week } from '../_shared/zuteilungen.ts'
+import { uebernahmeVermerken } from './uebernommen.ts'
 
 interface Person {
   id: string
@@ -88,7 +89,7 @@ export async function platzFuellen(rest: Rest, userId: string, taskKey: string, 
       `absences?select=from_date,to_date&congregation_id=eq.${wert(cong)}&person_id=eq.${wert(caller.person_id)}`,
     ),
     // „Plan gesendet": ein Eintrag im Versand-Tagebuch zu einem Platz dieser
-    // Woche genügt (`planGesendet` im Client) — nur Zusammenkünfte, nicht `fs|`.
+    // Woche genügt (`gesendeteWochen` im Client) — nur Zusammenkünfte, nicht `fs|`.
     rest.get<{ task_key: string }[]>(
       `assignment_log?select=task_key&congregation_id=eq.${wert(cong)}&task_key=like.${wert(`${teile.woche}|*`)}&limit=1`,
     ),
@@ -127,13 +128,8 @@ export async function platzFuellen(rest: Rest, userId: string, taskKey: string, 
   const neuerStand = await wocheSchreiben(rest, cong, teile.woche, row.updated_at, row.data)
   if (!neuerStand) return json({ error: 'slot-taken' }, 409)
 
-  // Wer sich selbst einträgt, hat zugesagt. Eine alte Zeile zu diesem Platz
-  // (eine Absage dessen, der ihn vorher hatte) gehört nicht zum neuen.
-  const keyEnc = wert(taskKey)
-  await rest.send('DELETE', `confirmations?congregation_id=eq.${wert(cong)}&task_key=eq.${keyEnc}`)
-  await rest.insert('confirmations', [
-    { congregation_id: cong, user_id: userId, task_key: taskKey, status: 'bestätigt' },
-  ])
+  // Wer sich selbst einträgt, hat zugesagt.
+  await uebernahmeVermerken(rest, cong, taskKey, { userId, personId: person.id, name })
   // Der Stand vorher und nachher — wie beim Einspringen (`index.ts`).
   return json({ ok: true, filled: true, woche: teile.woche, vorher: row.updated_at, stand: neuerStand })
 }

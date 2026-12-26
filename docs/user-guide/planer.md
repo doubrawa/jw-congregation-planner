@@ -92,7 +92,8 @@ Blatt einer Aufgabe, wenn du sie antippst.
   Zeile öffnet das **Planen** genau dieser Woche, bei der Zusammenkunft, in der
   etwas zu tun ist.
 - **Die Treffpunkte haben ihre eigene Zeile**: was dort in den vier Wochen
-  offen ist, ein Problem hat oder zu senden ist. Ein Tipp öffnet die
+  offen ist, ein Problem hat (auch eine abgesagte Leitung, die im Plan rot steht)
+  oder zu senden ist. Ein Tipp öffnet die
   Treffpunkte der ersten Woche, in der etwas zu tun ist. Auch in einer
   Kongresswoche erscheint ein Treffpunkt hier, wenn er noch einen Leiter
   braucht.
@@ -120,8 +121,8 @@ Blatt einer Aufgabe, wenn du sie antippst.
   Plätze** (am Computer dazu die **Mitteilungen**), darunter unter
   **Versammlung** die **Zusammenkünfte**, der **Predigtdienst** und die
   **Weiteren Pläne**, zuletzt unter **Planen und verwalten** die **Planung**,
-  die **Auswertung** (Abschnitt 4a) und – nur für Admins – **Personen** und
-  **Einstellungen**. Dein **Profil** erreichst du über deinen Namen ganz unten.
+  die **Auswertung** (Abschnitt 4a), die **Personen** und – nur für Admins –
+  die **Einstellungen**. Dein **Profil** erreichst du über deinen Namen ganz unten.
 - **Ansehen oder Planen.** Die Bereiche im Menü öffnen immer zum Ansehen: so,
   wie es alle sehen. Neben dem Titel steht **Planen** – damit kommst du zu den
   Zuteilungen. Beim Planen steht dort **Fertig** (am Handy oben rechts); es
@@ -210,6 +211,9 @@ ebenso das Neuladen der App.
 - **Was du in der Ansicht tust, ist echt** und geschieht mit deinen eigenen
   Rechten. Die Datenbank kennt nur sie: Was die App einem Verkündiger gar nicht
   schicken würde, hat sie bei dir trotzdem geladen.
+- **Plan senden** gibt es in der Ansicht nicht: Beim Planen steht an seiner
+  Stelle ein Satz. Gesendet würde mit deinem Admin-Recht, also mehr, als die
+  Stufe zeigt. Auch **Jetzt erinnern** schickt von dort nichts.
 - Planer und Verkündiger sehen die Karte nicht.
 
 ---
@@ -314,12 +318,15 @@ ihren Raum.
   zählt: bei Hilfsdiensten und Gesprächsteilen alle Aufgaben, bei den übrigen
   Programmpunkten nur die Programmpunkte – und den Vorsitz samt dem, was ihm
   folgt (Anfangsgebet, am Wochenende das Lesen, Vortrag des Vorsitzenden), als
-  eine. Eine gestrichelte Strecke heißt: Für diese Woche ist kein Programm in
+  eine. Der Abend des [Gedächtnismahls](#gedächtnismahl) zählt nicht: Wer dort
+  betet oder mithilft, ist an den anderen Tagen nicht später dran. Eine gestrichelte Strecke heißt: Für diese Woche ist kein Programm in
   der App; ein leerer Ring: Diese Zusammenkunft fällt aus. Wen **Automatisch**
   wegen einer Einschränkung überginge, steht blass weiter unten, Abwesende
   stehen am Ende.
 - Bei der **Reinigung** stehen die Gruppen zur Wahl: oben als **Vorschlag** die,
-  die in dieser Woche an der Reihe ist, darunter die nächsten der Reihe nach.
+  die in dieser Woche an diesem Platz an der Reihe ist, darunter die übrigen der
+  Reihe nach. Eine Gruppe, die schon an einem anderen Platz steht, wird nicht
+  vorgeschlagen.
 - Hat jemand eine [Planer-Notiz](#planer-notiz), steht sie mit einem
   Zettel-Zeichen unter seiner Zeile, höchstens zwei Zeilen lang – etwa
   „Kommt mit dem Bus, unter der Woche erst kurz nach Beginn". Ist der Platz
@@ -408,12 +415,16 @@ ist **Plan senden** gleich da. **Automatisch** öffnet ein Blatt:
   Besetzung („Besetzung: 5/8"). Vorgewählt ist, wo im gewählten Umfang etwas
   offen ist; mit den Kästchen wählst du um.
 - **Der Umfang:** **Nur Dienstag** (der Tag, den du gerade planst — bei euch
-  vielleicht ein anderer) oder **Ganze Woche**, dann beide Zusammenkünfte. Eine
+  vielleicht ein anderer) oder **Ganze Woche**, dann beide Zusammenkünfte. Von
+  der ganzen Woche zählt nur, was noch nicht vorbei ist; willst du für einen
+  gewesenen Tag etwas nachtragen, plane ihn selbst und wähle **Nur …**. Eine
   ausgefallene Zusammenkunft zählt nicht mit, der Abend des
   [Gedächtnismahls](#gedächtnismahl) auch nicht: Ihn planst du von Hand.
 - **Zuteilen** besetzt die offenen Plätze der gewählten Bereiche; die Meldung
   danach nennt, wie viele es waren. Die Reinigung rotiert über die
-  Predigtdienstgruppen, die reinigen (siehe [Hilfsdienste](#hilfsdienste)).
+  Predigtdienstgruppen, die reinigen; hat sie mehrere Plätze, bekommt jede
+  Woche so viele Gruppen, wie sie Plätze hat (siehe
+  [Hilfsdienste](#hilfsdienste)).
 - **Rückgängig** steht zehn Sekunden lang in dieser Meldung. Ein Tipp darauf
   macht die eben besetzten Plätze wieder offen – außer einem, den du
   inzwischen von Hand anders besetzt hast. Einzelne Plätze nimmst du im
@@ -422,7 +433,8 @@ ist **Plan senden** gleich da. **Automatisch** öffnet ein Blatt:
 - **Blieb etwas offen**, sagt es danach das Blatt **Offen geblieben**: je Platz,
   wen die Automatik übergangen hat und warum – eingeschränkt („Karl Richter:
   nur dienstags"), abwesend, oder wie viele an dem Tag schon eingeteilt sind.
-  Hat niemand den Aufgabenbereich, steht das da. **Zuteilen** führt gleich zum
+  Hat niemand den Aufgabenbereich, steht das da; bei der Reinigung, wie viele
+  Gruppen reinigen. **Zuteilen** führt gleich zum
   Platz; am Handy kommst du danach zur Liste zurück, und der besetzte Platz
   fehlt darin.
 - **[Planer-Notizen](#planer-notiz) kann die Automatik nicht lesen.** Hat sie
@@ -431,7 +443,8 @@ ist **Plan senden** gleich da. **Automatisch** öffnet ein Blatt:
   als eigenes. Prüfe, ob es passt – einen Platz änderst du im Plan, alles nimmt
   **Rückgängig** in der Meldung oben zurück. **Fertig** schließt das Blatt.
 
-Dasselbe Blatt gibt es nach **Automatisch** bei den Treffpunkten.
+Dasselbe Blatt gibt es nach **Automatisch** bei den Treffpunkten. Dort lässt
+die Automatik Tage aus, die schon gewesen sind.
 
 ![Offen geblieben nach Automatisch](screenshots/planer-offen-geblieben.png)
 
@@ -446,6 +459,9 @@ sie ein anderer, zählen sie bei ihm. Im Zuteilen-Blatt des Vorsitzes stehen
 sie deshalb auch nicht als „An diesem Tag schon". Leitet er das
 Wachtturm-Studium selbst, liest ein anderer – den wählt die Automatik wie für
 jeden Platz.
+**Ist der Vorsitzende abwesend,** bleiben diese Plätze offen und stehen mit diesem
+Grund unter **Offen geblieben**. Trägst du statt seiner einen anderen ein, bekommt
+der die offenen gleich mit; wer das Gebet schon hat, behält es.
 Und den Leiter des Wachtturm-Studiums bestimmen **feste Rollen**, wenn dafür
 welche vergeben sind – meist steht er schon seit dem Holen in der Woche (siehe
 [Aufgabenbereiche](#aufgabenbereiche)). Externe Redner
@@ -493,7 +509,7 @@ da, und eine ausgefallene ist durchgestrichen. Je Zusammenkunft:
 | **Schalter** neben dem Namen der Zusammenkunft | Aus = sie findet in dieser Woche **nicht** statt |
 | **Wochentag** | Verlegt sie auf einen anderen Tag |
 | **Uhrzeit** | Verlegt den Anfang |
-| **Grund** | Freitext, erscheint im Hinweis — z. B. „Kongress in Nürnberg" |
+| **Grund** | Freitext, erscheint im Hinweis über dem Programm und auf dem Ausdruck, beim Ausfall wie bei der Verlegung — z. B. „Kongress in Nürnberg" |
 
 Wählst du wieder den regulären Tag bzw. die reguläre Uhrzeit, ist die Verlegung
 damit aufgehoben; das Feld verliert seine Hervorhebung.
@@ -715,8 +731,8 @@ Ausgabe des Programms.
   auf diesem Gerät".
 - **Erst die Vorschau, dann übernehmen.** Je Woche steht da, was geschieht:
   neu, geändert (mit dem bisherigen Redner), entfällt, nicht übernommen.
-  Unveränderte und vergangene Wochen stehen nur gezählt da. Geschrieben wird
-  erst mit **Übernehmen**.
+  Unveränderte und vergangene Wochen stehen nur gezählt da. Oben steht der
+  Zeitraum der Datei. Geschrieben wird erst mit **Übernehmen**.
 - **Wochen, deren Programm noch nicht geholt ist,** werden vorgemerkt: Der
   Vortrag steht in der Woche, sobald ihr Programm geholt ist.
 - **Ein eigener Redner** wird über seinen Namen mit seiner Person verbunden und
@@ -725,11 +741,18 @@ Ausgabe des Programms.
 - **Das Planungsprogramm gilt.** Ein erneuter Import überschreibt, was du in der
   App am Vortrag geändert hast, und ein Vortrag, der im Zeitraum der Datei nicht
   mehr vorkommt, entfällt — gemessen am Tag der Zusammenkunft. Hatte ein eigener
-  Redner schon zugesagt, erfährt er es wie bei jeder Umteilung.
+  Redner schon zugesagt, erfährt er es wie bei jeder Umteilung. Nennt die Datei
+  keinen Zeitraum, reicht er vom ersten bis zum letzten Vortrag; ein Datum, das
+  mehr als acht Wochen abseits liegt, dehnt ihn nicht.
+- **Ist in der Datei ein Datum ungültig, entfällt gar nichts** — welche Woche der
+  Eintrag meint, ist dann offen. Die Vorschau sagt es und nennt den Eintrag;
+  neue und geänderte Vorträge werden trotzdem übernommen. Berichtige das Datum
+  im Planungsprogramm und lies die Datei noch einmal ein.
 - **Nicht angefasst** werden Vorträge, deren Tag vorbei ist, Wochen mit einem
   fehlerhaften Eintrag in der Datei und Sonderwochen: Besuch des
   Kreisaufsehers, Kongress, Gedächtnismahl am Wochenende, eine ausgefallene
-  Zusammenkunft.
+  Zusammenkunft. Das gilt auch für Wochen, die erst
+  vorgemerkt sind.
 
 ---
 
@@ -747,6 +770,11 @@ klären ist – eine Zeile je Punkt, in dieser Reihenfolge:
   mehrere Wochen hintereinander drankommt, meldet die App nicht – in einer
   kleinen Versammlung ist das der Normalfall, und die Meldung verdeckte die
   wichtigen daneben.
+- **Abgesagt** (roter Punkt) – wer abgesagt hat, mit Aufgabe und Grund, wie
+  unter **Zu klären** in den [Zusagen der Woche](#die-zusagen-der-woche); bei
+  einem Hilfsdienst steht „Ersatz gesucht". **Zuteilen** daneben öffnet den
+  Platz gleich zum Neubesetzen. Wer ersetzt ist, verschwindet aus der Liste.
+  Steht jemand zugleich in einem Konflikt, genügt dessen Zeile.
 - **Nicht besetzbar** (roter Punkt) – Bereiche, in denen an diesem Tag
   **weniger Leute verfügbar sind als Plätze zu besetzen**: „Mikrofone · nötig 3
   · verfügbar 2 · abwesend 8 von 10". So viele Plätze bleiben offen, wie Leute
@@ -814,7 +842,8 @@ Statt abzusagen kann ein Verkündiger einen **Hilfsdienst tauschen**: Er fragt
 jemanden, der denselben Dienst an einem anderen Tag hat, und gibt seinen Platz
 gegen dessen ab. Angeboten bekommt er nur, wer an beiden Tagen kann, für den
 Dienst freigegeben ist und am neuen Tag nicht schon eingeteilt ist – und das
-erst, wenn der Plan der Woche gesendet ist. Sagt der Gefragte zu, tauschen
+erst, wenn der Plan der Woche gesendet ist. Hast du danach umgeteilt, ist der
+Platz erst wieder zu haben, wenn auch der Neue Bescheid weiß. Sagt der Gefragte zu, tauschen
 beide Plätze auf einmal, beide gelten als zugesagt und als benachrichtigt (der
 Knopf **Plan senden** zählt sie nicht noch einmal). Hat der andere **kein
 App-Konto**, sähe er keine Anfrage: Die beiden sprechen sich persönlich ab, und
@@ -830,7 +859,10 @@ es dem, der zusagen wollte. Programmpunkte tauscht niemand; die teilst du zu.
 
 **Solange du planst, erfährt niemand etwas.** Das ist Absicht: Beim Planen wird
 umsortiert, und für jeden Zwischenstand eine Nachricht zu verschicken wäre eine
-Zumutung. Wann die Woche steht, entscheidest du.
+Zumutung. Wann die Woche steht, entscheidest du. Bis dahin steht dein Eintrag
+nur im Programm: Bei der eingeteilten Person fehlt er unter **Meine Aufgaben**,
+auf der Startseite und im Blatt beim Öffnen, und die Zahl am App-Symbol zählt
+ihn nicht. Das gilt auch für dich selbst.
 
 ![Plan senden](screenshots/planer-plan-senden.png)
 
@@ -850,10 +882,14 @@ Vier Dinge, auf die du dich verlassen kannst:
 - **Es geht nichts doppelt hinaus.** Die App merkt sich, welcher Platz mit
   welchem Namen schon gemeldet wurde. Besserst du danach einen Platz nach und
   drückst noch einmal, bekommt nur die neue Person eine Nachricht.
-- **Wer kein App-Konto hat, bleibt danach sichtbar stehen.** Das Blatt nennt
-  dir diese Namen, auch wenn du es zwischendurch schließt, bis du die Woche
-  wechselst. **Nachrichten schicken** darunter führt zu den
-  [Zusagen](#die-zusagen-der-woche); dort liegt für jeden eine fertige Nachricht.
+- **Wer kein App-Konto hat, bleibt sichtbar stehen.** Das Blatt nennt dir
+  diese Namen, solange ihnen niemand Bescheid gegeben hat – auch nach dem
+  Neuladen und auf einem anderen Gerät. So lange steht dort nicht, alle wüssten
+  Bescheid. Beim Planen der Zusammenkünfte führt **Nachrichten schicken**
+  darunter zu den [Zusagen](#die-zusagen-der-woche); dort liegt für jeden eine
+  fertige Nachricht, und dort hakst du ab, wer Bescheid weiß. Die Treffpunkte
+  stehen nicht in den Zusagen: Ihre Leiter sprichst du selbst an, die Namen
+  bleiben bis zum Termin stehen.
 - **Der Knopf sendet den Bereich, den du vor dir hast** – wie **Automatisch**
   daneben. Beim Planen der Zusammenkünfte gehen beide Zusammenkünfte der Woche
   hinaus (Programm und Hilfsdienste), beim Planen des Predigtdienstes die
@@ -887,6 +923,9 @@ einen Platz selbst besetzen, tu es vor dem Senden.
 > nichts. Was du noch nicht gesendet hast, darfst du umsortieren, ohne dass
 > jemand etwas merkt.
 >
+> **Ohne App-Konto** erreicht ihn die Nachricht nicht. Dann steht oben eine
+> Leiste mit den Namen („bitte persönlich Bescheid geben"), bis du sie schließt.
+>
 > **Was dabei nicht als „weggenommen" gilt:** eine Zusammenkunft, die du
 > ausfallen lässt (in einer Kongress-Woche fallen alle aus) oder an deren Stelle
 > das [Gedächtnismahl](#gedächtnismahl) tritt — die Zuteilungen ruhen dann nur.
@@ -910,13 +949,15 @@ Handy trägt der Kopf oben ihren Titel und **Zurück**:
   Neubesetzen. Bei einem Hilfsdienst steht nach einer Absage „Ersatz gesucht":
   Dort fragt die App selbst nach einem Ersatz.
 - **Wartet auf Bestätigung**: wer noch nicht bestätigt hat, mit Tag und Aufgabe und
-  seit wann die Nachricht draußen ist — oder „noch nicht gesendet". Darunter
-  steht, wann die nächste Erinnerung von selbst hinausgeht (so, wie die
+  seit wann die Nachricht draußen ist — oder „noch nicht gesendet". Sobald
+  wenigstens einer die Nachricht hat, steht darunter, wann die nächste
+  Erinnerung von selbst hinausgeht (so, wie die
   [Erinnerungen](#7-einstellungen) eingestellt sind). **Jetzt erinnern**
   schickt sie sofort — an alle, die die Nachricht schon haben. Wer von seinem
   Platz noch nichts weiß, bekommt zuerst den Plan (siehe
   [Den Plan senden](#den-plan-senden)). Mehr als eine Erinnerung am Tag bekommt
-  niemand, ob sie von selbst kommt oder von Hand.
+  niemand, ob sie von selbst kommt oder von Hand. Ohne Verbindung (du siehst den
+  letzten Stand) und in der Ansicht als andere Stufe fehlt der Knopf.
 - **Noch nicht angemeldet**: wer beim Senden kein Konto hatte. Ihn hat die App
   nicht erreicht. Neben seinem Namen liegt die fertige Nachricht mit allen seinen
   Aufgaben der Woche, bei Schulungsaufgaben auch mit Partner, Schulungspunkt und
@@ -990,12 +1031,16 @@ bei der Person.
 Zwei Karten: die **Schulungsaufgaben** (samt dem Vortrag eines Schülers) und die
 **Bibellesung**. Oben steht, wer am längsten keinen Teil hatte – wer im Jahr noch
 keinen hatte, ganz oben, wer schon einen geplant hat, ganz unten (**geplant:
-…**). Je Zeile steht die letzte Lektion aus dem Arbeitsheft und mit wem, rechts
+…**). Geplant ist ein Teil, solange der Tag seiner Zusammenkunft nicht vorbei
+ist; in den Zahlen der gehaltenen Teile zählt die laufende Woche erst ab Montag.
+Je Zeile steht die letzte Lektion aus dem Arbeitsheft und mit wem, rechts
 die Wochen seit dem letzten Teil; abwesende Wochen zählen nicht, ebenso solche,
 die eine [Einschränkung](#einschränkungen) ausschließt. Hatte jemand dieselbe
 Lektion im Jahr schon einmal, steht es als Marke da („lmd Lektion 4 zum zweiten
 Mal"). Wer neu dabei ist, steht mit dem Tag da, seit dem er den Bereich
-hat. Unten: wie viele im Jahr einen Teil hatten und wie viele im Schnitt.
+hat. Wer den Bereich nicht mehr hat, aber im Jahr einen Teil hatte, steht mit
+da, zählt aber nicht bei **mit dem Bereich**. Unten: wie viele von denen mit dem
+Bereich im Jahr einen Teil hatten und wie viele im Schnitt.
 
 ### Zusagen im Blick
 
@@ -1014,7 +1059,9 @@ Balken für die Last je Person. **Knapp** ist ein Bereich, in dem jeder öfter a
 alle vier Wochen dran wäre, **fast knapp** einer unter sechs Wochen. Bei ihnen
 steht, wer **in Frage** käme: wer den Bereich hat, den die meisten mit diesem
 Bereich auch haben (bei Ton und Video oft die Mikrofone), diesen aber nicht – und
-Brüder, wenn alle mit dem Bereich Brüder sind. Ein Tipp zeigt die Namen.
+Brüder, wenn alle mit dem Bereich Brüder sind. Ein Tipp zeigt die Namen. Ein
+Bereich, den **niemand hat**, steht ganz oben, sobald im Jahr Plätze dafür da
+waren – auch wenn sie alle offen blieben.
 
 ### Treffpunkte und Gruppenbesuche
 
@@ -1072,7 +1119,9 @@ Montag, wie überall in der Auswertung.
   Wochenende das Lesen des Wachtturms.
 - **Erwartet** ist, was auf eine Person käme, wenn jeder Platz gleich auf alle
   verteilt wäre, die ihn in seiner Zusammenkunft hätten haben können: die den
-  Bereich da schon hatten und da waren. Eine
+  Bereich da schon hatten und da waren. Verglichen wird damit, was die Person
+  ab diesem Tag hatte – ältere Einteilungen, etwa von vor einer Pause, stehen
+  im Kalender, zählen aber nicht gegen die Erwartung. Eine
   [Einschränkung](#einschränkungen) ändert daran nichts – wer nur alle acht
   Wochen kann, liegt deshalb meist darunter (**weniger**).
 - **Dabei seit** – erwartet wird erst ab der ersten Woche, in der jemand
@@ -1147,8 +1196,8 @@ Häufigkeit (jede Woche oder etwa „Jeden 1. im Monat"). Er steht wie die Woche
 je Wochentag in einer Karte, jeder Treffpunkt mit Uhrzeit, Titel
 (Versammlungstreffpunkt oder der Name der Gruppe) und Ort; was nicht jede Woche
 gilt, nennt seine Häufigkeit. Ein Tipp öffnet den Treffpunkt: Wochentag,
-Häufigkeit, Uhrzeit und Ort gelten sofort, bei einer Gruppe auch **Außer bei
-Versammlungstreffpunkt**; **Entfernen** fragt vorher nach. **+ Treffpunkt für
+Häufigkeit und Uhrzeit gelten sofort, der Ort, sobald du das Feld verlässt,
+bei einer Gruppe auch **Außer bei Versammlungstreffpunkt**; **Entfernen** fragt vorher nach. **+ Treffpunkt für
 jede Woche** legt einen neuen an — erst mit **Hinzufügen**, ohne Ort im Saal
 eurer Versammlung. Jede Änderung setzt die Wochenpläne neu auf – **ab der
 laufenden Woche**; vergangene Wochen bleiben, wie sie stattgefunden haben.
@@ -1162,8 +1211,12 @@ Leiter öffnet das Zuteilen; am großen Bildschirm steht es in der Spalte rechts
 daneben.
 
 - **Uhrzeit und Ort** änderst du direkt am Treffpunkt – nur für diese Woche;
-  was jede Woche gilt, gehört in den Grundplan. **✕** nimmt den Treffpunkt aus
-  der Woche (zwei Tipps).
+  was jede Woche gilt, gehört in den Grundplan. Der Ort gilt, sobald du das
+  Feld verlässt. **✕** nimmt den Treffpunkt aus der Woche (zwei Tipps). In der
+  Meldung danach steht zehn Sekunden **Rückgängig**: Der Treffpunkt steht dann
+  wieder da wie vorher, samt Leiter. War der Leiter schon benachrichtigt oder
+  hatte er zugesagt, hat er „zurückgezogen" bekommen – er gilt wieder als neu
+  eingeteilt, und **Plan senden** sagt es ihm noch einmal.
 - **+ Treffpunkt für diese Woche** legt einen einmaligen an, etwa einen
   Pioniertag: Gruppe (oder Versammlung), Wochentag, Uhrzeit und Ort. Ohne Ort
   nimmt er euren Saal.
@@ -1174,7 +1227,9 @@ daneben.
   hat, kommt nach den anderen. An einem Gruppentreffpunkt geht die eigene Gruppe
   vor; die Zeile nennt die Gruppe.
 - **Automatisch** besetzt die offenen Leiter – wer nur alle paar Wochen kann
-  ([Einschränkungen](#einschränkungen)), kommt nur in diesen dran.
+  ([Einschränkungen](#einschränkungen)), kommt nur in diesen dran. Treffpunkte,
+  deren Tag schon vorbei ist, lässt sie aus und zählt sie nicht mit; wer dort
+  geleitet hat, trägst du von Hand nach.
   **Rückgängig** in der Meldung danach nimmt sie wieder heraus; **Plan senden**
   teilt die Woche mit. Beide Knöpfe stehen am Handy unten in der Leiste, ab dem
   Tablet rechts neben der Woche.
@@ -1233,11 +1288,14 @@ im Buch *Organisiert, Jehovas Willen zu tun*, Kapitel 5). Unter
   **Woche einen Monat nach dem letzten Besuch** (dasselbe Wochenende im
   nächsten Monat) und den **Besucher des letzten Besuchs**. Passt etwas
   nicht, änderst du es; erst **Hinzufügen** legt an. Zur Wahl als Besucher
-  steht, wer Treffpunkte leiten darf.
+  steht, wer Treffpunkte leiten darf. Hat sich die Gruppe in der laufenden
+  Woche schon getroffen, ist diese Woche mit **vorbei** gesperrt, und das Blatt
+  schlägt die nächste vor, in der sie sich noch trifft.
 - **Ein Tipp auf einen Besuch** öffnet ihn: **Woche und Gruppe** verlegen ihn
   — der Besucher geht dann aus den bisherigen Treffpunkten und leitet die
   neuen; hatte er dort schon zugesagt, verfällt diese Zusage. Gesperrt ist,
-  was es schon gibt: eine Woche, in der die Gruppe bereits besucht wird. Der
+  was es schon gibt: eine Woche, in der die Gruppe bereits besucht wird, und
+  eine, die für die Gruppe schon **vorbei** ist. Der
   **Besucher** lässt sich für diesen einen Besuch ändern. **Entfernen** fragt
   vorher nach; der Treffpunkt ist danach wieder frei.
 - **Vorgemerkt** heißt: Das Programm der Woche ist noch nicht geholt. Der Besuch nennt
@@ -1323,7 +1381,10 @@ Veröffentlicht, Abgeschlossen), und Zurück führt wieder zur Liste.
   Zeile („Oktober 2026"). Stellst du um, geht es in derselben Reihenfolge
   weiter, nur im neuen Takt: Ab der laufenden Woche bzw. dem laufenden Monat
   wird neu verteilt, beginnend mit der Gruppe, die gerade dran ist. Was vorbei
-  ist, bleibt erhalten.
+  ist, bleibt erhalten. Personen und **Ausgelassen** passen nicht ins neue
+  Raster: Gingen dabei welche verloren, nennt der erste Tipp, wie viele, und
+  erst der zweite stellt um; ein Tipp daneben bricht ab. Ein Plan, in dem nur
+  Gruppen stehen, stellt sofort um.
 - **Beginnen mit** verteilt mit einem Tipp: Die Wochen (bzw. Monate) ab der
   laufenden bis zum Ende bekommen die Gruppen der Reihe nach, beginnend mit der
   gewählten. Gedrückt steht die Gruppe, mit der die Reihe gerade beginnt; ein
@@ -1402,9 +1463,14 @@ warum.
   **Teilen**. Danach steht bei der Person **Kopiert** oder **Geteilt**. Wer
   übrig ist, bekommt mit **Zettel drucken** unter **Auf Zetteln** seinen
   Zettel; wessen Text schon hinaus ist, bekommt keinen, denn ein Zettel stellte
-  einen neuen Link aus. Suche und Filter grenzen dabei mit ein – so gibst du
-  etwa einer Gruppe nach der anderen ihren Zugang. Es gehen nur die Links
-  hinaus; den Plan sendest du wie gewohnt.
+  einen neuen Link aus. Ob der Druck geklappt hat, weiß die App nicht: Nach dem
+  Druckdialog steht dort **Noch einmal drucken** (dieselben Zettel mit
+  denselben Codes, etwa nach **Abbrechen** oder beim falschen Drucker) und
+  **Sind gedruckt**. Erst damit steht bei den Personen **Auf einem Zettel**.
+  Schließt du das Blatt vorher, lassen sich diese Zettel nicht noch einmal
+  drucken – dann stellst du je Person einen neuen Link aus. Suche und Filter
+  grenzen dabei mit ein – so gibst du etwa einer Gruppe nach der anderen ihren
+  Zugang. Es gehen nur die Links hinaus; den Plan sendest du wie gewohnt.
 - **E‑Mails schickt die App keine**, und eine E‑Mail‑Adresse speichert sie
   nicht. Für alle auf einmal geht es nicht: Jeder
   Text meldet genau eine Person an und gehört in ihren persönlichen Chat.
@@ -1454,7 +1520,8 @@ Oben stehen Name, Gruppe und Rolle, daneben der **Stift** für
   Versammlung – mit ihm geht ihr Link. Beim eigenen fehlt es.
   **Wer schon angemeldet ist, braucht für ein weiteres Gerät keinen neuen
   Link:** Im Profil zeigt **Code anzeigen** einen Einmal-Code, und **Zettel und
-  Link sperren** sperrt einen verlorenen Zettel selbst (siehe Handbuch für
+  Link sperren** sperrt einen verlorenen Zettel selbst, samt Kalender-Abo und den
+  Mitteilungen der anderen Geräte (siehe Handbuch für
   Verkündiger, Abschnitt 7). Danach steht die Person ohne Link da – angemeldet
   bleibt sie.
 - **Zettel** druckt die App auf A4, sechs je Blatt zum Ausschneiden, in der
@@ -1653,6 +1720,9 @@ Rollen in ihrer Folge.
   **Vortrag des Vorsitzenden** (seit Januar 2027), steht dort der Platz des
   Vorsitzes unter der Woche – kein Schüler und kein Partner, kein S-89.
 
+  Wer **Schulungsaufgaben** hat, ist auch **Gesprächspartner**: Dessen
+  Schalter steht dann an und lässt sich nicht umlegen.
+
   Den **öffentlichen Vortrag am Sonntag** regelt kein Bereich: Zur Wahl stehen
   dort alle Ältesten und Dienstamtgehilfen. Eingeteilt wird er ohnehin von
   Hand – die Automatik lässt ihn aus.
@@ -1825,10 +1895,10 @@ Tipp auf die Zeile öffnet ein Blatt, in dem du es änderst. Hinter
 der Übersicht – oben führt der Pfeil zurück, ebenso die Zurück-Taste.
 
 Was du einstellst, gilt sofort. Ein Speichern gibt es nicht; **Fertig** schließt
-nur das Blatt. Drei Ausnahmen: Ein neuer Hilfsdienst entsteht erst mit
-**Hinzufügen**, der Name einer Gruppe gilt erst, wenn du ihr Blatt schließt,
-und bei einem Trolley gelten Name, Abholort und Hinweis ebenso erst beim
-Schließen.
+nur das Blatt. Vier Ausnahmen: Tag und Uhrzeit einer Zusammenkunft gelten erst
+mit **Übernehmen**, ein neuer Hilfsdienst entsteht erst mit **Hinzufügen**, der
+Name einer Gruppe gilt erst, wenn du ihr Blatt schließt, und bei einem Trolley
+gelten Name, Abholort und Hinweis ebenso erst beim Schließen.
 
 Am Desktop stehen links untereinander die Abschnitte – **Versammlung**,
 **Zusammenkünfte**, **Hilfsdienste**, **Gruppen und Trolleys**, **Mitteilungen
@@ -1934,7 +2004,11 @@ anderen App-Sprache nach dem übersetzten Namen. Je Dienst eine Zeile:
   sind sie zurück.
 - Bei der **Reinigung** steht statt der Personen, **wie viele Gruppen
   reinigen** („Gruppen: 4"): Sie geht nicht an eine Person, sondern an eine
-  Predigtdienstgruppe. **Automatisch** nimmt Woche für Woche die nächste; von
+  Predigtdienstgruppe. **Automatisch** nimmt Woche für Woche die nächste; hat
+  die Reinigung mehrere Plätze, geht es fortlaufend weiter (bei zwei Plätzen erst
+  die Gruppen 1 und 2, dann 3 und 4, dann wieder von vorn), an beiden Tagen der
+  Woche gleich. **Automatisch** setzt nie dieselbe Gruppe doppelt: Reinigen weniger Gruppen,
+  als es Plätze gibt, bleibt der Rest offen. Von
   Hand wählst du beim Zuteilen eine Gruppe aus (siehe
   [Gruppen und Trolleys](#gruppen-und-trolleys)). Welche Gruppen reinigen,
   legst du in ihrem Blatt fest (siehe unten). **Gruppen: 0** (rot) heißt:
@@ -1951,7 +2025,8 @@ schneller über sein Blatt (siehe unten).
 
 1. Tippe auf **Hilfsdienst hinzufügen**.
 2. Gib einen **Namen** ein, etwa „Parkplatz", und tippe auf **Hinzufügen**.
-   Solange das Feld leer ist, geht das nicht.
+   Solange das Feld leer ist oder schon ein Dienst so heißt, geht das nicht;
+   beim doppelten Namen steht darunter der Grund.
 3. Der Dienst steht nun an seiner Stelle im Alphabet, mit einem Platz je
    Zusammenkunft.
    Gleich danach öffnet sich sein Blatt – gib dort frei, wer ihn übernehmen
@@ -2021,7 +2096,7 @@ mit den Spalten **Gruppe**, **Aufseher**, **Gehilfe** und **Personen**.
   bearbeiten** unter **Predigtdienstgruppe** (siehe
   [Person bearbeiten](#person-bearbeiten)).
 - Die **Reinigung** verteilt **Automatisch** Woche für Woche reihum auf die
-  Gruppen, in der Reihenfolge dieser Liste. Eine neue Gruppe stellt sich hinten
+  Gruppen, in der Reihenfolge dieser Liste, je Platz eine. Eine neue Gruppe stellt sich hinten
   an. Gruppen, die du im Blatt der Reinigung abgeschaltet hast, überspringt sie
   (siehe [Hilfsdienste](#hilfsdienste)).
 
@@ -2068,6 +2143,8 @@ Ein Tipp auf eine Gruppe öffnet das Blatt **Predigtdienstgruppe**:
   - „Die Mitglieder dieser Gruppe sind danach keiner Gruppe mehr zugeordnet."
   - „Die Treffpunkte dieser Gruppe entfallen." – im Grundplan wie in den
     geplanten Wochen ab der laufenden; in den vergangenen bleiben sie stehen.
+  - „Die geplante Reinigung dieser Gruppe ist ab dieser Woche wieder offen." –
+    in den vergangenen Wochen bleibt sie stehen.
   - „Ihre Gruppenbesuche entfallen."
   - „In den weiteren Plänen bleiben ihre Zeiträume ohne Gruppe."
 
@@ -2218,7 +2295,10 @@ Planungsprogramm ([Vortragsplan übernehmen](#vortragsplan-übernehmen)).
 
 **Holen** öffnet das Blatt **Programm holen**. Es zeigt erst, was aus dem
 Arbeitsheft kam: die Woche, ihre Abschnitte mit der Zahl der Programmpunkte
-und die Programmsprachen. Dann wählst du:
+und die Programmsprachen. Hat die Woche einen Anlass – Besuch des
+Kreisaufsehers, Kongress oder Gedächtnismahl, auch einen vorgemerkten –, steht
+er dabei. Genannt werden nur die Programmsprachen, die die Woche wirklich
+mitbringt; fehlt eine, steht sie unter **Noch nicht dabei**. Dann wählst du:
 
 - **Übernehmen und zuteilen** – die Woche kommt dazu, ihr Plan öffnet sich, und
   die offenen Plätze der ganzen Woche werden automatisch besetzt. Feste Rollen
@@ -2239,6 +2319,13 @@ Teile dort von Hand zu, wo die App falsch geraten hat, und tippe dann im Kasten
 auf **Geprüft**; Kasten und Marken verschwinden. Holt die App eine
 Programmsprache später nach und ist sie anders aufgebaut, erscheint der Kasten
 ebenso. Bei einer gewöhnlichen Woche erscheint er nicht.
+
+**Wenn jw.org nicht alles liefert.** Lässt sich der Studienartikel nicht laden,
+kommt die Woche trotzdem, ohne Titel und Lieder des Wachtturm-Studiums. Gibt es
+zu einer Woche keine Seite und lässt sich das Datum des Gedächtnismahls nicht
+lesen, kommt sie ohne Programm unter der Woche und ohne Anlass; den trägst du
+unter **Woche einrichten** ein. Beides steht im roten Kasten. Wer stattdessen
+alles auf einmal haben will, wählt **Abbrechen** und holt später erneut.
 
 Mit beiden Arten zu übernehmen steht der **feste Leiter des Wachtturm-Studiums**
 gleich in der Woche – ist er am Tag der Zusammenkunft abwesend, eingeschränkt
@@ -2269,6 +2356,8 @@ Karte **Termine vormerken** mit **Vormerken**. Wähle, was es ist, dann den Tag:
 | **Besuch des Kreisaufsehers** | irgendein Tag seiner Woche |
 | **Kongress** | Von und Bis, dazu der Ort |
 | **Gedächtnismahl** | Tag (steht meist schon da), Uhrzeit und Ort |
+
+Verschiebst du beim Kongress **Von**, wandert **Bis** mit: Er behält seine Dauer.
 
 - **Alle sehen den Termin** auf der Startseite unter **Zum Vormerken**.
 - **Beim Holen der Woche trägt die App ihn dort ein**, genau wie von Hand unter
@@ -2302,14 +2391,17 @@ der Woche. Ein Tipp darauf öffnet das Blatt **Drucken** mit der Wahl; erst
 
 - **Diese Woche** (vorgewählt) – beide Zusammenkünfte auf einem Blatt: links
   unter der Woche, rechts das Wochenende, je Programmpunkt die Personen mit
-  ihrer Rolle (beim Gastredner seine Versammlung). Die **Hilfsdienste** stehen
+  ihrer Rolle (beim Gastredner seine Versammlung) – auch an der gepunkteten
+  Linie eines freien Platzes. Darunter stehen die
+  [weiteren Termine](#weitere-termine-der-woche) der Woche. Die **Hilfsdienste** stehen
   nicht auf dem Bogen – weder unter der Woche noch am Wochenende. Ist ein
   Platz noch frei, steht unter dem Wochenende, was die gepunktete Linie
   heißt; ist alles besetzt, fehlt der Satz. Hat die Woche einen Anlass
   (Besuch des Kreisaufsehers, Gedächtnismahl, Kongress), steht er oben
   hinter dem Zeitraum. Das Gedächtnismahl steht mit Ort und Programm an der
   Stelle der Zusammenkunft, die es verdrängt. Fällt ein Tag aus, steht er
-  durchgestrichen da, mit dem Grund. Eine Kongresswoche steht mit einem Satz da, dazu, wann die
+  durchgestrichen da, mit dem Grund; bei einem verlegten Tag steht der Grund
+  unter dem Termin. Eine Kongresswoche steht mit einem Satz da, dazu, wann die
   nächste Zusammenkunft ist. Passt eine Woche knapp nicht auf ein Blatt –
   etwa mit langen Namen –, rückt sie etwas enger zusammen.
 - **Ganzer Monat · September 2026** – alle Wochen des Monats, jede mit ihrem
@@ -2324,7 +2416,9 @@ Treffpunkte der **Versammlung** und der **Gruppen** je Datum, mit Uhrzeit, Ort
 und Leiter. Darunter steht, was **anders ist als sonst** – ein Treffpunkt des
 Grundplans, der entfällt, einer, der dazukommt, einer mit anderer Zeit oder
 anderem Ort, ein Besuch des Dienstaufsehers –, und die nächsten
-**Gruppenbesuche**. Wer zuteilt, druckt alle Gruppen; sonst stehen die
+**Gruppenbesuche**. Für Wochen vor der laufenden steht unter „anders als
+sonst" nur, was dazugekommen ist, und die Besuche: Der heutige Grundplan galt
+damals nicht unbedingt. Wer zuteilt, druckt alle Gruppen; sonst stehen die
 Versammlung und die eigene Gruppe auf dem Bogen, wie am Bildschirm.
 
 ### Welche Wochen zum Monat gehören
@@ -2362,7 +2456,7 @@ vielen Gruppen – läuft auf dem nächsten Blatt weiter.
 ### Die Anwesenden für den Bericht
 
 In der **Auswertung** unter **Anwesenheit** legt **Für den Bericht drucken**
-die Monate des gewählten Zeitraums, für die Zahlen da sind, auf einen Bogen: je
+die Monate des Jahres, für die Zahlen da sind, auf einen Bogen: je
 Monat und Art die Zahl der Zusammenkünfte, alle Anwesenden zusammen und den
 Durchschnitt (siehe [Anwesenheit](#anwesenheit)).
 

@@ -14,8 +14,8 @@
  * lesen, und `helpers.ts` muss von ihr nichts wissen.
  */
 
-import { mahlDienste } from './gedaechtnismahl'
-import { gehoertZu, istArt, istAusgefallen, MEETING_TABS } from './helpers'
+import { istMahlAbend, reihumGeplant } from './gedaechtnismahl'
+import { gehoertZu, istAusgefallen, MEETING_TABS } from './helpers'
 import { montagNach, wochenZwischen } from './meeting-dates'
 import { allePlaetze } from './plaetze'
 import { folgtDemVorsitzIn, vorsitzPlatz } from './planung/vorsitz'
@@ -38,16 +38,18 @@ import type { Meeting, Person, Service, Week } from './types'
  *
  * Beides aber nur, **solange die Klasse besteht**: beim Abschalten bleiben die
  * Namen absichtlich stehen, damit ein Wiedereinschalten sie wiederfindet.
+ *
+ * Gezählt wird nur, wo reihum geplant wird (`reihumGeplant`): Eine entfallene
+ * Zusammenkunft lastet niemanden aus, und wer am Gedächtnismahl mithilft, ist
+ * deshalb an den anderen Tagen nicht später dran.
  */
 export function partWorkload(weeks: Week[], person: Person): number {
   let count = 0
   for (const week of weeks) {
     for (const tab of MEETING_TABS) {
-      // Eine entfallene Zusammenkunft zählt nicht (T30). Die Zuteilungen
-      // bleiben stehen, damit die Planung beim Zurücknehmen wieder da ist —
-      // aber wer nicht drankommt, ist auch nicht ausgelastet. Sonst gälte er
-      // wochenlang als beschäftigt und die Auto-Zuteilung überginge ihn.
-      if (istAusgefallen(week, tab)) continue
+      // Die Zuteilungen einer entfallenen Zusammenkunft bleiben stehen (T30),
+      // damit die Planung beim Zurücknehmen wieder da ist.
+      if (!reihumGeplant(week, tab)) continue
       count += aufgabenIn(week[tab], person)
     }
   }
@@ -75,8 +77,6 @@ function aufgabenIn(meeting: Meeting, person: Person): number {
   for (const platz of allePlaetze(meeting)) {
     if (!gehoertZu(platz.slot, person)) continue
     if (hatVorsitz && platz.art === 'programm' && folgtDemVorsitzIn(meeting, platz.section, platz.slot)) continue
-    // Ein Dienst am Gedächtnismahl steht im Programm, ist aber ein Hilfsdienst (`diensteIn`).
-    if (platz.art === 'programm' && istArt(platz.section, 'mahldienste')) continue
     count++
   }
   return count
@@ -96,7 +96,7 @@ export function helperWorkload(weeks: Week[], person: Person, services?: Service
   let count = 0
   for (const week of weeks) {
     for (const tab of MEETING_TABS) {
-      if (istAusgefallen(week, tab)) continue // entfällt → kein Hilfsdienst (T30)
+      if (!reihumGeplant(week, tab)) continue
       count += diensteIn(week[tab], person, grenze)
     }
   }
@@ -110,11 +110,10 @@ function dienstGrenze(services: Service[] | undefined): Map<string, number> | nu
 
 /**
  * Die Hilfsdienste einer Person in **einer** Zusammenkunft, je Dienst bis zur
- * Platzzahl — am Gedächtnismahl die Dienste, die der Abend selbst hat.
+ * Platzzahl.
  */
 function diensteIn(meeting: Meeting, person: Person, grenze: Map<string, number> | null): number {
   let count = 0
-  for (const dienst of mahlDienste(meeting)) for (const slot of dienst.names) if (gehoertZu(slot, person)) count++
   for (const [key, assigned] of Object.entries(meeting.helpers)) {
     const bis = grenze ? (grenze.get(key) ?? 0) : assigned.length
     for (let pos = 0; pos < Math.min(bis, assigned.length); pos++) {
@@ -149,22 +148,6 @@ export const LOAD_RADIUS = 2
 
 /** Wie viele Wochen das Auslastungs-Fenster umfasst (aktuelle + beide Seiten). */
 export const LOAD_WEEKS = LOAD_RADIUS * 2 + 1
-
-
-/**
- * Abstand zweier Wochen in **Wochen** — nicht in Einträgen.
- *
- * `LOAD_RADIUS = 2` hieß bisher „±2 Einträge". Das ist dasselbe, solange die
- * Wochen lückenlos aufeinanderfolgen. Fehlt eine (Kongress, Urlaub, eine
- * Woche, die nie importiert wurde), rechnet die Fairness-Logik über einen
- * anderen Zeitraum als den, den das Sheet daneben behauptet („2 Aufgaben in
- * 5 Wochen").
- *
- * Grundlage ist `week.start`, der Montag der Woche (T66).
- */
-export function wochenAbstand(a: Week, b: Week): number {
-  return Math.abs(wochenZwischen(a.start, b.start))
-}
 
 /**
  * Wie viele Wochen liegt Position `i` von Position `wi` entfernt — **mit
@@ -274,7 +257,8 @@ export type LastArt = 'gesamt' | 'aufgaben'
 /**
  * Die Last in einer Zusammenkunft des Fensters: die Zahl der Aufgaben — oder
  * `'aus'`, wenn die Zusammenkunft ausfällt. Dann zählt sie nicht, auch wenn
- * ihre Zuteilungen stehen geblieben sind (`partWorkload`).
+ * ihre Zuteilungen stehen geblieben sind (`partWorkload`). Der Abend des
+ * Gedächtnismahls findet statt, zählt aber null.
  */
 export type LastInZusammenkunft = number | 'aus'
 
@@ -302,6 +286,7 @@ export function lastJeZusammenkunft(
     return MEETING_TABS.map((tab): LastInZusammenkunft => {
       if (istAusgefallen(week, tab)) return 'aus'
       const meeting = week[tab]
+      if (istMahlAbend(meeting)) return 0
       return aufgabenIn(meeting, person) + (art === 'gesamt' ? diensteIn(meeting, person, grenze) : 0)
     })
   })

@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
 import { useApp } from '../app/context'
 import { hatAuxKlasse } from '../data/aux-class'
-import { abweichungsGrund, dauerAbtrennen, istAusgefallen } from '../data/helpers'
+import { abweichungsGrund, dauerAbtrennen, istAusgefallen, verlegungsGrund } from '../data/helpers'
 import { deutschesDatum, meetingDate } from '../data/meeting-dates'
 import type { MeetingKey, SlotAssignment, Week } from '../data/types'
 import { zusammenkunftName } from '../components/anlass-name'
@@ -37,6 +37,7 @@ export function TagVoll({ tab, week, rawWeek, tpw }: DruckTag) {
   const zeiten = state.congregation.times
   const mitAux = hatAuxKlasse(rawMeeting)
   const ausgefallen = istAusgefallen(rawWeek, tab)
+  const verlegt = verlegungsGrund(rawWeek, tab)
   return (
     <section className="druck-spalte">
       <div className="druck-tag-kopf">
@@ -45,8 +46,16 @@ export function TagVoll({ tab, week, rawWeek, tpw }: DruckTag) {
         </h2>
         <span className="druck-tag-zeit">{programmUhrzeit(tpw, rawWeek, tab, zeiten, meeting.end)}</span>
       </div>
+      {/* Die Worte des Planers, wie er sie schrieb — nie durch den Übersetzer. */}
+      {verlegt && (
+        <p className="druck-grund">
+          <span dir="auto">{verlegt}</span>
+        </p>
+      )}
       {ausgefallen ? (
-        <p className="druck-ausfall">{abweichungsGrund(rawWeek, tab) || zusammenkunftName(rawWeek, tab, t)}</p>
+        <p className="druck-ausfall">
+          <span dir="auto">{abweichungsGrund(rawWeek, tab) || zusammenkunftName(rawWeek, tab, t)}</span>
+        </p>
       ) : (
         <>
           {meeting.sections.map((section, si) => {
@@ -123,7 +132,9 @@ function TagDatum({ ausgefallen, children }: { ausgefallen: boolean; children: s
 
 /**
  * Die Personen eines Punkts, ausführlich: Name und Rolle — beim Gastredner
- * seine Versammlung, wie am Bildschirm (`rolleNebenDemNamen`) —, frei = gepunktet.
+ * seine Versammlung, wie am Bildschirm (`rolleNebenDemNamen`) —, frei = gepunktet,
+ * mit der Rolle daneben: Sonst weiß beim Eintragen von Hand niemand, welche Linie
+ * dem Leiter und welche dem Leser gehört.
  * Das Schlussgebet am Wochenende plant niemand (`vorOrt`, T133): Leer sagt es,
  * wer es übernimmt.
  */
@@ -144,7 +155,10 @@ function Personen({ slots, vorOrt }: { slots: readonly SlotAssignment[]; vorOrt?
             ) : vorOrt?.(slot) ? (
               <span className="druck-leise">{t.schlussgebetVorOrt}</span>
             ) : (
-              <Offen />
+              <span className="druck-frei">
+                <Offen />
+                {rolle && <span className="druck-leise"> {rolle}</span>}
+              </span>
             )}
           </Fragment>
         )

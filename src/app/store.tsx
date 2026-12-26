@@ -28,7 +28,8 @@ import {
   type AppState,
   type AppStore,
 } from './context'
-import { pushAboAbgleichen } from '../lib/push-abo'
+import { pushAboAbgleichen, pushAboBeenden } from '../lib/push-abo'
+import { abmeldenLaeuft } from '../lib/abmelden'
 import { letztenStandZeigen, loadAndHydrate, momentaufnahmeZeigen } from './hydrate'
 import { aktuelleSitzung, sitzungBeendet } from './sitzung'
 import { useKalendertag } from './useKalendertag'
@@ -164,7 +165,12 @@ export function AppProvider({
   // Gespeichert ist die Änderung, nur weiß der Betroffene nichts davon — das
   // soll der Planer erfahren, damit er es ihm selbst sagt.
   useEffect(() => {
-    setEntzugMelder(() => dispatch({ type: 'showToast', text: dict(stateRef.current.lang).toastEntzugNichtGemeldet }))
+    // Wer kein Konto hat, steht in einer Leiste, die bleibt: Ein Toast wäre weg,
+    // bevor der Planer die Namen gelesen hat.
+    setEntzugMelder((ohneKonto) => {
+      if (ohneKonto) dispatch({ type: 'bescheidSagen', namen: ohneKonto })
+      else dispatch({ type: 'showToast', text: dict(stateRef.current.lang).toastEntzugNichtGemeldet })
+    })
     return () => setEntzugMelder(null)
   }, [dispatch])
 
@@ -228,7 +234,8 @@ export function AppProvider({
    * Anmeldung, sobald Konto und Versammlung feststehen (`pushAboAbgleichen`).
    * Das Abmelden löst es zwar (`lib/abmelden.ts`), aber nicht jeder Wechsel geht
    * über das Abmelden: Ein Link meldet an, auch wenn schon jemand angemeldet
-   * ist, und eine abgelaufene Sitzung kann das Abo nicht mehr löschen.
+   * ist. Endet die Sitzung ohne Abmelden (`SIGNED_OUT` unten), beendet das
+   * Gerät nur sein Browser-Abo; die Zeile kann es nicht mehr löschen.
    */
   const { userId, congregationId } = state
   useEffect(() => {
@@ -353,7 +360,15 @@ export function AppProvider({
       if (event === 'SIGNED_OUT') {
         geladenFuer = null
         dispatch({ type: 'logout' })
-      } else if (event === 'SIGNED_IN' && session) laden(session.user.id)
+        // Ohne zu warten: auth-js hält beim Melden seine Sperre.
+        void pushAboBeenden()
+      } else if (event === 'SIGNED_IN' && session) {
+        // Angemeldet in einem anderen Fenster: Dieses steht noch auf der
+        // Anmeldung. Nicht, während hier eine Sitzung endet — auth-js meldet
+        // sie beim Zurückwechseln in den Tab sonst wieder an.
+        if (stateRef.current.screen === 'login' && !abmeldenLaeuft()) dispatch({ type: 'login' })
+        laden(session.user.id)
+      }
       // Die Erneuerung ging übers Netz, es ist also wieder da.
       else if (event === 'TOKEN_REFRESHED' && session) nachladen(session.user.id)
     })

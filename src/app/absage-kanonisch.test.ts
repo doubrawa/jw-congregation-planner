@@ -7,6 +7,8 @@ import { FS_LEITER } from '../../supabase/functions/_shared/zuteilungen.ts'
 import { NACHRICHT_MAX } from '../../supabase/functions/_shared/absage-nachricht.ts'
 import { alsFreitext, makeTr } from '../i18n/translate'
 import { loadOverlay } from '../i18n/ui'
+import { fsTaskKey } from '../data/fs'
+import { sentKey } from '../data/planung/schluessel'
 
 /**
  * **Die Verhinderungs-Meldung ist kanonisch deutsch — aus jeder App-Sprache.**
@@ -30,7 +32,14 @@ afterEach(() => vi.useRealTimers())
 
 /** Eine englische App, angemeldet als `personId`, mit abgeleiteten Aufgaben. */
 function englisch(personId: string, over: Partial<AppState> = {}): AppState {
-  return aufgabenAbgeleitet({ ...demoZustand(), lang: 'en', personId, notifs: [], confirmations: {}, ...over })
+  const basis = demoZustand()
+  // Die Treffpunkte sind gesendet — sonst stünde keine Leitung unter „Meine Aufgaben".
+  const sentLog = Object.fromEntries(
+    basis.fsWeeks.flatMap((woche, wi) =>
+      woche.map((inst) => [sentKey(fsTaskKey(basis.weeks[wi]!.start, inst.id), inst.leader), '2026-09-06T18:00:00.000Z']),
+    ),
+  )
+  return aufgabenAbgeleitet({ ...basis, lang: 'en', personId, notifs: [], confirmations: {}, sentLog, ...over })
 }
 
 describe('Verhinderung aus einer englischen App', () => {

@@ -19,10 +19,10 @@
  */
 
 import { MAHL_TERMINE, mahlAbgleichen, mahlHerausnehmen, verdraengteZusammenkunft } from './gedaechtnismahl'
-import { MEETING_TABS } from './helpers'
+import { istAusgefallen, MEETING_TABS } from './helpers'
 import { montagVon } from './meeting-dates'
 import { setAbweichung, setDienstwoche } from './meeting-edit'
-import type { Anlass, AnlassArt, Week } from './types'
+import type { Anlass, AnlassArt, MeetingKey, Week } from './types'
 
 /**
  * Welcher Anlass gilt in dieser Woche?
@@ -41,8 +41,9 @@ export function anlassArt(week: Week | undefined): AnlassArt | undefined {
  * Die Wirkungen des **alten** Anlasses werden zurückgenommen, die des neuen
  * gesetzt. Zurücknehmen heißt nicht wegwerfen: `setDienstwoche(false)` holt das
  * Versammlungsbibelstudium samt seiner Zuteilungen zurück (T62), beim Kongress
- * wird nur `cancelled` gelöscht — ein verlegter Tag oder ein eingetragener Grund
- * bleiben stehen, denn die hat der Planer selbst gesetzt —, und das
+ * wird nur der eigene Ausfall gelöscht — was schon vorher ausfiel
+ * (`Anlass.zuvorAus`), ein verlegter Tag oder ein eingetragener Grund bleiben
+ * stehen, denn die hat der Planer selbst gesetzt —, und das
  * Gedächtnismahl gibt der verdrängten Zusammenkunft ihre Stelle wieder
  * (`mahlHerausnehmen`).
  *
@@ -57,12 +58,13 @@ export function setAnlass(weeks: Week[], wi: number, art: AnlassArt | null): Wee
 
   let next = zuruecknehmen(weeks, wi, week.anlass)
   if (art === 'co') next = setDienstwoche(next, wi, true)
-  if (art === 'kongress') next = beideStreichen(next, wi, true)
+  const zuvorAus = art === 'kongress' ? MEETING_TABS.filter((tab) => istAusgefallen(next[wi], tab)) : []
+  if (art === 'kongress') next = streichen(next, wi, MEETING_TABS, true)
 
   const w = next[wi]
   if (!w) return weeks
   const kopie = [...next]
-  kopie[wi] = art === null ? ohneAnlass(w) : { ...w, anlass: { art } }
+  kopie[wi] = art === null ? ohneAnlass(w) : { ...w, anlass: { art, ...(zuvorAus.length > 0 ? { zuvorAus } : {}) } }
   const bekannt = art === 'mem' ? MAHL_TERMINE.find((tag) => montagVon(tag) === w.start) : undefined
   return bekannt ? setAnlassTermin(kopie, wi, { von: bekannt }) : kopie
 }
@@ -77,10 +79,10 @@ export const ORT_HOECHSTENS = 200
  * eintägige Kreiskongress braucht damit keine zweite Eingabe — und trotzdem sind
  * beide Werte gefüllt, sodass es nirgends den Sonderfall „kein Ende" gibt. Ein
  * späteres Ende bleibt unangetastet: Eine Korrektur des Anfangs darf es nicht
- * überschreiben.
+ * überschreiben. Das Gedächtnismahl ist ein Abend; sein Ende ist immer der Tag.
  */
-export function anlassOhneLeere({ art, von, bis, zeit, ort }: Anlass): Anlass {
-  const ende = von && (!bis || bis < von) ? von : bis
+export function anlassOhneLeere({ art, von, bis, zeit, ort, zuvorAus }: Anlass): Anlass {
+  const ende = art === 'mem' || (von && (!bis || bis < von)) ? von : bis
   const wo = ort?.trim()
   return {
     art,
@@ -88,6 +90,7 @@ export function anlassOhneLeere({ art, von, bis, zeit, ort }: Anlass): Anlass {
     ...(ende ? { bis: ende } : {}),
     ...(zeit ? { zeit } : {}),
     ...(wo ? { ort: wo } : {}),
+    ...(zuvorAus ? { zuvorAus } : {}),
   }
 }
 
@@ -116,12 +119,15 @@ export function setAnlassTermin(
 
 /**
  * Wirkungen eines Anlasses zurücknehmen. Was der Planer selbst gesetzt hat
- * (Tag, Uhrzeit, Grund), bleibt stehen — beim Kongress gehen beide Striche, beim
- * Gedächtnismahl der Abend.
+ * (Tag, Uhrzeit, Grund, ein früherer Ausfall), bleibt stehen — beim Kongress
+ * gehen seine Striche, beim Gedächtnismahl der Abend.
  */
 function zuruecknehmen(weeks: Week[], wi: number, anlass: Anlass | undefined): Week[] {
   if (anlass?.art === 'co') return setDienstwoche(weeks, wi, false)
-  if (anlass?.art === 'kongress') return beideStreichen(weeks, wi, false)
+  if (anlass?.art === 'kongress') {
+    const eigene = MEETING_TABS.filter((tab) => !anlass.zuvorAus?.includes(tab))
+    return streichen(weeks, wi, eigene, false)
+  }
   const week = weeks[wi]
   if (anlass?.art !== 'mem' || !week) return weeks
   if (week.memData?.tab) return weeks.map((w, i) => (i === wi ? mahlHerausnehmen(w) : w))
@@ -130,10 +136,10 @@ function zuruecknehmen(weeks: Week[], wi: number, anlass: Anlass | undefined): W
   return tab ? setAbweichung(weeks, wi, tab, { cancelled: undefined }) : weeks
 }
 
-/** Beide Zusammenkünfte streichen bzw. den Strich wieder aufheben. */
-function beideStreichen(weeks: Week[], wi: number, aus: boolean): Week[] {
+/** Diese Zusammenkünfte streichen bzw. den Strich wieder aufheben. */
+function streichen(weeks: Week[], wi: number, tabs: readonly MeetingKey[], aus: boolean): Week[] {
   let next = weeks
-  for (const tab of MEETING_TABS) {
+  for (const tab of tabs) {
     next = setAbweichung(next, wi, tab, { cancelled: aus ? true : undefined })
   }
   return next

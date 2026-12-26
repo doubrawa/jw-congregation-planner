@@ -1,12 +1,14 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { imVersandBereich, type VersandBereich } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
 import { useApp, type AppState } from '../app/context'
 import { loadAndHydrate } from '../app/hydrate'
 import { ausstehendesSchreiben } from '../app/persist'
 import { useDienste } from '../app/useDienste'
+import { aktiveAnsicht } from '../data/ansicht'
 import { fsInGruppe, fsTaskKey } from '../data/fs'
 import { fromIso } from '../data/meeting-dates'
 import { type OffeneWochenMeldung, offeneMeldungen, zuletztGesendet, zuletztGesendetFuer } from '../data/plan-versand'
+import { sentKey } from '../data/planung/schluessel'
 import { rechteVon, treffpunktGruppe } from '../data/rechte'
 import type { Week } from '../data/types'
 import type { Dict } from '../i18n/ui'
@@ -86,7 +88,7 @@ async function wocheDraussen(woche: string): Promise<void> {
  * Das Tagebuch steht jetzt anders da als vor dem Druck — ohne Nachladen zeigte
  * der Knopf weiter „12 noch nicht gesendet", obwohl sie draußen sind.
  */
-function useVersandGemeldet(): (res: { personen: number } | null) => void {
+function useVersandGemeldet(): (res: PlanVersand | null) => void {
   const { state, dispatch } = useApp()
   const { t } = useT()
   return (res) => {
@@ -94,10 +96,10 @@ function useVersandGemeldet(): (res: { personen: number } | null) => void {
       dispatch({ type: 'showToast', text: t.toastSpeicherFehler })
       return
     }
-    dispatch({
-      type: 'showToast',
-      text: res.personen === 0 ? t.toastPlanNichts : fill(t.toastPlanGesendet, { n: res.personen }),
-    })
+    // Erreicht wurde niemand, und doch war etwas zu sagen: Wer kein Konto hat,
+    // muss es vom Planer hören — „nichts zu senden" wäre dort falsch.
+    const niemand = res.ohneKonto.length === 0 ? t.toastPlanNichts : fill(t.planSendenOhneKonto, { namen: res.ohneKonto.join(' · ') })
+    dispatch({ type: 'showToast', text: res.personen === 0 ? niemand : fill(t.toastPlanGesendet, { n: res.personen }) })
     if (state.userId) void loadAndHydrate(dispatch, state.userId, { silent: true })
   }
 }
@@ -116,12 +118,19 @@ export function useWocheSenden(week: Week | undefined, tag: string, bereich: Ver
  * der Woche schon weiß und noch nicht zugesagt hat, bekommt die Erinnerung
  * sofort. Was daraus wurde, sagt ein Hinweis — auch, dass heute schon erinnert
  * war. Nachzuladen gibt es nichts: Die Zusagen ändern sich davon nicht.
+ *
+ * In der Ansicht als andere Stufe geht nichts hinaus (`ansichtSperrtVersand`);
+ * der Hinweis sagt es.
  */
 export function useErinnern(week: Week, tag: string): { laeuft: boolean; erinnern(): Promise<void> } {
-  const { dispatch } = useApp()
+  const { state, dispatch } = useApp()
   const { t } = useT()
   const [laeuft, setLaeuft] = useState(false)
   const erinnern = async (): Promise<void> => {
+    if (aktiveAnsicht(state)) {
+      dispatch({ type: 'showToast', text: t.ansichtKeinVersand })
+      return
+    }
     setLaeuft(true)
     await wocheDraussen(week.start)
     const res = await erinnerungSenden(week.start, tag)
@@ -139,6 +148,37 @@ function erinnertMeldung(res: Erinnert | null, t: Dict): string {
 }
 
 /**
+ * **Wer trotz gesendetem Plan nichts weiß**: Plätze ohne App-Konto, für die
+ * niemand „weiß Bescheid" abgehakt und niemand die fertige Nachricht
+ * geschickt hat.
+ */
+export interface OhneBescheid {
+  /** Wie viele Zuteilungen das sind. */
+  plaetze: number
+  /** Die Personen dazu, jede einmal. */
+  namen: string[]
+  /** Alle, die das Tagebuch in diesem Bereich als „ohne Konto" führt — auch die, die inzwischen Bescheid wissen. */
+  gefuehrt: ReadonlySet<string>
+}
+
+/** `plaetze`: jeder besetzte Platz des Bereichs, der noch bevorsteht. */
+function ohneBescheidVon(
+  plaetze: readonly OffeneWochenMeldung[],
+  { persoenlich, nachrichten, confirmations }: Pick<AppState, 'persoenlich' | 'nachrichten' | 'confirmations'>,
+): OhneBescheid {
+  const gefuehrt = plaetze.filter((p) => sentKey(p.key, p.name) in persoenlich)
+  const offen = gefuehrt.filter((p) => {
+    const zeile = sentKey(p.key, p.name)
+    return !persoenlich[zeile] && !nachrichten[zeile] && !confirmations[p.key]
+  })
+  return {
+    plaetze: offen.length,
+    namen: [...new Set(offen.map((p) => p.name))],
+    gefuehrt: new Set(gefuehrt.map((p) => p.name)),
+  }
+}
+
+/**
  * **Was „Plan senden" für die gezeigte Woche noch zu tun hat**: die offenen
  * Meldungen und wann zuletzt gesendet wurde — für die Zahl an der
  * Aktionsleiste und das Blatt „Plan senden" derselbe Stand.
@@ -150,6 +190,9 @@ function erinnertMeldung(res: Erinnert | null, t: Dict): string {
  * seiner Gruppe — gezählt wird dieselbe Auswahl, die der Server trifft, und
  * „zuletzt gesendet" meint den jüngsten Versand an sie: Das Tagebuch führt
  * jeden Platz einzeln (`zuletztGesendetFuer`).
+ *
+ * `ohneBescheid` kommt aus dem Tagebuch, nicht aus dem letzten Versand: Es
+ * gilt auch nach dem Neuladen und auf einem anderen Gerät.
  *
  * `tag` ist der Kalendertag, mit dem gezählt **und** gesendet wird
  * (`useKalendertag`): Vergangenes geht nicht mehr hinaus, und die Function
@@ -170,6 +213,7 @@ export function useOffeneMeldungen(
   week: Week | undefined
   offen: OffeneWochenMeldung[]
   zuletzt: string | null
+  ohneBescheid: OhneBescheid
 } {
   const { state } = useApp()
   // Das Blatt listet die Meldungen in dieser Folge — die Hilfsdienste darin alphabetisch.
@@ -184,24 +228,33 @@ export function useOffeneMeldungen(
         : null,
     [week, fsWeek, gruppe],
   )
-  const offen = useMemo(() => {
-    if (!week) return []
-    const alle = offeneMeldungen(
-      week,
-      fsWeek,
-      dienste,
-      state.confirmations,
-      state.sentLog,
-      state.congregation.times,
-      fromIso(tag),
-    )
-    return alle.filter((o) => imVersandBereich(o.key, bereich) && (!eigene || eigene.has(o.key)))
-  }, [week, fsWeek, eigene, bereich, dienste, state.confirmations, state.sentLog, state.congregation.times, tag])
+  // Die offenen Meldungen des Bereichs (beim Gruppenaufseher die seiner
+  // Gruppe). Mit leerem Zusagen- und Versandstand gefragt, ist es jeder
+  // bevorstehende Platz.
+  const imBlick = useCallback(
+    (confirmations: AppState['confirmations'], sentLog: AppState['sentLog']) =>
+      week
+        ? offeneMeldungen(week, fsWeek, dienste, confirmations, sentLog, state.congregation.times, fromIso(tag)).filter(
+            (o) => imVersandBereich(o.key, bereich) && (!eigene || eigene.has(o.key)),
+          )
+        : [],
+    [week, fsWeek, eigene, bereich, dienste, state.congregation.times, tag],
+  )
+  const offen = useMemo(() => imBlick(state.confirmations, state.sentLog), [imBlick, state.confirmations, state.sentLog])
+  const ohneBescheid = useMemo(
+    () =>
+      ohneBescheidVon(imBlick({}, {}), {
+        persoenlich: state.persoenlich,
+        nachrichten: state.nachrichten,
+        confirmations: state.confirmations,
+      }),
+    [imBlick, state.persoenlich, state.nachrichten, state.confirmations],
+  )
   const zuletzt = useMemo(() => {
     if (!week) return null
     return eigene ? zuletztGesendetFuer(state.sentLog, eigene) : zuletztGesendet(state.sentLog, week.start, bereich)
   }, [state.sentLog, week, eigene, bereich])
-  return { week, offen, zuletzt }
+  return { week, offen, zuletzt, ohneBescheid }
 }
 
 /**
@@ -223,10 +276,24 @@ export function darfWocheSenden(state: AppState): boolean {
  * **Was hier gesendet werden darf** (T121, Phase 5e): die ganze Woche
  * (`gruppe: null`) für den, der zuteilt (`darfWocheSenden`); die Treffpunkte
  * der eigenen Gruppe für den Gruppenaufseher, der nicht zuteilt (4.10.2026) —
- * mehr sendet `send-plan` für ihn ohnehin nicht. Sonst nichts: kein Recht oder
- * nur die Momentaufnahme (`staleAt`).
+ * mehr sendet `send-plan` für ihn ohnehin nicht. Sonst nichts: kein Recht,
+ * nur die Momentaufnahme (`staleAt`) oder die Ansicht als andere Stufe
+ * (`ansichtSperrtVersand`).
  */
 export function sendeUmfang(state: AppState): { gruppe: string | null } | null {
+  return aktiveAnsicht(state) ? null : umfangNachRechten(state)
+}
+
+/**
+ * **Stünde hier der Knopf, gäbe es die Ansicht nicht?** In der Ansicht als
+ * andere Stufe wird nicht gesendet: `send-plan` kennt nur das echte
+ * Admin-Recht, und hinaus ginge mehr, als die Ansicht zeigt.
+ */
+export function ansichtSperrtVersand(state: AppState): boolean {
+  return aktiveAnsicht(state) !== null && umfangNachRechten(state) !== null
+}
+
+function umfangNachRechten(state: AppState): { gruppe: string | null } | null {
   if (darfWocheSenden(state)) return { gruppe: null }
   const gruppe = treffpunktGruppe(rechteVon(state))
   return gruppe !== null && !state.staleAt ? { gruppe } : null

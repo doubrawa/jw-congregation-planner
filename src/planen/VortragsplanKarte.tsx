@@ -150,19 +150,27 @@ function VortragsplanVorschau({ gelesen, onClose }: { gelesen: Gelesen; onClose:
       vortragsplanVorschau(gelesen.plan, {
         weeks: state.weeks,
         vormerkungen: state.vortraege,
+        vorgemerkteAnlaesse: state.vorgemerkteAnlaesse,
         persons: state.persons,
         zeiten: state.congregation.times,
       }),
-    [gelesen.plan, state.weeks, state.vortraege, state.persons, state.congregation.times],
+    [gelesen.plan, state.weeks, state.vortraege, state.vorgemerkteAnlaesse, state.persons, state.congregation.times],
   )
   const zeilen = vorschau.zeilen.filter((z) => z.art !== 'unveraendert')
   const unveraendert = vorschau.zeilen.length - zeilen.length
   const aenderungen = hatAenderungen(vorschau)
   const datum = (tag: string): string => gebundenesDatum(fromIso(tag), state.lang, 'kurzerWochentag')
+  // Mit Jahr: Am Zeitraum soll ein vertipptes Jahr auffallen.
+  const mitJahr = (tag: string): string => gebundenesDatum(fromIso(tag), state.lang, 'tagKurzJahr')
+  const { von, bis, datumUnlesbar } = gelesen.plan
 
   return (
     <Sheet label={t.vpVorschau} title={t.vpVorschau} variante="lang" onClose={onClose}>
       <div className="vp-liste">
+        {datumUnlesbar && <p className="vp-notiz vp-hinweis--warnung">{t.vpNichtsEntfaellt}</p>}
+        {!datumUnlesbar && von && bis && (
+          <p className="vp-notiz">{fill(t.vpZeitraumGilt, { von: mitJahr(von), bis: mitJahr(bis) })}</p>
+        )}
         {gelesen.fehler.length > 0 && (
           <div className="vp-fehler" role="alert">
             {gelesen.fehler.map((f, i) => (
@@ -170,7 +178,7 @@ function VortragsplanVorschau({ gelesen, onClose }: { gelesen: Gelesen; onClose:
               <div key={`${i}|${f.datum}|${f.grund}`} className="vp-zeile">
                 <span className="vp-art vp-art--fehler">{t[LESE_FEHLER[f.grund]]}</span>
                 <span className="vp-tag" dir="auto">
-                  {f.datum}
+                  {f.redner ? [f.datum, f.redner].filter(Boolean).join(' · ') : f.datum}
                 </span>
               </div>
             ))}
@@ -228,7 +236,7 @@ function VorschauEintrag({ zeile, tag }: { zeile: VorschauZeile; tag: string }) 
         </div>
       )}
       {grund && <div className="vp-hinweis">{grund}</div>}
-      {!zeile.angelegt && zeile.art !== 'entfaellt' && <div className="vp-hinweis">{t.vpVorgemerkt}</div>}
+      {!zeile.angelegt && (zeile.art === 'neu' || zeile.art === 'geaendert' || zeile.art === 'unveraendert') && <div className="vp-hinweis">{t.vpVorgemerkt}</div>}
       {zeile.art !== 'entfaellt' && personFehlt(zeile.nachher) && (
         <div className="vp-hinweis vp-hinweis--warnung">{t.vpOhnePerson}</div>
       )}

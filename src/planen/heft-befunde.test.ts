@@ -22,6 +22,8 @@ const ALLE: Befund[] = [
   { art: 'bibellesung', abschnitt: 'schaetze', iid: 'i3' },
   { art: 'studium', abschnitt: 'lac', iid: 'i9' },
   { art: 'gliederung', sprache: 'fr', ist: 'a', soll: 'b' },
+  { art: 'ohne-seite' },
+  { art: 'studienartikel' },
 ]
 
 /** Stellen einer Woche, in der es keinen der Punkte mehr gibt: Es gilt, was der Import sah. */
@@ -55,6 +57,8 @@ describe('befundZeile', () => {
       ['[schaetze]', null],
       ['[lac]', null],
       ['Französisch', null],
+      [null, null],
+      [null, null],
     ])
   })
 

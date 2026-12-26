@@ -356,6 +356,27 @@ describe('Das S-89-Formular', () => {
     expect(dlg.textContent).toContain('Anton Alt')
   })
 
+  /*
+   * Aus der Sprachvariante kommen Aufgabe und Punkt schon in der Sprache des
+   * Lesers; das Datum steht kanonisch deutsch da und muss mit — sonst stünde
+   * auf einer Karte beides durcheinander.
+   */
+  it('eine Sprache je Karte: mit Sprachvariante auch das Datum in der Sprache des Lesers, sonst in der der Versammlung', async () => {
+    await loadOverlay('en')
+    const zeile = (c: HTMLElement) =>
+      [...c.querySelectorAll('.s89-row:not(.s89-row--ort) .s89-value')].slice(2).map((v) => [v.textContent, v.getAttribute('lang')])
+    const variante: S89Payload = { ...PAYLOAD, partner: '', date: 'Dienstag, 8. September · 19:00', type: 'Starting a Conversation', point: 'lmd lesson 1', lesersprache: true }
+    const { container } = zeige('s89', { lang: 'en', congLang: 'de' }, { ...variante, partner: 'Bernd Brand' })
+    const werte = zeile(container)
+    expect(werte.map(([, lang]) => lang)).toEqual(['en', 'en', 'en'])
+    expect(werte[0]![0]).toContain('Tuesday')
+    cleanup()
+    // Gegenprobe: ohne Variante steht die Karte in der Sprache der Versammlung.
+    const ohne = zeige('s89', { lang: 'en', congLang: 'de' }, PAYLOAD)
+    const [datum] = zeile(ohne.container)
+    expect(datum).toEqual(['Di, 8. September · 19:00', 'de'])
+  })
+
   it('✕, Hintergrund und Escape schließen alle drei', () => {
     const { container, dispatch } = zeige('s89', {}, PAYLOAD)
     fireEvent.click(container.querySelector(`[aria-label="${t.a11yClose}"]`)!)

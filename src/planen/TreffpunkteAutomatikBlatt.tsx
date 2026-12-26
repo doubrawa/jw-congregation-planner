@@ -1,6 +1,6 @@
 import { useApp } from '../app/context'
 import { Sheet } from '../components/Sheet'
-import { fsInGruppe } from '../data/fs'
+import { fsInGruppe, fsTagVorbei } from '../data/fs'
 import { rechteVon, treffpunktGruppe } from '../data/rechte'
 import { besetzungText, useT } from '../i18n/useT'
 import { AutomatikFuss } from './AutomatischBlatt'
@@ -10,14 +10,18 @@ import { AutomatikFuss } from './AutomatischBlatt'
  * offenen Leiter besetzen — wie bei den Zusammenkünften, nur mit einem Bereich
  * und ohne Umfang; zurück geht es über „Rückgängig" in der Meldung danach. Der
  * Gruppenaufseher, der nicht zuteilt, wirkt nur auf die Treffpunkte seiner
- * Gruppe, wie im Plan darunter.
+ * Gruppe, wie im Plan darunter. Gewesene Tage zählen nicht mit: Die Automatik
+ * lässt sie aus (`fsAutoAssign`).
  */
 export function TreffpunkteAutomatikBlatt({ onClose }: { onClose: () => void }) {
   const { state, dispatch } = useApp()
   const { t } = useT()
   const rechte = rechteVon(state)
   const onlyGroup = treffpunktGruppe(rechte)
-  const treffpunkte = (state.fsWeeks[state.week] ?? []).filter((i) => fsInGruppe(i, onlyGroup))
+  const kennung = state.weeks[state.week]?.start ?? ''
+  const treffpunkte = (state.fsWeeks[state.week] ?? []).filter(
+    (i) => fsInGruppe(i, onlyGroup) && !fsTagVorbei(kennung, i.wd),
+  )
   const besetzt = treffpunkte.filter((i) => i.leader).length
 
   return (

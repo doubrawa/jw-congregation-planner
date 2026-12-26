@@ -51,17 +51,39 @@ export async function mitLinkAnmelden(token: string): Promise<AnmeldeFehler | nu
   return r.ok ? sitzungUebernehmen(r.daten) : r.fehler
 }
 
-/** Wem ein Code gehört — bevor man sich damit anmeldet. */
-export type CodeGeprueft = { ok: true; name: string; versammlung: string } | { ok: false; fehler: AnmeldeFehler }
+/** Wem ein Code gehört — bevor man sich damit anmeldet. `selbst`: der Person der laufenden Sitzung. */
+export type CodeGeprueft =
+  | { ok: true; name: string; versammlung: string; selbst?: boolean }
+  | { ok: false; fehler: AnmeldeFehler }
 
 export async function codePruefen(code: string): Promise<CodeGeprueft> {
   const r = await anmeldenRufen({ aktion: 'code', code, pruefen: true })
   if (!r.ok) return r
-  return { ok: true, name: String(r.daten.name ?? ''), versammlung: String(r.daten.versammlung ?? '') }
+  return {
+    ok: true,
+    name: String(r.daten.name ?? ''),
+    versammlung: String(r.daten.versammlung ?? ''),
+    ...(r.daten.selbst === true ? { selbst: true } : {}),
+  }
+}
+
+/** Ein eingelöster Code: Die Sitzung liegt bereit und wird erst mit `uebernehmen` die eigene. */
+export type CodeEingeloest =
+  | { ok: true; uebernehmen: () => Promise<AnmeldeFehler | null> }
+  | { ok: false; fehler: AnmeldeFehler }
+
+/**
+ * Einen Code einlösen, ohne die laufende Sitzung schon abzulösen — so kann sich
+ * das bisherige Konto erst ordentlich abmelden. Scheitert das Einlösen, bleibt
+ * alles, wie es war.
+ */
+export async function codeEinloesen(code: string): Promise<CodeEingeloest> {
+  const r = await anmeldenRufen({ aktion: 'code', code })
+  return r.ok ? { ok: true, uebernehmen: () => sitzungUebernehmen(r.daten) } : r
 }
 
 /** Mit dem Code vom Zettel anmelden. `null` heißt: angemeldet. */
 export async function mitCodeAnmelden(code: string): Promise<AnmeldeFehler | null> {
-  const r = await anmeldenRufen({ aktion: 'code', code })
-  return r.ok ? sitzungUebernehmen(r.daten) : r.fehler
+  const r = await codeEinloesen(code)
+  return r.ok ? r.uebernehmen() : r.fehler
 }

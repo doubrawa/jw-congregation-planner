@@ -126,8 +126,8 @@ const rest: Rest = {
     }
     return rows as T
   },
-  async insert(path, rows): Promise<void> {
-    aufrufe.push({ method: 'POST', path, body: rows })
+  async insert(path, rows, opts): Promise<void> {
+    aufrufe.push({ method: 'POST', path: opts ? `${path}?on_conflict=${opts.nurNeueJe}` : path, body: rows })
   },
   async upsert(path): Promise<boolean> {
     throw new Error(`fuellen schreibt nicht über upsert: ${path}`)
@@ -196,6 +196,20 @@ describe('fill: der Weg, der gehen soll', () => {
     const loeschen = aufrufe.findIndex((a) => a.method === 'DELETE' && a.path.startsWith('confirmations'))
     expect(loeschen).toBeGreaterThanOrEqual(0)
     expect(loeschen).toBeLessThan(aufrufe.findIndex((a) => a.method === 'POST'))
+  })
+
+  it('steht danach im Versand-Tagebuch — verfällt die Zusage später, weiß er trotzdem vom Platz', async () => {
+    await fuellen(K_MIK)
+    const [neu, frueher, ...weitere] = aufrufe.filter((a) => a.path.startsWith('assignment_log'))
+    expect(neu).toEqual({
+      method: 'POST',
+      path: 'assignment_log?on_conflict=congregation_id,task_key,name',
+      body: [{ congregation_id: CONG, task_key: K_MIK, name: 'Ich Selbst', person_id: 'p-ich', user_id: U_ICH }],
+    })
+    // Wer den Platz früher hatte, gilt nicht mehr als benachrichtigt.
+    expect(frueher?.method).toBe('DELETE')
+    expect([filterWert(frueher!.path, 'task_key'), filterWert(frueher!.path, 'name', 'neq')]).toEqual([K_MIK, 'Ich Selbst'])
+    expect(weitere).toEqual([])
   })
 
   it('schreibt nur mit dem gelesenen Stand — Vergleiche-und-Tausche auf updated_at', async () => {

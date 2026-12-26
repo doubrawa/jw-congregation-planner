@@ -83,6 +83,8 @@ export interface Waehler {
   rangfolgeLeiter(): Person[]
   /** Person auf den Platz setzen: eintragen, sperren, Strichlisten fortschreiben. */
   vergeben(kind: 'part' | 'helper', person: Person, slot: SlotAssignment): void
+  /** Fehlt die Person in dieser Zusammenkunft? */
+  abwesend(personId: string): boolean
   /** Für diesen Platz fand sich niemand — er bleibt offen und steht im Ergebnis. */
   offenLassen(slot: SlotAssignment): void
   /**
@@ -94,12 +96,8 @@ export interface Waehler {
   mitzaehlen(): void
   /** Auflöser Zuteilung → Person-Id (nach Id, nicht nach Name). */
   werIst: (slot: Zuteilung | undefined) => string | undefined
-  /**
-   * Was die Reinigung in dieser Woche bekommt: die Gruppe der Rotation, ohne
-   * angelegte Gruppen „Gruppe 1–3" — und nichts (`null`), wenn jede Gruppe aus
-   * der Reinigung genommen ist. Dann bleibt ihr Platz offen.
-   */
-  reinigung: string | null
+  /** Wer an welchem Platz eines Gruppen-Dienstes dieser Woche steht (`reinigungsBesetzung`). */
+  reinigung(belegt: readonly string[]): (string | null)[]
   /**
    * Aufseher und Gehilfe der Gruppen, die in dieser Zusammenkunft reinigen, je
    * Person-Id: Einen Hilfsdienst bekommen sie nur als letzte Wahl. Das
@@ -116,34 +114,82 @@ export interface ReinigungsDienst {
   gruppe: Group
 }
 
+/** Ohne angelegte Gruppen rotiert die Reinigung über diese drei. */
+const OHNE_GRUPPEN = ['Gruppe 1', 'Gruppe 2', 'Gruppe 3']
+
 /**
- * **In welcher Folge die Gruppen reinigen**, ab der, die in dieser Woche dran
- * ist (`reinigungsGruppen`): dann die der nächsten Woche, zuletzt die der
- * vorigen.
- *
- * Gezählt wird im Kalender, nicht im Ladefenster (`laufendeWoche`): Das rutscht
- * mit jedem Import, und ab 52 Wochen reinigte sonst jede Woche dieselbe Gruppe.
+ * Die Reihe ab der Stelle, an der diese Woche beginnt: Jede Woche verbraucht so
+ * viele Gruppen, wie der Dienst Plätze hat. Gezählt wird im Kalender, nicht im
+ * Ladefenster (`laufendeWoche`): Das rutscht mit jedem Import, und ab 52 Wochen
+ * reinigte sonst jede Woche dieselbe Gruppe.
  */
-export function reinigungsFolge(weeks: readonly Week[], wi: number, groups: readonly Group[]): Group[] {
-  const reihe = reinigungsGruppen(groups)
-  const ab = reihe.length ? laufendeWoche(weeks, wi) % reihe.length : 0
+function abDieserWoche<T>(reihe: readonly T[], weeks: readonly Week[], wi: number, plaetze: number): T[] {
+  const ab = reihe.length ? (laufendeWoche(weeks, wi) * plaetze) % reihe.length : 0
   return [...reihe.slice(ab), ...reihe.slice(0, ab)]
+}
+
+/**
+ * **In welcher Folge die Gruppen reinigen** (`reinigungsGruppen`), ab der, die
+ * in dieser Woche am ersten Platz dran ist.
+ */
+export function reinigungsFolge(weeks: readonly Week[], wi: number, groups: readonly Group[], plaetze: number): Group[] {
+  return abDieserWoche(reinigungsGruppen(groups), weeks, wi, plaetze)
+}
+
+/**
+ * **Wer an welchem Platz eines Gruppen-Dienstes steht** — die eine Rechnung für
+ * Automatik, Vorschlag im Zuteilen-Blatt und den Malus der Reinigung.
+ *
+ * `belegt` nennt je Platz, was dort steht (`''` = offen); seine Länge ist die
+ * Platzzahl. Ein besetzter Platz bleibt. Die offenen bekommen fortlaufend die
+ * Gruppen der Woche (bei zwei Plätzen 1+2, dann 3+4, dann von vorn), nie eine,
+ * die an einem anderen Platz schon steht; reichen die Gruppen nicht, bleibt der
+ * Platz offen (`null`). Beide Zusammenkünfte einer Woche rechnen gleich.
+ * Ohne angelegte Gruppen reinigen „Gruppe 1–3"; sind welche da und alle aus
+ * der Reinigung genommen, reinigt keine — erfunden wird dann auch keine.
+ */
+export function reinigungsBesetzung(
+  weeks: readonly Week[],
+  wi: number,
+  groups: readonly Group[],
+  belegt: readonly string[],
+): (string | null)[] {
+  const reihe = groups.length === 0 ? OHNE_GRUPPEN : reinigungsGruppen(groups).map((g) => g.name)
+  const folge = abDieserWoche(reihe, weeks, wi, belegt.length)
+  const vergeben = new Set(belegt)
+  return belegt.map((steht, pos) => {
+    if (steht) return steht
+    const name = [folge[pos], ...folge].find((n) => n !== undefined && !vergeben.has(n))
+    if (name !== undefined) vergeben.add(name)
+    return name ?? null
+  })
+}
+
+/** Was an den Plätzen eines Dienstes steht, bis zu seiner Platzzahl (`''` = offen). */
+export function belegtePlaetze(meeting: Meeting | undefined, dienst: Service): string[] {
+  return Array.from({ length: dienst.count }, (_, pos) => meeting?.helpers[dienst.key]?.[pos]?.name ?? '')
 }
 
 /**
  * **Wer in dieser Zusammenkunft reinigt** — für den Malus der Reinigung: die
  * Gruppen in den Plätzen der Gruppen-Dienste, auch eine inzwischen aus der
  * Reinigung genommene (sie bleibt eingetragen, bis der Platz neu besetzt wird);
- * ein noch leerer Platz bekommt gleich die Gruppe der Rotation (`rotation`).
+ * ein noch leerer Platz zählt mit der Gruppe, die er gleich bekommt
+ * (`besetzung`).
  * Gälte der Malus allein der Rotation, bekäme der Aufseher einer anderen
  * Gruppe im Platz Hilfsdienste, und der Aufseher der Rotation würde geschont,
  * obwohl er nicht reinigt.
  */
-function reinigendeGruppen(meeting: Meeting, services: Service[], groups: Group[], rotation: Group | undefined): ReinigungsDienst[] {
+function reinigendeGruppen(
+  meeting: Meeting,
+  services: Service[],
+  groups: Group[],
+  besetzung: (belegt: readonly string[]) => (string | null)[],
+): ReinigungsDienst[] {
   return services
     .filter((svc) => svc.groups)
     .flatMap((dienst) => {
-      const namen = Array.from({ length: dienst.count }, (_, pos) => meeting.helpers[dienst.key]?.[pos]?.name || rotation?.name)
+      const namen = besetzung(belegtePlaetze(meeting, dienst))
       return groups.filter((g) => namen.includes(g.name)).map((gruppe) => ({ dienst, gruppe }))
     })
 }
@@ -202,13 +248,10 @@ export function waehler(
   // Hilfsdienst-Auswahl — greift nur, solange genug andere Kandidaten da sind.
   // Wo nicht reihum geplant wird (Ausfall, Gedächtnismahl), reinigt auch keine.
   const woche = laufendeWoche(weeks, weekIndex)
-  const cleaningGroup = reinigungsFolge(weeks, weekIndex, groups)[0]
-  // Ohne angelegte Gruppen rotiert die Reinigung über „Gruppe 1–3". Sind welche
-  // da und alle herausgenommen, reinigt keine — erfunden wird dann auch keine.
-  const reinigung = cleaningGroup?.name ?? (groups.length === 0 ? `Gruppe ${1 + (woche % 3)}` : null)
+  const reinigung: Waehler['reinigung'] = (belegt) => reinigungsBesetzung(weeks, weekIndex, groups, belegt)
   const reinigungsAufseher = new Map<string, ReinigungsDienst>()
   if (reihumGeplant(weeks[weekIndex], tab)) {
-    for (const reinigt of reinigendeGruppen(meeting, services, groups, cleaningGroup)) {
+    for (const reinigt of reinigendeGruppen(meeting, services, groups, reinigung)) {
       for (const pid of [reinigt.gruppe.overseerId, reinigt.gruppe.assistantId]) {
         if (pid && !reinigungsAufseher.has(pid)) reinigungsAufseher.set(pid, reinigt)
       }
@@ -227,9 +270,10 @@ export function waehler(
   // Sperrliste, für den einen Platz alle anderen.
   const imSaal = { tab, eingeteilt: ausser ? eingeteilte(meeting, werIst, ausser) : used }
   const montag = weeks[weekIndex]?.start ?? ''
+  const fehlt: Waehler['abwesend'] = (personId) => istAbwesend(abwesend, personId, weekIndex, tab)
   /** Da, noch nicht eingeteilt und ohne Einschränkung, die dagegen spricht. */
   const frei = (p: Person): boolean =>
-    !istAbwesend(abwesend, p.id, weekIndex, tab) &&
+    !fehlt(p.id) &&
     !used.has(p.id) &&
     hindernisse(einschraenkungen, p.id, montag, imSaal).length === 0
 
@@ -370,6 +414,7 @@ export function waehler(
     werIst,
     reinigung,
     reinigungsAufseher,
+    abwesend: fehlt,
     ergebnis,
     pick,
     rangfolge,

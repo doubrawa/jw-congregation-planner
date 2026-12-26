@@ -14,9 +14,10 @@ import { useT } from '../i18n/useT'
 import { istGewaehlt } from './planen-raster'
 import { leiterAnzeige } from './platz-anzeige'
 import { PlatzZeile } from './PlatzZeile'
-import { GruppeFeld, OrtFeld, UhrzeitFeld, WochentagFeld } from './TreffpunktFelder'
+import { GruppeFeld, OrtEingabe, OrtFeld, UhrzeitFeld, WochentagFeld } from './TreffpunktFelder'
 import { useZusage } from './useZusage'
 import { ZeitWahl } from './ZeitWahl'
+import { ortText } from '../i18n/translate'
 
 /**
  * **Die Treffpunkte der Woche planen** (T121, Entwurf `GTreffpunktePlanen`):
@@ -75,7 +76,9 @@ export function FsPlan() {
             <h2 className="treff-tag-name">{treffpunktTagLabel(kennung, tag.wd, state.lang)}</h2>
           </div>
           {tag.items.map((inst) => (
-            <div key={inst.id} className="treff-planen">
+            // Mit der Woche im Schlüssel: Dieselbe Regel hat in jeder Woche dieselbe
+            // Id, und ein angefangener Ort gehört der Woche, in der er getippt wurde.
+            <div key={`${kennung}|${inst.id}`} className="treff-planen">
               <TreffpunktKopf inst={inst} titel={titel(inst)} kennung={kennung} aendern={aendernDarf(inst)} />
               {/* Der Leiter unter dem Titel, nicht unter der Zeit — wie im Entwurf. */}
               <div className="treff-leiter-zeile">
@@ -142,14 +145,12 @@ function TreffpunktKopf({
           // Textzeile (23 px) — zusammen sind es 44.
           <label className="treff-ort-label">
             <span className="treff-titel">{titel}</span>
-            <input
+            <OrtEingabe
               className="treff-ort-feld"
-              type="text"
-              dir="auto"
               value={inst.place}
               placeholder={t.fsOrtPh}
               aria-label={`${t.ortLbl} · ${titel}`}
-              onChange={(e) => aendere({ place: e.target.value })}
+              onUebernehmen={(place) => aendere({ place })}
             />
           </label>
         ) : (
@@ -157,7 +158,7 @@ function TreffpunktKopf({
             <div className="treff-titel">{titel}</div>
             {inst.place && (
               <div className="treff-ort" dir="auto">
-                {tu(inst.place)}
+                {ortText(inst.place, tu)}
               </div>
             )}
           </>

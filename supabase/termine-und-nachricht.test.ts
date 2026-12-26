@@ -99,7 +99,7 @@ describe('Vorgemerkte Termine: alle lesen, eintragen darf, wer zuteilt', () => {
     await versuch(PLANER, UPSERT, kongress())
     expect(await lesen(PLANER_B, `select id from public.anlaesse`)).toEqual([])
     expect(await versuch(PLANER_B, UPSERT, kongress('a3', A))).toBe('42501')
-    expect(await lesen(null, `select id from public.anlaesse`)).toEqual([])
+    expect(await versuch(null, `select id from public.anlaesse`)).toBe('42501')
   })
 
   it('je Woche einer — den zweiten weist die Datenbank ab, und die App lädt nach', async () => {

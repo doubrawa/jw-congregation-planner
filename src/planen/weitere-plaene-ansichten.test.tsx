@@ -11,6 +11,7 @@ import {
 } from '../app/context'
 import { demoZustand } from '../../tests/testdaten/demo-start'
 import { gebundenesDatum } from '../components/datum-anzeige'
+import { fill } from '../i18n/useT'
 import { emptyQualifications } from '../data/helpers'
 import { dict } from '../i18n/ui'
 import { ProgrammScreen } from '../programm/ProgrammScreen'
@@ -579,5 +580,42 @@ describe('Der Planer in den Weiteren Plänen (15.10.2026)', () => {
     expect(dispatch).toHaveBeenCalledWith({ type: 'wpGruppenVerteilen', planId: 'pl-s', abGruppe: 'g1' })
     fireEvent.change(vorschau(container)[0]!, { target: { value: 'g:g1' } })
     expect(dispatch).toHaveBeenCalledWith({ type: 'wpEintragSetzen', planId: 'pl-s', datum: '2026-09-07', belegung: { grp: 'g1' } })
+  })
+})
+
+describe('Planen: der Takt', () => {
+  const PERSONEN: PlanEintrag[] = [
+    { id: 'p1', planId: 'pl-s', datum: '2026-09-07', grp: null, pid: ANNA.id },
+    { id: 'p2', planId: 'pl-s', datum: '2026-09-14', grp: null, pid: CARL.id },
+    { id: 'p3', planId: 'pl-s', datum: '2026-09-21', grp: null, pid: ANNA.id },
+  ]
+  const monatsKnopf = (c: Element) => wahlKnopf(c, t.wpTakt, t.wpJedenMonat)
+  const umgestellt = { type: 'wpPlanAendern', id: 'pl-s', patch: { takt: 'monat' } }
+
+  it('fallen Personen heraus, nennt der erste Tipp, wie viele — erst der zweite stellt um', () => {
+    const { container, dispatch } = zeige(PlanenScreen, { admin: true, planEintraege: PERSONEN })
+    oeffnen(container, 'Winterdienst')
+    fireEvent.click(monatsKnopf(container))
+    expect(dispatch).not.toHaveBeenCalled()
+    expect(container.textContent).toContain(fill(t.wpTaktPersonenWeg, { n: 2 }))
+    bestaetigen(monatsKnopf(container))
+    expect(dispatch).toHaveBeenCalledWith(umgestellt)
+  })
+
+  it('ein Tipp daneben entschärft — der nächste fragt wieder, statt umzustellen', () => {
+    const { container, dispatch } = zeige(PlanenScreen, { admin: true, planEintraege: PERSONEN })
+    oeffnen(container, 'Winterdienst')
+    fireEvent.click(monatsKnopf(container))
+    fireEvent.pointerDown(document.body)
+    expect(container.textContent).not.toContain(t.wpTaktNochmal)
+    fireEvent.click(monatsKnopf(container))
+    expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it('eine reine Reihe von Gruppen verliert nichts und stellt sofort um', () => {
+    const { container, dispatch } = zeige(PlanenScreen, { admin: true })
+    oeffnen(container, 'Winterdienst')
+    fireEvent.click(monatsKnopf(container))
+    expect(dispatch).toHaveBeenCalledWith(umgestellt)
   })
 })

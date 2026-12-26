@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react'
 import './bausteine.css'
 
 export interface WahlOption<T extends string> {
@@ -17,13 +18,18 @@ export function Wahl<T extends string>({
   wert,
   onWahl,
   klein = false,
+  geschaerft,
+  onBlur,
 }: {
   /** Name der Gruppe für Vorleseprogramme — meist die Überschrift darüber. */
   label: string
   optionen: ReadonlyArray<WahlOption<T>>
   wert: T
-  onWahl: (wert: T) => void
+  onWahl: (wert: T, e: MouseEvent<HTMLElement>) => void
   klein?: boolean
+  /** Die Möglichkeit, die noch einen zweiten Tipp erwartet (`useZweiTipp`). */
+  geschaerft?: T
+  onBlur?: () => void
 }) {
   return (
     <div role="group" aria-label={label} className={klein ? 'wahl wahl--klein' : 'wahl'}>
@@ -31,9 +37,10 @@ export function Wahl<T extends string>({
         <button
           key={o.wert}
           type="button"
-          className="wahl-knopf"
+          className={o.wert === geschaerft ? 'wahl-knopf zwei-tipp is-armed' : 'wahl-knopf'}
           aria-pressed={o.wert === wert}
-          onClick={() => onWahl(o.wert)}
+          onClick={(e) => onWahl(o.wert, e)}
+          onBlur={onBlur}
         >
           {o.text}
         </button>

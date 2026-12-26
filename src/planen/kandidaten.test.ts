@@ -833,6 +833,7 @@ describe('Gruppen-Slots liefern Gruppen statt Personen', () => {
   it('Reinigung o. Ä.', () => {
     const state: KandidatenDaten = {
       ...daten([wocheMitKlasse('Anton Alt', 'Clara Cohn')]),
+      services: [{ key: 'rein', name: 'Reinigung', count: 1, groups: true }],
       groups: [{ id: 'g1', name: 'Gruppe 1', overseerId: BRUDER_A.id, assistantId: null }],
     }
     const sel: SlotSelection = {
@@ -878,6 +879,7 @@ describe('Gruppen-Slots liefern Gruppen statt Personen', () => {
     })
     const state: KandidatenDaten = {
       ...daten([wocheMitKlasse('Anton Alt', 'Clara Cohn')]),
+      services: [{ key: 'rein', name: 'Reinigung', count: 1, groups: true }],
       groups: [gruppe(1), gruppe(2, true), gruppe(3)],
     }
     const sel: SlotSelection = {

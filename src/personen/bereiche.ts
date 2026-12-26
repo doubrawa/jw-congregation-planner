@@ -1,5 +1,5 @@
 import { QUALIFICATION_ORDER, WT_ROLE_ORDER } from '../data/constants'
-import { privWert, serviceQualKey } from '../data/helpers'
+import { isQualified, serviceQualKey } from '../data/helpers'
 import type { Person, QualificationKey, Service } from '../data/types'
 import type { Dict } from '../i18n/ui'
 import { privLabel } from './priv-label'
@@ -67,6 +67,6 @@ export function bereichsGruppen(
 /** Nur, was die Person hat — und nur die Gruppen, in denen dann noch etwas steht. */
 export function bereicheDerPerson(gruppen: readonly BereichsGruppe[], person: Person): BereichsGruppe[] {
   return gruppen
-    .map((g) => ({ ...g, bereiche: g.bereiche.filter((b) => privWert(person.priv, b.key)) }))
+    .map((g) => ({ ...g, bereiche: g.bereiche.filter((b) => isQualified(person, b.key)) }))
     .filter((g) => g.bereiche.length > 0)
 }

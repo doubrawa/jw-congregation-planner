@@ -1,5 +1,5 @@
 /** @vitest-environment happy-dom */
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { demoZustand } from '../../tests/testdaten/demo-start'
 import { buildDemoWeeks } from '../../tests/testdaten/testdaten'
 import { isGuestRole } from '../data/helpers'
@@ -58,6 +58,14 @@ function eingeteilte(s: AppState): string[] {
   return [...ids]
 }
 
+// „Ganze Woche" meint, was noch kommt — die Uhr steht vor den Demo-Wochen.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-09-01T10:00:00') })
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 describe('Die Notiz setzen', () => {
   const s = zustand({ planerNotizen: { 'p-x': 'alt' } })
 
@@ -106,6 +114,12 @@ describe('Mit der Person geht ihre Notiz', () => {
 })
 
 describe('Nach „Automatisch": wer eine Notiz trägt, kommt vor den Planer', () => {
+  // Die Uhr steht vor der Testwoche: Für Gewesenes gelten eigene Regeln.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 7, 8, 0))
+  })
+  afterEach(() => vi.useRealTimers())
   const leer = () => zustand({ weeks: ohneZuteilungen(), week: 0, tab: 'mid' })
 
   it('nennt jede eingeteilte Person mit Notiz — einmal, auch mit mehreren Plätzen', () => {

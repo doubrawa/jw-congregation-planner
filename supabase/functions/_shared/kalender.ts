@@ -27,7 +27,8 @@ import {
   uhrzeitPlus,
   ZUSAMMENKUNFT_MINUTEN,
 } from './planung.ts'
-import { type FsInstance, pendingOfFsWeek, pendingOfMeeting, type ServiceRow, tagebuchSchluessel, type Week } from './zuteilungen.ts'
+import type { Mitgeteilt } from './tagebuch.ts'
+import { type FsInstance, pendingOfFsWeek, pendingOfMeeting, type ServiceRow, type Week } from './zuteilungen.ts'
 
 /**
  * Wie lange eine Treffpunkt-Leitung im Kalender steht. Die Zusammenkunft für
@@ -67,8 +68,9 @@ export interface PlatzDaten {
 export interface Platz {
   /** Aufgaben-Schlüssel — derselbe, unter dem Zusage und Tagebuch stehen. */
   key: string
-  /** Der Name am Platz, wie ihn das Tagebuch führt. */
+  /** Wer am Platz steht — an beidem erkennt `Mitgeteilt` die Zeile im Tagebuch. */
   name: string
+  pid?: string
   tag: string
   von: string
   bis: string
@@ -145,6 +147,7 @@ export function eigenePlaetze(d: PlatzDaten): Platz[] {
         plaetze.push({
           key: p.key,
           name: p.name,
+          ...(p.pid ? { pid: p.pid } : {}),
           tag,
           von: zeit,
           bis,
@@ -163,7 +166,7 @@ export function eigenePlaetze(d: PlatzDaten): Platz[] {
       const tag = terminTag(start, l.offset)
       const bis = uhrzeitPlus(l.zeit, TREFFPUNKT_MINUTEN)
       if (!tag || tag < d.ab || !bis || !istEigen(l, d.person)) continue
-      plaetze.push({ key: l.key, name: l.name, tag, von: l.zeit, bis, titel: l.label, ort: l.ort, art: 'treffpunkt' })
+      plaetze.push({ key: l.key, name: l.name, ...(l.pid ? { pid: l.pid } : {}), tag, von: l.zeit, bis, titel: l.label, ort: l.ort, art: 'treffpunkt' })
     }
   }
   return plaetze
@@ -173,8 +176,8 @@ export function eigenePlaetze(d: PlatzDaten): Platz[] {
 export interface PlatzStand {
   /** Zusagen nach Aufgaben-Schlüssel: `bestätigt` oder `verhindert`. */
   zusagen: ReadonlyMap<string, string>
-  /** Gesendete Plätze als `tagebuchSchluessel(task_key, name)`. */
-  gesendet: ReadonlySet<string>
+  /** Was „Plan senden" der Person gemeldet hat. */
+  mitgeteilt: Mitgeteilt
 }
 
 /**
@@ -189,10 +192,10 @@ export function kalenderTermine(
   ab: string,
 ): KalenderTermin[] {
   const termine: KalenderTermin[] = []
-  for (const { key, name, ...termin } of plaetze) {
+  for (const { key, name, pid, ...termin } of plaetze) {
     const status = stand.zusagen.get(key)
     if (status === 'verhindert') continue
-    const zusage = status === 'bestätigt' ? 'bestätigt' : stand.gesendet.has(tagebuchSchluessel(key, name)) ? 'offen' : null
+    const zusage = status === 'bestätigt' ? 'bestätigt' : stand.mitgeteilt(key, { name, pid }) ? 'offen' : null
     if (!zusage) continue
     termine.push({ uid: key, ...termin, zusage })
   }

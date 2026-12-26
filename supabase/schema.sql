@@ -335,11 +335,17 @@ create index if not exists members_congregation_idx
 -- neuer Link legt jetzt ein frisches Konto an.
 --
 -- Eine Mitgliedschaft löschen der Admin in der App (ein Konto entfernen, seit
--- dem 21.10.2026 auch mit seiner Person) und das Löschen einer ganzen
--- Versammlung (Kaskade). Nicht betroffen: `neuaufbau.sql` (ein `drop table`
--- löst keinen Trigger aus) und das Zurücksetzen, das die Mitgliedschaften
--- behält. Löscht Supabase das Konto selbst, findet das Löschen hier keine Zeile
--- mehr. Security definer, weil nur der Eigentümer in `auth.users` löschen darf.
+-- dem 21.10.2026 auch mit seiner Person, `person_nimmt_konto_mit`) und das
+-- Löschen einer ganzen Versammlung (Kaskade). Nicht betroffen:
+-- `neuaufbau.sql` (ein `drop table` löst keinen Trigger aus) und das
+-- Zurücksetzen, das die Mitgliedschaften behält. Löscht Supabase das Konto
+-- selbst, nimmt die Kaskade die Mitgliedschaft mit, und dieser Trigger läuft
+-- ebenso. Security definer, weil nur der Eigentümer in `auth.users` löschen
+-- darf.
+--
+-- Mit dem Konto endet auch, was ohne Anmeldung auf die Person zeigt: Link und
+-- Zettel legten sonst ein neues Konto an (mit den vorgemerkten Rechten), und
+-- der Kalender auf dem verlorenen Gerät bekäme weiter Aufgaben und Anschrift.
 create or replace function public.konto_mit_mitgliedschaft_loeschen()
 returns trigger
 language plpgsql
@@ -347,10 +353,12 @@ security definer
 set search_path = public
 as $$
 begin
-  -- Ein offener Einmal-Code fürs nächste Gerät ginge sonst nicht mit: Den Link
-  -- löscht die App, an diese Tabelle kommt sie nicht heran. Eingelöst legte er
-  -- ein neues Konto an — mit den vorgemerkten Rechten der Person.
+  -- Offene Wege zurück in die App und den Kalender: Einmal-Code, Link und
+  -- Zettel, Kalender-Abo. Eingelöst legte ein Code oder Link ein neues Konto
+  -- an — mit den vorgemerkten Rechten der Person.
   delete from public.anmelde_einmalcodes where person_id = old.person_id;
+  delete from public.anmelde_links where person_id = old.person_id;
+  delete from public.kalender_abos where person_id = old.person_id;
   delete from auth.users where id = old.user_id;
   return old;
 end;
@@ -1459,6 +1467,37 @@ create trigger persons_pruefen
   before insert or update or delete on public.persons
   for each row execute function public.persons_pruefen();
 
+-- **Mit der Person geht ihr Konto** — auch eines, das der Löschende noch nicht
+-- kennt: Löst jemand seinen Link ein, während beim Admin der alte Stand offen
+-- ist, bliebe sonst ein Konto ohne Person mit seinen Rechten stehen. Das
+-- eigene Konto bleibt (`members_delete`), damit auch der letzte Admin.
+--
+-- Nur wenn ein Admin angemeldet ist: Der Planer löscht keine Person mit Konto
+-- (`persons_pruefen`), und die Wartungsskripte ersetzen Personen mit dem
+-- Dienstschlüssel und verknüpfen die Konten danach neu. `before`, weil der
+-- Fremdschlüssel `members.person_id` nach dem Löschen schon geleert hat.
+create or replace function public.person_nimmt_konto_mit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if public.ist_admin() then
+    delete from public.members m
+     where m.person_id = old.id and m.congregation_id = old.congregation_id and m.user_id <> auth.uid();
+  end if;
+  return old;
+end $$;
+
+revoke all on function public.person_nimmt_konto_mit() from public;
+revoke all on function public.person_nimmt_konto_mit() from anon, authenticated;
+
+drop trigger if exists persons_konto_mitnehmen on public.persons;
+create trigger persons_konto_mitnehmen
+  before delete on public.persons
+  for each row execute function public.person_nimmt_konto_mit();
+
 -- **Wer die Gruppe wechselt, ist in der alten weder Aufseher noch Gehilfe** —
 -- er gehört ihr nicht mehr an, und man leitet keine Gruppe, in der man nicht
 -- ist. In der Gruppe, der er jetzt angehört, bleiben seine Ämter. Dasselbe
@@ -1616,6 +1655,11 @@ drop function if exists public.gruppenbesuche_pruefen();
 -- hier steht es ein zweites Mal, weil zwei, die gleichzeitig dieselbe Zeit
 -- wollen, beide an ihrer Prüfung vorbeikämen.
 --
+-- **Das Recht prüft die Datenbank nur bei einem angemeldeten Konto.** Mit dem
+-- Dienstschlüssel schreiben die Function, die es selbst prüft, und die
+-- Wartungsskripte: Eine Sicherung enthält Termine von Personen, die das Recht
+-- inzwischen nicht mehr haben, und muss sich zurückspielen lassen.
+--
 -- Die Sperre ist der Kern — eine je Versammlung und Tag, nicht je Trolley:
 -- Mit ihr wartet der Zweite, sieht danach den Ersten und wird abgewiesen, ob
 -- er denselben Trolley will oder dieselbe Person an einem anderen einträgt.
@@ -1670,7 +1714,7 @@ begin
   ) then
     raise exception 'trolley_doppelt' using errcode = 'check_violation';
   end if;
-  if exists (
+  if auth.uid() is not null and exists (
     select 1 from unnest(neu) as wer
      where not exists (
        select 1 from public.persons p
@@ -1849,13 +1893,25 @@ end $$;
 
 -- Wer zuletzt eingetragen hat und wann — von der Datenbank gesetzt, damit kein
 -- Client einen anderen Namen daruntersetzt. Ohne angemeldeten Nutzer (Skripte)
--- bleibt, was mitkam.
+-- bleibt, was mitkam. Eingetragen ist eine neue Zeile oder eine geänderte Zahl:
+-- Wird nur die Person geleert, weil sie gelöscht wurde (`on delete set null`),
+-- steht danach nicht der Löschende darunter.
 create or replace function public.anwesenheit_vermerken()
 returns trigger
 language plpgsql
 set search_path = public
 as $$
 begin
+  if tg_op = 'UPDATE' then
+    if new.saal is not distinct from old.saal and new.video is not distinct from old.video then
+      -- Ohne neue Zahl bleibt der Vermerk; leeren darf ihn nur, wer die Person löscht.
+      if auth.uid() is not null and new.person_id is not null then
+        new.person_id := old.person_id;
+        new.updated_at := old.updated_at;
+      end if;
+      return new;
+    end if;
+  end if;
   if auth.uid() is not null then
     new.person_id := public.my_person_id();
   end if;
@@ -2032,10 +2088,10 @@ create policy absences_write on public.absences
 --
 -- Deshalb Spaltenrechte wie bei `anmelde_links`: Die übrigen Spalten bleiben
 -- lesbar, `select=*` scheitert. Den Grund liefert die Funktion darunter, und
--- zwar genau dem, dem die App ihn zeigt. Schreiben bleibt, wie es war
--- (`absences_write`) — ohne `RETURNING`, wie die App schreibt, und ohne Upsert
--- über die gesperrte Spalte: `on conflict … do update set x = excluded.x`
--- liest sie und scheitert (42501).
+-- zwar genau dem, dem die App ihn zeigt. Angelegt und gelöscht wird wie von
+-- der App (`absences_write`), ohne `RETURNING`. **Geändert wird eine
+-- Abwesenheit nie** — niemand hat das Recht: Sonst hängte ein Planer eine
+-- fremde Zeile an sein Konto und läse ihren Grund.
 --
 -- Eine neue Spalte gehört in die Liste, sonst liest sie niemand, und die App
 -- lädt nicht mehr: `tests/spaltenrechte.test.ts` hält Liste, Tabelle und App
@@ -2050,6 +2106,7 @@ grant select on public.persons to authenticated;
 revoke select on public.absences from anon, authenticated;
 grant select (id, congregation_id, user_id, person_id, from_date, to_date, created_at)
   on public.absences to authenticated;
+revoke update on public.absences from authenticated;
 
 -- Die Gründe — dem Admin alle, sonst die eigenen: wem die Abwesenheit gehört
 -- oder wer sie eingetragen hat, wie im `using` von `absences_write`. Der Planer
@@ -2100,6 +2157,11 @@ create policy notifications_update on public.notifications
     congregation_id = public.my_congregation_id()
     and user_id = auth.uid()
   );
+
+-- An einer Mitteilung ändert ihr Empfänger nur, ob er sie gelesen hat. Titel,
+-- Platz und Zeitpunkt entscheiden mit, ob eine Absage schon gemeldet ist.
+revoke update on public.notifications from anon, authenticated;
+grant update (read) on public.notifications to authenticated;
 
 drop policy if exists notifications_delete on public.notifications;
 create policy notifications_delete on public.notifications
@@ -2984,6 +3046,19 @@ $$;
 
 revoke all on function public.alte_daten_loeschen(boolean) from public;
 revoke all on function public.alte_daten_loeschen(boolean) from anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Ohne Anmeldung keine Tabelle
+-- ---------------------------------------------------------------------------
+-- Vor der Anmeldung liest und schreibt die App nichts an den Tabellen (Anmelden
+-- und Kalender laufen über Functions mit der Dienstrolle). Lässt sich ein
+-- abgelaufenes Token nicht erneuern, fragt supabase-js aber still mit dem
+-- öffentlichen Schlüssel weiter. Mit Recht und Richtlinie käme dann „0 Zeilen"
+-- ohne Fehler — die App hielte das für „keine Mitgliedschaft" und ein Löschen
+-- für gelungen. Ohne Recht scheitert es mit 42501. Die Vorgabe gilt für jede
+-- Tabelle, die die Rolle dieses Laufs noch anlegt.
+revoke all on all tables in schema public from anon;
+alter default privileges in schema public revoke all on tables from anon;
 
 -- ---------------------------------------------------------------------------
 -- Erste Einrichtung

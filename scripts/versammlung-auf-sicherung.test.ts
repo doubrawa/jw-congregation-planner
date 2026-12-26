@@ -354,6 +354,57 @@ describe('versammlung-auf-sicherung — ohne --wirklich wird nur gerechnet', () 
   })
 })
 
+describe('versammlung-auf-sicherung — eine Sicherung, die neuere Tabellen noch nicht kennt', () => {
+  const NEUER = ['anlaesse', 'planer_notizen', 'einschraenkungen', 'nicht_zusammen']
+  const ohne = (...fehlen: string[]): Sicherung => {
+    const tabellen: Record<string, Zeile[]> = Object.fromEntries(GESICHERT.filter((t) => !fehlen.includes(t.name)).map((t) => [t.name, []]))
+    tabellen.congregations = [{ id: C, name: 'Probe' }]
+    tabellen.persons = [{ id: P1, congregation_id: C, fn: 'Probe', ln: 'Eins' }]
+    return { erstellt: '2026-11-08T20:00:00.000Z', projekt: 'probe', schema_sha256: schemaFingerabdruck(SCHEMA), konten: [], tabellen }
+  }
+  const aufbauen = async () => {
+    const db = await leerePostgres([SCHEMA])
+    await db.exec(`
+      insert into public.congregations (id, name) values ('${C}', 'Probe'), ('${CB}', 'Probe Zwei');
+      insert into public.persons (id, congregation_id, fn, ln) values ('${P1}', '${C}', 'Probe', 'Eins'), ('${PB}', '${CB}', 'Probe', 'Fremd');
+      insert into public.planer_notizen (congregation_id, person_id, notiz) values ('${C}', '${P1}', 'Probe'), ('${CB}', '${PB}', 'Probe');
+    `)
+    return db
+  }
+  const notizen = async (db: PGlite) =>
+    (await db.query<{ congregation_id: string }>('select congregation_id from public.planer_notizen')).rows.map((r) => r.congregation_id)
+
+  it('leert sie in dieser Versammlung — die andere behält ihre Zeilen', async () => {
+    const db = await aufbauen()
+    const erg = await zuruecksetzen({ zugriff: pgliteZugriff(db), schema: SCHEMA, sicherung: ohne(...NEUER), cong: C })
+    expect(erg.abweichungen).toEqual([])
+    expect(await notizen(db)).toEqual([CB])
+  }, 60_000)
+
+  it('Gegenprobe: Fehlt eine nicht erklärte Tabelle, hält der Lauf an und schreibt nichts', async () => {
+    const db = await aufbauen()
+    await expect(zuruecksetzen({ zugriff: pgliteZugriff(db), schema: SCHEMA, sicherung: ohne(...NEUER, 'weeks'), cong: C })).rejects.toThrow(
+      /Die Sicherung kennt weeks nicht/,
+    )
+    expect((await notizen(db)).sort()).toEqual([C, CB])
+  }, 60_000)
+
+  it('das Skript sagt vorher, was es leert', async () => {
+    const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'auf-sicherung-'))
+    const datei = path.join(ordner, 'sicherung.json')
+    fs.writeFileSync(datei, JSON.stringify(ohne(...NEUER)))
+    try {
+      const { ausgabe } = await fahre(() => main([datei, '--cong', C]), { bestand: { congregations: [{ id: C, name: 'Probe' }] } })
+      const text = ausgabe.join('\n')
+      expect(text).toContain(`Die Sicherung kennt ${NEUER.join(', ')} nicht`)
+      expect(text).toContain('würden geleert')
+      expect(text.indexOf('würden geleert')).toBeLessThan(text.indexOf('gelöscht'))
+    } finally {
+      fs.rmSync(ordner, { recursive: true, force: true })
+    }
+  })
+})
+
 describe('versammlung-auf-sicherung — Kinder vor Eltern', () => {
   it('löscht von hinten nach vorn: ein Verweis ohne Kaskade hielte sonst die Eltern fest', async () => {
     /*

@@ -53,6 +53,7 @@ const BESTAND: TauschBestand = {
   persons: [person('p-simon', 'Simon', 'Krüger'), person('p-jonas', 'Jonas', 'Berger')],
   absences: [],
   sentLog: { [`${A} Simon Krüger`]: 'x', [`${B} Jonas Berger`]: 'x' },
+  confirmations: {},
   zeiten: { mid: { wd: 2, time: '19:00' }, we: { wd: 0, time: '10:00' } },
   ich: 'p-simon',
   heute: HEUTE,
@@ -151,6 +152,13 @@ describe('Ohne Datenbank (Entwicklerseite)', () => {
   it('die Angebote rechnet die App nach den Regeln des Servers', async () => {
     expect(await tauschAngebote(A, BESTAND)).toEqual({ ok: true, wert: [JONAS] })
     expect(await tauschAngebote(A, { ...BESTAND, ich: 'p-jonas' })).toEqual({ ok: true, wert: [] })
+  })
+
+  it('…also ohne den Platz, von dem sein Inhaber noch nichts weiß', async () => {
+    const nurSimon = { [`${A} Simon Krüger`]: 'x' }
+    expect(await tauschAngebote(A, { ...BESTAND, sentLog: nurSimon })).toEqual({ ok: true, wert: [] })
+    // Wer schon geantwortet hat, weiß davon.
+    expect(await tauschAngebote(A, { ...BESTAND, sentLog: nurSimon, confirmations: { [B]: 'bestätigt' } })).toEqual({ ok: true, wert: [JONAS] })
   })
 
   it('wer ein Konto hat, liest sie aus den geladenen Mitgliedern (Entwicklerseite: konto=1)', async () => {

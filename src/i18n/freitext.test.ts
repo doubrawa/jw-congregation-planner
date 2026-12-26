@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { alsFreitext } from '../../supabase/functions/_shared/i18n/freitext.ts'
+import { STANDARD_ZEITEN, terminText } from '../../supabase/functions/_shared/planung.ts'
+import { fsTerminText } from '../data/fs'
+import { meetingDateText } from '../data/meeting-dates'
+import type { Week } from '../data/types'
 import { APP_LANGS } from './langs'
 import { bibelbuecherLaden, makeTr } from './translate'
 import { loadOverlay } from './ui'
@@ -74,5 +78,37 @@ describe('Freitext im Mitteilungs-Rumpf', () => {
     expect(markiert).not.toBe('Anna')
     expect(markiert).toHaveLength('Anna'.length + 2)
     expect(en(markiert)).toBe('Anna')
+  })
+})
+
+/**
+ * **Ein Ort ist eine Anschrift, keine Schriftstelle.** Er steht im Termin eines
+ * Treffpunkts und in dem eines Gedächtnismahls, und beide laufen beim Anzeigen
+ * durch den Übersetzer.
+ */
+describe('Orte in Terminzeilen bleiben, wie sie dastehen', () => {
+  const orte = ['Römer 12', 'Hi 3', 'ca. 200 m vor dem Saal', 'mit Auto ab Saal', 'Montag', 'Saal · Wein']
+  const en = makeTr('en')
+
+  it('im Termin eines Treffpunkts — App und Functions', () => {
+    for (const place of orte) {
+      expect(en(fsTerminText(null, { time: '09:30', place })), place).toBe(`09:30 · ${place}`)
+      expect(en(terminText('2027-03-22', 3, undefined, '19:00', place)), place).toMatch(new RegExp(`19:00 · ${place}$`))
+    }
+  })
+
+  it('im Termin des Gedächtnismahls', () => {
+    const week = {
+      start: '2027-03-22',
+      anlass: { art: 'mem', von: '2027-03-25', ort: 'Römer 12' },
+      mid: { sections: [{ kind: 'gedaechtnismahl', items: [] }] },
+      we: { sections: [] },
+    } as unknown as Week
+    expect(en(meetingDateText(week, 'mid', STANDARD_ZEITEN))).toMatch(/· Römer 12$/)
+  })
+
+  it('Gegenprobe: der vorgegebene Königreichssaal wird übersetzt, eine Schriftstelle auch', () => {
+    expect(en(fsTerminText(null, { time: '09:30', place: 'Königreichssaal' }))).toBe('09:30 · Kingdom Hall')
+    expect(en('Römer 12')).toBe('Romans 12')
   })
 })

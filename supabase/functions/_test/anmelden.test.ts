@@ -59,6 +59,8 @@ let wettlauf: boolean
 let kontoKaputt: boolean
 /** Einmal-Codes: je Person einer, nur als Prüfsumme. */
 let einmal: Array<{ person_id: string; congregation_id: string; code_hash: string; gueltig_bis: string }>
+/** Kalender-Abos: je Person eines. */
+let kalenderAbos: Array<{ person_id: string; congregation_id: string }>
 /** Mit welcher Sitzung „die übrigen Geräte abmelden" kam — je Aufruf. */
 let abgemeldet: string[]
 /** Supabase Auth meldet die übrigen Geräte nicht ab. */
@@ -241,7 +243,21 @@ const fakeFetch = async (input: unknown, init?: { method?: string; body?: unknow
     glocke.push(...(body as Array<Record<string, unknown>>))
     return new Response(null, { status: 201 })
   }
+  if (path.startsWith('kalender_abos') && method === 'DELETE') {
+    const pid = filterWert(path, 'person_id')
+    const weg = kalenderAbos.filter((k) => k.person_id === pid)
+    kalenderAbos = kalenderAbos.filter((k) => k.person_id !== pid)
+    return jsonRes(weg)
+  }
   if (path.startsWith('push_subscriptions')) {
+    if (method === 'DELETE' && filterWert(path, 'user_id') !== null) {
+      const uid = filterWert(path, 'user_id')
+      const ausser = /[?&]endpoint=neq\.([^&]*)/.exec(path)?.[1]
+      const trifft = (a: (typeof abos)[number]) => a.user_id === uid && (ausser === undefined || a.endpoint !== decodeURIComponent(ausser))
+      const weg = abos.filter(trifft)
+      abos = abos.filter((a) => !trifft(a))
+      return jsonRes(weg)
+    }
     if (method === 'DELETE') return new Response(null, { status: 204 })
     return jsonRes(nurSpalten(abos.filter((a) => a.user_id === filterWert(path, 'user_id')), path))
   }
@@ -303,6 +319,7 @@ beforeEach(async () => {
   buchenKaputt = false
   glocke = []
   abos = []
+  kalenderAbos = []
   pushZuruecksetzen()
   angelegt = []
   verifyTyp = 'magiclink'
@@ -494,6 +511,31 @@ describe('anmelden: mit dem Code vom Zettel', () => {
  * meldet am vorhandenen Konto an, und ausstellen kann ihn jeder Admin — ohne
  * Meldung könnte er sich unbemerkt als jedes Mitglied anmelden.
  */
+describe('anmelden: wem gehört der Zettel', () => {
+  const pruefen = { aktion: 'code', code: CODE_ANNA, pruefen: true }
+
+  it('der eigene Zettel der angemeldeten Person heißt `selbst`', async () => {
+    members.push({ user_id: 'konto-anna', congregation_id: CONG, person_id: P_ANNA, admin: false, zuteiler: false, email: '' })
+    const r = await call(pruefen, { sitzung: 'konto-anna' })
+    expect(r.body).toMatchObject({ ok: true, selbst: true })
+  })
+
+  it('Gegenprobe: der Zettel eines anderen nennt nur seinen Namen', async () => {
+    members.push({ user_id: 'konto-anna', congregation_id: CONG, person_id: P_ANNA, admin: false, zuteiler: false, email: '' })
+    const r = await call(pruefen, { sitzung: 'konto-bert' })
+    expect(r.body).toEqual({ ok: true, name: 'Anna Alt', versammlung: 'Musterstadt' })
+  })
+
+  it('Gegenprobe: ohne Sitzung wie bisher', async () => {
+    expect((await call(pruefen)).body).toEqual({ ok: true, name: 'Anna Alt', versammlung: 'Musterstadt' })
+  })
+
+  it('prüfen löst nicht ein und bremst wie das Einlösen', async () => {
+    for (let i = 0; i < 20; i++) await call({ aktion: 'code', code: 'AAAAAAAA', pruefen: true }, { sitzung: 'konto-bert' })
+    expect((await call(pruefen, { sitzung: 'konto-bert' })).status).toBe(429)
+  })
+})
+
 describe('anmelden: eine weitere Anmeldung erfährt das Konto', () => {
   const BERT_LINK = 'B'.repeat(43)
   const VAPID = { VAPID_PUBLIC_KEY: 'pub', VAPID_PRIVATE_KEY: 'priv' }
@@ -772,6 +814,45 @@ describe('anmelden: Zugang erneuern', () => {
     } finally {
       err.mockRestore()
     }
+  })
+
+  /** Zwei Geräte mit Push: das eigene (in der Hand) und das verlorene, dazu eines von Anna. */
+  const geraete = () => {
+    const abo = (id: string, user_id: string, endpoint: string) => ({ id, user_id, endpoint, p256dh: 'p', auth: 'a', lang: null })
+    abos = [
+      abo('s1', 'konto-bert', 'https://push.test/dieses-geraet?a=1&b=2'),
+      abo('s2', 'konto-bert', 'https://push.test/verlorenes-handy'),
+      abo('s3', 'konto-anna', 'https://push.test/annas-handy'),
+    ]
+  }
+
+  it('das verlorene Gerät bekommt keine Mitteilungen mehr, das eigene behält sein Abo', async () => {
+    geraete()
+    await call({ aktion: 'erneuern', endpoint: 'https://push.test/dieses-geraet?a=1&b=2' }, BERT)
+    expect(abos.map((a) => a.endpoint)).toEqual(['https://push.test/dieses-geraet?a=1&b=2', 'https://push.test/annas-handy'])
+  })
+
+  it('ein alter Client nennt kein Gerät: Alle Abos des Kontos fallen, fremde bleiben', async () => {
+    geraete()
+    await call({ aktion: 'erneuern' }, BERT)
+    expect(abos.map((a) => a.endpoint)).toEqual(['https://push.test/annas-handy'])
+  })
+
+  it('das Kalender-Abo der Person fällt mit, das anderer bleibt', async () => {
+    kalenderAbos = [
+      { person_id: P_BERT, congregation_id: CONG },
+      { person_id: P_ANNA, congregation_id: CONG },
+    ]
+    await call({ aktion: 'erneuern' }, BERT)
+    expect(kalenderAbos.map((k) => k.person_id)).toEqual([P_ANNA])
+  })
+
+  it('Gegenprobe: ohne Sitzung bleiben Abos und Kalender stehen', async () => {
+    geraete()
+    kalenderAbos = [{ person_id: P_BERT, congregation_id: CONG }]
+    await call({ aktion: 'erneuern' })
+    expect(abos).toHaveLength(3)
+    expect(kalenderAbos).toHaveLength(1)
   })
 
   it('scheitert das Abmelden, sagt es die Antwort (500) — ein zweiter Versuch meldet ab', async () => {

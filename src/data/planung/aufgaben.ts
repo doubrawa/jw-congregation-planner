@@ -71,7 +71,9 @@ export function deriveSubstituteReqs(
     const parts = helperKeyParts(key)
     if (!parts) continue
     const svc = svcByKey.get(parts.svc)
-    if (!svc) continue
+    // Hinter der eingestellten Platzzahl bleiben Namen stehen, der Platz steht
+    // aber in keinem Plan — dafür wird niemand gesucht.
+    if (!svc || parts.pos >= svc.count) continue
     const wi = wochenIndex(weeks, parts.woche)
     if (wi < 0) continue // Woche nicht geladen — dazu ist nichts zu sagen
     const week = weeks[wi]

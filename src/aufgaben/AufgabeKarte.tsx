@@ -80,7 +80,7 @@ export function AufgabeHandlungen({ task }: { task: MyTask }) {
         </button>
       )}
       {s89 && (
-        <button type="button" className="verweis-leise aufgabe-s89" onClick={() => dispatch({ type: 'openS89', payload: s89 })}>
+        <button type="button" className="verweis-leise aufgabe-s89" onClick={() => dispatch({ type: 'openS89', payload: task.lesersprache ? { ...s89, lesersprache: true } : s89 })}>
           {t.s89Kurz}
         </button>
       )}

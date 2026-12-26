@@ -5,14 +5,14 @@
 
 import { wirktAb } from '../../data/meeting-dates'
 import { sichtbareEinschraenkungen } from '../../data/einschraenkungen'
-import { fsAddInst, fsAutoAssign, fsRegelAussetzen, fsRemoveInst, fsTaskKey, fsUpdateInst, regenFsWeeks } from '../../data/fs'
-import { besuchAustragen, besuchEintragen, besuchsLage, besuchStand, nachWoche } from '../../data/gruppenbesuche'
+import { fsAddInst, fsAutoAssign, fsInstZuruecklegen, fsRegelAufnehmen, fsRegelAussetzen, fsRemoveInst, fsTaskKey, fsUpdateInst, regenFsWeeks } from '../../data/fs'
+import { besuchAustragen, besuchEintragen, besuchGewesen, besuchsLage, besuchStand, nachWoche } from '../../data/gruppenbesuche'
 import { neuBesetzteTreffpunkte } from '../../data/planung/auto-zurueck'
 import { termineSortiert } from '../../data/trolleys'
 import type { Dict } from '../../i18n/ui'
 import type { FsInstance, FsRule } from '../../data/types'
 import type { AppAction, AppState } from '../context'
-import { nachAutomatik, toastKey, wochenKennungen } from './gemeinsam'
+import { mitRueckgaengig, nachAutomatik, toastKey, wochenKennungen } from './gemeinsam'
 
 /** Der Toast nach einer Trolley-Aktion — was die Function `trolley` getan hat. */
 const TROLLEY_TOAST: Record<NonNullable<Extract<AppAction, { type: 'trolleyTermin' }>['toast']>, keyof Dict> = {
@@ -28,6 +28,7 @@ type PredigtdienstAktion = Extract<
       | 'fsAutoAssign'
       | 'fsInstUpdate'
       | 'fsInstRemove'
+      | 'fsInstZurueck'
       | 'fsInstAdd'
       | 'fsRuleAdd'
       | 'fsRuleUpdate'
@@ -69,13 +70,31 @@ export function predigtdienst(state: AppState, action: PredigtdienstAktion): App
     case 'fsInstRemove': {
       // Ein Treffpunkt aus dem Grundplan wird in seiner Regel für diese Woche
       // ausgesetzt — sonst baute `regenFsWeeks` ihn beim nächsten Laden neu.
-      const ruleId = state.fsWeeks[action.wi]?.find((i) => i.id === action.id)?.ruleId
+      const inst = state.fsWeeks[action.wi]?.find((i) => i.id === action.id)
       const woche = state.weeks[action.wi]?.start
+      const toast = toastKey(state, 'toastFsDel')
       return {
         ...state,
-        fsRules: ruleId && woche ? fsRegelAussetzen(state.fsRules, ruleId, woche) : state.fsRules,
+        fsRules: inst?.ruleId && woche ? fsRegelAussetzen(state.fsRules, inst.ruleId, woche) : state.fsRules,
         fsWeeks: fsRemoveInst(state.fsWeeks, action.wi, action.id),
-        toast: toastKey(state, 'toastFsDel'),
+        toast: inst && woche ? mitRueckgaengig(state, toast, { type: 'fsInstZurueck', woche, inst }) : toast,
+      }
+    }
+    case 'fsInstZurueck': {
+      /*
+       * „Rückgängig" nach dem Entfernen: Ausnahme in der Regel weg, Treffpunkt
+       * wie vorher. Zusage und Versand-Eintrag kommen **nicht** zurück — der
+       * Leiter hat „zurückgezogen" bekommen und gilt als neu eingeteilt.
+       * Gesucht wird die Woche über ihre Kennung; ist sie nicht mehr geladen
+       * oder die Regel inzwischen gelöscht, gibt es nichts wiederherzustellen.
+       */
+      const wi = state.weeks.findIndex((w) => w.start === action.woche)
+      const { ruleId } = action.inst
+      if (wi < 0 || (ruleId && !state.fsRules.some((r) => r.id === ruleId))) return state
+      return {
+        ...state,
+        fsRules: ruleId ? fsRegelAufnehmen(state.fsRules, ruleId, action.woche) : state.fsRules,
+        fsWeeks: fsInstZuruecklegen(state.fsWeeks, wi, action.inst),
       }
     }
     case 'fsInstAdd':
@@ -135,6 +154,8 @@ export function predigtdienst(state: AppState, action: PredigtdienstAktion): App
       if (state.gruppenbesuche.some((b) => b.woche === action.woche && b.grp === action.grp)) return state
       // Wie die Regeln des Grundplans: eindeutig und lesbar (`fsRuleAdd`).
       const besuch = { id: `b${crypto.randomUUID()}`, woche: action.woche, grp: action.grp, pid: action.pid }
+      // Eine gewesene Woche nimmt keinen Besuch mehr an (`besuchGewesen`).
+      if (besuchGewesen(besuch.woche, besuch.grp, besuchsLage(state))) return state
       return {
         ...state,
         gruppenbesuche: nachWoche([...state.gruppenbesuche, besuch]),

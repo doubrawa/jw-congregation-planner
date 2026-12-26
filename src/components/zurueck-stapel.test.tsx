@@ -173,3 +173,72 @@ describe('Zwei Ebenen übereinander schließen sich der Reihe nach', () => {
     expect((history.state as Record<string, unknown> | null)?.cpOverlay).toBeUndefined()
   })
 })
+
+describe('Ein `popstate`, das kein Zurück-Druck ist', () => {
+  /** Ein Bildschirm mit einem Blatt darüber; beide verschwinden, sobald sie geschlossen werden. */
+  function Aufbau({ protokoll, mitBlatt = true }: { protokoll: string[]; mitBlatt?: boolean }) {
+    const [screen, setScreen] = useState(true)
+    const [blatt, setBlatt] = useState(mitBlatt)
+    useBackDismiss(screen, () => {
+      protokoll.push('bildschirm')
+      setScreen(false)
+    }, 'bildschirm')
+    return blatt ? (
+      <Blatt
+        onClose={() => {
+          protokoll.push('blatt')
+          setBlatt(false)
+        }}
+      />
+    ) : null
+  }
+
+  const stand = () => history.state as Record<string, unknown> | null
+  const grundeintrag = () => {
+    const basis = `basis-${Math.random()}`
+    history.pushState({ basis }, '')
+    return basis
+  }
+  const druecken = async () => {
+    await beiRueckschritt(() => history.back())
+    await ausklingen()
+  }
+
+  it('ein Push-Tipp bei offener App (Sprung auf #go=) schließt nichts und hinterlässt keinen Eintrag', async () => {
+    const basis = grundeintrag()
+    const protokoll: string[] = []
+    render(<Aufbau protokoll={protokoll} />)
+    await ausklingen()
+
+    // Wie die App beim Sprung: Ziel lesen, Hash wieder wegnehmen (`AppShell`).
+    const lesen = () => history.replaceState(history.state, '', location.pathname)
+    window.addEventListener('hashchange', lesen)
+    location.hash = 'go=aufgaben'
+    await ausklingen()
+    window.removeEventListener('hashchange', lesen)
+    expect(protokoll).toEqual([])
+
+    await druecken()
+    await druecken()
+    expect(protokoll).toEqual(['blatt', 'bildschirm'])
+    expect(stand()?.basis, 'ein Eintrag blieb liegen').toBe(basis)
+    expect(stand()?.cpOverlay).toBeUndefined()
+  })
+
+  it('die Vor-Taste nach Zurück schließt nicht auch noch die Ebene darunter', async () => {
+    const basis = grundeintrag()
+    const protokoll: string[] = []
+    render(<Aufbau protokoll={protokoll} />)
+    await ausklingen()
+
+    await druecken()
+    await beiRueckschritt(() => history.forward())
+    await ausklingen()
+    expect(protokoll).toEqual(['blatt'])
+
+    // Gegenprobe: Der nächste echte Druck gilt wieder — genau einmal bis zum Grund.
+    await druecken()
+    expect(protokoll).toEqual(['blatt', 'bildschirm'])
+    expect(stand()?.basis).toBe(basis)
+  })
+})

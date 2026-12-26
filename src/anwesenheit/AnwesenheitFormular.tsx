@@ -22,10 +22,13 @@ import './anwesenheit.css'
  * das leere Feld, und Speichern schickte es als „nicht eingetragen" (`null`)
  * und löschte die Zahl des anderen. Mit den gespeicherten Zahlen im Schlüssel
  * beginnt das Formular dann neu, wie die Felder im Planen (`key` mit dem Wert).
+ *
+ * Im Schlüssel stehen auch Woche und Zusammenkunft: Was für die eine getippt
+ * ist, darf nicht in den Feldern der anderen stehen.
  */
 export function AnwesenheitFormular(props: FormularProps) {
-  const { eintrag } = props
-  return <Formular key={`${eintrag?.saal ?? ''}|${eintrag?.video ?? ''}`} {...props} />
+  const { woche, tab, eintrag } = props
+  return <Formular key={`${woche}|${tab}|${eintrag?.saal ?? ''}|${eintrag?.video ?? ''}`} {...props} />
 }
 
 interface FormularProps {

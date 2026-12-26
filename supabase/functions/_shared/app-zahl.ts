@@ -13,8 +13,9 @@
 // (`send-reminders`) und der Tausch (`tauschen`).
 //
 // **Dieselbe Menge wie in der App**: jeder künftige, besetzte Platz der
-// Person ohne Zusage oder Absage — Zusammenkünfte und Treffpunkte, ohne
-// Ausgefallenes, ohne Gastredner und Gruppen. Gezählt wird mit derselben
+// Person, der ihr mitgeteilt ist (Versand-Tagebuch) und auf den sie noch nicht
+// geantwortet hat — Zusammenkünfte und Treffpunkte, ohne Ausgefallenes, ohne
+// Gastredner und Gruppen. Vor „Plan senden" sortiert der Planer noch um. Gezählt wird mit derselben
 // Aufzählung, mit der „Plan senden" verschickt (`offeneDerWoche`), und die
 // Probe `app-zahl-parity.test.ts` hält sie neben „Meine Aufgaben".
 // =============================================================================
@@ -23,6 +24,7 @@ import { wochenPraefixe } from './aufgaben-schluessel.ts'
 import { type MitgliedRow, type PersonRow } from './konten.ts'
 import { type MeetingTimes, personDisplayName, versatzAbMontag, ZEITEN_SPALTEN, zeitenAus, type ZeitenRow } from './planung.ts'
 import { type Rest, wert, zeilenJePraefix } from './rest.ts'
+import { type Mitgeteilt, mitgeteiltLesen } from './tagebuch.ts'
 import { type FsInstance, offeneDerWoche, type ServiceRow, type Week } from './zuteilungen.ts'
 
 /** Eine Zeile aus `weeks` oder `fs_weeks`: die Kennung und ihr Blob. */
@@ -36,6 +38,9 @@ export interface WochenZeile<T> {
  * App zuordnet (`gehoertZuKennung`): Ein Platz mit Id gehört der Person mit
  * dieser Id, einer ohne Id der mit diesem Namen.
  *
+ * Gezählt wird nur, was dieser Person `mitgeteilt` ist — dieselbe Frage wie
+ * „Meine Aufgaben".
+ *
  * `heuteUTC` ist der Kalendertag (`heuteUtc`): Was an ihm stattfindet, zählt
  * noch — wie unter „Meine Aufgaben".
  *
@@ -48,19 +53,28 @@ export function offeneZusagen(
   fsWochen: readonly WochenZeile<FsInstance[]>[],
   services: ServiceRow[],
   conf: Map<string, string>,
+  mitgeteilt: Mitgeteilt,
   zeiten: MeetingTimes,
   heuteUTC: number,
 ): (pid: string | undefined, name: string) => number {
-  const jePid = new Map<string, number>()
-  const jeName = new Map<string, number>()
+  const jePid = new Map<string, string[]>()
+  const jeName = new Map<string, string[]>()
+  const merken = (wo: Map<string, string[]>, wer: string, key: string): void => {
+    const keys = wo.get(wer)
+    if (keys) keys.push(key)
+    else wo.set(wer, [key])
+  }
   const treffpunkte = new Map(fsWochen.map((w) => [w.start, w.data ?? []]))
   for (const { start, data } of wochen) {
     for (const platz of offeneDerWoche(start, data ?? {}, treffpunkte.get(start) ?? [], services, conf, zeiten, heuteUTC)) {
-      if (platz.pid) jePid.set(platz.pid, (jePid.get(platz.pid) ?? 0) + 1)
-      else jeName.set(platz.name, (jeName.get(platz.name) ?? 0) + 1)
+      if (platz.pid) merken(jePid, platz.pid, platz.key)
+      else merken(jeName, platz.name, platz.key)
     }
   }
-  return (pid, name) => (pid ? (jePid.get(pid) ?? 0) : 0) + (jeName.get(name) ?? 0)
+  return (pid, name) =>
+    [...((pid ? jePid.get(pid) : undefined) ?? []), ...(jeName.get(name) ?? [])].filter((key) =>
+      mitgeteilt(key, { name, pid }),
+    ).length
 }
 
 /** Der Montag der Woche eines Kalendertags (UTC), als ISO-Datum. */
@@ -73,9 +87,9 @@ function montagDerWoche(heuteUTC: number): string {
  * **Die Zahl je Konto** für die Empfänger eines Versands — aus der Datenbank,
  * nach dem Schreiben der Function: Was sie eben geändert hat, zählt schon.
  *
- * Gelesen werden nur die Wochen ab dem Montag dieser Woche, die Zusagen je
- * Woche für sich (`zeilenJePraefix`): Die Tabelle wächst, und über der
- * Zeilengrenze von PostgREST fehlte sonst still, was dahinter steht. Konten
+ * Gelesen werden nur die Wochen ab dem Montag dieser Woche, Zusagen und
+ * Versand-Tagebuch je Woche für sich (`zeilenJePraefix`): Die Tabellen wachsen,
+ * und über der Zeilengrenze von PostgREST fehlte sonst still, was dahinter steht. Konten
  * und Personen dagegen ganz, in einem Zug mit den Wochen — eine Liste der
  * Empfänger im Filter wüchse mit jedem von ihnen in die Adresse, beim
  * täglichen Lauf auf hundert und mehr. Ein Konto ohne Person hat nichts zu
@@ -113,15 +127,20 @@ async function zahlenLesen(rest: Rest, cong: string, konten: readonly string[], 
     rest.get<ServiceRow[]>(`services?select=key,name,count,groups&congregation_id=eq.${c}`),
     rest.get<ZeitenRow[]>(`congregations?select=${ZEITEN_SPALTEN}&id=eq.${c}`),
   ])
-  const confs = await zeilenJePraefix<{ task_key: string }>(rest, cong, 'confirmations', 'task_key', [
+  const praefixe = [
     ...wochen.map((w) => wochenPraefixe(w.start)[0]),
     ...fsWochen.map((w) => wochenPraefixe(w.start)[1]),
+  ]
+  const [confs, mitgeteilt] = await Promise.all([
+    zeilenJePraefix<{ task_key: string }>(rest, cong, 'confirmations', 'task_key', praefixe),
+    mitgeteiltLesen(rest, cong, praefixe),
   ])
   const zahl = offeneZusagen(
     wochen,
     fsWochen,
     services,
     new Map(confs.map((z) => [z.task_key, ''])),
+    mitgeteilt,
     zeitenAus(congRows[0]),
     heuteUTC,
   )

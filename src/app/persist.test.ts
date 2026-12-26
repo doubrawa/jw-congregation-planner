@@ -15,7 +15,7 @@ import { syncAuxSlots } from '../data/aux-class'
 import { fsGruppeEntfernen, fsTaskKey, neueRegel } from '../data/fs'
 import { emptyQualifications } from '../data/helpers'
 import { sentKey } from '../data/planung/schluessel'
-import type { MyTask, Person, Trolley, TrolleyTermin, Week } from '../data/types'
+import type { FsInstance, MyTask, Person, Trolley, TrolleyTermin, Week } from '../data/types'
 
 // Supabase truthy (Guard soll durchlassen) — kein echter Client/Netz.
 vi.mock('../lib/supabase', () => ({ supabase: {} }))
@@ -87,13 +87,20 @@ vi.mock('../lib/daten/versand', async (importActual) => ({
   nachrichtVermerken: vi.fn(),
   sendPlanEntzug: vi.fn(),
 }))
+/** Das Schreiben der Wochen, mit den verfallenen Zusagen als Liste — die echte Funktion fragt sie beim Losgehen, hier ist das sofort. */
+const { saveWeek, saveFsWeek } = vi.hoisted(() => ({
+  saveWeek: vi.fn<(cong: string, week: Week, verfallen: readonly string[]) => Promise<boolean>>(),
+  saveFsWeek: vi.fn<(cong: string, woche: string, insts: FsInstance[], verfallen: readonly string[]) => Promise<boolean>>(),
+}))
 vi.mock('../lib/daten/wochen', async (importActual) => ({
   ...(await importActual<typeof import('../lib/daten/wochen')>()),
   saveVortraege: vi.fn(),
   saveAnlaesse: vi.fn(),
   saveAnwesenheit: vi.fn(),
-  saveFsWeek: vi.fn(),
-  saveWeek: vi.fn(),
+  saveFsWeek: vi.fn((cong: string, woche: string, insts: FsInstance[], verfallen: () => readonly string[]) =>
+    saveFsWeek(cong, woche, insts, verfallen()),
+  ),
+  saveWeek: vi.fn((cong: string, week: Week, verfallen: () => readonly string[]) => saveWeek(cong, week, verfallen())),
 }))
 vi.mock('../lib/daten/zusagen', async (importActual) => ({
   ...(await importActual<typeof import('../lib/daten/zusagen')>()),
@@ -138,7 +145,7 @@ import {
   saveSettings,
 } from '../lib/daten/versammlung'
 import { nachrichtVermerken, persoenlichBescheid, sendPlanEntzug } from '../lib/daten/versand'
-import { saveAnlaesse, saveAnwesenheit, saveFsWeek, saveVortraege, saveWeek } from '../lib/daten/wochen'
+import { saveAnlaesse, saveAnwesenheit, saveVortraege } from '../lib/daten/wochen'
 import {
   absageMelden,
   deleteConfirmationRows,
@@ -551,7 +558,9 @@ describe('Treffpunkte', () => {
     expect(saveFsWeek).not.toHaveBeenCalled()
     vi.advanceTimersByTime(600)
     expect(saveFsWeek).toHaveBeenCalledTimes(1)
-    expect(saveFsWeek).toHaveBeenCalledWith('c1', '2026-09-07', vorher.fsWeeks[0], [])
+    // Ein neuer Ort ist ein neuer Termin: Der Leiter sagt neu zu — auch, wenn
+    // seine Zusage erst nach dem Laden einging und hier niemand von ihr weiß.
+    expect(saveFsWeek).toHaveBeenCalledWith('c1', '2026-09-07', vorher.fsWeeks[0], [KEY])
   })
 
   /*
@@ -614,6 +623,15 @@ describe('Treffpunkte', () => {
     expect(saveFsWeek).toHaveBeenCalledWith('c1', next.weeks[3]?.start, next.fsWeeks[3], [])
   })
 
+  it('„Rückgängig" nach dem Entfernen schreibt Grundplan und Woche', () => {
+    const fsRules = [{ ...DEMO_FS_RULES[0]!, aus: ['2026-09-07'] }, ...DEMO_FS_RULES.slice(1)]
+    const next = st({ fsRules: DEMO_FS_RULES })
+    persist(st({ fsRules }), next, { type: 'fsInstZurueck', woche: '2026-09-07', inst: {} as never })
+    vi.advanceTimersByTime(600)
+    expect(saveFsRules).toHaveBeenCalled()
+    expect(saveFsWeek).toHaveBeenCalled()
+  })
+
   it('fsInstAdd speichert die aktuelle Woche', () => {
     const next = st({ week: 1 })
     persist(st({ week: 1 }), next, { type: 'fsInstAdd', inst: {} as never })
@@ -629,7 +647,7 @@ describe('Treffpunkte', () => {
     expect(saveFsRules).not.toHaveBeenCalled() // erst nach der Bündelung
     vi.advanceTimersByTime(600)
     // Nur die neue Regel, nichts zu streichen beim Anlegen.
-    expect(saveFsRules).toHaveBeenCalledWith('c1', [neu], [])
+    expect(saveFsRules).toHaveBeenCalledWith('c1', [neu], [], [])
     expect((saveFsWeek as ReturnType<typeof vi.fn>).mock.calls.length).toBe(next.fsWeeks.length)
   })
 
@@ -674,7 +692,20 @@ describe('Treffpunkte', () => {
     persist(prev, next, { type: 'fsRuleUpdate', id: r1.id, patch: { place: 'Neuer Ort' } })
     vi.advanceTimersByTime(600)
     expect(saveFsRules).toHaveBeenCalledTimes(1)
-    expect(saveFsRules).toHaveBeenCalledWith('c1', [geaendert], [])
+    // Mit dem Stand davor: Hinaus geht nur die geänderte Spalte (`saveFsRules`).
+    expect(saveFsRules).toHaveBeenCalledWith('c1', [geaendert], [], [r1])
+  })
+
+  it('angelegt und gleich geändert: Die Regel geht ganz hinaus — in der Datenbank gibt es sie noch nicht', () => {
+    const prev = st()
+    const neu = { ...DEMO_FS_RULES[0]!, id: 'r-neu' }
+    const angelegt = { ...prev, fsRules: [...prev.fsRules, neu] } as AppState
+    const fertig = { ...neu, place: 'Marktplatz' }
+    persist(prev, angelegt, { type: 'fsRuleAdd', rule: neueRegel(null) })
+    persist(angelegt, { ...angelegt, fsRules: [...prev.fsRules, fertig] }, { type: 'fsRuleUpdate', id: 'r-neu', patch: { place: 'Marktplatz' } })
+    vi.advanceTimersByTime(600)
+    expect(saveFsRules).toHaveBeenCalledTimes(1)
+    expect(saveFsRules).toHaveBeenCalledWith('c1', [fertig], [], [])
   })
 
   /*
@@ -700,6 +731,7 @@ describe('Treffpunkte', () => {
   */
   it('mehrere Tastenanschläge werden zu einem Schreibvorgang gebündelt', () => {
     let vorher = st()
+    const anfang = vorher.fsRules.find((r) => r.id === 'r1')
     const mitOrt = (ort: string) => st({ fsRules: vorher.fsRules.map((r) => (r.id === 'r1' ? { ...r, place: ort } : r)) })
     for (const ort of ['S', 'Sa', 'Saa', 'Saal']) {
       const nachher = mitOrt(ort)
@@ -709,8 +741,8 @@ describe('Treffpunkte', () => {
     expect(saveFsRules).not.toHaveBeenCalled()
     vi.advanceTimersByTime(600)
     expect(saveFsRules).toHaveBeenCalledTimes(1)
-    // Die neueste Fassung — und nur diese Regel.
-    expect(saveFsRules).toHaveBeenCalledWith('c1', [expect.objectContaining({ id: 'r1', place: 'Saal' })], [])
+    // Die neueste Fassung — nur diese Regel, gemessen am Stand vor dem ersten Anschlag.
+    expect(saveFsRules).toHaveBeenCalledWith('c1', [expect.objectContaining({ id: 'r1', place: 'Saal' })], [], [anfang])
   })
 
   it('unveränderte Treffpunkt-Wochen werden nicht geschrieben', () => {
@@ -839,7 +871,11 @@ describe('Vortragsplan (T122)', () => {
     const next = st({ admin: false, zuteiler: true, weeks, vortraege })
     persist(prev, next, UEBERNEHMEN)
     expect(saveWeek).toHaveBeenCalledTimes(1)
-    expect(saveWeek).toHaveBeenCalledWith('c1', next.weeks[0], [])
+    // Der Redner hat gewechselt — was am Platz noch an Zusagen liegt, geht mit.
+    const [platz, ...weitere] = vi.mocked(saveWeek).mock.calls[0]?.[2] ?? []
+    expect(saveWeek).toHaveBeenCalledWith('c1', next.weeks[0], [platz])
+    expect(platz).toMatch(/^2026-09-07\|we\|part\|/)
+    expect(weitere).toEqual([])
     expect(saveVortraege).not.toHaveBeenCalled()
   })
 })

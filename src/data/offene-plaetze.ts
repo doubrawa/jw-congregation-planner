@@ -59,19 +59,9 @@ export interface OffenerPlatz {
 }
 
 /**
- * Ist der Plan der Zusammenkünfte dieser Woche hinausgegangen („Plan senden")?
- *
- * Nur die Schlüssel der Zusammenkünfte zählen (`<montag>|…`), nicht die der
- * Treffpunkte (`fs|<montag>|…`): Die sendet auch der Gruppenaufseher, und
- * daraus folgt nichts für das Programm.
- */
-export function planGesendet(sentLog: SentLog, woche: string): boolean {
-  return gesendeteWochen(sentLog).has(woche)
-}
-
-/**
- * **Die Wochen, deren Plan der Zusammenkünfte hinausging** — der Montag vor dem
- * ersten `|` jedes Schlüssels, ohne die Treffpunkte (`fs|…`). Ein Durchlauf
+ * **Die Wochen, deren Plan der Zusammenkünfte hinausging** („Plan senden") — der
+ * Montag vor dem ersten `|` jedes Schlüssels. Die Treffpunkte (`fs|…`) sendet
+ * auch der Gruppenaufseher, daraus folgt nichts für das Programm. Ein Durchlauf
  * über das Tagebuch für alle Wochen: `offenePlaetze` fragte bis zum 16.10.2026
  * je Woche einzeln, 52 Mal über bis zu 3120 Einträge — 41 bis 112 ms bei jeder
  * Ableitung, also bei jeder Zuteilung.

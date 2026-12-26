@@ -18,7 +18,8 @@
  * bräuchte es ein zweites, echtes Supabase-Projekt neben dem Betrieb, und das
  * gibt es nicht. Die Probe deckt ab, was eine leere Datenbank zeigen kann:
  * dass jede Zeile hineingeht — so streng, wie PostgREST sie annähme — und
- * jede wieder dasteht.
+ * jede wieder dasteht. Wo ein Trigger mitschreibt (`TRIGGER_FUELLT`,
+ * `TRIGGER_AENDERT`), vergleicht sie auch die Werte.
  *
  * ---------------------------------------------------------------- Aufruf ----
  *
@@ -33,7 +34,16 @@ import path from 'node:path'
 import { alsSkript } from './gemeinsam.mjs'
 import { leerePostgres } from './pglite-postgres.mjs'
 import { REPO, tabellenAusSchema } from './sicherung.mjs'
-import { aufHeutigeSpalten, aufgeschobene, fremdschluessel, spaltenAbgleich, zeileTeilen } from './zurueckspielen.mjs'
+import {
+  aufHeutigeSpalten,
+  aufgeschobene,
+  fremdschluessel,
+  spaltenAbgleich,
+  TRIGGER_AENDERT,
+  TRIGGER_FUELLT,
+  ueberzaehlige,
+  zeileTeilen,
+} from './zurueckspielen.mjs'
 
 export async function main(argv = process.argv.slice(2)) {
   const datei = argv.find((a) => !a.startsWith('--'))
@@ -76,6 +86,8 @@ export async function main(argv = process.argv.slice(2)) {
   )
   const spaltenIm = new Map()
   for (const r of katalog) spaltenIm.set(r.table_name, (spaltenIm.get(r.table_name) ?? new Set()).add(r.column_name))
+  // Geschrieben wird als Dienstrolle, wie über PostgREST mit dem Secret-Schlüssel.
+  await db.exec('set role service_role')
   const nachtraege = []
   for (const t of tabellen) {
     const zeilen = sicherung.tabellen[t.name]
@@ -89,8 +101,11 @@ export async function main(argv = process.argv.slice(2)) {
     // seither angelegt hat, bekommt ihren Standardwert — mit `select *` käme sie
     // als NULL an (so am 8.11.2026 mit `persons.admin_vorgemerkt`, E4).
     const spalten = [...new Set(geteilt.flatMap((g) => Object.keys(g.jetzt)))].join(', ')
+    // Wie das Skript: Was ein Trigger schon angelegt hat, wird überschrieben.
+    const setzen = spalten.split(', ').filter((c) => !t.pk.includes(c)).map((c) => `${c} = excluded.${c}`)
+    const zusammen = TRIGGER_FUELLT.includes(t.name) ? ` on conflict (${t.pk.join(', ')}) do update set ${setzen.join(', ')}` : ''
     await db.query(
-      `insert into public.${t.name} (${spalten}) select ${spalten} from json_populate_recordset(null::public.${t.name}, $1::json)`,
+      `insert into public.${t.name} (${spalten}) select ${spalten} from json_populate_recordset(null::public.${t.name}, $1::json)${zusammen}`,
       [JSON.stringify(geteilt.map((g) => g.jetzt))],
     )
     for (const [i, g] of geteilt.entries()) if (Object.keys(g.nach).length) nachtraege.push({ t, zeile: zeilen[i], werte: g.nach })
@@ -106,6 +121,26 @@ export async function main(argv = process.argv.slice(2)) {
   }
   console.log(`${nachtraege.length} nachgetragene Verweise (${Object.keys(warten).join(', ') || 'keine'}).`)
 
+  const amSchluessel = (t) => t.pk.map((c, i) => `${c} = $${i + 1}`).join(' and ')
+  for (const t of tabellen) {
+    for (const z of sicherung.tabellen[t.name]) {
+      const spalten = (TRIGGER_AENDERT[t.name] ?? []).filter((c) => z[c])
+      if (!spalten.length) continue
+      const setzen = spalten.map((c, i) => `${c} = $${t.pk.length + i + 1}`)
+      await db.query(`update public.${t.name} set ${setzen.join(', ')} where ${amSchluessel(t)}`, [
+        ...t.pk.map((c) => z[c]),
+        ...spalten.map((c) => z[c]),
+      ])
+    }
+    if (!TRIGGER_FUELLT.includes(t.name)) continue
+    const { rows } = await db.query(`select ${t.pk.map((c) => `${c}::text as ${c}`).join(', ')} from public.${t.name}`)
+    for (const z of ueberzaehlige(rows, sicherung.tabellen[t.name], t.pk)) {
+      await db.query(`delete from public.${t.name} where ${amSchluessel(t)}`, t.pk.map((c) => z[c]))
+    }
+  }
+
+  // Zum Zählen wieder als Eigentümer: `auth.users` liest die Dienstrolle nicht.
+  await db.exec('set role postgres')
   let abweichungen = 0
   console.log('\nTabelle                   Sicherung  →  zurückgespielt')
   for (const t of tabellen) {
@@ -114,6 +149,23 @@ export async function main(argv = process.argv.slice(2)) {
     const ist = rows[0].n
     if (soll !== ist) abweichungen++
     console.log(`${t.name.padEnd(24)} ${String(soll).padStart(6)}  →  ${String(ist).padStart(6)}${soll === ist ? '' : '   ABWEICHUNG'}`)
+  }
+  // Wo ein Trigger mitschreibt, reicht Zählen nicht: Die Werte müssen die der Sicherung sein.
+  for (const t of tabellen) {
+    const zeilen = sicherung.tabellen[t.name]
+    const geprueft = TRIGGER_FUELLT.includes(t.name)
+      ? Object.keys(zeilen[0] ?? {}).filter((c) => spaltenIm.get(t.name)?.has(c))
+      : TRIGGER_AENDERT[t.name]
+    if (!geprueft || !zeilen.length) continue
+    const spalten = [...new Set([...t.pk, ...geprueft])].join(', ')
+    const { rows } = await db.query(
+      `select count(*)::int as n from (select ${spalten} from json_populate_recordset(null::public.${t.name}, $1::json) ` +
+        `except select ${spalten} from public.${t.name}) x`,
+      [JSON.stringify(zeilen)],
+    )
+    if (!rows[0].n) continue
+    abweichungen++
+    console.log(`${t.name.padEnd(24)} ${rows[0].n} Zeile(n) mit anderen Werten   ABWEICHUNG`)
   }
   const { rows: konten } = await db.query('select count(*)::int as n from auth.users')
   const sollKonten = (sicherung.konten ?? []).length

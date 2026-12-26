@@ -1,4 +1,5 @@
 import type { AppState } from '../src/app/context'
+import { ohneAlleMarken } from '../supabase/functions/_shared/i18n/freitext.ts'
 import type { Meeting, MyTask, Notification, SubstituteReq } from '../src/data/types'
 import { APP_LANGS } from '../src/i18n/langs'
 import { bibelbuecherLaden, makeTr } from '../src/i18n/translate'
@@ -84,7 +85,16 @@ export async function fremdsprachigerBestand(): Promise<FremdBestand> {
   const neutral = (text: string): string =>
     text
       .split(' · ')
-      .map((atom) => atom.split(' — ').map((teil) => (vorlage(teil) ? teil : ersetze(teil))).join(' — '))
+      .map((atom) =>
+        atom
+          .split(' — ')
+          .map((teil) => {
+            // Gekennzeichneter Freitext (ein Ort) ist nie eine Vorlage.
+            const klar = ohneAlleMarken(teil)
+            return klar === teil && vorlage(teil) ? teil : ersetze(klar)
+          })
+          .join(' — '),
+      )
       .join(' · ')
 
   const start = entwicklerStart('#me=p9&konto=1')

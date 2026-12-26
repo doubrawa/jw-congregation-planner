@@ -20,6 +20,8 @@ import { neueRegel } from '../data/fs'
 import { mahlDienste } from '../data/gedaechtnismahl'
 import { isSong } from '../data/helpers'
 import { tagNach } from '../data/meeting-dates'
+import { offeneMeldungen } from '../data/plan-versand'
+import { sentKey } from '../data/planung/schluessel'
 import type { PartItem, Week } from '../data/types'
 
 /**
@@ -85,6 +87,15 @@ function ladung(): HydratePayload {
     members: [{ userId: 'u1', personId: DEMO_PERSONS[0]!.id, admin: true, zuteiler: false, email: 'a@b.c' }],
     anmeldeLinks: [],
   }
+}
+
+/** Die Ladung, nachdem der Planer alles gesendet hat — erst dann stehen Aufgaben unter „Meine Aufgaben". */
+function gesendeteLadung(): HydratePayload {
+  const p = ladung()
+  const meldungen = p.weeks.flatMap((w, wi) =>
+    offeneMeldungen(w, p.fsWeeks[wi], p.services, {}, {}, p.congregation.times),
+  )
+  return { ...p, sentLog: Object.fromEntries(meldungen.map((m) => [sentKey(m.key, m.name), '2026-09-06T18:00:00.000Z'])) }
 }
 
 /** Erster zuteilbarer Programmpunkt einer Zusammenkunft. */
@@ -274,7 +285,7 @@ describe('Der Zustand wird nie an Ort und Stelle geändert', () => {
   })
 
   it('… auch die eigenen Aufgaben (bestätigen, absagen, einspringen)', () => {
-    let s = tiefFrieren(reducer(demoZustand(), { type: 'hydrate', payload: tiefFrieren(ladung()) }))
+    let s = tiefFrieren(reducer(demoZustand(), { type: 'hydrate', payload: tiefFrieren(gesendeteLadung()) }))
     const ids = s.myTasks.map((x) => x.id)
     expect(ids.length, 'keine eigenen Aufgaben — der Test prüfte nichts').toBeGreaterThan(0)
     for (const id of ids) {

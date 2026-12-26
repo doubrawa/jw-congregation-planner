@@ -15,7 +15,7 @@ import { sentKey } from '../data/planung/schluessel'
 import { helferKey, punktKey } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
 import { APP_TO_JW } from '../i18n/langs'
 import { makeTr } from '../i18n/translate'
-import { dict } from '../i18n/ui'
+import { dict, loadOverlay } from '../i18n/ui'
 import { fill } from '../i18n/useT'
 import { zahlBinden } from '../i18n/zahl-binden'
 import type {
@@ -626,6 +626,20 @@ describe('Diese Woche in der Versammlung', () => {
       })
       const was = [...container.querySelectorAll('.start-woche .start-zeile-text')].map((z) => z.textContent)
       expect(was).toEqual([t.tabMid, 'Gruppe 2 · Anderswo', t.tabWe])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('ein Ort bleibt, wie er dasteht — auch wenn eine Übersetzerregel auf ihn passt', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 7, 9, 0)) // Montag
+    try {
+      const woche = { ...laufendeWoche(), start: '2026-09-07' }
+      const ort: FsInstance = { id: 'v1', ruleId: 'v1', grp: null, wd: 6, time: '09:30', place: 'mit Auto ab Saal', leader: '' }
+      const { container } = zeige({ lang: 'en', weeks: [woche], fsWeeks: [[ort]] })
+      const was = [...container.querySelectorAll('.start-woche .start-zeile-text')].map((z) => z.textContent)
+      expect(was).toContain(`${dict('en').fsVers} · mit Auto ab Saal`)
     } finally {
       vi.useRealTimers()
     }
@@ -1245,6 +1259,16 @@ describe('Die Karte gibt Treffpunkte, Abwesenheiten und Tagebuch weiter', () => 
     expect(chip(zeile, 'offen')).toBe(fill(t.lageOffen, { n: 1 }))
     fireEvent.click(zeile)
     expect(dispatch).toHaveBeenCalledWith({ type: 'navigate', screen: 'planen', woche: { wi: 0, tab: 'fs' }, von: 'start' })
+  })
+
+  it('die Zeile der Treffpunkte heißt auch dort nicht wie die der Zusammenkünfte, wo beide Wörter gleich sind', async () => {
+    await loadOverlay('en')
+    const weeks = fertig()
+    const offen: FsInstance = { id: 'mi', ruleId: 'mi', grp: null, wd: 3, time: '09:30', place: 'Saal', leader: '' }
+    const { container } = planer({ lang: 'en', weeks, confirmations: allesBestaetigt(weeks), fsWeeks: [[offen], [], [], []] })
+    const titel = container.querySelector('.dash-plan-woche .dash-plan-range')?.textContent
+    expect(titel).toBe(dict('en').awTreffpunkteTitel)
+    expect(titel).not.toBe(dict('en').navZusammenkuenfte)
   })
 
   it('ein abwesender Treffpunkt-Leiter ist ein Problem der Treffpunkte', () => {

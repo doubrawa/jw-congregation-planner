@@ -93,6 +93,8 @@ const VIEW_ACTIONS: ReadonlySet<AppAction['type']> = new Set([
   // Das Banner eines fehlgeschlagenen Schreibvorgangs (T187) — rein lokal.
   'speicherFehler',
   'speicherFehlerWeg',
+  'bescheidSagen',
+  'bescheidSagenWeg',
   // Vermerk, dass die Begrüßung gezeigt wurde. Rein lokal; fehlte sie hier,
   // begrüßte der Offline-Start mit einem „nur lesend"-Hinweis.
   'welcomeShown',

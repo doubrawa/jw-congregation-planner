@@ -184,6 +184,21 @@ describe('Hilfsdienst hinzufügen', () => {
     expect(dispatch.mock.calls.some((c) => c[0].type === 'addService')).toBe(false)
   })
 
+  it('ein Name, den schon ein Dienst trägt, geht nicht — ein Hinweis sagt warum', () => {
+    const { dispatch } = oeffne()
+    const feld = neuBlatt().querySelector('input')!
+    const vorhanden = DIENSTE[0]!.name
+    fireEvent.change(feld, { target: { value: ` ${vorhanden.toUpperCase()} ` } })
+    expect(knopf(neuBlatt(), t.hinzufuegenKnopf).disabled).toBe(true)
+    expect(neuBlatt().querySelector('[role="alert"]')?.textContent).toBe(fill(t.nameGibtEsSchon, { name: vorhanden }))
+    fireEvent.submit(neuBlatt().querySelector('form')!)
+    expect(dispatch.mock.calls.some((c) => c[0].type === 'addService')).toBe(false)
+    // Gegenprobe: ein anderer Name geht.
+    fireEvent.change(feld, { target: { value: `${vorhanden} 2` } })
+    expect(knopf(neuBlatt(), t.hinzufuegenKnopf).disabled).toBe(false)
+    expect(neuBlatt().querySelector('[role="alert"]')).toBeNull()
+  })
+
   it('mit Namen entsteht er mit einem Platz und eigenem Schlüssel — und sein Blatt öffnet sich', () => {
     // Ein neuer Dienst hat noch niemanden, der ihn übernehmen darf; im Blatt
     // steht das gleich als Nächstes an (T79).

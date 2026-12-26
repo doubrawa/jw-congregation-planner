@@ -15,6 +15,13 @@
  *    `schema.sql`.
  * 3. Danach zählen: Zeilen je Tabelle gegen die Sicherung (`--pruefen`).
  *
+ * --------------------------------------------------- Die Trigger ------------
+ *
+ * Die Datenbank schreibt beim Einspielen mit (`TRIGGER_FUELLT`,
+ * `TRIGGER_AENDERT`). Die Sicherung gewinnt: Was ein Trigger schon angelegt
+ * hat, wird mit ihren Werten überschrieben, was sie nicht kennt, gelöscht, und
+ * was er geändert hat, noch einmal geschrieben.
+ *
  * --------------------------------------------------- Der Ring im Schema -----
  *
  * `persons.grp` zeigt auf `groups`, und `groups.overseer_id`/`assistant_id`
@@ -34,17 +41,19 @@
  *  - **Nie versehentlich nach Produktion.** Das Ziel muss mit `--ziel-url`
  *    dastehen; die Projekt-URL aus `.env.local` nimmt das Skript nur mit
  *    `--hierher`.
+ *  - **Geschrieben wird nur mit `--wirklich`.** Ohne (oder mit `--trocken`)
+ *    sagt das Skript, was es täte.
  *  - **Offene Sitzungen kommen nicht zurück** (`auth.sessions` steht in keiner
  *    Sicherung). Wer angemeldet war, meldet sich mit seinem Link neu an.
  *
  * ---------------------------------------------------------------- Aufruf ----
  *
- *   node scripts/zurueckspielen.mjs <sicherung.json> --ziel-url <url> [--trocken]
- *   node scripts/zurueckspielen.mjs <sicherung.json> --hierher          [--trocken]
+ *   node scripts/zurueckspielen.mjs <sicherung.json> --ziel-url <url> [--wirklich]
+ *   node scripts/zurueckspielen.mjs <sicherung.json> --hierher          [--wirklich]
  *
  * Der Schlüssel des Ziels kommt aus `--ziel-key`, sonst aus `SUPABASE_SECRET_KEY`
- * (mit `--hierher` aus `.env.local` wie bei allen Skripten). **Immer zuerst mit
- * `--trocken`.**
+ * (mit `--hierher` aus `.env.local` wie bei allen Skripten). **Immer zuerst ohne
+ * `--wirklich`.**
  */
 
 import fs from 'node:fs'
@@ -185,10 +194,38 @@ export const UMBENANNT = {
  * heißt „unbekannt", und die Function fragt dann die Glocken. Bliebe beim
  * Zurücksetzen der Vermerk aus der Beta stehen, gälte eine Absage aus der
  * Sicherung als gemeldet, weil in der Beta eine gleichnamige gemeldet wurde.
+ *
+ * `persons.priv_seit`: seit wann eine Person ihre Bereiche hat. Gehört zu
+ * `priv` — ohne Tag hat sie einen Bereich „schon länger". Bliebe der Tag aus
+ * der Beta stehen, zählte die Auswertung die Wartezeit ab der Beta.
  */
 export const SEITHER = {
   congregations: { zeiten_ab: [] },
+  persons: { priv_seit: {} },
   absagen: { gemeldet_am: null },
+}
+
+/**
+ * **Tabellen, die die Datenbank beim Einspielen selbst füllt**: Zu jeder
+ * eingefügten Absage in `confirmations` legt `absage_vermerken` die Zeile in
+ * `absagen` an. Ein schlichtes Einfügen aus der Sicherung stieße dann an den
+ * Primärschlüssel. `zurueckspielen.test.ts` hält die Liste gegen die Trigger
+ * aus `schema.sql`.
+ */
+export const TRIGGER_FUELLT = ['absagen']
+
+/**
+ * **Spalten, die ein Trigger beim Nachtragen ändert**: Das Nachtragen von
+ * `persons.grp` löst `aemter_beenden` aus, der einer Person das Amt in jeder
+ * anderen Gruppe nimmt. Stand es in der Sicherung so, kommt es so zurück.
+ */
+export const TRIGGER_AENDERT = { groups: ['overseer_id', 'assistant_id'] }
+
+/** Zeilen aus `ist`, die `soll` nicht kennt — verglichen am Primärschlüssel. */
+export function ueberzaehlige(ist, soll, pk) {
+  const schluessel = (z) => JSON.stringify(pk.map((c) => String(z[c])))
+  const bekannt = new Set(soll.map(schluessel))
+  return ist.filter((z) => !bekannt.has(schluessel(z)))
 }
 
 /**
@@ -328,7 +365,7 @@ export async function main(argv = process.argv.slice(2)) {
   const arg = argumente(argv)
   const datei = argv.find((a) => !a.startsWith('--') && a.endsWith('.json'))
   if (!datei || !fs.existsSync(datei)) {
-    console.error('Aufruf: node scripts/zurueckspielen.mjs <sicherung.json> (--ziel-url <url> | --hierher) [--trocken]')
+    console.error('Aufruf: node scripts/zurueckspielen.mjs <sicherung.json> (--ziel-url <url> | --hierher) [--wirklich]')
     process.exit(2)
   }
   const sicherung = aufHeutigeSpalten(JSON.parse(fs.readFileSync(datei, 'utf8')))
@@ -402,8 +439,8 @@ export async function main(argv = process.argv.slice(2)) {
   }
   for (const h of hinweise) console.log(h)
 
-  if (arg.trocken) {
-    console.log('\n--trocken: nichts geschrieben.')
+  if (arg.trocken || !arg.wirklich) {
+    console.log('\nProbelauf: nichts geschrieben — zum Schreiben derselbe Aufruf mit --wirklich.')
     return
   }
 
@@ -415,9 +452,11 @@ export async function main(argv = process.argv.slice(2)) {
     const zeilen = sicherung.tabellen[t.name]
     if (!zeilen.length) continue
     const geteilt = zeilen.map((z) => zeileTeilen(z, warten[t.name] ?? [], auslassen[t.name]))
-    await rest(t.name, {
+    // Was ein Trigger schon angelegt hat, bekommt die Werte der Sicherung.
+    const zusammen = TRIGGER_FUELLT.includes(t.name)
+    await rest(zusammen ? `${t.name}?on_conflict=${t.pk.join(',')}` : t.name, {
       method: 'POST',
-      headers: { Prefer: 'return=minimal' },
+      headers: { Prefer: zusammen ? 'resolution=merge-duplicates,return=minimal' : 'return=minimal' },
       body: JSON.stringify(geteilt.map((g) => g.jetzt)),
     })
     for (const [i, g] of geteilt.entries()) {
@@ -434,6 +473,20 @@ export async function main(argv = process.argv.slice(2)) {
     })
   }
   if (nachtraege.length) console.log(`${nachtraege.length} nachgetragene Verweise (siehe „Der Ring im Schema").`)
+
+  // Siehe „Die Trigger".
+  for (const t of tabellen) {
+    for (const z of sicherung.tabellen[t.name]) {
+      const werte = Object.fromEntries((TRIGGER_AENDERT[t.name] ?? []).filter((c) => z[c]).map((c) => [c, z[c]]))
+      if (!Object.keys(werte).length) continue
+      await rest(`${t.name}?${pkFilter(z, t.pk)}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(werte) })
+    }
+    if (!TRIGGER_FUELLT.includes(t.name)) continue
+    const ist = await alleZeilen(rest, `${t.name}?select=${t.pk.join(',')}&order=${t.pk.join(',')}`)
+    for (const z of ueberzaehlige(ist, sicherung.tabellen[t.name], t.pk)) {
+      await rest(`${t.name}?${pkFilter(z, t.pk)}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } })
+    }
+  }
 
   // Gezählt wird am Ende, nicht geglaubt: Was PostgREST angenommen hat, muss
   // auch dastehen. `alleZeilen` holt über die 1000-Zeilen-Grenze hinweg.

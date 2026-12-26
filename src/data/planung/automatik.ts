@@ -20,10 +20,11 @@ import {
   idAufloeser,
   serviceQualKey,
 } from '../helpers'
+import { istVorbei, meetingDateMs } from '../meeting-dates'
 import { schlussgebetVorOrt } from '../../../supabase/functions/_shared/planung.ts'
 import { reihumGeplant } from '../gedaechtnismahl'
 import { festerWtLeiter, folgtDemVorsitzIn, istWtLeiter, vorsitzPlatz, wtLeiterPlaetze } from './vorsitz'
-import { eingeteilte, lastArt, ratgeberOpts, schuelerteilOpts, waehler, type ReinigungsDienst, type Waehler, type WahlOptionen } from './waehler'
+import { belegtePlaetze, eingeteilte, lastArt, ratgeberOpts, schuelerteilOpts, waehler, type ReinigungsDienst, type Waehler, type WahlOptionen } from './waehler'
 import type { Abstaende, LastArt } from '../auslastung'
 import type {
   Absence,
@@ -45,8 +46,8 @@ import type {
  * Verhalten"): nur Qualifizierte, Abwesende blockiert, Einschränkungen
  * eingehalten (`einschraenkungen.ts`), Auslastung über alle geladenen Wochen,
  * Auto-Zuteilung wählt geringste Auslastung, Reinigung
- * rotiert über die Predigtdienstgruppen, die reinigen (Wochenindex mod deren
- * Zahl), Gastredner-Slots werden übersprungen.
+ * rotiert über die Predigtdienstgruppen, die reinigen (`reinigungsBesetzung`),
+ * Gastredner-Slots werden übersprungen.
  *
  * Alle Funktionen sind pur (Eingaben bleiben unverändert) — geeignet für
  * den Reducer und später direkt testbar.
@@ -69,7 +70,8 @@ export interface AutoAssignResult {
   /**
    * Die Plätze, für die sich niemand fand (`task_key`), in der Folge des Plans.
    * Ohne die, die sie gar nicht besetzt: Gastredner, das Schlussgebet am
-   * Wochenende, was dem noch offenen Vorsitz folgt.
+   * Wochenende, was dem noch offenen Vorsitz folgt. Was einem abwesenden
+   * Vorsitz folgt, steht darin.
    */
   offen: string[]
 }
@@ -85,13 +87,22 @@ export type Umfang = 'tag' | 'woche'
 
 /**
  * **Die Zusammenkünfte eines Umfangs** — die gezeigte oder beide der Woche,
- * soweit dort reihum zugeteilt wird (`reihumGeplant`): Zu besetzen gibt es sonst
- * nichts (`autoAssignMeeting`), und wer leert, meint die Abende, die stattfinden.
+ * soweit dort reihum zugeteilt wird (`reihumGeplant`). Von der ganzen Woche
+ * zählt nur, was noch nicht vorbei ist: Eine Zuteilung im Nachhinein zählte in
+ * Last und Auswertung, als hätte sie stattgefunden. Wer den gewesenen Tag
+ * selbst wählt, trägt ihn nach.
  * Das Blatt zählt und der Reducer wirkt über dieselbe Liste — sonst versprächen
  * die Zahlen etwas, das der Knopf nicht tut.
  */
-export function tabsImUmfang(week: Week | undefined, gezeigt: MeetingKey, umfang: Umfang): MeetingKey[] {
-  const tabs = umfang === 'tag' ? [gezeigt] : MEETING_TABS
+export function tabsImUmfang(
+  week: Week | undefined,
+  gezeigt: MeetingKey,
+  umfang: Umfang,
+  zeiten: MeetingTimes,
+  heute = new Date(),
+): MeetingKey[] {
+  if (!week) return []
+  const tabs = umfang === 'tag' ? [gezeigt] : MEETING_TABS.filter((tab) => !istVorbei(meetingDateMs(week, tab, zeiten), heute))
   return tabs.filter((tab) => reihumGeplant(week, tab))
 }
 
@@ -151,6 +162,8 @@ function ratgeberBesetzen(meeting: Meeting, w: Waehler): void {
  *    den „Vortrag des Vorsitzenden" — die einzigen erlaubten Doppel-Aufgaben.
  *    Gekoppelt wird nur, was noch offen ist. Seine Last wächst damit nicht:
  *    Was dem Vorsitz folgt, ist mit ihm eine Aufgabe (`aufgabenIn`).
+ *    Ist der Vorsitzende abwesend, bleiben diese Plätze offen und werden
+ *    gemeldet — ein anderer Vorsitz bekommt sie dann.
  *
  * Welche Plätze das sind, sagt `folgtDemVorsitzIn` — geteilt mit `bedarf`, dem
  * Angebot freier Plätze und `assignmentsInMeeting`. Schritt 2 wählt für sie
@@ -166,8 +179,13 @@ function anVorsitzKoppeln(meeting: Meeting, w: Waehler, persons: Person[]): void
   // Id vor Name: Trägt der Vorsitz nur einen Namen (Altbestand), bekommt der
   // gekoppelte Platz trotzdem die Id der Person dahinter.
   const pid = vorsitzSlot.pid ?? vorsitz?.id
+  const fehlt = pid !== undefined && w.abwesend(pid)
   for (const { slot, section } of programmPlaetze(meeting)) {
     if (slot === vorsitzSlot || slot.name || !folgtDemVorsitzIn(meeting, section, slot)) continue
+    if (fehlt) {
+      w.offenLassen(slot)
+      continue
+    }
     slot.name = vorsitzSlot.name
     if (pid) slot.pid = pid // dieselbe Person
     w.mitzaehlen()
@@ -181,6 +199,7 @@ function anVorsitzKoppeln(meeting: Meeting, w: Waehler, persons: Person[]): void
 function hilfsdiensteBesetzen(meeting: Meeting, services: Service[], w: Waehler): void {
   for (const svc of services) {
     const arr = meeting.helpers[svc.key] ?? []
+    const gruppen = svc.groups ? w.reinigung(belegtePlaetze(meeting, svc)) : []
     for (let pos = 0; pos < svc.count; pos++) {
       if (arr[pos]?.name) continue
       while (arr.length <= pos) arr.push({ name: '' })
@@ -190,12 +209,14 @@ function hilfsdiensteBesetzen(meeting: Meeting, services: Service[], w: Waehler)
       arr[pos] = platz
       if (svc.groups) {
         // Die Reinigung geht an eine Gruppe, an keine Person — daher keine pid.
-        // Reinigt keine (alle aus der Reinigung genommen), bleibt der Platz offen.
-        if (!w.reinigung) {
+        // Bleibt für den Platz keine Gruppe (alle aus der Reinigung genommen
+        // oder weniger Gruppen als Plätze), bleibt er offen.
+        const gruppe = gruppen[pos]
+        if (!gruppe) {
           w.offenLassen(platz)
           continue
         }
-        platz.name = w.reinigung
+        platz.name = gruppe
         delete platz.pid
         w.mitzaehlen()
         continue
@@ -361,7 +382,7 @@ export function platzRang(
  * Reinigung (sie rotiert über die Gruppen), das Schlussgebet am Wochenende.
  * Was dem Vorsitz folgt (Anfangsgebet, am Wochenende das Lesen, Vortrag des
  * Vorsitzenden, `folgtDemVorsitzIn`), bekommt der Vorsitzende, wie in
- * Schritt 4 — leer nur, solange der Vorsitz leer ist. Wer in dieser
+ * Schritt 4 — leer, solange der Vorsitz leer oder der Vorsitzende abwesend ist. Wer in dieser
  * Zusammenkunft schon eingeteilt ist, auch auf diesem Platz, steht nicht
  * darin: Gefragt ist, wer käme.
  */
@@ -388,7 +409,7 @@ function wieAutomatisch(
     // schlüge sie niemanden vor und listete ihn als „heute schon dran".
     const vorsitz = vorsitzPlatz(meeting)
     const er = vorsitz?.name ? persons.find((p) => gehoertZu(vorsitz, p)) : undefined
-    return er ? [er] : []
+    return er && !w.abwesend(er.id) ? [er] : []
   }
   if (istWtLeiter(section, slot)) return w.rangfolgeLeiter()
   return w.rangfolge(kind, priv, opts)

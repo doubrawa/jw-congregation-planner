@@ -25,7 +25,7 @@ import {
   TITEL_SCHLUSSVORTRAG,
 } from './helpers'
 import { abweichung, auchBeiseite } from './helpers'
-import { regelzeit } from './meeting-dates'
+import { meetingTime, regelzeit } from './meeting-dates'
 import type { Abweichung, Dienstwoche, Meeting, MeetingKey, MeetingTimes, PartItem, Week } from './types'
 import { nurZiffern, zahl, zahlErsetzen } from './ziffern'
 
@@ -100,7 +100,8 @@ function minuten(zeit: string): number | null {
  * und zwar nach derselben Regel, nach der `meetingTime()` die **Start**zeit
  * bestimmt: steht dort eine, gilt sie und der Rhythmus bleibt außen vor. Deren
  * Anfang bewegt sich also nicht, folglich auch ihr Ende nicht. Übrig bleiben
- * die Wochen, die dem Rhythmus folgen — und genau dort klaffte es.
+ * die Wochen, die dem Rhythmus folgen — und genau dort klaffte es. Die eigene
+ * Uhrzeit zieht ihr Ende schon beim Setzen mit (`setAbweichung`).
  */
 export function endenNachziehen(weeks: Week[], alt: MeetingTimes, neu: MeetingTimes): Week[] {
   return auchBeiseite(weeks, (wochen) => endenVerschieben(wochen, alt, neu))
@@ -527,12 +528,18 @@ function abweichungLeer(a: Abweichung): boolean {
  * die Unwahrheit. Aus demselben Grund verschwindet `dev` ganz, sobald keine
  * der beiden Zusammenkünfte mehr abweicht: eine reguläre Woche soll auch in
  * den Daten aussehen wie eine reguläre Woche.
+ *
+ * **Das Ende geht mit dem Anfang.** Mit `zeiten` verschiebt sich `end` um
+ * dieselben Minuten wie die wirksame Uhrzeit — beim Verlegen wie beim
+ * Zurücknehmen. Ohne `zeiten` bleibt es stehen; das genügt, wo nur Ausfall
+ * oder Grund gesetzt werden.
  */
 export function setAbweichung(
   weeks: Week[],
   wi: number,
   tab: MeetingKey,
   patch: Partial<Abweichung>,
+  zeiten?: MeetingTimes,
 ): Week[] {
   const week = weeks[wi]
   if (!week) return weeks
@@ -549,8 +556,17 @@ export function setAbweichung(
   else dev[tab] = bereinigt
 
   const next = [...weeks]
-  next[wi] = { ...week, dev: Object.keys(dev).length ? dev : undefined }
+  const neu: Week = { ...week, dev: Object.keys(dev).length ? dev : undefined }
+  next[wi] = zeiten ? endeMitAnfang(week, neu, tab, zeiten) : neu
   return next
+}
+
+/** Das Ende um so viel verschieben, wie sich die wirksame Uhrzeit von `davor` zu `danach` bewegt hat. */
+function endeMitAnfang(davor: Week, danach: Week, tab: MeetingKey, zeiten: MeetingTimes): Week {
+  const alt = minuten(meetingTime(davor, tab, zeiten))
+  const neu = minuten(meetingTime(danach, tab, zeiten))
+  if (alt === null || neu === null || alt === neu) return danach
+  return { ...danach, [tab]: { ...danach[tab], end: shiftEnd(danach[tab].end, neu - alt) } }
 }
 
 /* ---- Kreisaufseher-Woche (T62) ------------------------------------------- */
@@ -576,11 +592,14 @@ export function themaVon(titel: string, begriff: string): string {
   return titel.startsWith(`${begriff} · `) ? titel.slice(begriff.length + 3) : ''
 }
 
+/** Dauer des Dienstvortrags. Er tritt an die Stelle des Bibelstudiums, das gewöhnlich ebenso lang ist. */
+const DIENSTVORTRAG_MINUTEN = 30
+
 /**
  * Einschalten, unter der Woche: Das Versammlungsbibelstudium wird zum
  * Dienstvortrag — 30 Minuten, ein Platz als Freitext, kein Leser.
  */
-function midDienstvortrag(w: Week): Pick<Dienstwoche, 'midOrig' | 'midOrigAlt'> {
+function midDienstvortrag(w: Week): Pick<Dienstwoche, 'midOrig' | 'midOrigAlt' | 'midOrigAltDauer'> {
   const lacIdx = abschnitt(w.mid, 'lac')
   const lacItems = lacIdx >= 0 ? w.mid.sections[lacIdx]?.items : undefined
   const vbsIdx = lacItems ? mitLeser(lacItems) : -1
@@ -588,25 +607,32 @@ function midDienstvortrag(w: Week): Pick<Dienstwoche, 'midOrig' | 'midOrigAlt'> 
   const vbs = lacItems[vbsIdx]
   if (!vbs || isSong(vbs)) return {}
   const midOrig = structuredClone(vbs)
+  // War das Studium gekürzt oder verlängert, verschiebt der Vortrag das Ende.
+  w.mid.end = shiftEnd(w.mid.end, DIENSTVORTRAG_MINUTEN - (itemMinutes(vbs) ?? DIENSTVORTRAG_MINUTEN))
   lacItems[vbsIdx] = {
     ...vbs,
     title: TITEL_DIENSTVORTRAG,
-    meta: '30 Min.',
-    mins: 30,
+    meta: `${DIENSTVORTRAG_MINUTEN} Min.`,
+    mins: DIENSTVORTRAG_MINUTEN,
     names: [{ name: '', rolle: ROLE_CIRCUIT, bereichsKey: 'vortrag' }],
   }
-  // Die Varianten tragen ihre eigenen Titel; `localizedWeek` übernimmt
+  // Die Varianten tragen ihre eigenen Titel und Meta-Zeilen; `localizedWeek` übernimmt
   // sie bei der Anzeige. Bliebe dort „Congregation Bible Study" stehen,
-  // stünde das über dem Dienstvortrag. Der alte Titel wird gemerkt,
-  // sonst käme er beim Zurücknehmen nur kanonisch-deutsch wieder.
+  // stünde das über dem Dienstvortrag, mit der Quelle des Studiums darunter.
+  // Beides wird gemerkt, sonst käme es beim Zurücknehmen nur
+  // kanonisch-deutsch wieder.
   const midOrigAlt: Record<string, string> = {}
+  const midOrigAltDauer: NonNullable<Dienstwoche['midOrigAltDauer']> = {}
   for (const [code, variant] of Object.entries(w.alt ?? {})) {
     const it = variant.mid?.sections[lacIdx]?.items[vbsIdx]
     if (!it || isSong(it)) continue
     midOrigAlt[code] = it.title
+    midOrigAltDauer[code] = { meta: it.meta, mins: it.mins }
     it.title = TITEL_DIENSTVORTRAG
+    it.meta = `${DIENSTVORTRAG_MINUTEN} Min.`
+    it.mins = DIENSTVORTRAG_MINUTEN
   }
-  return { midOrig, midOrigAlt }
+  return { midOrig, midOrigAlt, midOrigAltDauer }
 }
 
 /**
@@ -687,32 +713,59 @@ function weSchlussvortragEinsetzen(w: Week, wtIdx: number): Pick<Dienstwoche, 'w
   return { weVortragIid: iid }
 }
 
-/** Zurücknehmen, unter der Woche: das Versammlungsbibelstudium wieder an seine Stelle. */
+/**
+ * Zurücknehmen, unter der Woche: das Versammlungsbibelstudium wieder an seine Stelle.
+ *
+ * Das Ende rückt um den Unterschied der beiden Dauern — auch, wenn der
+ * Dienstvortrag gekürzt, verlängert oder gelöscht wurde. Die Nummer gehört der Stelle
+ * (`swapKeepNums`): Wurde der Dienstvortrag verschoben, bekommt das Studium die,
+ * die dort steht.
+ */
 function midBibelstudiumZurueck(w: Week, coData: Dienstwoche): void {
   const lacIdx = abschnitt(w.mid, 'lac')
   const lacItems = lacIdx >= 0 ? w.mid.sections[lacIdx]?.items : undefined
   const orig = coData.midOrig
   if (!lacItems || !orig) return
-  let idx = lacItems.findIndex((x) => !isSong(x) && x.iid === orig.iid)
-  if (idx < 0) {
-    // Der Planer hat den Dienstvortrag zwischendurch gelöscht. Das
-    // Bibelstudium deshalb zu verlieren wäre die böseste Überraschung von
-    // allen — es kommt ans Ende des Abschnitts zurück.
-    lacItems.push(structuredClone(orig))
-    idx = lacItems.length - 1
-  }
-  lacItems[idx] = structuredClone(orig)
+  const gefunden = lacItems.findIndex((x) => !isSong(x) && x.iid === orig.iid)
+  const vortrag = lacItems[gefunden]
+  const jetzt = vortrag && !isSong(vortrag) ? vortrag : undefined
+  const dauer = jetzt ? (itemMinutes(jetzt) ?? 0) : 0
+  w.mid.end = shiftEnd(w.mid.end, (itemMinutes(orig) ?? DIENSTVORTRAG_MINUTEN) - dauer)
+
+  // Der Planer hat den Dienstvortrag zwischendurch gelöscht. Das Bibelstudium
+  // deshalb zu verlieren wäre die böseste Überraschung von allen — es kommt ans
+  // Ende des Abschnitts zurück.
+  const idx = jetzt ? gefunden : lacItems.length
+  const zurueck = structuredClone(orig)
+  if (jetzt) zurueck.num = jetzt.num
+  else nummerFreimachen(lacItems, orig.num)
+  lacItems[idx] = zurueck
+
   // Jede Variante bekommt ihren eigenen Titel zurück — den gemerkten. Ohne
   // gemerkten Titel war sie beim Einschalten nicht da: Sie wurde nachgeholt,
   // während die Woche umgebaut war, und trägt noch ihren Titel von jw.org. Den
-  // überschrieb hier bis zum 31.10.2026 der kanonische (Befund A1); gedacht
-  // war der Rückfall für eine Variante mit „Dienstvortrag", und die hat
-  // immer einen gemerkten Titel (`midDienstvortrag`).
+  // darf der kanonische nicht überschreiben.
   for (const [code, variant] of Object.entries(w.alt ?? {})) {
-    const it = variant.mid?.sections[lacIdx]?.items[idx]
-    const gemerkt = coData.midOrigAlt?.[code]
-    if (!it || isSong(it) || gemerkt === undefined) continue
-    it.title = gemerkt
+    const items = variant.mid?.sections[lacIdx]?.items
+    const titel = coData.midOrigAlt?.[code]
+    if (!items || titel === undefined) continue
+    const dauerDort = coData.midOrigAltDauer?.[code]
+    if (!jetzt) {
+      nummerFreimachen(items, orig.num)
+      items.splice(idx, 0, { ...structuredClone(orig), ...dauerDort, title: titel, names: [] })
+      continue
+    }
+    const it = items[idx]
+    if (!it || isSong(it)) continue
+    Object.assign(it, dauerDort, { title: titel, num: zurueck.num })
+  }
+}
+
+/** Trägt ein Punkt schon die Nummer `num`, rücken er und die davor um eins auf. */
+function nummerFreimachen(items: Meeting['sections'][number]['items'], num: number | undefined): void {
+  if (num === undefined || !items.some((x) => !isSong(x) && x.num === num)) return
+  for (const x of items) {
+    if (!isSong(x) && x.num !== undefined && x.num <= num) x.num -= 1
   }
 }
 

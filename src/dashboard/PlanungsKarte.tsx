@@ -203,7 +203,7 @@ export function PlanungsKarte() {
           </button>
         ))}
         {treffpunkteWoche !== null && (
-          <BereichZeile titel={t.fsTreffpunkteTab} onClick={() => zuDenTreffpunkten(treffpunkteWoche)}>
+          <BereichZeile titel={t.awTreffpunkteTitel} onClick={() => zuDenTreffpunkten(treffpunkteWoche)}>
             <Chips probleme={treffpunkte.probleme} offen={treffpunkte.offen} senden={treffpunkte.nichtGesendet} />
           </BereichZeile>
         )}

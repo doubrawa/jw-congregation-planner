@@ -4,6 +4,7 @@ import { useKalendertag } from '../app/useKalendertag'
 import { Zeichen } from '../bausteine/Zeichen'
 import { fromIso } from '../data/meeting-dates'
 import { kommendeTermine, trolleysSortiert } from '../data/trolleys'
+import { inAnzeigeZiffern } from '../i18n/anzeige-ziffern'
 import { fill, useT } from '../i18n/useT'
 import { EinstellZeile } from './EinstellZeile'
 import { neuerTrolleyName } from './einstellungen-anzeige'
@@ -51,7 +52,7 @@ export function TrolleysKarte({ tabelle = false }: { tabelle?: boolean }) {
             </span>
             <span dir="auto">{tr.ort}</span>
             <span dir="auto">{tr.hinweis}</span>
-            <span>{kommende(tr.id)}</span>
+            <span>{inAnzeigeZiffern(kommende(tr.id))}</span>
             <Zeichen name="weiter" />
           </button>
         ) : (

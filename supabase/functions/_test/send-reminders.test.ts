@@ -815,6 +815,8 @@ describe('send-reminders: was er schreibt, gelingt je Versammlung für sich', ()
     const log = writes.filter((w) => w.path.startsWith('reminder_log'))
     expect(log.length).toBeGreaterThan(0)
     expect(log.every((w) => w.prefer?.includes('resolution=ignore-duplicates'))).toBe(true)
+    // Ohne Konfliktziel nähme PostgREST den Primärschlüssel und verwürfe alles.
+    expect(log.every((w) => w.path.includes('on_conflict=user_id,kind,sent_on'))).toBe(true)
   })
 
   it('Glocken und Tagebuch gehen je Versammlung hinaus — eine abgewiesene Zeile nimmt der anderen nichts', async () => {

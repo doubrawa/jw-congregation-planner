@@ -259,13 +259,18 @@ export function personen(state: AppState, action: PersonenAktion): AppState {
       }
       return next
     }
-    case 'updateMember':
+    case 'updateMember': {
+      // Das eigene Konto sagt, wer „ich" bin: Verknüpfen und Lösen gelten sofort,
+      // nicht erst nach dem nächsten Laden.
+      const meine = action.userId === state.userId ? action.patch.personId : undefined
       return {
         ...state,
         members: state.members.map((m) =>
           m.userId === action.userId ? { ...m, ...action.patch } : m,
         ),
+        personId: meine === undefined ? state.personId : meine,
       }
+    }
     case 'removeMember': {
       // Mit dem Konto geht der Link der Person — sonst käme sie mit ihm gleich
       // wieder herein, und die Function legte ihr ein neues Konto an.

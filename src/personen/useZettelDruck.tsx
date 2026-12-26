@@ -14,11 +14,17 @@ const DRUCK = 'anmeldezettel'
 
 export interface ZettelDruck {
   /**
-   * Für diese Personen Links ausstellen und ihre Zettel drucken. Zurück kommen
-   * die Personen, deren Zettel gedruckt wurde — scheitert ein Teil, sind es
-   * weniger als verlangt, und kommt kein Druck, ist die Liste leer.
+   * Für diese Personen Links ausstellen und ihre Zettel drucken. Zurück kommt
+   * der Bogen, der an den Druckdialog ging — scheitert ein Teil, mit weniger
+   * Zetteln als verlangt —, oder `null`, wenn keiner ging. Ob wirklich gedruckt
+   * wurde, sagt der Browser nicht.
    */
-  drucken(personen: readonly Person[]): Promise<readonly string[]>
+  drucken(personen: readonly Person[]): Promise<ZettelSatz | null>
+  /**
+   * Denselben Bogen noch einmal, mit denselben Codes. Wer ihn dafür behält,
+   * hält ihn nur im Arbeitsspeicher — die Codes melden an.
+   */
+  nochmal(satz: ZettelSatz): void
   /** Wird gerade ausgestellt? Dann wartet ein zweiter Tipp. */
   laeuft: boolean
   /** Der Bogen — wer den Hook nutzt, setzt ihn irgendwo ein (er hängt sich selbst unter `body`). */
@@ -31,9 +37,9 @@ export interface ZettelDruck {
  * und drucken. Nach dem Druckdialog verschwindet der Bogen wieder aus dem DOM:
  * Die Codes darauf melden an.
  *
- * Wer abbricht und noch einmal druckt, bekommt neue Links, die des ersten
- * Versuchs gelten dann nicht mehr. Gewollt: Ein Code, der auf keinem Papier
- * steht, soll auch niemanden anmelden.
+ * Neu `drucken` stellt neue Links aus, die eines früheren Versuchs gelten dann
+ * nicht mehr. Wer nur abgebrochen oder den falschen Drucker gewählt hat, nimmt
+ * deshalb `nochmal` mit dem Bogen, den er zurückbekam.
  *
  * Gedruckt wird erst, wenn der Bogen im DOM steht (`flushSync`) — und nicht
  * aus einem Effekt heraus: Den ruft React im Entwicklungsbetrieb zweimal, und
@@ -71,8 +77,15 @@ export function useZettelDruck(): ZettelDruck {
     }
   }, [])
 
+  const anDenDrucker = (bogen: ZettelSatz) => {
+    flushSync(() => setSatz(bogen))
+    meiner.current = true
+    document.documentElement.dataset.print = DRUCK
+    window.print()
+  }
+
   const drucken = async (personen: readonly Person[]) => {
-    if (laeuft || personen.length === 0) return []
+    if (laeuft || personen.length === 0) return null
     setLaeuft(true)
     try {
       /*
@@ -88,13 +101,13 @@ export function useZettelDruck(): ZettelDruck {
       } catch (err) {
         console.error('[zettel]', err)
         dispatch({ type: 'showToast', text: t.linkFehler })
-        return []
+        return null
       }
       const r = await ausstellen(personen.map((p) => p.id))
-      if (!r) return []
+      if (!r) return null
       if (r.links.length === 0) {
         dispatch({ type: 'showToast', text: t.linkFehler })
-        return []
+        return null
       }
       const neu = zettelSatz(r.links, {
         namen: new Map(personen.map((p) => [p.id, displayName(p)])),
@@ -107,16 +120,13 @@ export function useZettelDruck(): ZettelDruck {
       // wird nicht gedruckt. Bis zum 16.10.2026 kam der Druckdialog trotzdem —
       // ohne Bogen —, und das Kennzeichen blieb am Wurzelelement stehen, weil
       // das Aufräumen schon gelaufen war: Jeder spätere Druck blieb leer.
-      if (!eingehaengt.current) return []
-      flushSync(() => setSatz(neu))
-      meiner.current = true
-      document.documentElement.dataset.print = DRUCK
-      window.print()
-      return r.links.map((l) => l.personId)
+      if (!eingehaengt.current) return null
+      anDenDrucker(neu)
+      return neu
     } finally {
       setLaeuft(false)
     }
   }
 
-  return { drucken, laeuft, bogen: satz && <AnmeldeZettelBogen satz={satz} /> }
+  return { drucken, nochmal: anDenDrucker, laeuft, bogen: satz && <AnmeldeZettelBogen satz={satz} /> }
 }

@@ -87,13 +87,14 @@ export interface Rest {
   /**
    * Zeilen anlegen.
    *
-   * `ignoreDuplicates`: Bei einem Eindeutigkeits-Konflikt sollen die **übrigen**
-   * Zeilen trotzdem stehen. Ein INSERT ist in Postgres ganz oder gar nicht —
-   * eine einzige Dublette verwirft sonst den ganzen Stapel, und der Fehler geht
-   * bloß in die Logs. `resolution=ignore-duplicates` bittet PostgREST um
-   * `ON CONFLICT DO NOTHING`: Was schon dasteht, bleibt; was fehlt, kommt hinzu.
+   * `nurNeueJe` nennt die Spalten einer Unique-Regel: Was es dazu schon gibt,
+   * bleibt stehen, was fehlt, kommt hinzu (`ON CONFLICT DO NOTHING`). Ein INSERT
+   * ist in Postgres ganz oder gar nicht — eine einzige Dublette verwirft sonst
+   * den ganzen Stapel, und der Fehler geht bloß in die Logs. Die Spalten sind
+   * Pflicht: Ohne sie ist das Konfliktziel der Primärschlüssel, und die
+   * Dublette verwirft den Stapel doch.
    */
-  insert(path: string, rows: unknown[], opts?: { ignoreDuplicates?: boolean }): Promise<void>
+  insert(path: string, rows: readonly unknown[], opts?: { nurNeueJe: string }): Promise<void>
   /**
    * Zeilen anlegen oder, wo es sie schon gibt, ersetzen (`on_conflict=` im Pfad
    * nennt die Spalten). `true`, wenn PostgREST es angenommen hat.
@@ -156,8 +157,8 @@ export function restKlient(supabaseUrl: string, serviceKey: string): Rest {
     async insert(path, rows, opts): Promise<void> {
       if (rows.length === 0) return
       const prefer = ['return=minimal']
-      if (opts?.ignoreDuplicates) prefer.push('resolution=ignore-duplicates')
-      const res = await fetch(ziel(path), {
+      if (opts) prefer.push('resolution=ignore-duplicates')
+      const res = await fetch(ziel(opts ? `${path}?on_conflict=${opts.nurNeueJe}` : path), {
         method: 'POST',
         headers: { ...AUTH, 'Content-Type': 'application/json', Prefer: prefer.join(',') },
         body: JSON.stringify(rows),

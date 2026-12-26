@@ -196,6 +196,11 @@
   font-weight: 600;
 }
 
+/* Verlegt, nicht ausgefallen: derselbe Hinweis ohne das Rot. */
+.ausfall-banner--verlegt {
+  border-color: var(--linie);
+}
+
 .ausfall-grund {
   color: var(--text2);
   font-size: calc(13.5px * var(--fs));

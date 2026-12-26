@@ -1,5 +1,5 @@
-import { enthaelt } from '../components/suche'
-import { displayName, privWert } from '../data/helpers'
+import { nameTrifft } from '../components/suche'
+import { displayName, isQualified } from '../data/helpers'
 import type { Person, Role } from '../data/types'
 import type { AnmeldeStand, PersonLage } from './person-lage'
 
@@ -36,22 +36,6 @@ export function gesetzteBlattfilter(f: PersonFilter): number {
   return (Object.keys(OHNE_BLATTFILTER) as Array<keyof typeof OHNE_BLATTFILTER>).filter((feld) => f[feld] !== '').length
 }
 
-/**
- * Volltext über Name und E-Mail. Bis zum 25.10.2026 auch über die
- * Telefonnummer, ziffernweise — das Feld ist entfallen.
- *
- * **Der Name auch so, wie die Liste ihn zeigt.** Dort steht „Krüger, Simon";
- * gesucht wurde bis zum 1.10.2026 aber nur in „Simon Krüger". Wer abtippte, was
- * er sah, oder „krüger s" eingab, um unter Namensvettern zu wählen, fand
- * niemanden. Und ohne Faltung fand „kruger" keinen „Krüger" — „kru" traf nur,
- * wenn zufällig die E-Mail-Adresse `…krueger@…` lautete (die gibt es seit dem
- * 31.10.2026 nicht mehr).
- */
-function passtZuText(person: Person, q: string): boolean {
-  const namen = [displayName(person), `${person.ln} ${person.fn}`, `${person.ln}, ${person.fn}`]
-  return enthaelt(namen.join('\n').toLowerCase(), q)
-}
-
 /** Fällt die Person unter die Auswahl über der Liste? */
 export function passtZurAuswahl(auswahl: Auswahl, lage: PersonLage): boolean {
   switch (auswahl) {
@@ -70,11 +54,11 @@ export function passtZurAuswahl(auswahl: Auswahl, lage: PersonLage): boolean {
  * den übrigen Filtern** wären.
  */
 export function passtOhneAuswahl(person: Person, f: PersonFilter): boolean {
-  const q = f.q.trim().toLowerCase()
-  if (q && !passtZuText(person, q)) return false
+  const q = f.q.trim()
+  if (q && !nameTrifft(displayName(person), q)) return false
   if (f.sex && (f.sex === 'w') !== Boolean(person.female)) return false
   if (f.role && person.role !== f.role) return false
   if (f.grp && (person.grp ?? '') !== f.grp) return false
-  if (f.priv && !privWert(person.priv, f.priv)) return false
+  if (f.priv && !isQualified(person, f.priv)) return false
   return true
 }

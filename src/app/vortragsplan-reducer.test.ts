@@ -69,6 +69,12 @@ describe('Vortragsplan übernehmen', () => {
     expect(next.toast?.text).toBe(DE.toastVortraegeUebernommen)
   })
 
+  it('merkt für eine Woche mit vorgemerktem Kongress nichts vor', () => {
+    const s = zustand({ vorgemerkteAnlaesse: [{ id: 'a1', woche: '2026-11-02', art: 'kongress' }] })
+    const next = reducer(s, { type: 'vortragsplanUebernehmen', plan: plan([vortrag('2026-11-02'), vortrag('2026-11-09')]) })
+    expect(next.vortraege.map((v) => v.woche)).toEqual(['2026-11-09'])
+  })
+
   it('wer seinen Vortrag verliert, verliert seine Zusage — wie beim Zuteilen von Hand', () => {
     const s = zustand()
     const w0 = s.weeks[0]!.start

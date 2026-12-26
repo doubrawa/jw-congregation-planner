@@ -222,6 +222,8 @@ interface Seiten {
    * schreibt jw.org ab Januar 2027 schon die Liederbuch-Links.
    */
   einfach?: boolean
+  /** Antwortet die Seite des Studienartikels nicht (503)? */
+  artikelWeg?: boolean
   /** Antwortet die ältere Ausgabe (`ALT_SLUG`) nicht mehr? */
   altFehlt?: boolean
   /**
@@ -312,7 +314,7 @@ function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
     if (url === `${BASE}/de/bibliothek/zeitschriften/${STUDIE_SLUG_DAVOR}/` && seiten.studieKarte === 'zweite') {
       return text(STUDIE_UEBERSICHT)
     }
-    if (url === `${BASE}${STUDIE_ARTIKEL_PFAD}`) return text(studieArtikel('de', seiten.lieder))
+    if (url === `${BASE}${STUDIE_ARTIKEL_PFAD}`) return seiten.artikelWeg ? Promise.resolve(new Response('weg', { status: 503 })) : text(studieArtikel('de', seiten.lieder))
     const artikelVariante = new RegExp(`^${BASE}/([a-z-]+)/artikel-es$`).exec(url)
     if (artikelVariante) {
       const code = artikelVariante[1] ?? ''
@@ -585,27 +587,73 @@ describe('import-week: Mahl am Wochenende — keine Lücke', () => {
   */
 })
 
-describe('import-week: wenn das Leseprogramm fehlt', () => {
-  it('ohne Leseprogramm-Seite bleibt die Lücke eine Lücke', async () => {
-    // Ausgaben ohne Gedächtnismahl (etwa Januar/Februar) haben keine — dann
-    // gibt es auch nichts zu ergänzen.
-    seiten.leseprogramm = false
-    const { week } = await hole({ after: '2026-03-23' })
-    expect(week?.start).toBe('2026-04-06')
+describe('import-week: fehlt das Datum des Mahls, fällt seine Woche trotzdem nicht aus', () => {
+  /*
+    Die Seiten stehen lückenhaft da, und ohne Datum sagt nichts, warum. Eine
+    übersprungene Woche holte „Holen" nie wieder: Die App sucht nach der
+    spätesten geladenen. Also kommt sie gebaut und mit dem Hinweis.
+  */
+  const faelle: [string, () => void][] = [
+    ['die Leseprogramm-Seite antwortet nicht', () => { seiten.leseKaputt = true }],
+    ['das Datum ist unlesbar', () => { seiten.memKopf = 'DONNERSTAG, 2. GRUMBEL' }],
+    ['die Ausgabe verlinkt kein Leseprogramm', () => { seiten.leseprogramm = false }],
+  ]
+  it.each(faelle)('%s: die Woche kommt, ohne Anlass, mit Befund', async (_, stelle) => {
+    stelle()
+    const { week, befunde, status } = await hole({ after: '2026-03-23' })
+    expect(status).toBe(200)
+    expect(week?.start).toBe('2026-03-30')
     expect(week?.anlass).toBeUndefined()
+    expect(week?.mid.sections).toEqual([])
+    expect(week?.we.sections.length).toBeGreaterThan(0)
+    expect(befunde).toEqual([{ art: 'ohne-seite' }])
   })
 
-  it('eine unerreichbare Leseprogramm-Seite bricht den Import nicht ab', async () => {
-    // Lieber die Wochen ohne die Ergänzung als gar keinen Import.
+  it('Gegenprobe: mit Datum kein Befund', async () => {
+    const { befunde } = await hole({ after: '2026-03-23' })
+    expect(befunde).toEqual([])
+  })
+
+  it('wer vor dem Übernehmen später erneut holt, bekommt sie mit Anlass', async () => {
     seiten.leseKaputt = true
-    const { week } = await hole({ after: '2026-03-23' })
-    expect(week?.start).toBe('2026-04-06')
+    expect((await hole({ after: '2026-03-23' })).week?.anlass).toBeUndefined()
+    seiten.leseKaputt = false
+    expect((await hole({ after: '2026-03-23' })).week?.anlass).toEqual({ art: 'mem', von: '2026-04-02' })
   })
 
-  it('ein unlesbares Datum ebenso wenig', async () => {
-    seiten.memKopf = 'DONNERSTAG, 2. GRUMBEL'
-    const { week } = await hole({ after: '2026-03-23' })
+  it('und die Woche danach geht normal weiter', async () => {
+    seiten.leseKaputt = true
+    const { week, befunde } = await hole({ after: '2026-03-30' })
     expect(week?.start).toBe('2026-04-06')
+    expect(befunde).not.toContainEqual({ art: 'ohne-seite' })
+  })
+})
+
+describe('import-week: antwortet der Studienartikel nicht, kommt die Woche trotzdem', () => {
+  beforeEach(() => {
+    seiten.studie = true
+    seiten.artikelWeg = true
+  })
+
+  it('Holen gelingt, die Vorlage steht, und der Befund sagt es', async () => {
+    const { week, befunde, status } = await hole({ after: '2026-03-02' })
+    expect(status).toBe(200)
+    expect(week?.start).toBe('2026-03-09')
+    expect(JSON.stringify(week?.we)).toContain('(Studienartikel eintragen)')
+    expect(befunde).toContainEqual({ art: 'studienartikel' })
+  })
+
+  it('ebenso in der Woche des Gedächtnismahls', async () => {
+    const { week, befunde, status } = await hole({ after: '2026-03-23' })
+    expect(status).toBe(200)
+    expect(week?.start).toBe('2026-03-30')
+    expect(befunde).toEqual([{ art: 'studienartikel' }])
+  })
+
+  it('Gegenprobe: ein noch nicht erschienener Artikel ist kein Befund', async () => {
+    seiten.studieKarte = 'keine'
+    const { befunde } = await hole({ after: '2026-03-02' })
+    expect(befunde).not.toContainEqual({ art: 'studienartikel' })
   })
 })
 

@@ -47,16 +47,19 @@ export function PlanerNotizKarte({ person, onAendern }: { person: Person; onAend
  * **Die Notiz schreiben.** Sie gilt beim Schließen, wie der Name in „Person
  * bearbeiten" (`useUebernehmen`): Ein halb getippter Satz stünde sonst schon
  * beim Zuteilen — und ginge Buchstabe für Buchstabe an die Datenbank. Leer
- * geschlossen ist die Notiz entfernt.
+ * geschlossen ist die Notiz entfernt. Wer nichts geändert hat, schreibt nichts —
+ * auch dann nicht, wenn inzwischen ein anderer die Notiz geändert hat.
  */
 export function PlanerNotizBlatt({ person, onClose }: { person: Person; onClose: () => void }) {
   const { state, dispatch } = useApp()
   const { t } = useT()
   const hinweisId = useId()
   const alt = state.planerNotizen[person.id] ?? ''
-  const [text, setText] = useState(alt)
+  const [beimOeffnen] = useState(alt)
+  const [text, setText] = useState(beimOeffnen)
   const blatt = useUebernehmen(() => {
-    if (text.trim() !== alt) dispatch({ type: 'planerNotizSetzen', personId: person.id, notiz: text })
+    const neu = text.trim()
+    if (neu !== beimOeffnen && neu !== alt) dispatch({ type: 'planerNotizSetzen', personId: person.id, notiz: text })
   })
   const schliessen = () => {
     blatt.uebernehmen()

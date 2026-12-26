@@ -6,7 +6,7 @@ import { Sheet } from '../components/Sheet'
 import { mtab } from '../data/helpers'
 import { meetingDate } from '../data/meeting-dates'
 import { tabsImUmfang, zuteilbarePlaetze, type AssignScope, type Umfang } from '../data/planung/automatik'
-import type { Meeting, MeetingKey, Service, Week } from '../data/types'
+import type { Meeting, MeetingKey, MeetingTimes, Service, Week } from '../data/types'
 import { besetzungText, fill, useT } from '../i18n/useT'
 
 /** Ein Bereich, den „Automatisch" füllt. */
@@ -35,8 +35,9 @@ function standImUmfang(
   gezeigt: MeetingKey,
   umfang: Umfang,
   services: readonly Service[],
+  zeiten: MeetingTimes,
 ): Record<Bereich, Stand> {
-  const meetings = tabsImUmfang(week, gezeigt, umfang).map((tab) => week[tab])
+  const meetings = tabsImUmfang(week, gezeigt, umfang, zeiten).map((tab) => week[tab])
   return { parts: standVon(meetings, services, 'parts'), helpers: standVon(meetings, services, 'helpers') }
 }
 
@@ -60,7 +61,8 @@ function scopeVon(gewaehlt: ReadonlySet<Bereich>): AssignScope | null {
  * danach sagte es nicht: Es nennt nur, was im gewählten Bereich offen blieb.
  *
  * Die Zahlen und der Knopf rechnen über dieselben Zusammenkünfte
- * (`tabsImUmfang`) wie der Reducer — eine ausgefallene zählt nicht mit.
+ * (`tabsImUmfang`) wie der Reducer — eine ausgefallene zählt nicht mit, von der
+ * ganzen Woche auch keine gewesene.
  */
 export function AutomatischBlatt({ onClose }: { onClose: () => void }) {
   const { state, dispatch } = useApp()
@@ -72,7 +74,7 @@ export function AutomatischBlatt({ onClose }: { onClose: () => void }) {
   const [eigeneWahl, setEigeneWahl] = useState<ReadonlySet<Bereich> | null>(null)
   if (!week) return null
 
-  const stand = standImUmfang(week, tab, umfang, state.services)
+  const stand = standImUmfang(week, tab, umfang, state.services, state.congregation.times)
   const mitOffenen = new Set(BEREICHE.filter((b) => stand[b].besetzt < stand[b].gesamt))
   const gewaehlt = eigeneWahl ?? mitOffenen
   const scope = scopeVon(gewaehlt)

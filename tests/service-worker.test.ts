@@ -503,3 +503,39 @@ describe('… und der Absender nutzt das auch (Ersatzgesuche)', () => {
     expect(quelle).toContain('pushTag')
   })
 })
+
+describe('Service Worker: ein halb geladener neuer Stand', () => {
+  const ALT = '<script type="module" src="/planner/assets/index-alt.js"></script>'
+  const NEU = '<script type="module" src="/planner/assets/index-neu.js"></script>'
+  const html = (url: string, inhalt: string) => antwort(url, true, 'basic', inhalt)
+
+  /** Installiert mit dem alten Stand, danach kommt nur noch die neue Seite durch, nicht ihr Bündel. */
+  async function wackelig(seite: string) {
+    const alt = ladeServiceWorker({ netz: (url) => html(url, ALT) })
+    await alt.feuere('install', {})
+    const funkloch = ladeServiceWorker({ netz: (url) => (url.includes('/assets/') ? undefined : html(url, NEU)) })
+    for (const [name, c] of alt.speicher) funkloch.speicher.set(name, c)
+    await funkloch.feuere('fetch', { request: req(seite, { mode: 'navigate' }) })
+    const offline = ladeServiceWorker({ netz: () => undefined })
+    for (const [name, c] of funkloch.speicher) offline.speicher.set(name, c)
+    return offline
+  }
+
+  it.each(['./', 'index.html', './?l=fr'])('nach dem Aufruf von %s startet die App offline mit dem vollständigen Stand', async (seite) => {
+    const offline = await wackelig(seite)
+    const res = (await offline.feuere('fetch', { request: req(seite, { mode: 'navigate' }) })) as { text: () => Promise<string> }
+    const bündel = /src="([^"]+)"/.exec(await res.text())![1]!
+    const treffer = await offline.feuere('fetch', { request: { url: `https://app.test${bündel}`, method: 'GET', mode: 'cors' } })
+    expect(treffer, `${bündel} fehlt — die Seite bliebe leer`).toBeDefined()
+  })
+
+  it('Gegenprobe: eine andere Seite der App wird weiter abgelegt', async () => {
+    const sw = ladeServiceWorker({ netz: (url) => html(url, 'Handbuch') })
+    await sw.feuere('install', {})
+    await sw.feuere('fetch', { request: req('handbuch.html', { mode: 'navigate' }) })
+    const offline = ladeServiceWorker({ netz: () => undefined })
+    for (const [name, c] of sw.speicher) offline.speicher.set(name, c)
+    const res = (await offline.feuere('fetch', { request: req('handbuch.html', { mode: 'navigate' }) })) as { text: () => Promise<string> }
+    expect(await res.text()).toBe('Handbuch')
+  })
+})

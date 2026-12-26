@@ -599,7 +599,7 @@ const LAEUFE: Record<string, Lauf[]> = {
           `update public.groups set overseer_id = '${P1}', assistant_id = '${P2}' where id = '${G1}';`,
         ].join('\n'),
       },
-      fahren: (m, d) => m.main!(['--sql', path.join(d, 'personen.sql')]),
+      fahren: (m, d) => m.main!(['--sql', path.join(d, 'personen.sql'), '--wirklich']),
       umgebung: {
         bestand: {
           congregations: [{ id: C }],
@@ -675,7 +675,7 @@ const LAEUFE: Record<string, Lauf[]> = {
     {
       titel: 'eine Sicherung in eine leere Datenbank',
       fahren: (m, dateien) =>
-        m.main!([path.join(dateien, 'sicherung-2026-11-07_0900.json'), '--ziel-url', ATTRAPPE_URL, '--ziel-key', ATTRAPPE_SCHLUESSEL]),
+        m.main!([path.join(dateien, 'sicherung-2026-11-07_0900.json'), '--ziel-url', ATTRAPPE_URL, '--ziel-key', ATTRAPPE_SCHLUESSEL, '--wirklich']),
       dateien: {
         'sicherung-2026-11-07_0900.json': {
           erstellt: '2026-11-07T08:00:00.000Z',
@@ -2533,6 +2533,83 @@ describe('abwesenheiten-importieren: der Abgleich sieht, was zählt (16.10.2026)
     } finally {
       fs.rmSync(eingaben, { recursive: true, force: true })
     }
+  })
+})
+
+describe('abwesenheiten-importieren: eine in der App angelegte Person', () => {
+  const fahreMit = async (persons: Zeile[], zweitePerson = false) => {
+    const l = LAEUFE['abwesenheiten-importieren.mjs']![0]!
+    const modul = (await MODULE['./abwesenheiten-importieren.mjs']!()) as { main: (argv: string[]) => Promise<unknown> }
+    const eingaben = fs.mkdtempSync(path.join(os.tmpdir(), 'schema-probe-'))
+    try {
+      for (const [name, inhalt] of Object.entries(l.dateien ?? {})) eingabeSchreiben(eingaben, name, inhalt)
+      if (zweitePerson) {
+        eingabeSchreiben(eingaben, 'Persons_7.5.json', [...NWS_PERSONEN, { ...NWS_PERSONEN[0]!, ID: 909, mid: 909 }])
+      }
+      const lauf = await fahre(() => modul.main(['--daten', eingaben, '--ab', '2026-01-01']), {
+        ...l.umgebung,
+        bestand: { ...l.umgebung!.bestand, persons },
+      })
+      const geschrieben = lauf.aufrufe
+        .filter((a) => a.method === 'POST' && a.pfad.startsWith('absences'))
+        .flatMap((a) => a.body as { person_id: string }[])
+      return { geschrieben, text: lauf.ausgabe.join('\n') }
+    } finally {
+      fs.rmSync(eingaben, { recursive: true, force: true })
+    }
+  }
+  const vonHand = { id: k(88), congregation_id: C, fn: 'Probe', ln: 'Eins' }
+
+  it('bekommt ihre Abwesenheit über den Namen', async () => {
+    const { geschrieben } = await fahreMit([vonHand])
+    expect(geschrieben.map((z) => z.person_id)).toEqual([k(88)])
+  })
+
+  it('führt NWS den Namen zweimal, wird nicht geraten, sondern gemeldet', async () => {
+    const { geschrieben, text } = await fahreMit([vonHand], true)
+    expect(geschrieben).toEqual([])
+    expect(text).toContain('Name mehrdeutig')
+    expect(text).not.toContain('Personen neu importieren')
+  })
+})
+
+describe('wochenplanung-importieren: der Bericht nennt, was nicht hineinkam', () => {
+  const fahreMit = async (lauf: number, dateien: Record<string, unknown>, argv: (ordner: string) => string[], bestand: Record<string, Zeile[]> = {}) => {
+    const l = LAEUFE['wochenplanung-importieren.mjs']![lauf]!
+    const modul = (await MODULE['./wochenplanung-importieren.mjs']!()) as { main: (argv: string[]) => Promise<unknown> }
+    const eingaben = fs.mkdtempSync(path.join(os.tmpdir(), 'schema-probe-'))
+    try {
+      for (const [name, inhalt] of Object.entries({ ...l.dateien, ...dateien })) eingabeSchreiben(eingaben, name, inhalt)
+      const { ausgabe } = await fahre(() => modul.main([...argv(eingaben), '--trocken']), {
+        ...l.umgebung,
+        bestand: { ...l.umgebung!.bestand, ...bestand },
+      })
+      return ausgabe.join('\n')
+    } finally {
+      fs.rmSync(eingaben, { recursive: true, force: true })
+    }
+  }
+
+  it('einen zweiten Eingeteilten über der Platzzahl — mit Woche, Dienst und Anzahl', async () => {
+    const text = await fahreMit(
+      0,
+      { 'Duties_7.5.json': [{ a: '2026-08-24', b: 1, c: 34 }, { a: '2026-08-24', b: 1, c: 35 }] },
+      (d) => ['--daten', d],
+      { services: [{ congregation_id: C, key: 'mik', name: 'Mikrofone', count: 1 }] },
+    )
+    expect(text).toContain('Platzzahl prüfen')
+    expect(text).toContain('2026-08-24 · Mitte · Mikrofone: 1 mehr als die Platzzahl 1')
+  })
+
+  it('den zweiten Raum aus den Exporten', async () => {
+    const docx = wochenuebersichtDocx([
+      wochenKopf('August 24-30'),
+      tabelle([['Vorsitzender', 'Probe Eins', 'Anfangsgebet', '·'], ['Schätze aus Gottes Wort'], ['', 'Hauptsaal', 'Zweiter Raum'], ['3. Bibellesung', '·', 'Probe Eins']]),
+    ])
+    const text = await fahreMit(1, { [UEBERSICHT_DATEI]: docx }, (d) => [
+      '--wochenuebersicht', path.join(d, UEBERSICHT_DATEI), '--personen', path.join(d, 'Personen.csv'),
+    ])
+    expect(text).toContain('Zusätzliche Klasse: 1 Zuteilungen aus den Exporten nicht übernommen (Wochen 2026-08-24)')
   })
 })
 

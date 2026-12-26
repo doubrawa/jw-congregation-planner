@@ -14,6 +14,7 @@ import {
   DEMO_REMINDERS,
   DEMO_SERVICES,
 } from '../../tests/testdaten/testdaten'
+import { fsTaskKey } from '../data/fs'
 import { isSong } from '../data/helpers'
 import { itemMinutes } from '../data/meeting-edit'
 import type { PartItem, Week } from '../data/types'
@@ -341,7 +342,10 @@ describe('Eine geänderte Treffpunkt-Woche braucht keinen eigenen Fall', () => {
     const { vorher, nachher } = mitGeaenderterWoche()
     persist(vorher, nachher, { type: 'toggleReminderRepeat' })
     expect(wochen.saveFsWeek).toHaveBeenCalledTimes(1)
-    expect(wochen.saveFsWeek).toHaveBeenCalledWith('c1', vorher.weeks[0]!.start, nachher.fsWeeks[0], [])
+    // Ein anderer Ort ist ein anderer Termin: Was am Treffpunkt zugesagt war, geht mit.
+    const start = vorher.weeks[0]!.start
+    expect(wochen.saveFsWeek).toHaveBeenCalledWith('c1', start, nachher.fsWeeks[0], expect.any(Function))
+    expect(vi.mocked(wochen.saveFsWeek).mock.lastCall?.[3]?.()).toEqual([fsTaskKey(start, vorher.fsWeeks[0]![0]!.id)])
   })
 
   it('was eine Function schreibt oder was geladen wird, geht nicht noch einmal hinaus', () => {

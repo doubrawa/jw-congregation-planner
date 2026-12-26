@@ -794,6 +794,8 @@ export interface Dienstwoche {
    */
   midOrigAlt?: Record<string, string>
   weOrigAlt?: Record<string, string>
+  /** Meta-Zeile und Dauer des ersetzten Bibelstudiums je Sprachvariante. */
+  midOrigAltDauer?: Record<string, Pick<PartItem, 'meta' | 'mins'>>
 }
 
 /**
@@ -865,6 +867,11 @@ export interface Anlass {
    * an jeder Aufgabe des Abends (`ortDerZusammenkunft`).
    */
   ort?: string
+  /**
+   * Nur beim Kongress: welche Zusammenkünfte schon ausfielen, als er gesetzt
+   * wurde. Sie bleiben gestrichen, wenn er wieder geht.
+   */
+  zuvorAus?: MeetingKey[]
 }
 
 /**
@@ -1115,6 +1122,8 @@ export interface S89Payload {
   point: string // Schulungspunkt ("lmd Lektion 1" / "th Lektion 10"), leer möglich
   /** Durchzuführen in der Zusätzlichen Klasse statt im Hauptsaal. */
   aux?: boolean
+  /** Wie `MyTask.lesersprache`: Datum, Aufgabe und Punkt in der Sprache des Lesers. */
+  lesersprache?: true
 }
 
 /** Eine dem eingeloggten Nutzer zugeteilte Aufgabe (persönlicher Bereich). */

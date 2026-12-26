@@ -25,6 +25,8 @@ type Eingabe = Pick<Trolley, 'name' | 'ort' | 'hinweis'>
  * das Blatt verschwindet, wie bei der Gruppe (`useUebernehmen`) — ein halb
  * getippter Name stünde sonst schon im Plan der anderen.
  * Leer oder doppelt bleibt der alte Name, und ein Hinweis sagt warum.
+ * Geschrieben wird nur ein angefasstes Feld, gemessen am Stand beim Öffnen: Was
+ * ein anderer Admin inzwischen geändert hat, bleibt stehen.
  *
  * Darunter, wie viele Termine anstehen (ein Tipp führt zu den Trolleys), was
  * beim Entfernen mitgeht, und „Trolley entfernen" mit Rückfrage. Entfernt wird
@@ -36,10 +38,13 @@ export function TrolleyBlatt({ trolley, onClose }: { trolley: Trolley; onClose: 
   const { t } = useT()
   const heute = useKalendertag()
   const aktion = useTrolleyAktion()
-  const [eingabe, setEingabe] = useState<Eingabe>({ name: trolley.name, ort: trolley.ort, hinweis: trolley.hinweis })
+  const [beimOeffnen] = useState<Eingabe>({ name: trolley.name, ort: trolley.ort, hinweis: trolley.hinweis })
+  const [eingabe, setEingabe] = useState(beimOeffnen)
   const [fehlerEntfernen, setFehlerEntfernen] = useState<string | null>(null)
   const fehlerId = useId()
-  const name = eingabe.name.trim()
+  /** Was für das Feld gelten soll: das Getippte — oder, unangefasst, der heutige Stand. */
+  const gewollt = (feld: keyof Eingabe) => (eingabe[feld] === beimOeffnen[feld] ? trolley[feld] : eingabe[feld].trim())
+  const name = gewollt('name')
   const dublette = doppelterName(state.trolleys, trolley.id, name)
   // Was beim Schließen statt des neuen Namens gilt — und schon am Feld steht.
   const fehler =
@@ -52,8 +57,8 @@ export function TrolleyBlatt({ trolley, onClose }: { trolley: Trolley; onClose: 
       if (fehler) dispatch({ type: 'showToast', text: fehler })
       else patch.name = name
     }
-    if (eingabe.ort.trim() !== trolley.ort) patch.ort = eingabe.ort.trim()
-    if (eingabe.hinweis.trim() !== trolley.hinweis) patch.hinweis = eingabe.hinweis.trim()
+    if (gewollt('ort') !== trolley.ort) patch.ort = gewollt('ort')
+    if (gewollt('hinweis') !== trolley.hinweis) patch.hinweis = gewollt('hinweis')
     if (Object.keys(patch).length > 0) dispatch({ type: 'trolleyAendern', id: trolley.id, patch })
   })
   const schliessen = () => {

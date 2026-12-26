@@ -25,6 +25,7 @@
  */
 
 import { auchBeiseite, MEETING_TABS } from './helpers'
+import { wocheDavor } from './meeting-dates'
 import { helferKey } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
 import { dienstNamenFolge } from '../../supabase/functions/_shared/zuteilungen.ts'
 import type { ConfirmationMap, Person, Service, Week } from './types'
@@ -122,21 +123,37 @@ export function gruppeInWochenUmbenennen(
   alt: string,
   neu: string,
 ): Week[] {
-  const keys = services.filter((s) => s.groups).map((s) => s.key)
-  if (alt === '' || alt === neu || keys.length === 0) return weeks
-  return auchBeiseite(weeks, (wochen) => gruppeUmbenennen(wochen, keys, alt, neu))
+  if (alt === neu) return weeks
+  return gruppenPlaetzeAendern(weeks, services, alt, neu)
 }
 
-function gruppeUmbenennen(weeks: Week[], keys: readonly string[], alt: string, neu: string): Week[] {
+/**
+ * **Die geplante Reinigung einer entfernten Gruppe freigeben**, ab der Woche
+ * `ab`: Ihr Platz ist wieder offen, sonst gälte er als besetzt, und niemand
+ * reinigte. Vergangenes bleibt, wie es war.
+ */
+export function gruppeAusWochenEntfernen(weeks: Week[], services: readonly Service[], name: string, ab: string): Week[] {
+  return gruppenPlaetzeAendern(weeks, services, name, '', ab)
+}
+
+/** Die Plätze der Gruppen-Dienste, an denen genau `alt` steht, auf `neu` setzen — auch in Beiseitegelegtem. */
+function gruppenPlaetzeAendern(weeks: Week[], services: readonly Service[], alt: string, neu: string, ab = ''): Week[] {
+  const keys = services.filter((s) => s.groups).map((s) => s.key)
+  if (alt === '' || keys.length === 0) return weeks
+  return auchBeiseite(weeks, (wochen) => plaetzeAendern(wochen, keys, alt, neu, ab))
+}
+
+function plaetzeAendern(weeks: Week[], keys: readonly string[], alt: string, neu: string, ab: string): Week[] {
   let geaendert = false
   const next = weeks.map((week) => {
+    if (wocheDavor(week.start, ab)) return week
     let kopie = week
     for (const tab of MEETING_TABS) {
       for (const key of keys) {
         const arr = kopie[tab].helpers[key]
         if (!arr?.some((platz) => platz.name === alt)) continue
-        const umbenannt = arr.map((platz) => (platz.name === alt ? { ...platz, name: neu } : platz))
-        kopie = { ...kopie, [tab]: { ...kopie[tab], helpers: { ...kopie[tab].helpers, [key]: umbenannt } } }
+        const geaenderte = arr.map((platz) => (platz.name === alt ? { ...platz, name: neu } : platz))
+        kopie = { ...kopie, [tab]: { ...kopie[tab], helpers: { ...kopie[tab].helpers, [key]: geaenderte } } }
       }
     }
     if (kopie !== week) geaendert = true

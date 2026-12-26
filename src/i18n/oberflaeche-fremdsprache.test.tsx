@@ -367,6 +367,15 @@ function stehtDrin(text: string, wort: string): boolean {
 }
 
 describe('Kein deutscher Oberflächentext in einer fremden Sprache', () => {
+  // Die Testdaten tragen feste Daten. Mit der echten Uhr wären Vormerkungen und
+  // Fristen irgendwann vorbei, und ihre Zustände zeichneten nichts mehr.
+  const HEUTE = new Date(2026, 8, 7, 9, 0)
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(HEUTE)
+  })
+  afterEach(() => vi.useRealTimers())
+
   /*
    * Drei Sprachen mit verschiedenen Schriften statt aller 34: Der Befund wäre
    * in jeder derselbe (die Wörterbücher sind vollständig), die Laufzeit aber
@@ -497,7 +506,7 @@ describe('Kein deutscher Oberflächentext in einer fremden Sprache', () => {
         return w
       })()],
     }],
-    ['nur lesend (Momentaufnahme)', { screen: 'start', staleAt: Date.now() - 3600_000 }],
+    ['nur lesend (Momentaufnahme)', { screen: 'start', staleAt: HEUTE.getTime() - 3600_000 }],
     ['Versammlung noch leer', { screen: 'start', dataEmpty: true, admin: false }],
     ['keine Wochen geladen', { screen: 'programm', weeks: [], fsWeeks: [] }],
     ['abgemeldet ohne Versammlung', { screen: 'login', congregationId: null, userId: null, keineVersammlung: true }, '.login-abgemeldet'],
@@ -506,7 +515,7 @@ describe('Kein deutscher Oberflächentext in einer fremden Sprache', () => {
     // zeigt die Seite nur „Holen", denn vergangene Wochen stehen dort nicht.
     // Bis dahin stand hier „Import läuft" in den Einstellungen; den Import
     // führen sie nicht mehr.
-    ['Wochen beim Planen', { screen: 'planung', weeks: [{ ...woche(), start: montagVon(isoDay(new Date())) }], fsWeeks: [[]] }],
+    ['Wochen beim Planen', { screen: 'planung', weeks: [{ ...woche(), start: montagVon(isoDay(HEUTE)) }], fsWeeks: [[]] }],
     ['Verkündiger ohne Planungsrecht', { screen: 'start', admin: false }],
     ['Anmeldung', { screen: 'login', congregationId: null, userId: null }, '.login'],
   ]

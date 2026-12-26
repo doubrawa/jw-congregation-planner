@@ -21,7 +21,9 @@ import { useAendernMitPlaetzen } from './useAendernMitPlaetzen'
  * **Der Name gilt erst beim Schließen** — und nur, wenn er geht. Er bleibt im
  * Blatt, bis es zugeht oder verschwindet (`useUebernehmen`): eindeutig und
  * nicht leer, dann wird er übernommen; sonst bleibt der alte, und ein Hinweis
- * sagt, warum. So steht kein halb getippter Name in Zustand und Wochen. Alles
+ * sagt, warum. So steht kein halb getippter Name in Zustand und Wochen.
+ * Geschrieben wird nur ein angefasstes Feld, gemessen am Stand beim Öffnen: Was
+ * ein anderer inzwischen geändert hat, bleibt stehen. Alles
  * Übrige gilt sofort, wie in den anderen Blättern — auch die Gruppe: Wer sie
  * wechselt, ist in der alten nicht mehr Aufseher oder Gehilfe, und das steht
  * vorher unter dem Feld.
@@ -33,14 +35,19 @@ import { useAendernMitPlaetzen } from './useAendernMitPlaetzen'
 export function PersonBearbeitenBlatt({ person, onClose }: { person: Person; onClose: () => void }) {
   const { state, dispatch } = useApp()
   const { t, tu } = useT()
-  const [fn, setFn] = useState(person.fn)
-  const [ln, setLn] = useState(person.ln)
+  const [beimOeffnen] = useState({ fn: person.fn, ln: person.ln })
+  const [fn, setFn] = useState(beimOeffnen.fn)
+  const [ln, setLn] = useState(beimOeffnen.ln)
   const fehlerId = useId()
   const amtHinweisId = useId()
   const { aendern, blatt: freiwerden } = useAendernMitPlaetzen()
   const update = (patch: Partial<Person>) => aendern(person, patch)
 
-  const name = { id: person.id, fn: fn.trim(), ln: ln.trim() }
+  const name = {
+    id: person.id,
+    fn: fn === beimOeffnen.fn ? person.fn : fn.trim(),
+    ln: ln === beimOeffnen.ln ? person.ln : ln.trim(),
+  }
   // Dieselbe Regel wie beim Anlegen und in der Datenbank (`persons_name_eindeutig`, T110).
   const dublette = namensDublette(state.persons, name)
   const leer = isNameless(name)

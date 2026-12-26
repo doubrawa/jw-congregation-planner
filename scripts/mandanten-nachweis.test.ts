@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { bewerteEinfuegen, bewerteListe, bewerteSchreiben, LANDMARKEN, RLS_TABELLEN } from './mandanten-nachweis.mjs'
+import { bewerteEinfuegen, bewerteListe, bewerteOhneAnmeldung, bewerteSchreiben, LANDMARKEN, RLS_TABELLEN } from './mandanten-nachweis.mjs'
 
 /**
  * Der Nachweis selbst kann nur gegen eine echte Datenbank laufen — was hier
@@ -132,5 +132,20 @@ describe('Einen Einfügeversuch bewerten — ohne RETURNING, am Ziel nachgesehen
   it('ohne Urteil ist nichts gemessen — weder beim Schreiben noch beim Nachsehen', () => {
     expect(bewerteEinfuegen(400, leer)).toMatchObject({ ok: false, kaputt: true })
     expect(bewerteEinfuegen(403, { status: 400, daten: { code: 'PGRST204' } })).toMatchObject({ ok: false, kaputt: true })
+  })
+})
+
+describe('Eine Abfrage ohne Anmeldung bewerten', () => {
+  it('„kein Recht" (42501) ist dicht', () => {
+    expect(bewerteOhneAnmeldung(401, { code: '42501' })).toEqual({ gemessen: true, zeilen: 0 })
+  })
+
+  it('ein ungültiger Schlüssel oder ein kaputter Aufruf misst nichts', () => {
+    expect(bewerteOhneAnmeldung(401, { message: 'Invalid API key' }).gemessen).toBe(false)
+    expect(bewerteOhneAnmeldung(400, { code: 'PGRST204' }).gemessen).toBe(false)
+  })
+
+  it('Gegenprobe: ankommende Zeilen zählen', () => {
+    expect(bewerteOhneAnmeldung(200, [{ id: 'x' }])).toEqual({ gemessen: true, zeilen: 1 })
   })
 })

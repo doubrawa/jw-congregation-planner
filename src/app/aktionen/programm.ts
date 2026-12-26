@@ -219,7 +219,7 @@ export function programm(state: AppState, action: ProgrammAktion): AppState {
     }
     case 'setAbweichung': {
       if (!state.weeks[state.week]) return state
-      return { ...state, weeks: setAbweichung(state.weeks, state.week, action.tab, action.patch) }
+      return { ...state, weeks: setAbweichung(state.weeks, state.week, action.tab, action.patch, state.congregation.times) }
     }
     case 'setAnlass': {
       if (!state.weeks[state.week]) return state

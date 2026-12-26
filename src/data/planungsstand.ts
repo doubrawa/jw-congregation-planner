@@ -25,10 +25,11 @@
 import { imVersandBereich } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
 import { engpaesse, offenTrotzAllem } from './bedarf'
 import type { AbsenceSet } from './absence'
-import { fsTagVorbei, fsWeekConflicts } from './fs'
+import { fsKonfliktVon, fsLeiterZuteilung, fsTagVorbei, fsTaskKey, fsWeekConflicts } from './fs'
 import { istAusgefallen, MEETING_TABS } from './helpers'
 import { istVorbei, kalendertagMs, meetingDateMs, weekEndMs } from './meeting-dates'
 import { offeneMeldungen, type OffeneMeldung } from './plan-versand'
+import { zusageStatus } from './planung/aufgaben'
 import { machKonfliktVon, weekConflicts } from './planung/konflikte'
 import { taskKeyWeek } from './planung/schluessel'
 import { besetzung, keineBesetzung, PLATZ_LAGEN, type Besetzung } from './saal'
@@ -69,7 +70,7 @@ export const VORRAT_TAGE = 21
 
 /** Stand der Treffpunkte einer Woche — beim Predigtdienst gezählt, nie bei den Zusammenkünften. */
 export interface TreffpunktStand {
-  /** Mögliche Konflikte an Treffpunkten, die noch anstehen. */
+  /** Mögliche Konflikte und abgesagte Leitungen an Treffpunkten, die noch anstehen — was der Plan rot zeigt. */
   probleme: number
   /** Anstehende Treffpunkte ohne Leiter. */
   offen: number
@@ -270,6 +271,16 @@ export function wochenstand(q: Omit<PlanungsQuellen, 'geladenBisMs'>, wi: number
   const fsAnstehend = (wd: number): boolean => !fsTagVorbei(kennung, wd, heute)
   const fsKonflikte = fsWeekConflicts(q.fsWeeks, wi, q.persons, q.absences, kennung).filter(
     (c) => c.wd === undefined || fsAnstehend(c.wd),
+  )
+  // Eine Absage zeigt der Plan rot wie einen Konflikt. Wer schon in einem steht,
+  // zählt nicht doppelt.
+  const imKonflikt = fsKonfliktVon(fsKonflikte)
+  const fsAbgesagt = (q.fsWeeks[wi] ?? []).filter(
+    (inst) =>
+      fsAnstehend(inst.wd) &&
+      fsLeiterZuteilung(inst) !== undefined &&
+      zusageStatus(q.confirmations, fsTaskKey(kennung, inst.id)) === 'verhindert' &&
+      !imKonflikt(inst),
   ).length
   const fsOffen = (q.fsWeeks[wi] ?? []).filter((inst) => !inst.leader && fsAnstehend(inst.wd)).length
 
@@ -292,7 +303,7 @@ export function wochenstand(q: Omit<PlanungsQuellen, 'geladenBisMs'>, wi: number
     offen: summe('offen'),
     nichtGesendet: ungesendetZusammenkuenfte.length,
     treffpunkte: {
-      probleme: fsKonflikte,
+      probleme: fsKonflikte.length + fsAbgesagt,
       offen: fsOffen,
       nichtGesendet: ungesendet.length - ungesendetZusammenkuenfte.length,
     },

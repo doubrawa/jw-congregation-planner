@@ -17,9 +17,16 @@ const fromMock = vi.hoisted(() => vi.fn())
 const rpcMock = vi.hoisted(() => vi.fn())
 /** Die Edge Functions — nur für die Fälle, in denen eine Function die Woche schreibt. */
 const invokeMock = vi.hoisted(() => vi.fn())
+/** Wessen Sitzung gerade gilt — `null`: Das Token ließ sich nicht erneuern. */
+const sitzung = vi.hoisted(() => ({ userId: 'u1' as string | null }))
 
 vi.mock('./supabase', () => ({
-  supabase: { from: fromMock, rpc: rpcMock, functions: { invoke: invokeMock } },
+  supabase: {
+    from: fromMock,
+    rpc: rpcMock,
+    functions: { invoke: invokeMock },
+    auth: { getSession: async () => ({ data: { session: sitzung.userId ? { user: { id: sitzung.userId } } : null } }) },
+  },
 }))
 
 import { loadCongregationData, SENT_LOG_LIMIT } from './daten/laden'
@@ -296,7 +303,7 @@ describe('loadCongregationData', () => {
 
     it('das Tagebuch kommt bis SENT_LOG_LIMIT, nicht weiter', async () => {
       const zeilen = (n: number) =>
-        Array.from({ length: n }, (_, i) => ({ task_key: `k${i}`, name: 'N', sent_at: '2026-09-01T10:00:00Z', user_id: null, persoenlich_at: null, nachricht_at: null }))
+        Array.from({ length: n }, (_, i) => ({ task_key: `k${i}`, name: 'N', person_id: null, sent_at: '2026-09-01T10:00:00Z', user_id: null, persoenlich_at: null, nachricht_at: null }))
       seedResponses({
         assignment_log: [
           { data: zeilen(1000), error: null, count: 5000 },
@@ -481,6 +488,19 @@ describe('loadCongregationData', () => {
     expect(res).toEqual({ ok: false, reason: 'no-membership' })
   })
 
+  it.each([
+    ['ohne gültige Sitzung', null],
+    ['mit der Sitzung eines anderen Kontos', 'u2'],
+  ])('keine Zeile %s heißt nicht „keine Mitgliedschaft"', async (_fall, userId) => {
+    sitzung.userId = userId
+    try {
+      seedResponses({ members: [{ data: null, error: null }] })
+      expect(await loadCongregationData('u1')).toMatchObject({ ok: false, reason: 'error' })
+    } finally {
+      sitzung.userId = 'u1'
+    }
+  })
+
   it('Fehler bei der Mitglieds-Abfrage → error', async () => {
     seedResponses({ members: [{ data: null, error: { message: 'boom' } }] })
     const res = await loadCongregationData('u1')
@@ -571,7 +591,7 @@ describe('loadCongregationData', () => {
  * lief, hat die neueren Tabellen nicht; die Planung soll trotzdem gehen.
  * Je Tabelle die Gegenprobe: Mit Zeilen kommen sie an.
  */
-describe('Laden ohne Tagebuch, Vormerkungen oder Anwesende (31.10.2026)', () => {
+describe('Laden ohne Vormerkungen oder Anwesende (31.10.2026)', () => {
   /** Einmal mit Zeilen, einmal mit Fehler — beide Male muss die App laden. */
   async function mitUndOhne(tabelle: string, zeilen: unknown[]) {
     seedResponses({ [tabelle]: [{ data: zeilen, error: null, count: zeilen.length }] })
@@ -587,29 +607,97 @@ describe('Laden ohne Tagebuch, Vormerkungen oder Anwesende (31.10.2026)', () => 
   })
   afterEach(() => fehler.mockRestore())
 
-  it('ohne Versand-Tagebuch bleibt „benachrichtigt am" leer — die Planung lädt', async () => {
-    const zeile = {
-      task_key: '2026-09-07|mid|helper|mik|0', name: 'Anna Beispiel', sent_at: '2026-09-01T10:00:00Z',
-      user_id: null, persoenlich_at: null, nachricht_at: '2026-09-01T11:00:00Z',
-    }
-    const { mit, ohne } = await mitUndOhne('assignment_log', [zeile])
-    expect(Object.values(mit.sentLog)).toEqual(['2026-09-01T10:00:00Z'])
-    expect(Object.values(mit.persoenlich)).toEqual([null])
-    expect(Object.values(mit.nachrichten)).toEqual(['2026-09-01T11:00:00Z'])
-    expect([ohne.sentLog, ohne.persoenlich, ohne.nachrichten]).toEqual([{}, {}, {}])
-    expect(fehler).toHaveBeenCalledWith('[assignment_log]', 'relation "public.assignment_log" does not exist')
+  /*
+   * „Meine Aufgaben" zeigt nur, was mitgeteilt ist. Fehlte das Tagebuch still,
+   * stünde dort niemandes Einteilung — und die Momentaufnahme behielte es auch
+   * offline.
+   */
+  it('ohne Versand-Tagebuch gilt nichts als geladen — der bisherige Stand bleibt stehen', async () => {
+    seedResponses({ assignment_log: [{ data: null, error: { message: 'canceling statement due to statement timeout' } }] })
+    expect(await loadCongregationData('u1')).toMatchObject({ ok: false, reason: 'error', message: 'canceling statement due to statement timeout' })
+  })
+
+  it('das Tagebuch führt jeden unter seinem heutigen Namen — eine Zeile ohne Person behält ihren', async () => {
+    const zeile = (task_key: string, name: string, person_id: string | null) => ({
+      task_key, name, person_id, sent_at: '2026-09-01T10:00:00Z', user_id: 'u7', persoenlich_at: null, nachricht_at: null,
+    })
+    seedResponses({
+      assignment_log: [{ data: [zeile('k1', 'Anna Früher', 'p1'), zeile('k2', 'Gast Platzhalter', null)], error: null, count: 2 }],
+    })
+    const res = await loadCongregationData('u1')
+    if (!res.ok) throw new Error('nicht geladen')
+    expect(Object.keys(res.data.sentLog)).toEqual([sentKey('k1', 'Anna Beispiel'), sentKey('k2', 'Gast Platzhalter')])
   })
 
   it('eine geschickte Nachricht zählt nur ohne Konto — und nur, wo eine hinausging (T241)', async () => {
     const zeile = (task_key: string, user_id: string | null, nachricht_at: string | null) => ({
       task_key, name: 'Anna Beispiel', sent_at: '2026-09-01T10:00:00Z', user_id, persoenlich_at: null, nachricht_at,
     })
-    const { mit } = await mitUndOhne('assignment_log', [
+    const zeilen = [
       zeile('k-ohne', null, '2026-09-01T11:00:00Z'),
       zeile('k-konto', 'u7', '2026-09-01T11:00:00Z'),
       zeile('k-offen', null, null),
-    ])
-    expect(mit.nachrichten).toEqual({ [sentKey('k-ohne', 'Anna Beispiel')]: '2026-09-01T11:00:00Z' })
+    ]
+    seedResponses({ assignment_log: [{ data: zeilen, error: null, count: zeilen.length }] })
+    const res = await loadCongregationData('u1')
+    if (!res.ok) throw new Error('nicht geladen')
+    expect(res.data.nachrichten).toEqual({ [sentKey('k-ohne', 'Anna Beispiel')]: '2026-09-01T11:00:00Z' })
+  })
+
+  /*
+   * Der Plan ging hinaus, bevor sich die Leute angemeldet hatten — der Alltag
+   * der ersten Wochen. Bliebe es bei „kein Konto", stünden sie weiter unter
+   * „Noch nicht angemeldet", und „Jetzt erinnern" erreichte sie nie.
+   */
+  it('wer sich nach dem Senden angemeldet hat, wartet wie alle auf seine Zusage — ein Haken bleibt', async () => {
+    const zeile = (task_key: string, person_id: string | null, persoenlich_at: string | null) => ({
+      task_key, name: 'N', person_id, sent_at: '2026-09-01T10:00:00Z', user_id: null, persoenlich_at, nachricht_at: '2026-09-01T11:00:00Z',
+    })
+    seedResponses({
+      members: [
+        { data: { congregation_id: 'c1', person_id: 'p9', admin: true }, error: null },
+        { data: [{ user_id: 'u1', person_id: 'p9' }, { user_id: 'u5', person_id: 'p5' }, { user_id: 'u6', person_id: null }], error: null },
+      ],
+      assignment_log: [{
+        data: [
+          zeile('k-angemeldet', 'p5', null),
+          zeile('k-haken', 'p5', '2026-09-02T08:00:00Z'),
+          zeile('k-ohne', 'p7', null),
+          zeile('k-nur-name', null, null),
+        ],
+        error: null,
+        count: 4,
+      }],
+    })
+    const res = await loadCongregationData('u1')
+    if (!res.ok) throw new Error('nicht geladen')
+    const uebrig = [sentKey('k-haken', 'N'), sentKey('k-ohne', 'N'), sentKey('k-nur-name', 'N')]
+    expect(Object.keys(res.data.persoenlich)).toEqual(uebrig)
+    expect(Object.keys(res.data.nachrichten)).toEqual(uebrig)
+    // Mitgeteilt ist er ihm trotzdem: Das Tagebuch behält ihn.
+    expect(res.data.sentLog[sentKey('k-angemeldet', 'N')]).toBe('2026-09-01T10:00:00Z')
+  })
+
+  /*
+   * Umbenennen und Entfernen schreiben jede Woche für sich. Scheiterte eine an
+   * einem Konflikt, stünde nach dem Nachladen nur dort noch der alte Name — oder
+   * die Id einer Person, die es nicht mehr gibt.
+   */
+  it('eine Woche, an der ein Umbenennen oder Entfernen scheiterte, zeigt trotzdem den heutigen Stand', async () => {
+    const woche = buildDemoWeeks()[0]!
+    woche.mid.helpers.mik = [{ name: 'Anna Früher', pid: 'p1' }, { name: 'Weg Gegangen', pid: 'p-weg' }]
+    const treffpunkte = [
+      { id: 'tp1', ruleId: null, grp: null, wd: 1, time: '14:00', place: 'Saal', leader: 'Anna Früher', lpid: 'p1' },
+      { id: 'tp2', ruleId: null, grp: null, wd: 3, time: '14:00', place: 'Saal', leader: 'Weg Gegangen', lpid: 'p-weg' },
+    ]
+    seedResponses({
+      weeks: [{ data: [{ start: '2026-09-07', data: woche }], error: null }],
+      fs_weeks: [{ data: [{ start: '2026-09-07', data: treffpunkte }], error: null }],
+    })
+    const res = await loadCongregationData('u1')
+    if (!res.ok) throw new Error('nicht geladen')
+    expect(res.data.weeks[0]!.mid.helpers.mik).toEqual([{ name: 'Anna Beispiel', pid: 'p1' }, { name: 'Weg Gegangen' }])
+    expect(res.data.fsWeeks[0]!.map((i) => [i.leader, i.lpid])).toEqual([['Anna Beispiel', 'p1'], ['Weg Gegangen', undefined]])
   })
 
   it('ohne die vorgemerkten Vorträge fehlen nur sie', async () => {

@@ -30,7 +30,8 @@ import { diensteDerSprache } from './useDienste'
 import { fsTaskKey, genFsWeek, neueRegel } from '../data/fs'
 import { deriveMyTasks, eachAssignedSlot } from '../data/planung/aufgaben'
 import { sentKey } from '../data/planung/schluessel'
-import { punktKey } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
+import { offeneMeldungen } from '../data/plan-versand'
+import { helferKey, punktKey } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
 import { rechteVon } from '../data/rechte'
 import { tagNach } from '../data/meeting-dates'
 import { itemMinutes } from '../data/meeting-edit'
@@ -111,6 +112,7 @@ function makeState(over: Partial<AppState> = {}): AppState {
     tauschId: null,
     uebernehmen: null,
     speicherFehler: false,
+    bescheidSagen: [],
     bereicheWeg: {},
     substituteReqs: [],
     offenePlaetze: [],
@@ -174,6 +176,22 @@ const person = (name: string): Person => DEMO_PERSONS.find((p) => displayName(p)
  */
 const neuAbgeleitet = (s: AppState): AppState =>
   reducer(s, { type: 'setLang', lang: s.lang === 'de' ? 'en' : 'de' })
+
+/**
+ * Das Versand-Tagebuch, wie „Plan senden" es für jede Person und alle vier
+ * Platzsorten samt Treffpunkt-Leitungen führt.
+ */
+function allesGesendet(s: AppState): AppState['sentLog'] {
+  // Ein Tag vor allen Demo-Wochen: Vergangenes lässt „Plan senden" aus.
+  const davor = new Date(2026, 0, 1)
+  const meldungen = s.weeks.flatMap((w, wi) =>
+    offeneMeldungen(w, s.fsWeeks[wi], s.services, {}, {}, s.congregation.times, davor),
+  )
+  return Object.fromEntries(meldungen.map((m) => [sentKey(m.key, m.name), '2026-09-06T18:00:00.000Z']))
+}
+
+/** Derselbe Stand, nachdem der Planer alles gesendet hat. */
+const mitVersand = (s: AppState): AppState => ({ ...s, sentLog: allesGesendet(s) })
 
 describe('isNameless', () => {
   it('true nur ohne jeglichen Namen', () => {
@@ -1029,6 +1047,16 @@ describe('Versammlung / Mitglieder / Einladungen', () => {
     expect(reducer(s, { type: 'updateMember', userId: 'u1', patch: { admin: true } }).members[0]!.admin).toBe(true)
     expect(reducer(s, { type: 'removeMember', userId: 'u1' }).members).toEqual([])
   })
+  it('wer sein eigenes Konto einer Person zuordnet oder es löst, ist sofort „ich" bzw. es nicht mehr', () => {
+    const konto = (userId: string) => ({ userId, email: '', personId: null, admin: false, zuteiler: false })
+    const s = makeState({ userId: 'u1', personId: null, members: [konto('u1'), konto('u2')] })
+    const verknuepft = reducer(s, { type: 'updateMember', userId: 'u1', patch: { personId: 'p1' } })
+    expect(verknuepft.personId).toBe('p1')
+    expect(reducer(verknuepft, { type: 'updateMember', userId: 'u1', patch: { personId: null } }).personId).toBeNull()
+    // Gegenprobe: ein fremdes Konto oder ein Recht sagen nichts darüber, wer ich bin.
+    expect(reducer(verknuepft, { type: 'updateMember', userId: 'u2', patch: { personId: 'p6' } }).personId).toBe('p1')
+    expect(reducer(verknuepft, { type: 'updateMember', userId: 'u1', patch: { zuteiler: true } }).personId).toBe('p1')
+  })
   it('mit dem Konto geht der Link der Person — sonst käme sie mit ihm gleich wieder herein', () => {
     const s = makeState({
       members: [{ userId: 'u1', email: '', personId: 'p1', admin: false, zuteiler: false }],
@@ -1279,7 +1307,8 @@ describe('assign (Zuteilen)', () => {
         reducer(makeState({ slotSel: sel, dataStatus: 'ready', personId: p.id, myTasks: [] }), {
           type: 'assign', name: displayName(p), rolle, pid: p.id,
         })
-      const amSonntag = (s: AppState) => s.myTasks.filter((t) => t.id.startsWith('2026-09-07|we|'))
+      const amSonntag = (s: AppState) =>
+        neuAbgeleitet(mitVersand(s)).myTasks.filter((t) => t.id.startsWith('2026-09-07|we|'))
       expect(amSonntag(fall(ROLE_OWN_SPEAKER)).length - amSonntag(fall('Gastredner')).length).toBe(1)
     } finally {
       vi.useRealTimers()
@@ -1323,7 +1352,7 @@ describe('Aufgaben aus einer Sprachvariante', () => {
       // Abgeleitet direkt: Bis zum 2.10.2026 stieß hier der Wechsel von `demo`
       // auf `ready` die Ableitung an. Den Datenstand `demo` gibt es nicht mehr,
       // und ein Sprachwechsel (`neuAbgeleitet`) nähme dem Fall seine Sprache.
-      const s = aufgabenAbgeleitet(makeState({ weeks, personId: ich.id, lang: 'en', congLang: 'de', myTasks: [] }))
+      const s = aufgabenAbgeleitet(mitVersand(makeState({ weeks, personId: ich.id, lang: 'en', congLang: 'de', myTasks: [] })))
       const erste = s.myTasks.filter((task) => task.id.startsWith(`${weeks[0]!.start}|`))
       expect(erste.length).toBeGreaterThan(0)
       expect(erste.every((task) => task.lesersprache)).toBe(true)
@@ -1489,14 +1518,16 @@ describe('Entzug: der Reducer räumt ab', () => {
     expect(mit.confirmations).toEqual(ohne.confirmations)
   })
 
-  it('wer abgesagt hat, bekommt keinen Entzug — sein Eintrag bleibt, wie in der Datenbank', () => {
+  it('wer abgesagt hat und ersetzt wird: Sein Eintrag geht — zurückgeteilt erfährt er es wieder', () => {
     const { sel, key, eintrag } = gemeldeterPlatz()
     const s = makeState({
       slotSel: sel,
       confirmations: { [key]: 'verhindert' },
       sentLog: { [eintrag]: '2026-08-30T10:00:00Z' },
     })
-    expect(reducer(s, { type: 'assign', name: 'Neue Person', pid: 'neu-1' }).sentLog[eintrag]).toBeDefined()
+    expect(reducer(s, { type: 'assign', name: 'Neue Person', pid: 'neu-1' }).sentLog[eintrag]).toBeUndefined()
+    // Gegenprobe: Bleibt der Platz bei ihm, bleibt auch der Eintrag.
+    expect(reducer(s, { type: 'showToast', text: 'x' }).sentLog[eintrag]).toBeDefined()
   })
 })
 
@@ -1546,6 +1577,14 @@ describe('autoAssign', () => {
   const besetzteIn = (s: AppState, tab: 'mid' | 'we'): number =>
     [...allePlaetze(s.weeks[0]![tab], s.services)].filter((p) => p.slot?.name).length
 
+  // „Ganze Woche" meint, was noch kommt — die Uhr steht vor den Demo-Wochen.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-09-01T10:00:00') })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   /** Die erste Demo-Woche ohne Zuteilungen — nur die Gastredner bleiben: Platz für „Automatisch". */
   const ohneZuteilungen = (over: (w: Week) => void = () => {}): AppState => {
     const weeks = buildDemoWeeks()
@@ -1586,6 +1625,12 @@ describe('autoAssign', () => {
  * genau die Plätze zurück, die die Automatik eben besetzt hat.
  */
 describe('„Rückgängig" nach Automatisch', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-09-01T10:00:00') })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
   const besetzteIn = (s: AppState, tab: 'mid' | 'we'): number =>
     [...allePlaetze(s.weeks[0]![tab], s.services)].filter((p) => p.slot?.name).length
   /** Der Schlussteil der Woche ohne Namen — einer der Plätze, die „Automatisch" füllt. */
@@ -2039,6 +2084,12 @@ describe('Erinnerungen', () => {
  * und die Aufgabe bleibt unbestätigt (keine Zusage angelegt).
  */
 describe('Zuteilen meldet nichts mehr an die Planer (T99)', () => {
+  // Die Uhr steht vor der Testwoche: Für Gewesenes gelten eigene Regeln.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 7, 8, 0))
+  })
+  afterEach(() => vi.useRealTimers())
   /** Demo-Woche mit einem offenen Programmpunkt — sonst gibt es nichts zu tun. */
   const mitOffenemSlot = (over: Partial<AppState> = {}) => {
     const weeks = buildDemoWeeks()
@@ -2097,6 +2148,12 @@ describe('Zuteilen meldet nichts mehr an die Planer (T99)', () => {
 })
 
 describe('„Automatisch" bei den Treffpunkten sagt, warum nichts geschah (16.10.2026)', () => {
+  // Die Uhr steht vor der Testwoche: Für Gewesenes gelten eigene Regeln.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 7, 8, 0))
+  })
+  afterEach(() => vi.useRealTimers())
   const offen = () => ohneLeiter(makeState().fsWeeks)
 
   it('offen, aber alle abwesend: das Blatt mit den Treffpunkten — nicht „keine offenen Plätze"', () => {
@@ -2426,13 +2483,80 @@ describe('hydrate / setDataStatus', () => {
     absences: [],
     notifications: [],
     confirmations: {},
-    sentLog: {},
+    sentLog: allesGesendet(makeState()),
     reminders: DEMO_REMINDERS,
     congLang: 'de',
     progLangs: [],
     members: [],
     anmeldeLinks: [],
   }
+
+  describe('die offene Auswahl beim stillen Nachladen', () => {
+    /** Die Bibellesung steht offen; ein anderer Planer hat davor einen Punkt eingefügt. */
+    const offen = () => {
+      const weeks = buildDemoWeeks()
+      const sel = firstPartSlot(weeks[0]!, 'mid')
+      return { weeks, sel, punkt: weeks[0]!.mid.sections[sel.si]!.items[sel.ii] as PartItem }
+    }
+    const laden = (weeks: Week[], sel: SlotSelection, neu: Week[], fsWeeks = buildDemoFsWeeks()) =>
+      reducer(makeState({ weeks, slotSel: sel }), { type: 'hydrate', payload: { ...payload, weeks: neu, fsWeeks }, nachgeladen: true })
+    const mitPunkten = (weeks: Week[], si: number, items: PartItem[]): Week[] =>
+      weeks.map((w, i) =>
+        i === 0 ? { ...w, mid: { ...w.mid, sections: w.mid.sections.map((s, j) => (j === si ? { ...s, items } : s)) } } : w,
+      )
+
+    it('meint weiter denselben Programmpunkt, auch wenn davor einer eingefügt wurde', () => {
+      const { weeks, sel, punkt } = offen()
+      const items = weeks[0]!.mid.sections[sel.si]!.items as PartItem[]
+      const neu = mitPunkten(weeks, sel.si, [{ ...punkt, iid: 'neu', title: 'Eingefügter Punkt' }, ...items])
+      const nach = laden(weeks, sel, neu).slotSel as PartSlotSelection
+      expect((neu[0]!.mid.sections[nach.si]!.items[nach.ii] as PartItem).iid).toBe(punkt.iid)
+    })
+
+    it('schließt das Blatt, wenn es den Punkt nicht mehr gibt', () => {
+      const { weeks, sel, punkt } = offen()
+      const items = weeks[0]!.mid.sections[sel.si]!.items as PartItem[]
+      const neu = mitPunkten(weeks, sel.si, items.filter((i) => i.iid !== punkt.iid))
+      expect(laden(weeks, sel, neu).slotSel).toBeNull()
+    })
+
+    it('Hilfsdienst und Treffpunkt: bleiben, solange es den Platz gibt', () => {
+      const weeks = buildDemoWeeks()
+      const svc = DEMO_SERVICES.find((s) => !s.groups)!
+      const helfer: SlotSelection = { kind: 'helper', wi: 0, tab: 'mid', svc: svc.key, pos: 0, label: svc.name, priv: null, groups: false }
+      expect(laden(weeks, helfer, weeks).slotSel).toMatchObject({ kind: 'helper', svc: svc.key, pos: 0 })
+      expect(laden(weeks, { ...helfer, pos: svc.count }, weeks).slotSel).toBeNull()
+      const inst = buildDemoFsWeeks()[0]![0]!
+      const fs: SlotSelection = { kind: 'fs', wi: 0, instId: inst.id, label: '', priv: 'treffpunkt', groups: false }
+      expect(laden(weeks, fs, weeks).slotSel).toMatchObject({ instId: inst.id })
+      expect(laden(weeks, fs, weeks, []).slotSel).toBeNull()
+    })
+  })
+
+  describe('Rechte und Konto nach dem Laden', () => {
+    const offen = (over: Partial<AppState> = {}) =>
+      makeState({ userId: 'u1', admin: true, screen: 'einstellungen', selectedPersonId: 'p1', ...over })
+
+    it('wem das Recht genommen wurde, der bleibt nicht auf dem gesperrten Bildschirm', () => {
+      const nach = reducer(offen(), { type: 'hydrate', payload: { ...payload, admin: false }, nachgeladen: true })
+      expect(nach.screen).toBe('start')
+    })
+
+    it('ein gewöhnliches Nachladen lässt die Ansicht stehen', () => {
+      const nach = reducer(offen(), { type: 'hydrate', payload, nachgeladen: true })
+      expect(nach.screen).toBe('einstellungen')
+      expect(nach.selectedPersonId).toBe('p1')
+    })
+
+    it('meldet sich ein anderes Konto an, gilt nichts von der Ansicht des vorigen', () => {
+      const vorher = offen({ screen: 'personen', myTaskId: 'x', slotSel: firstPartSlot(buildDemoWeeks()[0]!, 'mid') })
+      const nach = reducer(vorher, { type: 'hydrate', payload: { ...payload, userId: 'u2' } })
+      expect(nach.screen).toBe('start')
+      expect(nach.selectedPersonId).toBeNull()
+      expect(nach.myTaskId).toBeNull()
+      expect(nach.slotSel).toBeNull()
+    })
+  })
 
   it('eine anderswo umgeteilte Treffpunkt-Leitung behält beim Laden die Zusage des neuen Leiters', () => {
     /*
@@ -2743,7 +2867,7 @@ describe('abgeleitete Aufgaben (Produktionsmodus)', () => {
 
   it('eine geänderte Rechengrundlage berechnet myTasks neu', () => {
     const me = person('Simon Krüger')
-    const s = makeState({ dataStatus: 'ready', personId: me.id, myTasks: [] })
+    const s = mitVersand(makeState({ dataStatus: 'ready', personId: me.id, myTasks: [] }))
     const next = neuAbgeleitet(s)
     expect(next.myTasks.length).toBeGreaterThan(0)
   })
@@ -2760,7 +2884,7 @@ describe('abgeleitete Aufgaben (Produktionsmodus)', () => {
     const vorbei = weeks[0]!
     vorbei.start = '2026-01-05' // Montag, sicher in der Vergangenheit
     ;(vorbei.mid.sections[0]!.items[0] as PartItem).names[0]!.name = displayName(me)
-    const s = makeState({ dataStatus: 'ready', personId: me.id, weeks, myTasks: [] })
+    const s = mitVersand(makeState({ dataStatus: 'ready', personId: me.id, weeks, myTasks: [] }))
     const next = neuAbgeleitet(s)
 
     const heute = new Date()
@@ -2786,7 +2910,7 @@ describe('abgeleitete Aufgaben (Produktionsmodus)', () => {
     const me = person('Simon Krüger')
     const idsAm = (tag: number): string[] => {
       vi.setSystemTime(new Date(2026, 8, tag, 10))
-      const s = makeState({ dataStatus: 'ready', personId: me.id, myTasks: [] })
+      const s = mitVersand(makeState({ dataStatus: 'ready', personId: me.id, myTasks: [] }))
       return neuAbgeleitet(s).myTasks.map((t) => t.id)
     }
     const ersteWoche = (ids: string[]): string[] => ids.filter((id) => id.includes('2026-09-07'))
@@ -2815,13 +2939,13 @@ describe('abgeleitete Aufgaben (Produktionsmodus)', () => {
     // erst dann kommt der Tag aus den Einstellungen (`meetingOffset`).
     const weeks = buildDemoWeeks()
     for (const week of weeks) week.mid.date = '7.–13. September'
-    const s = makeState({
+    const s = mitVersand(makeState({
       dataStatus: 'ready',
       personId: me.id,
       weeks,
       congregation: { ...CONGREGATION, times: { mid: { wd: 2, time: '19:00' }, we: { wd: 0, time: '10:00' } } },
       myTasks: [],
-    })
+    }))
     const vorher = neuAbgeleitet(s)
     const midTask = vorher.myTasks.find((t) => t.id.includes('|mid|'))
     expect(midTask, 'keine Zusammenkunfts-Aufgabe in den Demo-Wochen').toBeDefined()
@@ -2845,7 +2969,7 @@ describe('abgeleitete Aufgaben (Produktionsmodus)', () => {
     fsWeeks[0] = [
       { id: 'tp1', ruleId: null, grp: null, wd: 1, time: '14:00', place: 'Saal', leader: displayName(me), lpid: me.id },
     ]
-    const s = makeState({ dataStatus: 'ready', personId: me.id, fsWeeks, myTasks: [] })
+    const s = mitVersand(makeState({ dataStatus: 'ready', personId: me.id, fsWeeks, myTasks: [] }))
     const next = neuAbgeleitet(s)
     const fsTask = next.myTasks.find((t) => t.id === 'fs|2026-09-07|tp1')
     expect(fsTask, 'Treffpunkt fehlt in myTasks').toBeDefined()
@@ -2858,13 +2982,13 @@ describe('abgeleitete Aufgaben (Produktionsmodus)', () => {
     fsWeeks[0] = [
       { id: 'tp1', ruleId: null, grp: null, wd: 1, time: '14:00', place: 'Saal', leader: displayName(me), lpid: me.id },
     ]
-    const s = makeState({
+    const s = mitVersand(makeState({
       dataStatus: 'ready',
       personId: me.id,
       fsWeeks,
       confirmations: { 'fs|2026-09-07|tp1': 'bestätigt' },
       myTasks: [],
-    })
+    }))
     const next = neuAbgeleitet(s)
     expect(next.myTasks.find((t) => t.id === 'fs|2026-09-07|tp1')!.status).toBe('bestätigt')
   })
@@ -2882,7 +3006,7 @@ describe('abgeleitete Aufgaben (Produktionsmodus)', () => {
     fsWeeks[0] = [
       { id: 'tp1', ruleId: null, grp: null, wd: 1, time: '14:00', place: 'Saal', leader: displayName(me), lpid: me.id },
     ]
-    const s = neuAbgeleitet(makeState({ dataStatus: 'ready', personId: me.id, fsWeeks, myTasks: [] }))
+    const s = neuAbgeleitet(mitVersand(makeState({ dataStatus: 'ready', personId: me.id, fsWeeks, myTasks: [] })))
     expect(s.myTasks.some((t) => t.id === 'fs|2026-09-07|tp1'), 'Aufgabe fehlt schon vorher').toBe(true)
 
     const nachher = reducer(s, { type: 'fsInstRemove', wi: 0, id: 'tp1' })
@@ -2897,7 +3021,7 @@ describe('abgeleitete Aufgaben (Produktionsmodus)', () => {
     // Ein Farbwechsel fasst keine an — `myTasks` bleibt dasselbe Objekt und
     // niemand rendert deswegen neu.
     const s = neuAbgeleitet(
-      makeState({ dataStatus: 'ready', personId: person('Simon Krüger').id, myTasks: [] }),
+      mitVersand(makeState({ dataStatus: 'ready', personId: person('Simon Krüger').id, myTasks: [] })),
     )
     const nachher = reducer(s, { type: 'setTheme', theme: 'hell' })
     expect(nachher.myTasks).toBe(s.myTasks)
@@ -2915,12 +3039,13 @@ describe('abgeleitete Aufgaben (Produktionsmodus)', () => {
       { id: 'tp1', ruleId: null, grp: null, wd: 1, time: '14:00', place: 'Saal', leader: displayName(vorgaenger), lpid: vorgaenger.id },
     ]
     const sel = { kind: 'fs' as const, wi: 0, instId: 'tp1', label: 'Leiter', priv: 'treffpunkt', groups: false }
-    const s = makeState({
+    const s = mitVersand(makeState({
       dataStatus: 'ready', personId: nachfolger.id, fsWeeks, slotSel: sel, myTasks: [],
       confirmations: { 'fs|2026-09-07|tp1': 'bestätigt' },
-    })
+    }))
     const next = reducer(s, { type: 'assign', name: displayName(nachfolger), pid: nachfolger.id })
-    expect(next.myTasks.find((t) => t.id === 'fs|2026-09-07|tp1')?.status).toBe('offen')
+    expect(next.myTasks.find((t) => t.id === 'fs|2026-09-07|tp1'), 'noch nicht gesendet').toBeUndefined()
+    expect(neuAbgeleitet(mitVersand(next)).myTasks.find((t) => t.id === 'fs|2026-09-07|tp1')?.status).toBe('offen')
   })
 })
 
@@ -3090,6 +3215,20 @@ describe('Einspringen: takeSubstitute und platzUebernehmen', () => {
     expect(next.confirmations[KEY]).toBe('bestätigt')
     expect(next.myTaskId).toBeNull()
     expect(next.toast?.text).toBe(t.toastUebernommen)
+  })
+
+  it('wer für einen Abgesagten einspringt, behält seine Zusage', () => {
+    const inhaber = woche.mid.helpers.mik![0]!.name
+    const s = makeState({
+      personId: frei.id,
+      confirmations: { [KEY]: 'verhindert' },
+      sentLog: { [sentKey(KEY, inhaber)]: '2026-08-30T10:00:00Z' },
+    })
+    const next = reducer(s, { type: 'takeSubstitute', key: KEY })
+    expect(next.confirmations[KEY]).toBe('bestätigt')
+    // Mitgeteilt ist der Platz jetzt ihm, nicht mehr dem Abgesagten: Teilt der
+    // Planer den zurück, zählt „Plan senden" ihn wieder.
+    expect(Object.keys(next.sentLog)).toEqual([sentKey(KEY, displayName(frei))])
   })
 
   it('wer an dem Abend schon eingeteilt ist, springt trotzdem ein — mit Hinweis', () => {
@@ -3274,6 +3413,16 @@ describe('Woche einrichten ohne geladene Woche', () => {
     expect(reducer(s, { type: 'setAnlass', art: null })).toBe(s)
     expect(reducer(s, { type: 'setAnlassTermin', patch: {} })).toBe(s)
     expect(reducer(s, { type: 'terminAdd' })).toBe(s)
+  })
+
+  it('eine verlegte Uhrzeit nimmt das Ende der Zusammenkunft mit', () => {
+    const s = makeState()
+    const zeit = s.congregation.times.mid.time
+    const [h, m] = zeit.split(':')
+    const spaeter = reducer(s, { type: 'setAbweichung', tab: 'mid', patch: { time: `${Number(h) + 1}:${m}` } })
+    expect(spaeter.weeks[s.week]!.mid.end).not.toBe(s.weeks[s.week]!.mid.end)
+    const zurueck = reducer(spaeter, { type: 'setAbweichung', tab: 'mid', patch: { time: '' } })
+    expect(zurueck.weeks[s.week]!.mid.end).toBe(s.weeks[s.week]!.mid.end)
   })
 
   it('ein weiterer Termin lässt sich wieder entfernen — die übrigen bleiben', () => {
@@ -3489,5 +3638,137 @@ describe('Was eine Aktion nicht meint, bleibt dasselbe', () => {
     const next = reducer(makeState({ trolleys: [erster, zweiter] }), { type: 'trolleyAendern', id: 'tr1', patch: { ort: 'Bühne' } })
     expect(next.trolleys).toEqual([{ ...erster, ort: 'Bühne' }, zweiter])
     expect(next.trolleys[1]).toBe(zweiter)
+  })
+})
+
+describe('„Rückgängig" nach dem Entfernen eines Treffpunkts', () => {
+  // Die Uhr steht vor der Testwoche: Für Gewesenes gelten eigene Regeln.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 7, 8, 0))
+  })
+  afterEach(() => vi.useRealTimers())
+  const zurueck = (s: AppState): AppState => reducer(s, s.toast!.handlung!.aktion)
+
+  it('legt den Grundplan-Treffpunkt wie vorher in die Woche und nimmt die Ausnahme aus der Regel', () => {
+    const s = makeState()
+    const vorher = s.fsWeeks[0]!.find((i) => i.id === 'r1')!
+    const weg = reducer(s, { type: 'fsInstRemove', wi: 0, id: 'r1' })
+    expect(weg.toast?.handlung).toBeDefined()
+    const wieder = zurueck(weg)
+    expect(wieder.fsWeeks[0]!.find((i) => i.id === 'r1')).toEqual(vorher)
+    expect(wieder.fsRules.find((r) => r.id === 'r1')!.aus ?? []).toEqual([])
+  })
+
+  it('bringt auch einen von Hand angelegten zurück — zweimal getippt steht er trotzdem nur einmal da', () => {
+    const s = makeState({ week: 1 })
+    const inst = { id: 'xManual', ruleId: null, grp: null, wd: 4, time: '18:00', place: 'Ort', leader: 'Gast', lext: true, manual: true }
+    const weg = reducer(reducer(s, { type: 'fsInstAdd', inst }), { type: 'fsInstRemove', wi: 1, id: 'xManual' })
+    const wieder = zurueck(weg)
+    expect(wieder.fsWeeks[1]!.filter((i) => i.id === 'xManual')).toEqual([inst])
+    const nochmal = reducer(wieder, weg.toast!.handlung!.aktion)
+    expect(nochmal.fsWeeks).toBe(wieder.fsWeeks)
+  })
+
+  it('täuscht weder Zusage noch Benachrichtigung vor — der Leiter gilt als neu eingeteilt', () => {
+    const basis = makeState()
+    const inst = basis.fsWeeks[0]!.find((i) => i.id === 'r1')!
+    const key = fsTaskKey(basis.weeks[0]!.start, 'r1')
+    const s = makeState({
+      confirmations: { [key]: 'bestätigt' },
+      sentLog: { [sentKey(key, inst.leader)]: '2026-09-01T10:00:00.000Z' } as AppState['sentLog'],
+    })
+    const wieder = zurueck(reducer(s, { type: 'fsInstRemove', wi: 0, id: 'r1' }))
+    expect(wieder.fsWeeks[0]!.find((i) => i.id === 'r1')?.leader).toBe(inst.leader)
+    expect(wieder.confirmations[key]).toBeUndefined()
+    expect(Object.keys(wieder.sentLog)).toEqual([])
+  })
+
+  it('ist die Regel inzwischen gelöscht, bleibt alles, wie es ist', () => {
+    const weg = reducer(makeState(), { type: 'fsInstRemove', wi: 0, id: 'r1' })
+    const ohne = reducer(weg, { type: 'fsRuleRemove', id: 'r1' })
+    expect(reducer(ohne, weg.toast!.handlung!.aktion)).toBe(ohne)
+  })
+})
+
+describe('„Meine Aufgaben" erst nach „Plan senden"', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 7, 10)) // Montag der ersten Demo-Woche
+  })
+  afterEach(() => vi.useRealTimers())
+
+  const ich = person('Simon Krüger')
+  /** Ein Stand, in dem jeder Platz der Zusätzlichen Klasse und jeder Treffpunkt Simon gehört. */
+  const stand = (over: Partial<AppState> = {}): AppState => {
+    const weeks = buildDemoWeeks()
+    const mitte = weeks[0]!.mid
+    mitte.auxRatgeber = { name: displayName(ich), pid: ich.id, rolle: 'Ratgeber' }
+    const punkt = mitte.sections[1]!.items[0] as PartItem
+    punkt.aux = [{ name: displayName(ich), pid: ich.id }]
+    const fsWeeks = buildDemoFsWeeks()
+    fsWeeks[0] = fsWeeks[0]!.map((inst) => ({ ...inst, leader: displayName(ich), lpid: ich.id, lext: false }))
+    return makeState({ dataStatus: 'ready', personId: ich.id, weeks, fsWeeks, myTasks: [], sentLog: {}, ...over })
+  }
+  const ids = (s: AppState): string[] => neuAbgeleitet(s).myTasks.map((task) => task.id)
+  /** Alles, was Simon hat — so, wie es nach dem Senden dasteht. */
+  const gesendet = (): AppState => stand({ sentLog: allesGesendet(stand()) })
+
+  it('der Planer hat eingeteilt, aber nicht gesendet: nichts zu bestätigen, kein Blatt', () => {
+    const s = neuAbgeleitet(stand({ confirmOpen: true }))
+    expect(s.myTasks).toEqual([])
+    expect(s.confirmOpen).toBe(false)
+    // Im Programm steht der Name trotzdem.
+    expect(s.weeks[0]!.mid.auxRatgeber!.name).toBe(displayName(ich))
+  })
+
+  it('nach dem Senden stehen Programm, Dienste, Zusätzliche Klasse, Ratgeber und Treffpunkte da', () => {
+    const liste = ids(gesendet())
+    const woche = stand().weeks[0]!.start
+    for (const teil of [`${woche}|mid|ratgeber`, `${woche}|mid|aux|`, `${woche}|mid|part|`, `fs|${woche}|`]) {
+      expect(liste.some((id) => id.startsWith(teil)), teil).toBe(true)
+    }
+    expect(liste.some((id) => id.includes('|helper|'))).toBe(true)
+  })
+
+  it('gesendet war der Platz an jemand anderen — wer ihn jetzt hat, weiß noch nichts', () => {
+    const platz = ids(gesendet())[0]!
+    expect(ids(stand({ sentLog: { [sentKey(platz, 'Markus Ernst')]: '2026-09-06T18:00:00.000Z' } }))).toEqual([])
+    expect(ids(stand({ sentLog: { [sentKey(platz, displayName(ich))]: '2026-09-06T18:00:00.000Z' } }))).toEqual([platz])
+  })
+
+  it.each(['bestätigt', 'verhindert'] as const)('was schon beantwortet ist (%s), steht auch ohne Tagebuch da', (status) => {
+    const [platz] = ids(gesendet())
+    expect(ids(stand({ confirmations: { [platz!]: status } }))).toEqual([platz])
+  })
+
+  it('wer sich umbenennt, behält seine gesendeten Aufgaben', () => {
+    const vorher = neuAbgeleitet(gesendet())
+    const nachher = reducer(vorher, { type: 'updatePerson', id: ich.id, patch: { ln: 'Krüger-Beispiel' } })
+    expect(nachher.myTasks.map((task) => task.id)).toEqual(vorher.myTasks.map((task) => task.id))
+  })
+
+  it('„Alle bestätigen" sagt nur zu, was mitgeteilt ist', () => {
+    const [platz] = ids(gesendet())
+    const einer = neuAbgeleitet(stand({ sentLog: { [sentKey(platz!, displayName(ich))]: '2026-09-06T18:00:00.000Z' } }))
+    expect(Object.keys(reducer(einer, { type: 'confirmAll' }).confirmations)).toEqual([platz])
+  })
+
+  it('wer einen abgesagten Dienst übernimmt, hat ihn sofort — ohne „Plan senden"', () => {
+    const s = makeState({ dataStatus: 'ready', personId: ich.id, myTasks: [], sentLog: {} })
+    const key = helferKey(s.weeks[1]!.start, 'mid', 'mik', 1)
+    const next = reducer({ ...s, confirmations: { [key]: 'verhindert' } }, { type: 'takeSubstitute', key })
+    expect(next.myTasks.map((task) => task.id)).toContain(key)
+    // Eine Verlegung lässt die Zusage verfallen — der Dienst bleibt da und fragt neu.
+    const verlegt = neuAbgeleitet({ ...next, confirmations: {} })
+    expect(verlegt.myTasks.find((task) => task.id === key)?.status).toBe('offen')
+  })
+
+  it('ebenso, wer einen freien Platz nimmt', () => {
+    const s = makeState({ dataStatus: 'ready', personId: ich.id, myTasks: [], sentLog: {} })
+    const key = helferKey(s.weeks[1]!.start, 'mid', 'mik', 1)
+    const angebot = { key, title: '', rolle: 'Mikrofone', date: '', at: null, schonHeute: [] }
+    const next = reducer({ ...s, offenePlaetze: [angebot] }, { type: 'platzUebernehmen', key })
+    expect(neuAbgeleitet({ ...next, confirmations: {} }).myTasks.map((task) => task.id)).toContain(key)
   })
 })

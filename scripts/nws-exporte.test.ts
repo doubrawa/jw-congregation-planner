@@ -372,7 +372,8 @@ describe('wochenAusUebersicht — jeder Name an seinen Platz', () => {
       },
     })
     // „Benutzerdefiniert 1" hat kein App-Pendant: gezählt, nicht übernommen.
-    expect(uebersprungen).toEqual({ dienste: 1 })
+    // Bibellesung und Schülergespräch des zweiten Raums: gezählt, je Woche.
+    expect(uebersprungen).toEqual({ dienste: 1, zweiterRaum: { '2026-08-24': 3 } })
   })
 
   it('ohne Raumzeile zählt die letzte Spalte als Hauptsaal', () => {
@@ -477,7 +478,7 @@ describe('wochenAusUebersicht — jeder Name an seinen Platz', () => {
 
   it('ein benutzerdefinierter Dienst ohne Eingeteilten zählt nicht als übersprungen', () => {
     const { uebersprungen } = lesen([wochenKopf('August 24-30'), abschnitt('Dienste unter der Woche', [['Benutzerdefiniert 2', '·']])])
-    expect(uebersprungen).toEqual({ dienste: 0 })
+    expect(uebersprungen).toEqual({ dienste: 0, zweiterRaum: {} })
   })
 
   it('das Und-Zeichen zwischen zwei Namen übersteht die XML-Kodierung', () => {
@@ -673,5 +674,25 @@ describe('wochenAusUebersicht — Unbekanntes bricht ab, statt still wegzufallen
 
   it('die Gegenprobe: ein bekannter Export geht ohne Wurf durch', () => {
     expect(() => lesen(woche())).not.toThrow()
+  })
+})
+
+describe('wochenAusUebersicht — die Zusätzliche Klasse bleibt nicht still weg', () => {
+  const lesenMit = (zeilen: Zelle[][]) => lesen([wochenKopf('August 24-30'), tabelle([VORSITZ_OFFEN, ...zeilen])]).uebersprungen.zweiterRaum
+
+  it('zählt, wer im zweiten Raum steht und deshalb nicht übernommen wird', () => {
+    const zeilen: Zelle[][] = [
+      ['Schätze aus Gottes Wort'],
+      ['', 'Hauptsaal', 'Zweiter Raum'],
+      ['3. Bibellesung', 'Probe Fünf', 'Probe Sechs'],
+      ['Uns im Dienst verbessern'],
+      ['4. Probe-Gespräch', 'Probe Sieben & Probe Acht', 'Probe Neun & Probe Zehn'],
+    ]
+    expect(lesenMit(zeilen)).toEqual({ '2026-08-24': 3 })
+  })
+
+  it('ohne zweiten Raum oder mit leerer Spalte gibt es nichts zu melden', () => {
+    expect(lesenMit([['Schätze aus Gottes Wort'], ['3. Bibellesung', 'Probe Fünf'], ['Uns im Dienst verbessern'], ['4. Probe-Gespräch', 'Probe Sieben']])).toEqual({})
+    expect(lesenMit([['Schätze aus Gottes Wort'], ['', '', 'Hauptsaal'], ['3. Bibellesung', '', 'Probe Fünf']])).toEqual({})
   })
 })

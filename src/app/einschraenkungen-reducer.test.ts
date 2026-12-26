@@ -1,5 +1,5 @@
 /** @vitest-environment happy-dom */
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { demoZustand } from '../../tests/testdaten/demo-start'
 import { serviceQualKey } from '../data/helpers'
 import { platzAuswahl } from '../data/offene-plaetze'
@@ -22,6 +22,14 @@ const zustand = (over: Partial<AppState> = {}): AppState => ({ ...demoZustand(),
 const nacheinander = (s: AppState, ...aktionen: AppAction[]): AppState => aktionen.reduce(reducer, s)
 /** Alle zwei Wochen, erst ab der nächsten: In der ersten Woche (7.9.2026) hält das „Automatisch" ab. */
 const AB_NAECHSTER = { alle: 2, ab: '2026-09-14' }
+
+// „Ganze Woche" meint, was noch kommt — die Uhr steht vor den Demo-Wochen.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-09-01T10:00:00') })
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 describe('Einstellen', () => {
   it('Woche und Tag stehen nebeneinander; sind beide wieder offen, ist die Person nicht mehr eingeschränkt', () => {
@@ -88,6 +96,12 @@ const amZoom = (s: AppState, tab: 'mid' | 'we') => s.weeks[0]![tab].helpers.zoom
 const AUTO = { type: 'autoAssign', scope: 'helpers', umfang: 'woche' } as const
 
 describe('„Automatisch" befolgt sie und sagt, was offen blieb', () => {
+  // Die Uhr steht vor der Testwoche: Für Gewesenes gelten eigene Regeln.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 7, 8, 0))
+  })
+  afterEach(() => vi.useRealTimers())
   it('der Platz bleibt offen, das Ergebnis nennt ihn mit der Woche und dem, was besetzt wurde', () => {
     const s = reducer(nurAmZoom('p20'), { type: 'wannRegelSetzen', personId: 'p20', regel: { tab: 'mid' } })
     const nach = reducer(s, AUTO)

@@ -9,6 +9,7 @@ import {
   dienstAusWochenEntfernen,
   dienstBereichEntfernen,
   dienstZusagenKeys,
+  gruppeAusWochenEntfernen,
   gruppeInWochenUmbenennen,
   ohneDienstZusagen,
 } from '../../data/dienste'
@@ -94,9 +95,12 @@ export function versammlung(state: AppState, action: VersammlungAktion): AppStat
       // Ihre Treffpunkte gehen mit — sonst erzeugte der Grundplan sie weiter,
       // ohne dass sie irgendwo noch zu löschen wären (`fsGruppeEntfernen`).
       const { fsRules, fsWeeks } = fsGruppeEntfernen(state.fsRules, state.fsWeeks, action.id, wochenKennungen(state), wirktAb())
+      const gruppe = state.groups.find((g) => g.id === action.id)
       return {
         ...state,
         groups: state.groups.filter((g) => g.id !== action.id),
+        // Ihre geplante Reinigung ebenso — sie kennt die Gruppe nur beim Namen.
+        weeks: gruppe ? gruppeAusWochenEntfernen(state.weeks, state.services, gruppe.name, wirktAb()) : state.weeks,
         // Mitglieder der gelöschten Gruppe verlieren ihre Zuordnung. Das nennt
         // die Rückfrage vor dem Löschen, und danach die Warnung „Ohne
         // Predigtdienstgruppe" (`ohneGruppe`).

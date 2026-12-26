@@ -71,7 +71,7 @@ export function useTauschen() {
   const [laeuft, setLaeuft] = useState(false)
   const ich = eigenePerson(state)
 
-  const { weeks, services, persons, absences, sentLog, staleAt, members } = state
+  const { weeks, services, persons, absences, sentLog, confirmations, staleAt, members } = state
   const zeiten = state.congregation.times
   const ichId = ich?.id
   // Wer ein Konto hat — nur ohne Datenbank gebraucht, sonst sagt es der Server.
@@ -80,8 +80,8 @@ export function useTauschen() {
   // Bestand nicht ändert — das Blatt lädt sie in einem Effekt.
   const bestand = useCallback(
     (): TauschBestand | null =>
-      ichId ? { weeks, services, persons, absences, sentLog, zeiten, ich: ichId, heute, konten } : null,
-    [weeks, services, persons, absences, sentLog, zeiten, ichId, heute, konten],
+      ichId ? { weeks, services, persons, absences, sentLog, confirmations, zeiten, ich: ichId, heute, konten } : null,
+    [weeks, services, persons, absences, sentLog, confirmations, zeiten, ichId, heute, konten],
   )
 
   const rufen = async <T>(aufruf: () => Promise<TauschErgebnis<T>>): Promise<TauschErgebnis<T> | { ok: false; fehler: 'offline' }> => {

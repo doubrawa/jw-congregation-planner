@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildImportWeek } from '../../tests/testdaten/testdaten'
 import { KEINE_ABWESENHEIT } from './absence'
 import { KEINE_EINSCHRAENKUNGEN, personenPaar } from './einschraenkungen'
@@ -191,6 +191,12 @@ describe('Der feste Leiter des Wachtturm-Studiums', () => {
 })
 
 describe('Bei den Treffpunkten', () => {
+  // Die Uhr steht vor der Testwoche: Für Gewesenes gelten eigene Regeln.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 7, 8, 0))
+  })
+  afterEach(() => vi.useRealTimers())
   const LEITER = person('p-anton', 'Anton', 'treffpunkt')
   const treffpunkt = (id: string, wd: number): FsInstance => ({ id, grp: null, wd, time: '09:30', place: 'Saal', leader: '' }) as FsInstance
   const leiten = (montag: string, e: Einschraenkungen, persons = [LEITER]) =>

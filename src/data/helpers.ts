@@ -529,8 +529,16 @@ const AUCH_DURCH: Readonly<Record<string, string>> = { schulungPartner: 'schulun
  * Personen-Detail.
  */
 export function isQualified(p: Person, priv: string): boolean {
+  return privWert(p.priv, priv) || bereichAbgeleitet(p, priv)
+}
+
+/**
+ * Hat die Person diesen Bereich schon durch einen anderen (`AUCH_DURCH`)? Dann
+ * bewirkt sein eigener Schalter nichts.
+ */
+export function bereichAbgeleitet(p: Person, priv: string): boolean {
   const auch = AUCH_DURCH[priv]
-  return privWert(p.priv, priv) || (auch !== undefined && privWert(p.priv, auch))
+  return auch !== undefined && privWert(p.priv, auch)
 }
 
 /**
@@ -911,6 +919,11 @@ export function weichtAb(week: Week | undefined, tab: MeetingKey): boolean {
   const a = abweichung(week, tab)
   // `wd != null`: der Sonntag ist die 0 und darf nicht als „kein Tag" gelten.
   return Boolean(a && (a.cancelled || a.wd != null || a.time))
+}
+
+/** Der Grund einer Verlegung — "" bei einem Ausfall, ohne neuen Tag und ohne neue Uhrzeit. */
+export function verlegungsGrund(week: Week | undefined, tab: MeetingKey): string {
+  return weichtAb(week, tab) && !istAusgefallen(week, tab) ? abweichungsGrund(week, tab) : ''
 }
 
 /**

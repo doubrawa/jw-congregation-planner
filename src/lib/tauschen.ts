@@ -15,9 +15,10 @@
 
 import type { ServiceRow, Week as EdgeWeek } from '../../supabase/functions/_shared/zuteilungen.ts'
 import { type Lage, tauschAngebote as angeboteNachRegeln, tauschPruefen } from '../../supabase/functions/tauschen/regeln.ts'
-import { gesendeteWochen } from '../data/offene-plaetze'
+import { displayName } from '../data/helpers'
+import { weissBescheid } from '../data/plan-versand'
 import type { TauschAnfrage } from '../data/tausch'
-import type { Absence, MeetingTimes, Person, SentLog, Service, Week } from '../data/types'
+import type { Absence, ConfirmationMap, MeetingTimes, Person, SentLog, Service, Week } from '../data/types'
 import { ladungJetzt, tauschStaendeUebernehmen } from './daten/wochen'
 import { fehlerAntwort } from './function-antwort'
 import { supabase } from './supabase'
@@ -56,6 +57,7 @@ export interface TauschBestand {
   persons: readonly Person[]
   absences: readonly Absence[]
   sentLog: SentLog
+  confirmations: ConfirmationMap
   zeiten: MeetingTimes
   ich: string
   heute: string
@@ -91,7 +93,7 @@ function lageAus(b: TauschBestand): Lage {
     personen: new Map(b.persons.map((p) => [p.id, { id: p.id, fn: p.fn, ln: p.ln, priv: p.priv as unknown as Record<string, boolean> }])),
     // Von und bis sind Kalendertage („JJJJ-MM-TT"), wie die Spalten.
     abwesend: (pid, tag) => b.absences.some((a) => a.personId === pid && a.from <= tag && tag <= a.to),
-    gesendet: gesendeteWochen(b.sentLog),
+    weiss: (key, p) => weissBescheid(b.confirmations, b.sentLog, key, displayName(p)),
     zeiten: b.zeiten,
     heute: b.heute,
   }

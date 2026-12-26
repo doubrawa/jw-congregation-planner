@@ -23,6 +23,8 @@ import { type Lage, type TauschPerson, type TauschWoche, tauschAngebote, tauschA
 import { TITEL_ABGELEHNT, TITEL_ANGEFRAGT, TITEL_GETAUSCHT } from '../tauschen/texte.ts'
 import { TITEL_GESUCHT } from '../substitute/texte.ts'
 import { reset as resetPush, sent as sentPush } from './web-push.stub'
+import { offeneMeldungen } from '../../../src/data/plan-versand.ts'
+import { sentKey } from '../../../src/data/planung/schluessel.ts'
 import { filterWert, jsonRes, likeMuster, nurSpalten, ohneFragment, passtAufMuster } from './attrappe.ts'
 
 /* ---- Fixture ------------------------------------------------------------- */
@@ -83,7 +85,7 @@ function lage(patch: Partial<Lage> = {}, daten = wochen()): Lage {
     services: SERVICES,
     personen: new Map(PERSONEN.map((p) => [p.id, p])),
     abwesend: () => false,
-    gesendet: new Set([W1, W2]),
+    weiss: () => true,
     zeiten: STANDARD_ZEITEN,
     heute: HEUTE,
     ...patch,
@@ -136,9 +138,12 @@ describe('Regeln: wann zwei Plätze getauscht werden dürfen', () => {
     expect(tauschPruefen(lage({}, d), A, B, 'p-simon')).toEqual({ ok: false, fehler: 'meeting-cancelled' })
   })
 
-  it('nur in Wochen, deren Plan hinausging — beide', () => {
-    expect(tauschPruefen(lage({ gesendet: new Set([W1]) }), A, B, 'p-simon')).toEqual({ ok: false, fehler: 'not-published' })
-    expect(tauschPruefen(lage({ gesendet: new Set([W2]) }), A, B, 'p-simon')).toEqual({ ok: false, fehler: 'not-published' })
+  it('nur, wenn beide von ihrem Platz wissen — gefragt mit Platz und Person', () => {
+    const nichtsWeiss = (key: string, pid: string): Partial<Lage> => ({ weiss: (k, p) => !(k === key && p.id === pid) })
+    expect(tauschPruefen(lage(nichtsWeiss(A, 'p-simon')), A, B, 'p-simon')).toEqual({ ok: false, fehler: 'not-published' })
+    expect(tauschPruefen(lage(nichtsWeiss(B, 'p-jonas')), A, B, 'p-simon')).toEqual({ ok: false, fehler: 'not-published' })
+    // Wer vorher dort stand, zählt nicht.
+    expect(tauschPruefen(lage(nichtsWeiss(B, 'p-lena')), A, B, 'p-simon').ok).toBe(true)
   })
 
   it('nichts, was vorbei ist — am Tag selbst geht es noch', () => {
@@ -265,6 +270,8 @@ let wochenAbweisen: boolean
 let abwesenheiten: { person_id: string; from_date: string; to_date: string }[]
 /** Eine zweite Anfrage zum selben Platz kam zwischen Prüfen und Anlegen an (unique). */
 let anfrageAbweisen: boolean
+/** Das Löschen einer Tausch-Anfrage scheitert (PostgREST 500). */
+let anfrageLoeschenScheitert: boolean
 /** Jeder Lesezugriff scheitert am Netz. */
 let netzWeg: boolean
 
@@ -288,6 +295,22 @@ const trifft = (path: string, z: Record<string, unknown>, spalten: string[]): bo
       (in_ === null || in_.includes(String(z[s])))
     )
   })
+
+/** Das Versand-Tagebuch: „Plan senden" lief für beide Wochen und jeden besetzten Hilfsdienst. */
+const tagebuch = () =>
+  [W1, W2].flatMap((woche) =>
+    (['mid', 'we'] as const).flatMap((tab) =>
+      Object.entries(bestand.get(woche)?.data[tab]?.helpers ?? {}).flatMap(([svc, plaetze]) =>
+        (plaetze ?? []).flatMap((platz, pos) => (platz?.name ? [{ task_key: helferKey(woche, tab, svc, pos), name: platz.name }] : [])),
+      ),
+    ),
+  )
+
+/** Zusagen und Absagen im Bestand. */
+let zusagen: { task_key: string }[] = []
+
+/** Was die Attrappe als Tagebuch ausliefert — ein Fall kürzt es. */
+let tagebuchZeilen: () => { task_key: string; name: string }[] = tagebuch
 
 const fakeFetch = async (input: unknown, init?: { method?: string; body?: unknown }): Promise<Response> => {
   const url = ohneFragment(input)
@@ -340,6 +363,7 @@ const fakeFetch = async (input: unknown, init?: { method?: string; body?: unknow
       anfragen.push(...neu)
       return jsonRes(neu)
     }
+    if (method === 'DELETE' && anfrageLoeschenScheitert) return jsonRes({ message: 'weg' }, 500)
     const treffer = anfragen.filter((z) => trifft(path, z as unknown as Record<string, unknown>, spalten))
     if (method === 'DELETE') anfragen = anfragen.filter((z) => !treffer.includes(z))
     return jsonRes(treffer)
@@ -358,9 +382,10 @@ const fakeFetch = async (input: unknown, init?: { method?: string; body?: unknow
     return jsonRes(nurSpalten([{ mid_wd: 2, mid_time: '19:00:00', we_wd: 0, we_time: '10:00:00', zeiten_ab: zeitenAb }], path))
   }
   if (path.startsWith('absences')) return jsonRes(abwesenheiten)
-  if (path.startsWith('assignment_log')) {
+  if (path.startsWith('assignment_log') || path.startsWith('confirmations')) {
+    const zeilen: { task_key: string }[] = path.startsWith('confirmations') ? zusagen : tagebuchZeilen()
     const muster = likeMuster(path, 'task_key')
-    return jsonRes([W1, W2].filter((w) => muster.every((m) => passtAufMuster(`${w}|we|helper|mik|0`, m))).map((w) => ({ task_key: `${w}|we|helper|mik|0` })))
+    return jsonRes(zeilen.filter((z) => muster.length === 0 || muster.some((m) => passtAufMuster(z.task_key, m))))
   }
   if (path.startsWith('push_subscriptions')) {
     const an = inWerte(path, 'user_id')
@@ -400,7 +425,10 @@ beforeEach(() => {
   abwesenheiten = []
   anfrageAbweisen = false
   netzWeg = false
+  anfrageLoeschenScheitert = false
   zeitenAb = []
+  tagebuchZeilen = tagebuch
+  zusagen = []
   resetPush()
 })
 
@@ -527,6 +555,18 @@ describe('Function: am Rand (31.10.2026)', () => {
 })
 
 describe('Function: angebote', () => {
+  it('ein Platz, von dem sein Inhaber noch nichts weiß, bleibt außen vor — bis er mitgeteilt oder beantwortet ist', async () => {
+    const plaetze = async () => ((await ruf({ aktion: 'angebote', gibtAb: A })).body.angebote as { nimmt: string }[]).map((a) => a.nimmt)
+    expect(await plaetze()).toContain(B)
+    // Jonas kam erst nach dem letzten „Plan senden" auf den Platz: Im Tagebuch steht sein Vorgänger.
+    tagebuchZeilen = () => tagebuch().map((z) => (z.task_key === B ? { ...z, name: 'Karl Vorher' } : z))
+    expect(await plaetze()).not.toContain(B)
+    expect(await ruf({ aktion: 'anfragen', gibtAb: A, nimmt: B })).toEqual({ status: 409, body: { error: 'not-published' } })
+    expect(glocke()).toEqual([])
+    zusagen = [{ task_key: B }]
+    expect(await plaetze()).toContain(B)
+  })
+
   it('auch wer kein Konto hat — Lena; die App fragt sie nicht an, sondern tauscht nach Absprache gleich (30.10.2026)', async () => {
     expect(await ruf({ aktion: 'angebote', gibtAb: A })).toEqual({
       status: 200,
@@ -662,6 +702,14 @@ describe('Function: anfragen', () => {
     await ruf({ aktion: 'anfragen', gibtAb: A, nimmt: B })
     // Dienstag 8.9. und Sonntag 20.9. — beide künftig, keiner zugesagt.
     expect((JSON.parse(sentPush[0]!.payload) as { zahl?: number }).zahl).toBe(2)
+  })
+
+  it('…aber nur, was ihm schon gesendet wurde — ein später besetzter Platz zählt nicht', async () => {
+    // Jonas steht auch am Dienstag, 8.9. — nach dem letzten „Plan senden" eingetragen.
+    const ohneDienstag = tagebuch().filter((z) => z.task_key !== helferKey(W1, 'mid', 'mik', 0))
+    tagebuchZeilen = () => ohneDienstag
+    await ruf({ aktion: 'anfragen', gibtAb: A, nimmt: B })
+    expect((JSON.parse(sentPush[0]!.payload) as { zahl?: number }).zahl).toBe(1)
   })
 
   it('…gezählt mit dem Kalendertag des Geräts, nicht mit dem UTC-Tag des Servers', async () => {
@@ -910,5 +958,70 @@ describe('Function: ablehnen und zurückziehen', () => {
     expect(await ruf({ aktion: 'ablehnen', id: 'x1' }, U_JONAS)).toEqual({ status: 200, body: { ok: true } })
     expect(anfragen).toEqual([])
     expect(glocke()).toEqual([])
+  })
+})
+
+describe('Function: eine Anfrage gilt erst als weg, wenn sie gelöscht ist', () => {
+  it.each([
+    ['zurueckziehen', U_SIMON],
+    ['ablehnen', U_JONAS],
+  ])('%s: scheitert das Löschen → 500, die Anfrage bleibt, niemand erfährt etwas', async (aktion, wer) => {
+    const id = await simonFragtJonas()
+    anfrageLoeschenScheitert = true
+    const fehler = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      expect(await ruf({ aktion, id }, wer)).toEqual({ status: 500, body: { error: 'server-error' } })
+      expect(anfragen).toHaveLength(1)
+      expect(glocke()).toEqual([])
+    } finally {
+      fehler.mockRestore()
+    }
+  })
+})
+
+describe('Function: das Versand-Tagebuch nach einem Tausch', () => {
+  /** Die Zeilen, die nach den Schreibzugriffen dieses Laufs dastehen. */
+  const tagebuch = (vorher: string[]): Record<string, string> => {
+    const zeilen = new Set(vorher)
+    for (const w of geschrieben.filter((x) => x.path.startsWith('assignment_log'))) {
+      if (w.method === 'POST') for (const z of w.body as { task_key: string; name: string }[]) zeilen.add(sentKey(z.task_key, z.name))
+      if (w.method === 'DELETE') {
+        const platz = filterWert(w.path, 'task_key')!
+        const bleibt = sentKey(platz, filterWert(w.path, 'name', 'neq')!)
+        for (const z of zeilen) if (z.startsWith(`${platz} `) && z !== bleibt) zeilen.delete(z)
+      }
+    }
+    return Object.fromEntries([...zeilen].map((z) => [z, 'x']))
+  }
+
+  it('dreht der Planer den Tausch zurück, meldet „Plan senden" beide wieder', async () => {
+    const id = await simonFragtJonas()
+    await ruf({ aktion: 'annehmen', id }, U_JONAS)
+    const log = tagebuch([sentKey(A, 'Simon Krüger'), sentKey(B, 'Jonas Berger')])
+    // Zurückgedreht ist die Woche wie vor dem Tausch; die Zusagen der beiden Plätze verfallen dabei.
+    const offen = Object.values(wochen()).flatMap((w) =>
+      offeneMeldungen(
+        { ...w, mid: { ...w.mid!, sections: [] }, we: { ...w.we!, sections: [] } } as never,
+        [],
+        SERVICES as never,
+        {},
+        log,
+        STANDARD_ZEITEN,
+        new Date(`${HEUTE}T08:00:00Z`),
+      ),
+    )
+    const gemeldet = offen.map((o) => `${o.key} ${o.name}`)
+    expect(gemeldet).toContain(`${A} Simon Krüger`)
+    expect(gemeldet).toContain(`${B} Jonas Berger`)
+    // Gegenprobe: Die neuen Inhaber gelten als benachrichtigt.
+    expect(log[sentKey(A, 'Jonas Berger')]).toBeDefined()
+    expect(log[sentKey(B, 'Simon Krüger')]).toBeDefined()
+  })
+
+  it('beim Anlegen sind die Spalten der Eindeutigkeit genannt — eine schon stehende Zeile verwirft nicht den Stapel', async () => {
+    const id = await simonFragtJonas()
+    await ruf({ aktion: 'annehmen', id }, U_JONAS)
+    const angelegt = geschrieben.find((w) => w.method === 'POST' && w.path.startsWith('assignment_log'))
+    expect(angelegt?.path).toBe('assignment_log?on_conflict=congregation_id,task_key,name')
   })
 })

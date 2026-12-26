@@ -233,8 +233,8 @@ export function AppShell() {
   /*
    * **Das Menü** (T121, entschieden am 11.10.2026): Eigenes oben, dann die
    * Versammlung mit ihren Bereichen — die öffnen immer zum Ansehen —, zuletzt
-   * „Planen und verwalten" mit der Planung und, nur für Admins, Personen und
-   * Einstellungen. Planen ist ein eigener Modus: über „Planen" am Titel eines
+   * „Planen und verwalten" mit Planung, Auswertung, Personen und, nur für
+   * Admins, den Einstellungen. Planen ist ein eigener Modus: über „Planen" am Titel eines
    * Bereichs oder über „Planung" hier.
    */
   const ansehenThema = state.screen === 'programm' ? themaVon(state.tab) : null
@@ -401,6 +401,7 @@ export function AppShell() {
 
               <OfflineBanner />
               <SpeicherFehlerBanner />
+              <BescheidSagenBanner />
               <AnsichtLeiste />
 
               {/* `key` am Screen: nach einem Fehler hängt der nächste
@@ -480,35 +481,58 @@ function Meldung({ toast, onHandlung }: { toast: Toast | null; onHandlung: (akti
 }
 
 /**
+ * **Ohne Konto einen Platz verloren** — niemand außer dem Planer kann es der
+ * Person sagen. Steht, bis er sie schließt, auch bei vielen Namen.
+ */
+function BescheidSagenBanner() {
+  const { state, dispatch } = useApp()
+  const { t } = useT()
+  if (state.bescheidSagen.length === 0) return null
+  return (
+    <StehendeLeiste onSchliessen={() => dispatch({ type: 'bescheidSagenWeg' })}>
+      <div className="offline-banner-text" dir="auto">
+        {fill(t.planSendenOhneKonto, { namen: state.bescheidSagen.join(' · ') })}
+      </div>
+    </StehendeLeiste>
+  )
+}
+
+/**
+ * Eine Leiste, die steht, bis man sie schließt — gebaut wie das Offline-Banner.
+ * `role="alert"`: Sie sagt etwas, das dem eben Gemeldeten widerspricht.
+ */
+function StehendeLeiste({ fehler = false, onSchliessen, children }: { fehler?: boolean; onSchliessen: () => void; children: ReactNode }) {
+  const { t } = useT()
+  return (
+    <div className={fehler ? 'offline-banner is-fehler' : 'offline-banner'} role="alert">
+      <Zeichen name="warnung" />
+      <div className="offline-banner-inhalt">{children}</div>
+      <button type="button" className="rund-knopf" aria-label={t.a11yClose} onClick={onSchliessen}>
+        <Zeichen name="kreuz" />
+      </button>
+    </div>
+  )
+}
+
+/**
  * **Eine Änderung ist nicht gespeichert** (T187) — stehend, bis man neu lädt
- * oder es schließt. Gebaut wie das Offline-Banner; `role="alert"`, weil das
- * eben Gemeldete („Danke!", „Zugeteilt") damit nicht mehr stimmt.
+ * oder es schließt. Das eben Gemeldete („Danke!", „Zugeteilt") stimmt damit
+ * nicht mehr.
  */
 function SpeicherFehlerBanner() {
   const { state, dispatch } = useApp()
   const { t } = useT()
   if (!state.speicherFehler) return null
   return (
-    <div className="offline-banner is-fehler" role="alert">
-      <Zeichen name="warnung" />
-      <div className="offline-banner-inhalt">
-        <div className="offline-banner-text">
-          <strong>{t.speicherFehlerBanner}</strong>
-          <div className="offline-banner-hint">{fill(t.speicherFehlerHint, { knopf: t.offlineRetry })}</div>
-        </div>
-        <button type="button" className="knopf-pille" onClick={() => location.reload()}>
-          {t.offlineRetry}
-        </button>
+    <StehendeLeiste fehler onSchliessen={() => dispatch({ type: 'speicherFehlerWeg' })}>
+      <div className="offline-banner-text">
+        <strong>{t.speicherFehlerBanner}</strong>
+        <div className="offline-banner-hint">{fill(t.speicherFehlerHint, { knopf: t.offlineRetry })}</div>
       </div>
-      <button
-        type="button"
-        className="rund-knopf"
-        aria-label={t.a11yClose}
-        onClick={() => dispatch({ type: 'speicherFehlerWeg' })}
-      >
-        <Zeichen name="kreuz" />
+      <button type="button" className="knopf-pille" onClick={() => location.reload()}>
+        {t.offlineRetry}
       </button>
-    </div>
+    </StehendeLeiste>
   )
 }
 

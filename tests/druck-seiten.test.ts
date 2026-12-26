@@ -104,4 +104,10 @@ describe('Rechts-nach-links: der Behälter der Blätter nicht, die Blätter scho
     // Über den Rohtext: `cssRegeln` blendet Zeichenketten aus, auch das `'rtl'` im Selektor.
     expect(deklarationen('druck/druck-bogen.css', ".druck-bogen[dir='rtl'] > *")).toMatch(/^\s*direction:\s*rtl;/m)
   })
+
+  it('auch die Seite selbst läuft beim Druck eines Bogens links-nach-rechts — sonst rutscht das Blatt nach links hinaus', () => {
+    // Beide in einer Regel: Wurzel und `body` tragen die Leserichtung der App.
+    const css = DATEIEN.find(([datei]) => datei.endsWith('druck/druck-bogen.css'))?.[1] ?? ''
+    expect(css).toMatch(/:root\[data-print='bogen'\],\s*:root\[data-print='bogen'\] body \{\s*direction: ltr;/)
+  })
 })

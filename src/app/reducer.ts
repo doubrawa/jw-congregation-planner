@@ -15,7 +15,7 @@ import { FS_LEITER } from '../../supabase/functions/_shared/zuteilungen.ts'
 import { localizedWeeks } from '../data/localize'
 import { deriveMyTasks, deriveSubstituteReqs } from '../data/planung/aufgaben'
 import { sentKey } from '../data/planung/schluessel'
-import { entzogeneAller } from '../data/plan-versand'
+import { entzogeneAller, weissBescheid } from '../data/plan-versand'
 import { schluesselTeile } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
 import { APP_TO_JW, congAppCode } from '../i18n/langs'
 import { type AppAction, type AppState, OHNE_ENTZUG } from './context'
@@ -66,6 +66,9 @@ function withDerivedTasks(state: AppState, openConfirm: boolean): AppState {
   // dieselbe Auslastung. Für den Nutzer sind es aber beides Aufgaben: Ein
   // zugeteilter Treffpunkt-Leiter sieht seine Einteilung unter „Meine
   // Aufgaben" und bestätigt sie dort.
+  //
+  // **Erst, was mitgeteilt ist** (`weissBescheid`): „Plan senden" oder die
+  // eigene Antwort. Im Programm steht der Name schon vorher.
   const myTasks = me
     ? [
         ...deriveMyTasks(weeks, dienste, displayName(me), state.confirmations, state.congregation.times, me.id),
@@ -94,7 +97,10 @@ function withDerivedTasks(state: AppState, openConfirm: boolean): AppState {
          * Zusagen selbst, nicht diese Liste, und gibt dem Planer auch hinterher
          * noch Auskunft darüber, wer nie zugesagt hat.
          */
-        .filter((task) => !istVorbei(task.at))
+        .filter(
+          (task) =>
+            !istVorbei(task.at) && weissBescheid(state.confirmations, state.sentLog, task.id, displayName(me)),
+        )
         .sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity))
         .map((task) => markieren(task, task.id))
     : []
@@ -181,9 +187,9 @@ function ableitungsQuellen(s: AppState): readonly unknown[] {
     s.confirmations,
     s.congregation.times,
     s.absences,
-    // „Plan gesendet" gibt die freien Plätze einer Woche frei (`offenePlaetze`).
-    // Heute ändert es sich nur beim Laden — der Wächter verlangt es trotzdem:
-    // Was die Ableitung liest, steht hier.
+    // Was mitgeteilt ist, steht in „Meine Aufgaben", und „Plan gesendet" gibt
+    // die freien Plätze einer Woche frei (`offenePlaetze`). Ein Tausch trägt
+    // sich selbst ein, eine Umbenennung zieht den Schlüssel nach.
     s.sentLog,
     // „Nein, danke" auf ein Ersatzgesuch: Danach legt das Blatt es nicht mehr
     // vor, und war es das letzte, geht das Blatt zu (`vorzulegen`).
@@ -310,6 +316,8 @@ function baseReducer(state: AppState, action: AppAction): AppState {
     case 'closeUebernehmen':
     case 'speicherFehler':
     case 'speicherFehlerWeg':
+    case 'bescheidSagen':
+    case 'bescheidSagenWeg':
     case 'openS89':
     case 'closeS89':
     case 'setLang':
@@ -389,6 +397,7 @@ function baseReducer(state: AppState, action: AppAction): AppState {
     case 'fsAutoAssign':
     case 'fsInstUpdate':
     case 'fsInstRemove':
+    case 'fsInstZurueck':
     case 'fsInstAdd':
     case 'fsRuleAdd':
     case 'fsRuleUpdate':

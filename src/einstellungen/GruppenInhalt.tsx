@@ -5,6 +5,7 @@ import { Punkt } from '../bausteine/Punkt'
 import { Zeichen } from '../bausteine/Zeichen'
 import { ohneGruppe, personLabel } from '../data/helpers'
 import type { Group } from '../data/types'
+import { inAnzeigeZiffern } from '../i18n/anzeige-ziffern'
 import { fill, useT } from '../i18n/useT'
 import { EinstellZeile } from './EinstellZeile'
 import { neuerGruppenName } from './einstellungen-anzeige'
@@ -85,7 +86,7 @@ export function GruppenInhalt({ tabelle = false }: { tabelle?: boolean }) {
               </span>
               <span dir="auto">{leiter(g.overseerId)}</span>
               <span dir="auto">{leiter(g.assistantId)}</span>
-              <span>{mitglieder(g)}</span>
+              <span>{inAnzeigeZiffern(mitglieder(g))}</span>
               <Zeichen name="weiter" />
             </button>
           ) : (

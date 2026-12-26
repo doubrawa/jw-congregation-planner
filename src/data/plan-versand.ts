@@ -141,9 +141,11 @@ export function offeneMeldungen(
  * Name, ein neuer Name auf demselben Platz weiß also noch nichts.
  *
  * Für „Plan senden" heißt das: nichts mehr zu melden. Für den Entzug: Sie muss
- * erfahren, wenn der Platz ihr genommen wird (`entzogeneZuteilungen`).
+ * erfahren, wenn der Platz ihr genommen wird (`entzogeneZuteilungen`). Für
+ * „Meine Aufgaben": Erst dann steht der Platz dort (`withDerivedTasks`) —
+ * vorher sortiert der Planer noch um.
  */
-function weissBescheid(confirmations: ConfirmationMap, sentLog: SentLog, key: string, name: string): boolean {
+export function weissBescheid(confirmations: ConfirmationMap, sentLog: SentLog, key: string, name: string): boolean {
   return Boolean(confirmations[key]) || Boolean(sentLog[sentKey(key, name)])
 }
 
@@ -175,6 +177,8 @@ export interface EntzogeneZuteilung {
   label: string
   /** Termin, kanonisch deutsch („Dienstag, 8. September · 19:00"). */
   datum: string
+  /** Hat den Platz selbst abgegeben: Nur die Tagebuchzeile geht, keine Nachricht. */
+  still?: true
 }
 
 /** Zwei Stände einer Woche und was es braucht, um sie zu vergleichen (`entzogeneZuteilungen`). */
@@ -208,8 +212,10 @@ export interface WochenVergleich {
  * **Wer davon weiß** (`weissBescheid`): wer zugesagt hat, und seit dem
  * 15.10.2026 auch, wem der Platz gemeldet wurde („Plan senden") — er kennt ihn,
  * auch wenn er noch nicht geantwortet hat (Entscheid des Betreibers). Wer
- * abgesagt hat, hat ihn selbst abgegeben und bekommt nichts. Vor dem Senden ist
- * der Plan Entwurf: Der Planer darf umsortieren, ohne dass jemand etwas erfährt.
+ * abgesagt hat, hat ihn selbst abgegeben und bekommt nichts — steht aber mit
+ * `still` in der Liste, damit seine Tagebuchzeile geht: Sonst gälte er, erneut
+ * eingeteilt, als schon benachrichtigt. Vor dem Senden ist der Plan Entwurf:
+ * Der Planer darf umsortieren, ohne dass jemand etwas erfährt.
  *
  * Verglichen wird **die Person je Aufgaben-Schlüssel**, nicht der Slot. Wer
  * seinen Platz behält und nur eine andere Rolle bekommt, hat nichts verloren
@@ -243,9 +249,8 @@ export function entzogeneZuteilungen(v: WochenVergleich): EntzogeneZuteilung[] {
   // **Speichern** mit. Lieber keine Nachricht als eine verlorene Woche.
   const conf = v.confirmations ?? {}
   const gemeldet = v.sentLog ?? {}
-  /** Erfährt es, wer den Platz verliert? Wer von ihm weiß — außer er hat selbst abgesagt. */
-  const betroffen = (key: string, name: string): boolean =>
-    conf[key] !== 'verhindert' && weissBescheid(conf, gemeldet, key, name)
+  /** Wer von seinem Platz weiß — auch wer ihn selbst abgesagt hat (`still`). */
+  const betroffen = (key: string, name: string): boolean => weissBescheid(conf, gemeldet, key, name)
   const kennung = vorher.start
 
   /** Wer den Platz vorher hatte — die Bezeichnung erst, wenn sie gebraucht wird. */
@@ -314,7 +319,8 @@ export function entzogeneZuteilungen(v: WochenVergleich): EntzogeneZuteilung[] {
     const jetzt = neu.get(key)
     if (jetzt && dieselbePerson(war, jetzt)) continue // unverändert
     const { label, datum } = war.beschreiben()
-    out.push({ key, name: war.name, ...(war.pid ? { pid: war.pid } : {}), label, datum })
+    const still = conf[key] === 'verhindert' ? { still: true as const } : {}
+    out.push({ key, name: war.name, ...(war.pid ? { pid: war.pid } : {}), label, datum, ...still })
   }
   return out
 }

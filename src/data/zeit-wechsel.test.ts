@@ -123,9 +123,15 @@ describe('Einen Wechsel eintragen', () => {
     ])
   })
 
-  it('gleicht der spätere Wechsel danach dem neuen, fällt er weg — er änderte nichts mehr', () => {
-    const neu = zeitAb(AB_JANUAR.mid, '2026-11-09', DONNERSTAG)
-    expect(neu.spaeter).toEqual([{ ab: '2026-11-09', ...DONNERSTAG }])
+  it('hin und zurück gestellt: Der für Januar geplante Wechsel ist noch da', () => {
+    const hin = zeitAb(AB_JANUAR.mid, '2026-11-09', DONNERSTAG)
+    expect(regelzeit({ mid: hin, we: SONNTAG }, 'mid', '2026-11-09')).toEqual(DONNERSTAG)
+    const zurueck = zeitAb(hin, '2026-11-09', DIENSTAG)
+    expect(zurueck).toEqual(AB_JANUAR.mid)
+  })
+
+  it('Gegenprobe: den geplanten Wechsel auf das Geltende umstellen streicht ihn', () => {
+    expect(zeitAb(AB_JANUAR.mid, '2027-01-04', DIENSTAG)).toEqual(DIENSTAG)
   })
 
   it('die Wechsel stehen nach ihrem Montag geordnet, gleich in welcher Folge sie kamen', () => {

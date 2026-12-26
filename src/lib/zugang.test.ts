@@ -18,6 +18,12 @@ vi.mock('./supabase', () => ({
   },
 }))
 
+const abo = vi.hoisted(() => ({ endpoint: null as string | null }))
+vi.mock('./push', async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
+  vorhandenesAbo: async () => (abo.endpoint ? { endpoint: abo.endpoint } : null),
+}))
+
 const { einmalCodeHolen, sichtbarMs, zugangErneuern } = await import('./zugang')
 
 /** Eine Antwort ≠ 2xx, wie `functions.invoke` sie liefert: der Rumpf hinter `error.context`. */
@@ -90,5 +96,21 @@ describe('Zugang erneuern', () => {
   it('abgewiesen: `false`', async () => {
     invoke.mockResolvedValue(abgewiesen({ error: 'server-error' }))
     expect(await zugangErneuern()).toBe(false)
+  })
+})
+
+describe('Zettel und Link sperren: das eigene Gerät behält seine Mitteilungen', () => {
+  it('nennt das Abo dieses Geräts, damit die Function es stehen lässt', async () => {
+    abo.endpoint = 'https://push.test/dieses-geraet'
+    invoke.mockResolvedValue({ data: { ok: true }, error: null })
+    await zugangErneuern()
+    expect(invoke).toHaveBeenCalledWith('anmelden', { body: { aktion: 'erneuern', endpoint: 'https://push.test/dieses-geraet' } })
+  })
+
+  it('Gegenprobe: ohne Push-Abo ohne Angabe', async () => {
+    abo.endpoint = null
+    invoke.mockResolvedValue({ data: { ok: true }, error: null })
+    await zugangErneuern()
+    expect(invoke).toHaveBeenCalledWith('anmelden', { body: { aktion: 'erneuern' } })
   })
 })

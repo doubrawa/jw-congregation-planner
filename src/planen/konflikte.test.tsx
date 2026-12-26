@@ -1,6 +1,6 @@
 /** @vitest-environment happy-dom */
-import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, render } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import {
   AppDispatchContext,
@@ -15,10 +15,11 @@ import { bibelbuecherLaden, makeTr } from '../i18n/translate'
 import { dict } from '../i18n/ui'
 import { KEINE_ABWESENHEIT } from '../data/absence'
 import { type Conflict, weekConflicts } from '../data/planung/konflikte'
-import { punktKey } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
+import { helferKey, punktKey, ratgeberKey } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
 import { besetzung } from '../data/saal'
 import type { Meeting, Person, Service, Week } from '../data/types'
 import { BesetzungKarte } from './WochenStand'
+import { wochenstand } from '../data/planungsstand'
 import { HelpersPanel } from './HelpersPanel'
 import { machKonfliktVon } from '../data/planung/konflikte'
 import { konflikteVon } from './useKonflikte'
@@ -41,10 +42,10 @@ import { problemGrund } from './platz-anzeige'
 
 const t = dict('de')
 
-function Buehne({ state, children }: { state: AppState; children: ReactNode }) {
+function Buehne({ state, children, dispatch = () => {} }: { state: AppState; children: ReactNode; dispatch?: (a: unknown) => void }) {
   const store = useStaticStore(state)
   return (
-    <AppDispatchContext.Provider value={() => {}}>
+    <AppDispatchContext.Provider value={dispatch}>
       <AppStoreContext.Provider value={store}>
         <AppStateContext.Provider value={state}>{children}</AppStateContext.Provider>
       </AppStoreContext.Provider>
@@ -449,5 +450,79 @@ describe('Der Name am Hilfsdienst-Platz', () => {
     expect(makeTr('en')('Gruppe 1')).not.toBe('Gruppe 1')
     // Die Dienste alphabetisch nach dem englischen Namen: „Cleaning" vor „Microphones".
     expect(namen(container)).toEqual([makeTr('en')('Gruppe 1'), 'Markus 2 Weber'])
+  })
+})
+
+describe('Absagen unter „Zu klären"', () => {
+  const anna = person('p-anna', 'Anna')
+  const bernd = person('p-bernd', 'Bernd')
+  const carl = person('p-carl', 'Carl')
+  const MONTAG = MONTAGE[0]!
+
+  /** Anna am Programmpunkt, Bernd am Mikrofon, Carl als Ratgeber der zweiten Klasse. */
+  function zustand(over: Partial<AppState> = {}): AppState {
+    const meeting = zusammenkunft([{ name: 'Anna', pid: anna.id }], { mik: [{ name: 'Bernd', pid: bernd.id }, { name: '' }] })
+    meeting.auxRatgeber = { name: 'Carl', pid: carl.id }
+    return basis({ weeks: [woche(0, meeting)], week: 0, persons: [anna, bernd, carl], ...over })
+  }
+
+  const zeige = (state: AppState, dispatch: (a: unknown) => void = () => {}) =>
+    render(
+      <Buehne state={state} dispatch={dispatch}>
+        <BesetzungKarte tab="mid" tpw={(s) => s} sprache="de" />
+      </Buehne>,
+    ).container
+  const absagen = (c: HTMLElement) => [...c.querySelectorAll('.klaeren-zeile[data-art="absage"]')].map((z) => z.textContent ?? '')
+
+  const ALLE = {
+    [punktKey(MONTAG, 'mid', 'i76', 0)]: 'verhindert',
+    [helferKey(MONTAG, 'mid', 'mik', 0)]: 'verhindert',
+    [ratgeberKey(MONTAG, 'mid')]: 'verhindert',
+  } as const
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 7, 9, 0))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('jede Absage steht mit Name, Aufgabe und Grund da — auch in der zweiten Klasse', () => {
+    const zeilen = absagen(zeige(zustand({ confirmations: ALLE })))
+    expect(zeilen).toHaveLength(3)
+    expect(zeilen.find((z) => z.startsWith('Anna'))).toContain(t.zusageAbgesagt)
+    expect(zeilen.find((z) => z.startsWith('Bernd'))).toContain(`Mikrofone · ${t.spurErsatzGesucht}`)
+    expect(zeilen.find((z) => z.startsWith('Carl'))).toContain(t.zusageAbgesagt)
+  })
+
+  it('die Zahl der Wochenkarte ist die der Zeilen', () => {
+    const state = zustand({ confirmations: ALLE })
+    const stand = wochenstand(
+      { ...state, fsWeeks: [], abwesend: KEINE_ABWESENHEIT, zeiten: state.congregation.times, sendenMoeglich: false },
+      0,
+      new Date(),
+    )
+    expect(stand.zuKlaeren).toBe(absagen(zeige(state)).length)
+  })
+
+  it('ein Tipp führt zum Platz', () => {
+    const dispatch = vi.fn()
+    const c = zeige(zustand({ confirmations: { [helferKey(MONTAG, 'mid', 'mik', 0)]: 'verhindert' } }), dispatch)
+    fireEvent.click(c.querySelector('.klaeren-zeile[data-art="absage"] button')!)
+    expect(dispatch).toHaveBeenCalledWith({ type: 'openSlot', sel: expect.objectContaining({ kind: 'helper', svc: 'mik', pos: 0 }) })
+  })
+
+  it('Gegenprobe: wer ersetzt ist (keine Absage mehr am Platz) oder zugesagt hat, steht nicht da', () => {
+    const c = zeige(zustand({ confirmations: { [helferKey(MONTAG, 'mid', 'mik', 0)]: 'bestätigt' } }))
+    expect(absagen(c)).toEqual([])
+  })
+
+  it('wer abgesagt hat und im Konflikt steht, hat nur die Zeile des Konflikts', () => {
+    const state = zustand({
+      confirmations: { [helferKey(MONTAG, 'mid', 'mik', 0)]: 'verhindert' },
+      absences: [{ id: 'a', personId: bernd.id, userId: null, from: '2026-09-07', to: '2026-09-13', reason: '' }],
+    })
+    const c = zeige(state)
+    expect(absagen(c)).toEqual([])
+    expect(probleme(c).some((z) => z.includes('Bernd'))).toBe(true)
   })
 })

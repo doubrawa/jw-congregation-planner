@@ -8,8 +8,8 @@ import { isoDay } from '../../data/meeting-dates'
 import type { Absage, ConfirmationMap, TaskStatus } from '../../data/types'
 import { supabase } from '../supabase'
 import { mitverfolgen } from '../schreiben-unterwegs'
-import { fehlerAntwort } from '../function-antwort'
-import { konfliktMelden, run, schreibfehler, zeilenRun } from './schreibweg'
+import { fehlerAntwort, ohneAntwort } from '../function-antwort'
+import { type Abweisung, konfliktMelden, run, schreibfehler, zeilenRun } from './schreibweg'
 import { ladungJetzt, standDerFunctionUebernehmen } from './wochen'
 
 export interface ConfirmationRow {
@@ -113,6 +113,28 @@ export function absageMelden(taskKeys: readonly string[], nachricht: string | un
 }
 
 /**
+ * **Ein Übernehmen ist gescheitert.** Hat der Server abgewiesen, gilt sein
+ * Stand: nachladen, mit dem Grund, wo er einen nennt (`gruende`: Kennung des
+ * Servers → `Abweisung`).
+ *
+ * Kam keine Antwort, hülfe Nachladen nicht — es scheiterte am selben Netz, und
+ * der Platz stünde weiter als übernommen da, ohne dass es jemand merkt. Dann
+ * sagt es das Banner „nicht gespeichert", wie bei jedem anderen Schreiben.
+ */
+async function uebernehmenGescheitert(
+  aufruf: 'take' | 'fill',
+  error: { message: string },
+  gruende: Record<string, Abweisung>,
+): Promise<void> {
+  if (ohneAntwort(error)) {
+    schreibfehler(error)
+    return
+  }
+  console.error(`[substitute/${aufruf}]`, error.message)
+  konfliktMelden(gruende[(await fehlerAntwort(error))?.error ?? ''])
+}
+
+/**
  * Hilfsdienst-Ersatz übernehmen: trägt den Aufrufer serverseitig in den Slot ein,
  * setzt die Bestätigung und informiert Ursprungsperson + Planer. Nötig, weil
  * Wochen/Bestätigungen nur der Planer schreiben darf (RLS). Fire-and-forget —
@@ -127,6 +149,9 @@ export function absageMelden(taskKeys: readonly string[], nachricht: string | un
  * Ist das Gesuch erledigt, sagt der Hinweis das. Mit dem allgemeinen „konnte
  * nicht gespeichert werden" stünde der Nutzer ratlos da, wenn der Absagende
  * sein Gesuch zurückgezogen hat.
+ *
+ * Kam gar keine Antwort (kein Netz), ist es ein Schreibfehler wie jeder andere
+ * (`uebernehmenGescheitert`).
  */
 export function substituteTake(taskKey: string): void {
   if (!supabase) return
@@ -135,12 +160,8 @@ export function substituteTake(taskKey: string): void {
   const heute = isoDay(new Date())
   mitverfolgen(
     supabase.functions.invoke('substitute', { body: { action: 'take', taskKey, heute } }).then(async ({ data, error }) => {
-      if (!error) {
-        standDerFunctionUebernehmen(data, geladen)
-        return
-      }
-      console.error('[substitute/take]', error.message)
-      konfliktMelden((await fehlerAntwort(error))?.error === 'not-sought' ? 'nicht-gesucht' : undefined)
+      if (!error) standDerFunctionUebernehmen(data, geladen)
+      else await uebernehmenGescheitert('take', error, { 'not-sought': 'nicht-gesucht' })
     }),
   )
 }
@@ -165,12 +186,8 @@ export function platzFuellen(taskKey: string): void {
   const geladen = ladungJetzt()
   mitverfolgen(
     supabase.functions.invoke('substitute', { body: { action: 'fill', taskKey, heute } }).then(async ({ data, error }) => {
-      if (!error) {
-        standDerFunctionUebernehmen(data, geladen)
-        return
-      }
-      console.error('[substitute/fill]', error.message)
-      konfliktMelden((await fehlerAntwort(error))?.error === 'slot-taken' ? 'vergeben' : undefined)
+      if (!error) standDerFunctionUebernehmen(data, geladen)
+      else await uebernehmenGescheitert('fill', error, { 'slot-taken': 'vergeben' })
     }),
   )
 }

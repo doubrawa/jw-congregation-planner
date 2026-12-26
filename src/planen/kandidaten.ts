@@ -23,7 +23,7 @@ import { platzDerAuswahl } from '../data/plaetze'
 import { lastArtFuer, platzRang } from '../data/planung/automatik'
 import { passtAufPlatz } from '../data/planung/eignung'
 import { folgtAuswahlDemVorsitz, nachFesterRegel } from '../data/planung/vorsitz'
-import { reinigungsFolge } from '../data/planung/waehler'
+import { belegtePlaetze, reinigungsBesetzung, reinigungsFolge } from '../data/planung/waehler'
 import { assignmentsInMeeting, slotValue } from '../data/planung/zuteilen'
 import type { MeetingAssignment, MeetingKey, Person, SlotSelection } from '../data/types'
 import { ROLE_KEY, type Dict } from '../i18n/ui'
@@ -199,7 +199,8 @@ function gruppenName(state: KandidatenDaten, id: string | null | undefined, tu: 
  * Reinigung u. Ä.: die Predigtdienstgruppen statt einzelner Personen — nur
  * die, die reinigen (`reinigungsGruppen`). Eine herausgenommene steht nicht
  * zur Wahl, wie eine Person ohne den Bereich eines Dienstes. Oben steht, wer
- * nach der Rotation dran ist, darunter die übrigen in ihrer Folge.
+ * nach der Rotation an diesem Platz dran ist (`reinigungsBesetzung`), darunter
+ * die übrigen in ihrer Folge.
  */
 function gruppenKandidaten(
   state: KandidatenDaten,
@@ -215,8 +216,14 @@ function gruppenKandidaten(
   }
   const jetzt = slotValue(state.weeks, sel)
   const reihum = reihumGeplant(state.weeks[sel.wi], sel.tab)
-  return reinigungsFolge(state.weeks, sel.wi, state.groups)
-    .map((group, i) => ({
+  const dienst = state.services.find((s) => sel.kind === 'helper' && s.key === sel.svc)
+  if (sel.kind !== 'helper' || !dienst) return []
+  // Was die Rotation diesem Platz gäbe, wäre er offen — neben dem, was an den anderen steht.
+  const belegt = belegtePlaetze(state.weeks[sel.wi]?.[sel.tab], dienst)
+  belegt[sel.pos] = ''
+  const dran = reihum ? reinigungsBesetzung(state.weeks, sel.wi, state.groups, belegt)[sel.pos] : null
+  return reinigungsFolge(state.weeks, sel.wi, state.groups, dienst.count)
+    .map((group) => ({
       key: group.id,
       name: tu(group.name),
       assignName: group.name,
@@ -225,9 +232,10 @@ function gruppenKandidaten(
       absent: false,
       hindernisse: [],
       andereTage: [],
-      vorschlag: i === 0 && reihum,
+      vorschlag: group.name === dran,
     }))
     .filter((c) => c.assignName !== jetzt)
+    .sort((a, b) => Number(b.vorschlag) - Number(a.vorschlag))
 }
 
 function personenKandidaten(
@@ -282,9 +290,7 @@ function personenKandidaten(
         sub: t[ROLE_KEY[person.role]],
         ...u,
         lastJeZusammenkunft: lastJeZusammenkunft(fenster, person, art, state.services),
-        // Ein Vorsitzender, der inzwischen abwesend ist, hat zwar noch den
-        // Vorsitz, und das Anfangsgebet folgte ihm — vorschlagen kann ihn niemand.
-        vorschlag: person === vorschlag && !u.absent,
+        vorschlag: person === vorschlag,
         ...zeitangaben(abstaende.get(person.id)),
         andereTage: anderes && dort.length > 0 ? [{ datum: anderes.datum, aufgaben: dort }] : [],
         einordnung: einordnung(person),

@@ -84,9 +84,23 @@ describe('Das Ausfall-Banner (T30)', () => {
     expect(container.querySelector('.ausfall-grund')?.getAttribute('dir')).toBe('auto')
   })
 
-  it('eine bloße Verlegung ist kein Ausfall', () => {
+  it('eine Verlegung ohne Grund zeigt nichts — den neuen Tag nennt der Termin', () => {
     const verlegt = woche({ dev: { mid: { wd: 4, time: '18:30' } } })
     const { container } = buehne('aus', <AusfallBanner week={verlegt} tab="mid" />)
+    expect(container.querySelector('.ausfall-banner')).toBeNull()
+  })
+
+  it('bei einer Verlegung mit Grund: der Name ungestrichen, darunter die Worte des Planers', () => {
+    const verlegt = woche({ dev: { mid: { wd: 4, reason: 'Saal belegt' } } })
+    const { container } = buehne('aus', <AusfallBanner week={verlegt} tab="mid" />, { lang: 'en' })
+    expect(container.querySelector('.ausfall-banner--verlegt')).not.toBeNull()
+    expect(container.querySelector('s')).toBeNull()
+    expect(container.querySelector('.sr-only')).toBeNull()
+    expect(container.querySelector('.ausfall-grund')?.textContent).toBe('Saal belegt')
+  })
+
+  it('ein Grund ohne Abweichung zeigt nichts', () => {
+    const { container } = buehne('aus', <AusfallBanner week={woche({ dev: { mid: { reason: 'Saal belegt' } } })} tab="mid" />)
     expect(container.querySelector('.ausfall-banner')).toBeNull()
   })
 

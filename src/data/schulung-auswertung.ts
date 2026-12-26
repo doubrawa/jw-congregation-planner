@@ -14,7 +14,8 @@
 import { wartezeitSeit, type Grundlage } from './auswertung'
 import { isQualified, isSong, istAusgefallen, qualifiziertSeit, raeume, slotsOf } from './helpers'
 import { schulungspunkt } from './planung/s89'
-import type { Person, Week } from './types'
+import { meetingOffset, tagNach } from './meeting-dates'
+import type { MeetingTimes, Person, Week } from './types'
 
 /** Die beiden Listen — und welche Bereiche als Schülerteil in ihnen zählen. */
 export type SchulListe = 'schulung' | 'bibellesung'
@@ -37,13 +38,15 @@ export interface Schuelerteil {
   partner: { pid?: string; name: string } | null
   /** Hatte die Person diese Lektion im Jahr schon einmal? */
   doppelt: boolean
-  /** Steht der Teil noch aus? */
+  /** Steht der Tag der Zusammenkunft noch aus? Heute gehört dazu. */
   geplant: boolean
 }
 
 export interface SchuelerZeile {
   pid: string
-  /** Die gehaltenen Teile im Jahr. */
+  /** Hat die Person einen Bereich der Liste? Wer ohne ihn einen Teil hatte, steht auch da. */
+  hat: boolean
+  /** Die gehaltenen Teile im Jahr — die der laufenden Woche zählen wie überall erst ab Montag. */
   teile: number
   /** Der letzte gehaltene Teil — `null`: im Jahr keiner. */
   zuletzt: Schuelerteil | null
@@ -69,10 +72,11 @@ function lektionsSchluessel(punkt: string): string {
  * eine Person (`pid`) auf dem Platz des Schülers steht, in beiden Räumen der
  * Zusätzlichen Klasse, ohne ausgefallene Zusammenkünfte.
  */
-function teileJePerson(weeks: readonly Week[], g: Grundlage): Map<string, Schuelerteil[]> {
+function teileJePerson(weeks: readonly Week[], g: Grundlage, zeiten: MeetingTimes): Map<string, Schuelerteil[]> {
   const out = new Map<string, Schuelerteil[]>()
   for (const week of weeks) {
     if (week.start < g.fenster.von || istAusgefallen(week, 'mid')) continue
+    const geplant = tagNach(week.start, meetingOffset(week, 'mid', zeiten)) >= g.fenster.heute
     for (const section of week.mid.sections) {
       for (const item of section.items) {
         if (isSong(item)) continue
@@ -89,7 +93,7 @@ function teileJePerson(weeks: readonly Week[], g: Grundlage): Map<string, Schuel
               punkt: schulungspunkt(item.meta),
               partner: partner ? { ...(partner.pid ? { pid: partner.pid } : {}), name: partner.name } : null,
               doppelt: false,
-              geplant: week.start >= g.fenster.bis,
+              geplant,
             }
             out.set(schueler.pid, [...(out.get(schueler.pid) ?? []), teil])
           }
@@ -116,8 +120,8 @@ function teileJePerson(weeks: readonly Week[], g: Grundlage): Map<string, Schuel
  * ganz hinten. Gelistet ist, wer einen der Bereiche der Liste hat und im Jahr da
  * war — und wer ohne den Bereich einen Teil hatte.
  */
-export function schuelerListen(weeks: readonly Week[], persons: readonly Person[], g: Grundlage): Record<SchulListe, SchuelerZeile[]> {
-  const teile = teileJePerson(weeks, g)
+export function schuelerListen(weeks: readonly Week[], persons: readonly Person[], g: Grundlage, zeiten: MeetingTimes): Record<SchulListe, SchuelerZeile[]> {
+  const teile = teileJePerson(weeks, g, zeiten)
   return { schulung: schuelerListe(teile, persons, g, 'schulung'), bibellesung: schuelerListe(teile, persons, g, 'bibellesung') }
 }
 
@@ -140,7 +144,7 @@ function schuelerListe(teile: ReadonlyMap<string, readonly Schuelerteil[]>, pers
       seit: zuletzt ? null : seit,
       einteilbar: (montag) => g.einteilbar.get(p.id)?.has(`${montag}|mid`) ?? false,
     })
-    zeilen.push({ pid: p.id, teile: gehalten.length, zuletzt, wartend, geplant: eigene.find((t) => t.geplant)?.start ?? null, seit })
+    zeilen.push({ pid: p.id, hat, teile: gehalten.filter((t) => t.start < g.fenster.bis).length, zuletzt, wartend, geplant: eigene.find((t) => t.geplant)?.start ?? null, seit })
   }
   return zeilen.sort(
     (a, b) =>
@@ -152,6 +156,6 @@ function schuelerListe(teile: ReadonlyMap<string, readonly Schuelerteil[]>, pers
 }
 
 /** **Alle Schülerteile einer Person** im Jahr und was ansteht, das Neueste zuerst — für ihre Seite in der Auswertung. */
-export function schuelerteileVon(weeks: readonly Week[], g: Grundlage, pid: string): Schuelerteil[] {
-  return [...(teileJePerson(weeks, g).get(pid) ?? [])].reverse()
+export function schuelerteileVon(weeks: readonly Week[], g: Grundlage, pid: string, zeiten: MeetingTimes): Schuelerteil[] {
+  return [...(teileJePerson(weeks, g, zeiten).get(pid) ?? [])].reverse()
 }

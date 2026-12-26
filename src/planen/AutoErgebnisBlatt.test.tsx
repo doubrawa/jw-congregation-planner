@@ -110,10 +110,21 @@ const nurTon = (over: Partial<AppState> = {}) => zustand({ services: DIENSTE.sli
 
 beforeEach(() => {
   window.matchMedia = vi.fn().mockReturnValue({ matches: false }) as unknown as typeof window.matchMedia
+  // „Ganze Woche" meint, was noch kommt — die Uhr steht vor der Woche der Probe.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-09-01T10:00:00') })
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 describe('Was offen blieb, und warum', () => {
+  // Die Uhr steht vor der Testwoche: Für Gewesenes gelten eigene Regeln.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 7, 8, 0))
+  })
+  afterEach(() => vi.useRealTimers())
   it('je Platz erst die Eingeschränkten, dann die Abwesenden, dann wie viele schon dran sind', () => {
     starte(
       nurTon({
@@ -159,8 +170,8 @@ describe('Was offen blieb, und warum', () => {
     starte(zustand({ persons: [BERND], groups }))
     expect(plaetze().map((p) => [p.name, p.gruende])).toEqual([
       ['Mikrofone ×2', [t.autoNiemand]],
-      // Reinigung übernehmen Gruppen; einen Grund bei Personen gibt es dort nicht.
-      ['Reinigung', []],
+      // Reinigung übernehmen Gruppen: Der Grund ist ihre Zahl — hier reinigt keine.
+      ['Reinigung', [zahlBinden('Gruppen: 0')]],
       ['Ton / Video', [zahlBinden('An diesem Tag schon eingeteilt: 1')]],
     ])
     // Die Überschrift zählt Plätze, nicht Zeilen.
@@ -330,6 +341,12 @@ describe('Planer-Notizen der Eingeteilten', () => {
 })
 
 describe('Beim Gruppenaufseher', () => {
+  // Die Uhr steht vor der Testwoche: Für Gewesenes gelten eigene Regeln.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 7, 8, 0))
+  })
+  afterEach(() => vi.useRealTimers())
   it('stehen weder Einschränkungen noch Notizen — er liest beides nicht', () => {
     const aufseher = person('p-ov', 'Otto', 'Ober', 'treffpunkt')
     const groups: Group[] = [{ id: 'g1', name: 'Gruppe 1', overseerId: 'p-ov', assistantId: null }]
@@ -343,5 +360,90 @@ describe('Beim Gruppenaufseher', () => {
     expect(nach.fsWeeks[0]![0]!.lpid).toBe('p-ov')
     expect(nach.autoErgebnis).toBeNull()
     expect(nach.toast?.text).toBe(fill(t.toastAutoN, { n: 1 }))
+  })
+})
+
+/** Eröffnung (Vorsitz, Gebet) und ein „Vortrag des Vorsitzenden"; am Wochenende dazu das Lesen. */
+function mitVorsitz(vorsitz: string, gebet = ''): Week {
+  const punkt = (iid: string, ...names: PartItem['names']): PartItem => ({ iid, title: 'Punkt ' + iid, meta: '', names })
+  const sections = (tab: 'mid' | 'we'): Week['mid']['sections'] => [
+    {
+      label: 'ERÖFFNUNG', farbe: 'neutral',
+      items: [punkt(tab + '-a', { name: vorsitz, rolle: 'Vorsitz', bereichsKey: 'vorsitzMid' }, { name: gebet, rolle: 'Gebet', bereichsKey: 'gebet' })],
+    },
+    { label: 'UNSER LEBEN ALS CHRIST', farbe: 'wein', items: [punkt(tab + '-v', { name: '', rolle: 'Vorsitz', bereichsKey: 'vorsitzMid' })] },
+    ...(tab === 'we'
+      ? [{ label: 'WACHTTURM-STUDIUM', farbe: 'petrol' as const, items: [punkt('we-w', { name: '', rolle: 'Leser', bereichsKey: 'leser' })] }]
+      : []),
+  ]
+  const w = woche()
+  return { ...w, mid: { ...w.mid, sections: sections('mid') }, we: { ...w.we, sections: sections('we') } }
+}
+
+describe('Der Vorsitzende ist abwesend', () => {
+  const FEHLT = { id: 'x', personId: 'p-c', userId: null, from: '2026-09-07', to: '2026-09-13', reason: '' }
+  const stand = (over: Partial<AppState> = {}) =>
+    zustand({ weeks: [mitVorsitz('Carl Cohn')], services: [], absences: [FEHLT], ...over })
+  const folgeplaetze = (w: Week, tab: 'mid' | 'we') =>
+    w[tab].sections.flatMap((s) => s.items.flatMap((i) => ('names' in i ? i.names : []))).slice(1).map((p) => p.name)
+
+  it('was dem Vorsitz folgt, bleibt offen und steht mit dem Grund da — auch Lesen und Vortrag', () => {
+    const app = starte(stand(), { type: 'autoAssign', scope: 'parts', umfang: 'tag' })
+    expect(folgeplaetze(app.zustand().weeks[0]!, 'mid')).toEqual(['', ''])
+    expect(plaetze().map((p) => p.gruende)).toEqual([
+      [zahlBinden('Carl Cohn: abwesend 7.–13. September')],
+      [zahlBinden('Carl Cohn: abwesend 7.–13. September')],
+    ])
+    cleanup()
+    const we = reducer({ ...stand(), tab: 'we' }, { type: 'autoAssign', scope: 'parts' })
+    expect(folgeplaetze(we.weeks[0]!, 'we')).toEqual(['', '', ''])
+    expect(we.autoErgebnis?.offen).toHaveLength(3)
+  })
+
+  /** Den Vorsitz unter der Woche von Hand vergeben. */
+  const vorsitzAn = (s: AppState, name: string, pid: string) => {
+    const slotSel = { kind: 'part' as const, wi: 0, tab: 'mid' as const, si: 0, ii: 0, ni: 0, priv: 'vorsitzMid', groups: false, label: '' }
+    return reducer({ ...s, slotSel }, { type: 'assign', name, pid }).weeks[0]!
+  }
+
+  it('ein neuer Vorsitz zieht sie mit — gleich beim Eintragen', () => {
+    const offen = reducer(stand(), { type: 'autoAssign', scope: 'parts' })
+    expect(folgeplaetze(vorsitzAn(offen, 'Bernd Brand', 'p-b'), 'mid')).toEqual(['Bernd Brand', 'Bernd Brand'])
+  })
+
+  it('wer das Gebet schon hat, behält es', () => {
+    const s = stand({ weeks: [mitVorsitz('Carl Cohn', 'Anton Alt')] })
+    expect(folgeplaetze(vorsitzAn(s, 'Bernd Brand', 'p-b'), 'mid')).toEqual(['Anton Alt', 'Bernd Brand'])
+  })
+
+  it('löst er jemanden ab, der da ist, oder fehlt er selbst, bleiben sie offen', () => {
+    expect(folgeplaetze(vorsitzAn(stand({ absences: [] }), 'Bernd Brand', 'p-b'), 'mid')).toEqual(['', ''])
+    const beideFehlen = stand({ absences: [FEHLT, { ...FEHLT, id: 'y', personId: 'p-b' }] })
+    expect(folgeplaetze(vorsitzAn(beideFehlen, 'Bernd Brand', 'p-b'), 'mid')).toEqual(['', ''])
+  })
+
+  it('wer da ist, bekommt sie wie gewohnt', () => {
+    const nachher = reducer(stand({ absences: [] }), { type: 'autoAssign', scope: 'parts' })
+    expect(folgeplaetze(nachher.weeks[0]!, 'mid')).toEqual(['Carl Cohn', 'Carl Cohn'])
+  })
+})
+
+describe('Der einzige mögliche Vorsitzende steht schon beim Anfangsgebet', () => {
+  it('nennt die Zeile des Vorsitzes den Grund', () => {
+    const vorsitzender = person('p-v', 'Volker', 'Vogt', 'vorsitzMid')
+    const w = mitVorsitz('', 'Volker Vogt')
+    w.mid.sections = w.mid.sections.slice(0, 1)
+    starte(zustand({ weeks: [w], services: [], persons: [vorsitzender] }), { type: 'autoAssign', scope: 'parts' })
+    expect(plaetze().map((p) => p.gruende)).toEqual([[zahlBinden('An diesem Tag schon eingeteilt: 1')]])
+  })
+})
+
+describe('Die Reinigung hat mehr Plätze als Gruppen', () => {
+  it('nennt die Zeile, wie viele Gruppen reinigen', () => {
+    const groups = [{ id: 'g1', name: 'Gruppe 1', overseerId: null, assistantId: null }]
+    starte(zustand({ services: [{ key: 'rein', name: 'Reinigung', count: 2, groups: true }], groups }), {
+      type: 'autoAssign', scope: 'helpers',
+    })
+    expect(plaetze().map((p) => p.gruende)).toEqual([[zahlBinden('Gruppen: 1')]])
   })
 })

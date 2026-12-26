@@ -8,7 +8,7 @@
 // Getauscht wird ein **Hilfsdienst gegen denselben Dienst an einem anderen
 // Tag** (Betreiber, 29.10.2026: wie die freien Plätze, T142 — „aufgaben weist
 // der planer zu"). Beide müssen den Dienst können, an ihrem neuen Tag da sein
-// und dort nicht schon eingeteilt sein; beide Wochen sind gesendet, keine
+// und dort nicht schon eingeteilt sein; beide wissen von ihrem Platz, keine
 // Zusammenkunft fällt aus oder liegt zurück.
 //
 // Dieselben Regeln für Angebot, Anfrage und Annahme. Zwischen Anfrage und
@@ -49,8 +49,11 @@ export interface Lage {
   personen: ReadonlyMap<string, TauschPerson>
   /** Ist die Person an diesem Tag („JJJJ-MM-TT") abwesend? */
   abwesend: (personId: string, tag: string) => boolean
-  /** Die Wochen, deren Plan hinausging („Plan senden"). */
-  gesendet: ReadonlySet<string>
+  /**
+   * Weiß, wer auf dem Platz steht, davon — mitgeteilt oder schon beantwortet?
+   * Vorher sortiert der Planer noch um; eine Anfrage verriete ihm den Platz.
+   */
+  weiss: (key: string, person: TauschPerson) => boolean
   zeiten: MeetingTimes
   /** Der Kalendertag, an dem gefragt wird — was davor liegt, ist vorbei. */
   heute: string
@@ -69,6 +72,7 @@ export type TauschFehler =
   /** Den Dienst übernimmt eine Gruppe (Reinigung). */
   | 'not-offered'
   | 'meeting-cancelled'
+  /** Einer der beiden weiß noch nichts von seinem Platz. */
   | 'not-published'
   | 'past'
   | 'not-qualified'
@@ -147,7 +151,7 @@ export function tauschPruefen(lage: Lage, gibtAb: string, nimmt: string, fragend
   if (istAusgefallenFuer(wa.data.dev, ta.tab) || istAusgefallenFuer(wb.data.dev, tb.tab)) {
     return { ok: false, fehler: 'meeting-cancelled' }
   }
-  if (!lage.gesendet.has(ta.woche) || !lage.gesendet.has(tb.woche)) return { ok: false, fehler: 'not-published' }
+  if (!lage.weiss(gibtAb, ich) || !lage.weiss(nimmt, partner)) return { ok: false, fehler: 'not-published' }
   const tagA = tagDerZusammenkunft(wa, ta.tab, lage.zeiten)
   const tagB = tagDerZusammenkunft(wb, tb.tab, lage.zeiten)
   // Eine Woche ohne lesbaren Montag hat keinen Tag, an dem getauscht würde.

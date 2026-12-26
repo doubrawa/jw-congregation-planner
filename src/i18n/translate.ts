@@ -16,10 +16,20 @@
  */
 
 import type { Lang } from '../data/types'
+import { alsOrt } from '../../supabase/functions/_shared/i18n/freitext.ts'
 import { makeTr as makeTrShared } from '../../supabase/functions/_shared/i18n/translate.ts'
 
 export { bibelbuecherGeladen, bibelbuecherLaden, ohneMarken, spanneOhneNull } from '../../supabase/functions/_shared/i18n/translate.ts'
-export { alsFreitext } from '../../supabase/functions/_shared/i18n/freitext.ts'
+export { alsFreitext, alsOrt } from '../../supabase/functions/_shared/i18n/freitext.ts'
+
+/**
+ * **Ein Ort zum Anzeigen**: in den Worten der Versammlung, nur der vorgegebene
+ * „Königreichssaal" übersetzt (`alsOrt`). Er ist frei und darf fehlen — auch
+ * einer aus Leerzeichen gilt als keiner und kommt leer zurück.
+ */
+export function ortText(ort: string, tu: (text: string) => string): string {
+  return tu(alsOrt(ort)).trim()
+}
 
 /** Übersetzer für eine App-Sprache; `de` liefert die Identität. */
 export function makeTr(code: Lang): (s: string) => string {

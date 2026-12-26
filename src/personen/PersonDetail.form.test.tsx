@@ -15,6 +15,7 @@ import { emptyQualifications, serviceQualKey } from '../data/helpers'
 import { dict, ROLE_KEY } from '../i18n/ui'
 import { fill } from '../i18n/useT'
 import type { Group, Member, Person, Service } from '../data/types'
+import { PersonBearbeitenBlatt } from './PersonBearbeitenBlatt'
 import { PersonDetail } from './PersonDetail'
 
 /**
@@ -196,6 +197,40 @@ describe('Person bearbeiten: der Name', () => {
     const { container, dispatch } = zeige(person())
     fireEvent.click(knopf(bearbeiten(container), t.fertig))
     expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  /** Das Blatt allein, damit sich die Person darunter ändern lässt — wie nach einem Nachladen. */
+  function offenBeimNachladen() {
+    const dispatch = vi.fn()
+    function Buehne({ p }: { p: Person }) {
+      const state: AppState = { ...demoZustand(), persons: [p, BRAND, COHN], groups: GRUPPEN, weeks: [] }
+      const store = useStaticStore(state)
+      return (
+        <AppDispatchContext.Provider value={dispatch}>
+          <AppStoreContext.Provider value={store}>
+            <AppStateContext.Provider value={state}>
+              <PersonBearbeitenBlatt person={p} onClose={() => {}} />
+            </AppStateContext.Provider>
+          </AppStoreContext.Provider>
+        </AppDispatchContext.Provider>
+      )
+    }
+    const r = render(<Buehne p={person()} />)
+    r.rerender(<Buehne p={person({ ln: 'Neumann' })} />)
+    return { dispatch, b: blatt(t.personBearbeiten)! }
+  }
+
+  it('benennt inzwischen ein anderer um, schreibt das unberührte Blatt den alten Namen nicht zurück', () => {
+    const { dispatch, b } = offenBeimNachladen()
+    fireEvent.click(knopf(b, t.fertig))
+    expect(patches(dispatch)).toEqual([])
+  })
+
+  it('… und wer nur den Vornamen ändert, lässt den neuen Nachnamen stehen', () => {
+    const { dispatch, b } = offenBeimNachladen()
+    fireEvent.change(feld(b, 'pers-fn'), { target: { value: 'Andreas' } })
+    fireEvent.click(knopf(b, t.fertig))
+    expect(patches(dispatch)).toEqual([{ fn: 'Andreas', ln: 'Neumann' }])
   })
 
   it('verschwindet das Blatt, ohne dass es jemand schließt, gilt der Name trotzdem', () => {

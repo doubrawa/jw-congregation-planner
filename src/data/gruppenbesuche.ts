@@ -190,6 +190,36 @@ export function besuchStand(besuch: Gruppenbesuch, lage: BesuchsLage, heute = ne
 }
 
 /**
+ * **Ist die Woche für diese Gruppe schon gewesen?** Dann lässt sich dort kein
+ * Besuch mehr anlegen oder hinverlegen: Er stünde sofort als „vorbei" da, ohne
+ * Weg, ihn wieder zu entfernen.
+ */
+export function besuchGewesen(woche: string, grp: string, lage: BesuchsLage, heute = new Date()): boolean {
+  return besuchStand({ id: '', woche, grp, pid: null }, lage, heute).art === 'vorbei'
+}
+
+/**
+ * Die Woche, die statt einer gewesenen vorgeschlagen wird: die erste danach, in
+ * der sich die Gruppe noch trifft und noch nicht besucht wird — findet sich
+ * keine, die nächste.
+ */
+export function naechsteBesuchsWoche(
+  wochen: readonly string[],
+  nach: string,
+  grp: string,
+  besuche: readonly Gruppenbesuch[],
+  lage: BesuchsLage,
+  heute = new Date(),
+): string {
+  const passt = (woche: string): boolean => {
+    if (woche <= nach || besuche.some((b) => b.woche === woche && b.grp === grp)) return false
+    const stand = besuchStand({ id: '', woche, grp, pid: null }, lage, heute)
+    return stand.art !== 'vorbei' && stand.treffpunkte.length > 0
+  }
+  return wochen.find(passt) ?? montagNach(nach, 1)
+}
+
+/**
  * Steht bei diesem Besuch etwas zu klären? Vergangenes nicht mehr, und ein
  * vorgemerkter Besuch nur, wenn schon jetzt feststeht, dass er nicht aufgeht
  * (kein Treffpunkt, Besucher abwesend oder gelöscht).

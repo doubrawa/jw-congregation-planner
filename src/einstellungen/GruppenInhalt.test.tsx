@@ -15,6 +15,7 @@ import type { Group, Person } from '../data/types'
 import { dict } from '../i18n/ui'
 import { GruppenInhalt } from './GruppenInhalt'
 import { zahlBinden } from '../i18n/zahl-binden'
+import { ziffernDerSprache } from '../i18n/anzeige-ziffern'
 
 /**
  * **Gruppen** (T121, Phase 6c-3, Entwürfe `GGruppenStandorte`, `GGruppe`,
@@ -122,6 +123,14 @@ describe('Die Liste', () => {
     expect([...zeile.querySelectorAll(':scope > span')].map((s) => s.textContent)).toEqual([
       'Gruppe 1', 'Anton Alt', 'Carlo Cohn', '1',
     ])
+  })
+})
+
+describe('Die Tabelle in Persisch', () => {
+  it('zählt die Personen in den Ziffern der Sprache', () => {
+    const { container } = zeige({ lang: 'fa', persons: [{ ...AELTESTER, grp: 'g1' }, BRUDER] }, true)
+    const zeile = container.querySelector('.gruppen-tabelle .einst-tabelle-zeile')!
+    expect([...zeile.querySelectorAll(':scope > span')].at(-1)?.textContent).toBe(ziffernDerSprache('1', 'fa'))
   })
 })
 
@@ -368,19 +377,21 @@ describe('Gruppe entfernen', () => {
       gruppenbesuche: [{ id: 'b1', woche: '2026-11-09', grp: 'g1', pid: 'p-ae' }],
       planEintraege: [{ id: 'e1', planId: 'p1', datum: '2026-11-02', grp: 'g1' }],
     })
-    expect(folgen()).toEqual([t.gruppeDelMitglieder, t.gruppeDelTreffpunkte, t.gruppeDelBesuche, t.gruppeDelPlaene])
+    expect(folgen()).toEqual([
+      t.gruppeDelMitglieder, t.gruppeDelTreffpunkte, t.gruppeDelReinigung, t.gruppeDelBesuche, t.gruppeDelPlaene,
+    ])
   })
 
   it('auch ein nur für eine Woche angelegter Treffpunkt der Gruppe wird genannt', () => {
     // Kein Grundplan, nur ein einmaliger Treffpunkt — er geht beim Entfernen
     // ebenso mit (`fsGruppeEntfernen`), also muss das Blatt ihn nennen.
     const einmalig = { id: 'x1', ruleId: null, manual: true, grp: 'g1', wd: 5, time: '09:00', place: 'Saal', leader: '' }
-    oeffne({ fsWeeks: [[], [einmalig]] })
+    oeffne({ fsWeeks: [[], [einmalig]], weeks: [] })
     expect(folgen()).toEqual([t.gruppeDelTreffpunkte])
   })
 
-  it('eine leere Gruppe ohne Treffpunkte: keine erfundenen Folgen', () => {
-    oeffne()
+  it('eine leere Gruppe ohne Treffpunkte und Reinigung: keine erfundenen Folgen', () => {
+    oeffne({ weeks: [] })
     expect(blatt().querySelector('.blatt-folgen')).toBeNull()
   })
 
@@ -388,6 +399,7 @@ describe('Gruppe entfernen', () => {
     oeffne({
       groups: [GRUPPE_1, { id: 'g2', name: 'Gruppe 2', overseerId: null, assistantId: null }],
       persons: [{ ...BRUDER, grp: 'g2' }],
+      weeks: [],
     })
     expect(blatt().querySelector('.blatt-folgen')).toBeNull()
   })

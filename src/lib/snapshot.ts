@@ -29,18 +29,19 @@
  *    Netz war, dem nützt ein Stand von damals ohnehin nichts — er sieht dann
  *    den Fehlerbildschirm mit „Neu laden" statt eines Programms, das nicht mehr
  *    gilt.
- *  - **Der Abwesenheitsgrund, die Planer-Notizen und die Einschränkungen
- *    bleiben draußen.** Sie sagen Persönliches über jemanden („Reha",
- *    „Schichtdienst", nie zusammen mit einer anderen Person) — also das, was am
- *    wenigsten hier liegen sollte, und zugleich das, was offline niemand
- *    braucht: Planen geht offline nicht.
+ *  - **Der Abwesenheitsgrund, die Planer-Notizen, die Einschränkungen und die
+ *    Nachricht zu einer Absage bleiben draußen.** Sie sagen Persönliches über
+ *    jemanden („Reha", „Schichtdienst", „bin im Krankenhaus", nie zusammen mit
+ *    einer anderen Person) — also das, was am wenigsten hier liegen sollte, und
+ *    zugleich das, was offline niemand braucht: Planen geht offline nicht.
  *
  * Verschlüsselung löst das ausdrücklich **nicht** — der Schlüssel müsste auf
  * demselben Gerät liegen und wäre genauso lesbar.
  */
 
 import type { HydratePayload } from '../app/context'
-import type { Absence } from '../data/types'
+import { bisEndeFreitext } from '../../supabase/functions/_shared/i18n/freitext.ts'
+import type { Absence, Notification } from '../data/types'
 
 const KEY = 'snapshot'
 /**
@@ -73,9 +74,14 @@ interface Envelope {
   payload: HydratePayload
 }
 
+/** Die Mitteilung einer Absage ohne das, was der Absagende dazugeschrieben hat: „Aufgabe — Name". */
+function ohneNachricht(n: Notification): Notification {
+  return n.type === 'verhindert' ? { ...n, text: bisEndeFreitext(n.text, ' — ') } : n
+}
+
 /**
- * Die Aufnahme ohne die Abwesenheitsgründe, die Planer-Notizen und die
- * Einschränkungen (S6).
+ * Die Aufnahme ohne die Abwesenheitsgründe, die Planer-Notizen, die
+ * Einschränkungen und die Nachrichten zu Absagen (S6).
  *
  * Kopiert, statt zu ändern: Dieselbe Nutzlast geht gleich danach in den
  * Zustand (`hydrate` in hydrate.ts) — dort **mit** allem, denn dort ist sie
@@ -87,9 +93,9 @@ interface Envelope {
  */
 function ohneVertrauliches(payload: HydratePayload): HydratePayload {
   const { planerNotizen: _notizen, einschraenkungen: _einschraenkungen, ...rest } = payload
-  if (!payload.absences.some((a) => a.reason)) return rest
+  const notifications = payload.notifications.map(ohneNachricht)
   const absences: Absence[] = payload.absences.map((a) => (a.reason ? { ...a, reason: '' } : a))
-  return { ...rest, absences }
+  return { ...rest, notifications, absences }
 }
 
 /** Momentaufnahme sichern. Fehler (privater Modus, Speicher voll) sind egal. */

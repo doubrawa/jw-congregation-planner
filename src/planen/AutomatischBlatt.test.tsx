@@ -1,6 +1,7 @@
 /** @vitest-environment happy-dom */
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render } from '@testing-library/react'
+import { reducer } from '../app/reducer'
 import {
   AppDispatchContext,
   AppStateContext,
@@ -42,6 +43,14 @@ const programm = (besetzt: boolean): Section[] => [
     ],
   },
 ]
+
+// „Ganze Woche" meint, was noch kommt — die Uhr steht vor der Woche der Probe.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-09-01T10:00:00') })
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 function woche(over: Partial<Week> = {}): Week {
   return {
@@ -200,5 +209,37 @@ describe('Das Blatt hat eine Handlung', () => {
     zeige()
     const woerter = [...blatt().querySelectorAll('button')].map((b) => b.textContent ?? '')
     expect(woerter.some((w) => /leer/i.test(w))).toBe(false)
+  })
+})
+
+describe('Gewesene Tage der laufenden Woche', () => {
+  // Donnerstag: Der Dienstag ist vorbei, der Sonntag kommt noch.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-09-10T10:00:00') })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const helfer = (w: Week, tab: 'mid' | 'we') => (w[tab].helpers.mik ?? []).filter((p) => p.name).length
+  const zuteilen = (umfang: 'tag' | 'woche') => {
+    const state: AppState = { ...demoZustand(), dataStatus: 'ready', admin: true, services: DIENSTE, weeks: [woche()], week: 0, tab: 'mid' }
+    return reducer(state, { type: 'autoAssign', scope: 'helpers', umfang }).weeks[0]!
+  }
+
+  it('lässt „Ganze Woche" sie aus — der kommende Tag wird besetzt', () => {
+    const nachher = zuteilen('woche')
+    expect(helfer(nachher, 'mid')).toBe(0)
+    expect(helfer(nachher, 'we')).toBe(2)
+  })
+
+  it('wer den gewesenen Tag selbst wählt, trägt ihn nach', () => {
+    expect(helfer(zuteilen('tag'), 'mid')).toBe(2)
+  })
+
+  it('zählt das Blatt für die ganze Woche nur, was der Knopf tut', () => {
+    zeige()
+    fireEvent.click(knopf(t.ganzeWoche))
+    expect(stand()).toEqual([zahlBinden('Besetzung: 0/2'), zahlBinden('Besetzung: 1/2')])
   })
 })

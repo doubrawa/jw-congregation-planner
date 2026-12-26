@@ -2,9 +2,11 @@ import { schluesselTeile } from '../../supabase/functions/_shared/aufgaben-schlu
 import { diensteDerSprache } from '../app/useDienste'
 import { treffpunktAuswahl } from '../components/treffpunkt-beschriftung'
 import type { AbsenceSet } from '../data/absence'
-import { MEETING_TABS, personCompare } from '../data/helpers'
+import { idAufloeser, MEETING_TABS, personCompare } from '../data/helpers'
 import { platzAuswahl } from '../data/offene-plaetze'
 import { passtAufPlatz } from '../data/planung/eignung'
+import { folgtAuswahlDemVorsitz, nachFesterRegel } from '../data/planung/vorsitz'
+import { eingeteilte } from '../data/planung/waehler'
 import { wochenIndex } from '../data/planung/schluessel'
 import { slotValue } from '../data/planung/zuteilen'
 import type { Person, SlotSelection } from '../data/types'
@@ -78,13 +80,20 @@ function gruende(
   i18n: Pick<I18n, 't' | 'tu'>,
 ): Pick<OffenGeblieben, 'uebergangen' | 'schonDran' | 'niemand'> {
   const umstaende = umstaendeAmPlatz(state, sel, abwesend, i18n)
+  const meeting = sel.kind === 'fs' ? undefined : state.weeks[sel.wi]?.[sel.tab]
+  // Was dem Vorsitz folgt, bekommt nur der Vorsitzende: Nach den anderen ist
+  // hier nicht gefragt.
+  const folgt = meeting !== undefined && folgtAuswahlDemVorsitz(meeting, sel)
+  // Auch wer eine Aufgabe hat, die das Blatt nicht als Doppel nennt (was dem
+  // Vorsitz folgt), ist schon dran — die Automatik nimmt ihn nicht.
+  const vergeben = meeting && !folgt ? eingeteilte(meeting, idAufloeser(state.persons)) : new Set<string>()
   const alle = state.persons
-    .filter(passtAufPlatz(state, sel))
+    .filter(folgt ? nachFesterRegel(meeting, sel) : passtAufPlatz(state, sel))
     .sort((a, b) => personCompare(a, b, state.lang))
     .map((person) => ({ person, umstaende: umstaende(person) }))
   return {
     uebergangen: [...alle.filter((k) => istEingeschraenkt(k.umstaende)), ...alle.filter((k) => k.umstaende.absent)],
-    schonDran: alle.filter((k) => !k.umstaende.absent && k.umstaende.today.length > 0).length,
+    schonDran: alle.filter((k) => !k.umstaende.absent && (k.umstaende.today.length > 0 || vergeben.has(k.person.id))).length,
     niemand: alle.length === 0,
   }
 }

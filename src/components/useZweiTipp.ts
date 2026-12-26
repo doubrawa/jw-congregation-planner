@@ -14,7 +14,8 @@ export const ZWEI_TIPP_SPERRE_MS = 400
  * Zwei-Tipp-Bestätigung für einen zerstörenden Knopf: Der erste Tipp bewaffnet
  * ihn (er nennt dann die Folge), erst der zweite führt aus. Ein zweiter Tipp
  * innerhalb von `ZWEI_TIPP_SPERRE_MS` zählt nicht; der Knopf bleibt dann
- * geschärft.
+ * geschärft. Auch die Wiederholung einer gehaltenen Enter-Taste zählt nicht:
+ * Sie löst im Browser weitere Klicks aus und käme nach der Sperre durch.
  *
  * Entschärft wird er, sobald der Fokus ihn verlässt **oder jemand daneben
  * tippt**. Das Tippen daneben braucht es eigens: Safari am iPhone gibt einem
@@ -36,6 +37,16 @@ export function useZweiTipp(ausfuehren: () => void): {
   // wenn jemand die Uhr stellt (die Entwicklerseite tut das, `uhrStellen`).
   const geschaerftUm = useRef(0)
   const knopf = useRef<HTMLElement | null>(null)
+
+  // Am Dokument statt als `onKeyDown` am Knopf: So gilt es für jeden, der den
+  // Haken benutzt.
+  useEffect(() => {
+    const wiederholt = (e: KeyboardEvent) => {
+      if (e.repeat && e.key === 'Enter' && knopf.current?.contains(e.target as Node)) e.preventDefault()
+    }
+    document.addEventListener('keydown', wiederholt, true)
+    return () => document.removeEventListener('keydown', wiederholt, true)
+  }, [])
 
   useEffect(() => {
     if (!armed) return

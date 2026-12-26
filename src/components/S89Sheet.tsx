@@ -2,7 +2,7 @@ import { useAppDispatch } from '../app/context'
 import { Zeichen } from '../bausteine/Zeichen'
 import { S89Druck } from '../druck/S89Druck'
 import { useDruckBogen } from '../druck/useDruckBogen'
-import { useT } from '../i18n/useT'
+import { aufgabenTp, useT } from '../i18n/useT'
 import type { S89Payload } from '../data/types'
 import { S89Karte } from './S89Karte'
 import { Sheet } from './Sheet'
@@ -19,7 +19,8 @@ import { TABLET_BREITE, useMedia } from './useMedia'
  */
 export function S89Sheet({ payload }: { payload: S89Payload }) {
   const dispatch = useAppDispatch()
-  const { t, tp } = useT()
+  const i18n = useT()
+  const { t } = i18n
   const breit = useMedia(TABLET_BREITE)
   const { drucken, bogen } = useDruckBogen()
   return (
@@ -36,7 +37,7 @@ export function S89Sheet({ payload }: { payload: S89Payload }) {
           <button
             type="button"
             className="verweis-leise s89-drucken"
-            onClick={() => drucken(<S89Druck zettel={[payload]} datum={tp(payload.date)} />)}
+            onClick={() => drucken(<S89Druck zettel={[payload]} datum={aufgabenTp(payload, i18n)(payload.date)} />)}
           >
             <Zeichen name="drucken" />
             {t.s89DieserZettel}

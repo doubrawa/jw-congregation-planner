@@ -5,7 +5,8 @@
  * (Zustand vor/nach der Aktion) ausgewertet.
  */
 
-import { fsTaskKeyWoche } from '../data/fs'
+import { fsTaskKeyWoche, fsVerwaisteZusagen } from '../data/fs'
+import { gewechseltePlaetze, leitetTreffpunkt, stehtImProgramm } from '../data/inhaberwechsel'
 import { entzogeneAller, type EntzogeneZuteilung } from '../data/plan-versand'
 import { schluesselTeile } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
 import { geaenderteFelder } from '../../supabase/functions/_shared/gleicher-inhalt.ts'
@@ -57,7 +58,7 @@ import { personenPaar } from '../data/einschraenkungen'
 import { helperKeyParts } from '../data/planung/schluessel'
 import { supabase } from '../lib/supabase'
 import { mitverfolgen } from '../lib/schreiben-unterwegs'
-import type { FsInstance, Person, Trolley, WannRegel, Week } from '../data/types'
+import type { FsInstance, Person, Service, Trolley, WannRegel, Week, WeitererPlan } from '../data/types'
 import { type AppAction, type AppState, OHNE_ENTZUG } from './context'
 import { kontoGehtMit } from './eigene-person'
 
@@ -79,7 +80,8 @@ interface DebouncedWriter<K, V> {
    */
   sofort: (key: K, value: V) => void
   cancel: (key: K) => void
-  flush: () => void
+  /** Alles Wartende schreiben. `true`: Es wartete etwas. */
+  flush: () => boolean
   /** Alles Wartende fallen lassen, ohne zu schreiben (`hydrate`). */
   verwerfen: () => void
   /** Wartet für diesen Schlüssel eine Fassung auf das gebündelte Schreiben? */
@@ -104,9 +106,12 @@ const ALLE_SCHREIBER: Array<Pick<DebouncedWriter<unknown, unknown>, 'flush' | 'v
  * Handy einen Namen tippt und gleich in eine andere App wechselt, dessen
  * Änderung wartete sonst auf einen Zeitgeber, den das System im Hintergrund
  * anhält — und mit der App beendet.
+ *
+ * `true`: Es wartete etwas und ist jetzt unterwegs.
  */
-export function ausstehendesSchreiben(): void {
-  for (const schreiber of ALLE_SCHREIBER) schreiber.flush()
+export function ausstehendesSchreiben(): boolean {
+  // Jeder Schreiber kommt dran — `some` hielte beim ersten an, der etwas hat.
+  return ALLE_SCHREIBER.map((schreiber) => schreiber.flush()).includes(true)
 }
 
 /**
@@ -117,8 +122,9 @@ export function ausstehendesSchreiben(): void {
  * oder etwas, das der Bildschirm nicht mehr zeigt. So steht da, was
  * gespeichert ist; was dabei verloren geht, sieht man.
  *
- * Wartendes gibt es dabei nur, wenn während des Ladens getippt wurde — was
- * vorher wartete, schickt `loadAndHydrate` vorab hinaus.
+ * Wartendes gibt es dabei kaum: Was vor dem Laden und bis zu seiner Antwort
+ * getippt wurde, schickt `loadAndHydrate` vorab hinaus, solange noch der Stand
+ * gilt, auf dem es beruht.
  */
 function wartendesVerwerfen(): void {
   for (const schreiber of ALLE_SCHREIBER) schreiber.verwerfen()
@@ -182,8 +188,10 @@ function createDebouncedWriter<K, V>(
     },
     flush() {
       anhalten()
+      const etwas = pending.size > 0
       for (const [key, value] of pending) write(key, value)
       pending.clear()
+      return etwas
     },
     verwerfen() {
       anhalten()
@@ -212,11 +220,23 @@ function createDebouncedWriter<K, V>(
  *
  * Deshalb wird es je Woche vorgemerkt (`nachDemSchreiben`), bevor sie
  * geschrieben wird; der Bündler gibt es ihrem Schreiben mit
- * (`mitVorgemerktem`). Gelungen: ausführen. Sonst fällt es weg — das
- * Nachladen nach dem Konflikt bringt den Stand, zu dem das passt.
+ * (`mitVorgemerktem`). Gelungen: ausführen. Gescheitert: Es bleibt für das
+ * nächste Schreiben derselben Woche liegen, denn der Bildschirm behält die
+ * Änderung, und jenes nimmt sie mit — auch eines, das schon eingereiht war, als
+ * dieses scheiterte. Neu geladen (nach einem Konflikt etwa): Es fällt weg — dann
+ * gilt der geladene Stand.
  */
-type Danach = (geschrieben: boolean) => void
+type Ausgang = 'geschrieben' | 'gescheitert' | 'verworfen'
+type Danach = (ausgang: Ausgang) => void
 type WochenTabelle = 'woche' | 'treffpunkte'
+const WOCHEN_TABELLEN: readonly WochenTabelle[] = ['woche', 'treffpunkte']
+
+/**
+ * Wie oft der Bestand ersetzt wurde (`hydrate`). Scheitert ein Schreiben, das
+ * noch aus dem Stand davor kam, bleibt von ihm nichts liegen: Was es ändern
+ * wollte, steht nicht mehr auf dem Bildschirm.
+ */
+let ersetzt = 0
 
 const vorgemerkt: Record<WochenTabelle, Map<string, Danach[]>> = { woche: new Map(), treffpunkte: new Map() }
 /** Was in diesem `persist`-Aufruf vorgemerkt wurde (`liegenGebliebenesAusfuehren`). */
@@ -236,15 +256,24 @@ function vorgemerktes(tabelle: WochenTabelle, woche: string): Danach[] {
   return liste
 }
 
-/** Was vorgemerkt war, an dieses Schreiben hängen. */
-function mitVorgemerktem(tabelle: WochenTabelle, woche: string, schreiben: Promise<boolean>): void {
+/**
+ * Was vorgemerkt war, an dieses Schreiben hängen — und gelingt es, auch, was
+ * ein früheres liegen ließ (`liegendesMelden`). `stehtDa` fragt die Fassung,
+ * die hier geschrieben wird.
+ */
+function mitVorgemerktem(
+  tabelle: WochenTabelle,
+  woche: string,
+  schreiben: Promise<boolean>,
+  stehtDa: (z: EntzogeneZuteilung) => boolean,
+): void {
   const danach = vorgemerktes(tabelle, woche)
-  if (danach.length === 0) return
   // Unterwegs, bis auch das Vorgemerkte losgegangen ist: Wer auf das Schreiben
   // wartet (Nachladen, Abmelden), wartet sonst nur auf die Woche.
   mitverfolgen(
     Promise.resolve(schreiben).then((geschrieben) => {
-      for (const f of danach) f(geschrieben === true)
+      for (const f of danach) f(geschrieben === true ? 'geschrieben' : 'gescheitert')
+      if (geschrieben === true) liegendesMelden(tabelle, woche, stehtDa)
     }),
   )
 }
@@ -281,31 +310,40 @@ function verfallenVormerken(congId: string, tabelle: WochenTabelle, woche: strin
 }
 
 /**
+ * Verfallene Zusagen, deren Woche sich nicht schreiben ließ — bis ein späteres
+ * Schreiben sie beim Losgehen mitnimmt. Getrennt von `verfallenJeWoche`: Dort
+ * steht, was zu einer Änderung gehört, die noch wartet; ein früheres Schreiben
+ * löschte sonst die Zusage dessen, der in seiner Fassung noch auf dem Platz ist.
+ */
+const zusagenLiegen: Record<WochenTabelle, Map<string, readonly string[]>> = { woche: new Map(), treffpunkte: new Map() }
+
+/**
  * **Eine Woche schreiben und mit ihr, was an ihr verfallen ist.** Geht das
  * Schreiben nicht durch, bleibt es für das nächste Schreiben derselben Woche
- * liegen — sonst nähme jenes den neuen Inhaber ohne sie mit, und er erbte die
- * Zusage des Alten. Lädt die App danach neu (ein Konflikt), fällt es mit allem
- * übrigen Wartenden weg (`wartendesVerwerfen`): Dann gilt der geladene Stand.
+ * liegen (`zusagenLiegen`) — sonst nähme jenes den neuen Inhaber ohne sie mit,
+ * und er erbte die Zusage des Alten. Lädt die App danach neu (ein Konflikt),
+ * fällt es mit allem übrigen Wartenden weg (`wartendesVerwerfen`): Dann gilt
+ * der geladene Stand.
  */
 function mitVerfallenen(
-  congId: string,
   tabelle: WochenTabelle,
   woche: string,
-  schreiben: (verfallen: readonly string[]) => Promise<boolean>,
+  schreiben: (verfallen: () => readonly string[]) => Promise<boolean>,
 ): Promise<boolean> {
-  const eintrag = verfallenJeWoche[tabelle].get(woche)
-  verfallenJeWoche[tabelle].delete(woche)
-  const verfallen = eintrag ? [...eintrag.keys] : []
-  const ergebnis = schreiben(verfallen)
-  if (verfallen.length > 0) {
-    void Promise.resolve(ergebnis).then((geschrieben) => {
-      if (geschrieben !== true) verfallenSammeln(congId, tabelle, woche, verfallen)
-    })
-  }
+  let mit: readonly string[] = verfallenNehmen(tabelle, woche)
+  const stand = ersetzt
+  const ergebnis = schreiben(() => {
+    mit = [...new Set([...(zusagenLiegen[tabelle].get(woche) ?? []), ...mit])]
+    zusagenLiegen[tabelle].delete(woche)
+    return mit
+  })
+  void Promise.resolve(ergebnis).then((geschrieben) => {
+    if (geschrieben !== true && mit.length > 0 && stand === ersetzt) zusagenLiegen[tabelle].set(woche, mit)
+  })
   return ergebnis
 }
 
-/** Was für diese Woche verfallen ist, ohne Schreiben — für sich gelöscht (`liegenGebliebenesAusfuehren`). */
+/** Was für diese Woche verfallen ist, herausnehmen. */
 function verfallenNehmen(tabelle: WochenTabelle, woche: string): string[] {
   const eintrag = verfallenJeWoche[tabelle].get(woche)
   verfallenJeWoche[tabelle].delete(woche)
@@ -327,10 +365,39 @@ function zusagenMitDerWoche(congId: string, keys: readonly string[]): void {
 }
 
 /**
+ * Entzüge, deren Woche sich nicht schreiben ließ (kein Netz) — je Woche, bis
+ * ein späteres Schreiben gelingt (`liegendesMelden`).
+ */
+const entzugLiegt: Record<WochenTabelle, Map<string, EntzogeneZuteilung[]>> = { woche: new Map(), treffpunkte: new Map() }
+
+function entzugLiegenLassen(tabelle: WochenTabelle, woche: string, liste: readonly EntzogeneZuteilung[]): void {
+  if (liste.length > 0) entzugLiegt[tabelle].set(woche, [...(entzugLiegt[tabelle].get(woche) ?? []), ...liste])
+}
+
+/**
+ * **Die Woche steht: Was frühere Versuche zu melden ließen, ist jetzt fällig.**
+ * Sie trägt den Neuen, also erfährt es auch, wer den Platz verlor. Sonst
+ * bereitete er weiter etwas vor, das ihm nicht mehr gehört — „Plan senden"
+ * holte es nicht nach, es meldet nur neue Zuteilungen.
+ *
+ * Steht in der geschriebenen Fassung wieder er auf dem Platz, wartet die Meldung
+ * weiter: Geht der Platz doch noch an jemand anderen, ist sie fällig.
+ */
+function liegendesMelden(tabelle: WochenTabelle, woche: string, stehtDa: (z: EntzogeneZuteilung) => boolean): void {
+  const liste = entzugLiegt[tabelle].get(woche)
+  if (!liste) return
+  entzugLiegt[tabelle].delete(woche)
+  entzugLiegenLassen(tabelle, woche, liste.filter(stehtDa))
+  const faellig = liste.filter((z) => !stehtDa(z))
+  if (faellig.length > 0) sendPlanEntzug(faellig)
+}
+
+/**
  * **„Zurückgezogen" nach dem Schreiben — und weiter in einem Aufruf.** Je Woche
  * vorgemerkt, gesammelt, und hinaus geht, was zu geschriebenen Wochen gehört,
- * sobald jede Woche Bescheid gegeben hat. Warum einer und nicht einer je
- * Woche, steht unten in `persist` („Erst sammeln, dann einmal schicken").
+ * sobald jede Woche Bescheid gegeben hat; der Rest bleibt liegen
+ * (`entzugLiegt`). Warum einer und nicht einer je Woche, steht unten in
+ * `persist` („Erst sammeln, dann einmal schicken").
  */
 function entzugNachDemSchreiben(entzogen: readonly EntzogeneZuteilung[]): void {
   if (entzogen.length === 0) return
@@ -348,12 +415,14 @@ function entzugNachDemSchreiben(entzogen: readonly EntzogeneZuteilung[]): void {
     jeWoche.set(k, gruppe)
   }
   let offen = jeWoche.size
+  const stand = ersetzt
   const fertig = (): void => {
     if (offen === 0 && gelungen.length > 0) sendPlanEntzug(gelungen)
   }
   for (const { tabelle, woche, liste } of jeWoche.values()) {
-    nachDemSchreiben(tabelle, woche, (geschrieben) => {
-      if (geschrieben) gelungen.push(...liste)
+    nachDemSchreiben(tabelle, woche, (ausgang) => {
+      if (ausgang === 'geschrieben') gelungen.push(...liste)
+      else if (ausgang === 'gescheitert' && stand === ersetzt) entzugLiegenLassen(tabelle, woche, liste)
       offen--
       fertig()
     })
@@ -363,11 +432,14 @@ function entzugNachDemSchreiben(entzogen: readonly EntzogeneZuteilung[]): void {
 
 /** Verworfen (`hydrate`): Was vorgemerkt war, geschieht nicht — die Sammler erfahren es. */
 function vorgemerktesVerwerfen(): void {
-  for (const tabelle of ['woche', 'treffpunkte'] as const) {
-    for (const liste of vorgemerkt[tabelle].values()) for (const f of liste) f(false)
+  ersetzt++
+  for (const tabelle of WOCHEN_TABELLEN) {
+    for (const liste of vorgemerkt[tabelle].values()) for (const f of liste) f('verworfen')
     vorgemerkt[tabelle].clear()
-    // Die Zusagen gehören zu Fassungen, die nicht mehr hinausgehen.
+    // Zusagen und Entzüge gehören zu Fassungen, die nicht mehr hinausgehen.
     verfallenJeWoche[tabelle].clear()
+    zusagenLiegen[tabelle].clear()
+    entzugLiegt[tabelle].clear()
   }
 }
 
@@ -402,8 +474,15 @@ const wannRegelSaves = createDebouncedWriter<string, { congId: string; regel: Wa
 )
 // Gebündelt wird je **Woche**, nicht je Index (T66): der Schlüssel ist ihre
 // Kennung, und der schiebt sich nicht, wenn sich die geladene Menge ändert.
-const weekSaves = createDebouncedWriter<string, { congId: string; week: Week }>(SAVE_DELAY, (woche, { congId, week }) =>
-  mitVorgemerktem('woche', woche, mitVerfallenen(congId, 'woche', woche, (verfallen) => saveWeek(congId, week, verfallen))),
+const weekSaves = createDebouncedWriter<string, { congId: string; week: Week; services: readonly Service[] }>(
+  SAVE_DELAY,
+  (woche, { congId, week, services }) =>
+    mitVorgemerktem(
+      'woche',
+      woche,
+      mitVerfallenen('woche', woche, (verfallen) => saveWeek(congId, week, verfallen)),
+      (z) => stehtImProgramm(week, services, z),
+    ),
 )
 // Nur die geänderten Felder (`geaenderteFelder`) — gesammelt über die
 // Tastenanschläge, die neueste Fassung je Feld.
@@ -443,7 +522,8 @@ const fsWeekSaves = createDebouncedWriter<string, { congId: string; insts: FsIns
     mitVorgemerktem(
       'treffpunkte',
       woche,
-      mitVerfallenen(congId, 'treffpunkte', woche, (verfallen) => saveFsWeek(congId, woche, insts, verfallen)),
+      mitVerfallenen('treffpunkte', woche, (verfallen) => saveFsWeek(congId, woche, insts, verfallen)),
+      (z) => leitetTreffpunkt(woche, insts, z),
     ),
 )
 
@@ -464,7 +544,7 @@ function liegenGebliebenesAusfuehren(): void {
     // Verfallene Zusagen ohne Schreiben ihrer Woche: dann eben für sich.
     const verfallen = verfallenJeWoche[tabelle].get(woche)
     if (verfallen) deleteConfirmationRows(verfallen.congId, verfallenNehmen(tabelle, woche))
-    for (const f of vorgemerktes(tabelle, woche)) f(true)
+    for (const f of vorgemerktes(tabelle, woche)) f('geschrieben')
   }
 }
 /*
@@ -487,6 +567,12 @@ interface ZeilenBuendel<T extends { id: string }> {
   zeilen: T[]
   /** Kennungen der entfernten Zeilen. */
   entfernt: string[]
+  /**
+   * Wie die geänderten Zeilen vor der ersten Änderung im Bündel aussahen — eine
+   * neue steht nicht darin. Daran misst das Schreiben, welche Spalten es
+   * betrifft (`saveFsRules`).
+   */
+  vorher: readonly T[]
 }
 
 /**
@@ -494,25 +580,32 @@ interface ZeilenBuendel<T extends { id: string }> {
  * Fassung, Löschungen sammeln sich — sonst verlöre „Regel A löschen, dann
  * Regel B löschen" das A. Was die neuere Änderung entfernt, geht nicht mehr
  * als Zeile mit (das Schreiben nach dem Löschen holte es zurück); was sie
- * wieder schreibt, nicht mehr als Löschung.
+ * wieder schreibt, nicht mehr als Löschung. Der Stand davor ist der älteste;
+ * eine im Bündel angelegte Zeile bleibt neu.
  */
 function zeilenSammeln<T extends { id: string }>(alt: ZeilenBuendel<T>, neu: ZeilenBuendel<T>): ZeilenBuendel<T> {
   const weg = new Set(neu.entfernt)
   const nachId = new Map(alt.zeilen.filter((z) => !weg.has(z.id)).map((z) => [z.id, z]))
+  const schonImBuendel = new Set(alt.zeilen.map((z) => z.id))
   for (const z of neu.zeilen) nachId.set(z.id, z)
   return {
     ...neu,
     zeilen: [...nachId.values()],
     entfernt: [...new Set([...alt.entfernt.filter((id) => !nachId.has(id)), ...neu.entfernt])],
+    vorher: [...alt.vorher, ...neu.vorher.filter((z) => !schonImBuendel.has(z.id))],
   }
 }
 
 type ZeilenSchreiber<T extends { id: string }> = DebouncedWriter<'zeilen', ZeilenBuendel<T>>
 
 function zeilenSchreiber<T extends { id: string }>(
-  speichern: (congId: string, zeilen: T[], entfernt: string[]) => void,
+  speichern: (congId: string, zeilen: T[], entfernt: string[], vorher: readonly T[]) => void,
 ): ZeilenSchreiber<T> {
-  return createDebouncedWriter(SAVE_DELAY, (_key, { congId, zeilen, entfernt }) => speichern(congId, zeilen, entfernt), zeilenSammeln)
+  return createDebouncedWriter(
+    SAVE_DELAY,
+    (_key, { congId, zeilen, entfernt, vorher }) => speichern(congId, zeilen, entfernt, vorher),
+    zeilenSammeln,
+  )
 }
 
 const fsRuleSaves = zeilenSchreiber(saveFsRules)
@@ -522,7 +615,7 @@ const fsRuleSaves = zeilenSchreiber(saveFsRules)
 const trolleySaves = zeilenSchreiber<Trolley>((congId, zeilen) => {
   if (zeilen.length > 0) saveTrolleys(congId, zeilen)
 })
-const planSaves = zeilenSchreiber(savePlaene)
+const planSaves = zeilenSchreiber<WeitererPlan>((congId, zeilen, entfernt) => savePlaene(congId, zeilen, entfernt))
 
 /** Was sich zwischen zwei Ständen einer Tabelle geändert hat, ins Bündel — nichts, wenn nichts. */
 function zeilenPlanen<T extends { id: string }>(
@@ -533,7 +626,9 @@ function zeilenPlanen<T extends { id: string }>(
 ): void {
   if (vorher === nachher) return
   const { geaendert, entfernt } = zeilenAenderung(vorher, nachher)
-  if (geaendert.length || entfernt.length) schreiber.schedule('zeilen', { congId, zeilen: geaendert, entfernt })
+  if (!geaendert.length && !entfernt.length) return
+  const betroffen = new Set(geaendert.map((z) => z.id))
+  schreiber.schedule('zeilen', { congId, zeilen: geaendert, entfernt, vorher: vorher.filter((z) => betroffen.has(z.id)) })
 }
 
 /*
@@ -568,13 +663,13 @@ function zeilenPlanen<T extends { id: string }>(
  * ganze Persistenzschicht auf (siehe `geaenderteWochenSpeichern` darunter, das
  * dieselbe Prüfung schon länger macht). Hier fehlte sie nur.
  */
-function wocheSpeichern(congId: string, vorher: Week[], weeks: Week[], wi: number): void {
-  const week = weeks[wi]
-  if (!week || vorher[wi] === week) return
+function wocheSpeichern(congId: string, prev: AppState, next: AppState, wi: number): void {
+  const week = next.weeks[wi]
+  if (!week || prev.weeks[wi] === week) return
   // Über den Bündler, nicht an ihm vorbei: Wartet dort eine ältere Fassung
   // derselben Woche (eine Umbenennung, eine neue Zusammenkunftszeit), ginge
   // sie sonst hinter dieser hinaus und nähme sie zurück.
-  weekSaves.sofort(week.start, { congId, week })
+  weekSaves.sofort(week.start, { congId, week, services: next.services })
 }
 
 /**
@@ -601,17 +696,12 @@ function wocheSpeichern(congId: string, vorher: Week[], weeks: Week[], wi: numbe
  * aber nichts geht verloren. Die Frage **ob** geschrieben wird, hängt dagegen
  * an keiner Liste mehr.
  */
-function geaenderteWochenSpeichern(
-  congId: string,
-  vorher: Week[],
-  nachher: Week[],
-  gebuendelt: boolean,
-): void {
-  if (vorher === nachher) return
-  for (let wi = 0; wi < nachher.length; wi++) {
-    if (nachher[wi] === vorher[wi]) continue
-    if (gebuendelt) wochePlanen(congId, nachher, wi)
-    else wocheSpeichern(congId, vorher, nachher, wi)
+function geaenderteWochenSpeichern(congId: string, prev: AppState, next: AppState, gebuendelt: boolean): void {
+  if (prev.weeks === next.weeks) return
+  for (let wi = 0; wi < next.weeks.length; wi++) {
+    if (next.weeks[wi] === prev.weeks[wi]) continue
+    if (gebuendelt) wochePlanen(congId, next, wi)
+    else wocheSpeichern(congId, prev, next, wi)
   }
 }
 
@@ -678,7 +768,7 @@ const OHNE_WOCHENSCHREIBEN: readonly AppAction['type'][] = ['hydrate', 'takeSubs
  * die es schon gibt. `.order('position')` ist dann für zwei Zeilen
  * unentschieden: Die Liste kann beim nächsten Laden kippen, und mit ihr die
  * Reinigungs-Rotation, die über die Gruppenreihenfolge läuft
- * (`groups[weekIndex % groups.length]` in `autoAssignMeeting`).
+ * (`reinigungsBesetzung`).
  *
  * Geändert wird nebenbei: die Bereiche der Personen, wenn ein Dienst geht; das
  * Amt in der alten Gruppe, wenn jemand die Gruppe wechselt.
@@ -704,25 +794,24 @@ function zeilenstandIn<T>(liste: readonly T[], passt: (eintrag: T) => boolean): 
 }
 
 /** Wie `wocheSpeichern`, nur gebündelt — für Änderungen je Tastenanschlag. */
-function wochePlanen(congId: string, weeks: Week[], wi: number): void {
-  const week = weeks[wi]
-  if (week) weekSaves.schedule(week.start, { congId, week })
+function wochePlanen(congId: string, next: AppState, wi: number): void {
+  const week = next.weeks[wi]
+  if (week) weekSaves.schedule(week.start, { congId, week, services: next.services })
 }
 
 /**
  * Zusagen, die der Reducer bei dieser Aktion abgeräumt hat — die der
  * Zusammenkünfte als Liste, die der Treffpunkte je Woche (Kennung).
  *
- * **Abgelesen, nicht nachgerechnet.** Welche Zusage verfällt, entscheidet der
- * Reducer (`dropConfirmations`, `ohneVerwaisteTreffpunktZusagen`); hier gilt,
- * was im Zustand fehlt. Rechnete ein Zweig die Schlüssel ein zweites Mal nach
- * (`changedSlotKeys`), käme eine künftige Ausnahme im Reducer dort nie an;
- * abgelesen kommt sie von selbst in der Datenbank an.
+ * **Abgelesen:** Was der Reducer aus dem Zustand nahm (`dropConfirmations`,
+ * `ohneVerwaisteTreffpunktZusagen`), soll auch in der Datenbank fehlen — auch,
+ * wo er es aus einem anderen Grund nahm als einem Wechsel (ein gelöschter
+ * Punkt, ein neuer Termin). Es ist nur die eine Hälfte: Zusagen, die nach dem
+ * Laden eingingen, stehen gar nicht im Zustand. Die fragt `gewechselteZusagen`
+ * am Platz ab.
  *
- * Die Zusammenkunfts-Schlüssel gehen sofort hinaus (Block unter dem Switch).
- * Die Treffpunkt-Schlüssel gehen **erst mit dem Schreiben ihrer Woche**
- * (`geaenderteTreffpunktWochenSpeichern`): Fehlt die Woche, behält die
- * Datenbank den alten Leiter, also gehört ihm auch weiter seine Zusage.
+ * Beide gehen **mit dem Schreiben ihrer Woche** hinaus: Fehlt sie, behält die
+ * Datenbank den alten Inhaber, also gehört ihm auch weiter seine Zusage.
  *
  * Löschen dürfen Planer und Gruppenaufseher, die ihre Treffpunkte selbst
  * besetzen.
@@ -738,6 +827,21 @@ function verfalleneZusagen(prev: AppState, next: AppState): { meeting: string[];
     else fs.set(woche, [...(fs.get(woche) ?? []), key])
   }
   return { meeting, fs }
+}
+
+/**
+ * Die Plätze der Zusammenkünfte, die mit dieser Aktion den Inhaber gewechselt
+ * haben (`gewechseltePlaetze`): Ihre Zusagen verfallen, **auch wenn dieses
+ * Gerät keine kennt**. Für die Treffpunkte fragt dasselbe
+ * `geaenderteTreffpunktWochenSpeichern` (`fsVerwaisteZusagen`).
+ */
+function gewechselteZusagen(prev: AppState, next: AppState): string[] {
+  if (prev.weeks === next.weeks) return []
+  return next.weeks.flatMap((week, wi) => {
+    const davor = prev.weeks[wi]
+    // Mit den Diensten von vorher: Ging einer, sind seine Plätze jetzt leer.
+    return davor && davor !== week && davor.start === week.start ? gewechseltePlaetze(davor, week, prev.services) : []
+  })
 }
 
 /**
@@ -780,7 +884,10 @@ function geaenderteTreffpunktWochenSpeichern(
     const week = next.weeks[wi]
     const fsWeek = next.fsWeeks[wi]
     if (!week || !fsWeek || prev.fsWeeks[wi] === fsWeek) continue
-    fsZusagenVormerken(congId, week.start, verwaist)
+    verfallenVormerken(congId, 'treffpunkte', week.start, [
+      ...(verwaist.get(week.start) ?? []),
+      ...fsVerwaisteZusagen(prev.fsWeeks[wi], fsWeek, week.start),
+    ])
     if (gebuendelt) fsWeekSaves.schedule(week.start, { congId, insts: fsWeek })
     else fsWeekSaves.sofort(week.start, { congId, insts: fsWeek })
   }
@@ -804,11 +911,6 @@ const FS_GEBUENDELT: readonly AppAction['type'][] = [
   'removeGroup',
   'updatePerson',
 ]
-
-/** Die in einer Woche verfallenen Zusagen vormerken — sie gehen mit dem Schreiben der Woche hinaus. */
-function fsZusagenVormerken(congId: string, woche: string, verwaist: ReadonlyMap<string, string[]>): void {
-  verfallenVormerken(congId, 'treffpunkte', woche, verwaist.get(woche) ?? [])
-}
 
 /**
  * Eine Person ist aus dem Zustand verschwunden (`ohnePerson` im Reducer) — die
@@ -961,7 +1063,7 @@ export function persist(prev: AppState, next: AppState, action: AppAction): void
   const wochenSchreiben = !OHNE_WOCHENSCHREIBEN.includes(action.type)
   // Vor jedem Schreiben vormerken, was an den Wochen hängt (`nachDemSchreiben`)
   // — das Schreiben einer Woche nimmt mit, was bis dahin vorgemerkt ist.
-  if (wochenSchreiben) zusagenMitDerWoche(congId, verfallen.meeting)
+  if (wochenSchreiben) zusagenMitDerWoche(congId, [...verfallen.meeting, ...gewechselteZusagen(prev, next)])
   // Nicht nach `hydrate` und nicht nach einem Tausch — warum, steht an
   // `OHNE_ENTZUG`; der Reducer fragt dieselbe Liste (siehe unten).
   if (!OHNE_ENTZUG.has(action.type)) entzugNachDemSchreiben(entzogeneAller(prev, next))
@@ -970,6 +1072,7 @@ export function persist(prev: AppState, next: AppState, action: AppAction): void
   // Block unter dem Switch, für jede, die sich geändert hat.
   switch (action.type) {
     case 'fsInstRemove':
+    case 'fsInstZurueck':
       // Ein gestrichener Grundplan-Treffpunkt ist in seiner Regel vermerkt
       // (`FsRule.aus`) — ohne sie käme er beim nächsten Laden wieder.
       zeilenPlanen(fsRuleSaves, congId, prev.fsRules, next.fsRules)
@@ -1266,7 +1369,7 @@ export function persist(prev: AppState, next: AppState, action: AppAction): void
   // verfallenen Zusagen ihrer Plätze gehen mit, wenn sie geschrieben ist (oben).
   // Ebenso jede Treffpunkt-Woche mit den Zusagen, die in ihr verfallen sind.
   if (wochenSchreiben) {
-    geaenderteWochenSpeichern(congId, prev.weeks, next.weeks, GEBUENDELT.includes(action.type))
+    geaenderteWochenSpeichern(congId, prev, next, GEBUENDELT.includes(action.type))
     geaenderteTreffpunktWochenSpeichern(congId, prev, next, FS_GEBUENDELT.includes(action.type), fsVerwaist)
   }
 
@@ -1279,19 +1382,20 @@ export function persist(prev: AppState, next: AppState, action: AppAction): void
    * prüft, wem der Platz gehört, braucht einen Push, und bei einem
    * Gruppentreffpunkt erfährt es auch, wer die Gruppe leitet.
    *
-   * Erkannt am `local`-Kennzeichen, das der Reducer beim Erzeugen setzt — nicht
-   * daran, dass die Liste länger geworden ist. Auf `hydrate` träfe das nämlich
-   * ebenfalls zu: es lädt die gespeicherten Mitteilungen, und aus jedem Laden
-   * wurde so eine neue, die beim nächsten Laden wieder mitkam. Eine Aufzählung
+   * Erkannt am `local`-Kennzeichen, das der Reducer beim Erzeugen setzt, und
+   * an ihrer Kennung: Sie war vorher nicht da. Am Objekt allein läse sich eine
+   * eben als gelesen markierte Zeile wie eine neue und ginge noch einmal an
+   * alle. Daran, dass die Liste länger wurde, ginge es auch nicht: `hydrate`
+   * lädt die gespeicherten Mitteilungen, und aus jedem Laden
+   * würde eine neue, die beim nächsten Laden wieder mitkäme. Eine Aufzählung
    * der auslösenden Aktionen wäre die zweite Buchführung gewesen — wer eine
    * vergisst, merkt es nie, weil nichts fehlschlägt.
    *
    * **Die Empfänger sucht die Datenbank** (`notify_planners`), nicht der
-   * Client. Ein Konto ohne Admin-Recht sieht in `members` nur die eigene Zeile
-   * (RLS) — auch der Planer; `next.members` nennt ihm keinen anderen.
+   * Client: Sie weiß, wer jetzt plant — der geladene Stand kann älter sein.
    */
   const neu = next.notifs[0]
-  if (neu?.local && neu !== prev.notifs[0] && neu.type !== 'verhindert') {
+  if (neu?.local && !prev.notifs.some((n) => n.id === neu.id) && neu.type !== 'verhindert') {
     notifyPlanners(neu.type, neu.title, neu.text, neu.taskId)
   }
 

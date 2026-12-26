@@ -32,7 +32,12 @@
  * Schätze/Bibellesung, Schülerteile (mit Partner), „Leben als Christ",
  * Versammlungsbibelstudium (Leiter/Leser), Ratgeber; am Wochenende Vorsitz,
  * Wachtturm-Leser, öffentlicher Vortrag (Redner + Thema, wenn vorhanden) und
- * die Lieder.
+ * die Lieder. Die Zusätzliche Klasse (Ratgeber) kommt nur aus den Tabellen; was
+ * die Exporte dort führen, wird gezählt gemeldet.
+ *
+ * **Der Redner des öffentlichen Vortrags** bekommt die Rolle wie in der App: Ist
+ * er eine Person der App, „Redner" (mit Aufgabe, Zusage und Mitteilung), sonst
+ * „Gastredner" samt seiner Versammlung.
  *
  * **Der Leiter des Wachtturm-Studiums** steht in NWS nicht je Woche, sondern
  * als Einstellung der Versammlung — bis zum 18.10.2026 blieb sein Platz
@@ -48,7 +53,9 @@
  * je Zusammenkunft (NWS datiert sie wie die Programme: Mo = Mitte, Sa =
  * Wochenende). Die sechs NWS-Dienste bilden 1:1 auf die App-Dienste ab —
  * Saalordner→`saal`, Türordner→`ord`, Rundgangsordner→`rund`, Mikrofone→`mik`,
- * Audio/Video→`ton`, Zoomordner→`zoom` (an deinem Datensatz verifiziert). Die
+ * Audio/Video→`ton`, Zoomordner→`zoom` (an deinem Datensatz verifiziert). Mehr
+ * Eingeteilte, als der Dienst in der App Plätze hat, werden nicht geschrieben,
+ * sondern gemeldet: Die App zeigte sie nicht. Die
  * **Reinigung** wird als Gruppen-Rotation in `rein` gesetzt: NWS teilt sie einer
  * Felddienstgruppe zu („PDG-N"), die auf die App-Gruppe „Gruppe N" abgebildet
  * wird (der Name steht ohne pid im Slot, wie bei jeder Gruppen-Rotation). „Dienst
@@ -69,7 +76,7 @@
  * ---------------------------------------------------------------- Aufruf ----
  *
  *   node scripts/wochenplanung-importieren.mjs \
- *     [--daten C:\DATA\Claude\nws-export\MyData-decrypted] \
+ *     --daten C:\DATA\Claude\nws-export\MyData-decrypted \
  *     [--cong <congregation-id>] [--nur-leere] [--trocken]
  *
  *   node scripts/wochenplanung-importieren.mjs \
@@ -170,6 +177,13 @@ export const ASG = {
   CustomWeekend1: 4, CustomWeekend2: 5, FieldServiceConductor: 6, CustomFieldService: 7,
   Hospitality: 8, PublicWitnessing: 9,
 }
+
+/**
+ * Die Rollen des Redners am Vortragsplatz, wie die App sie kennt
+ * (`ROLE_OWN_SPEAKER`, `ROLE_GUEST_SPEAKER`). An `Gastredner` hängt, dass es
+ * weder Zusage noch Mitteilung gibt.
+ */
+export const REDNER_ROLLE = { eigen: 'Redner', gast: 'Gastredner' }
 
 /**
  * NWS-Dienst (Duty1..6) → App-Dienstschlüssel. An diesem Datensatz verifiziert
@@ -493,8 +507,12 @@ export function setSlotObj(slot, val, zaehler, nurLeere) {
  * Abbildung, gibt es keinen App-Dienst für diesen NWS-Dienst — die Plätze werden
  * dann NICHT geschrieben (die App würde sie ohnehin nicht anzeigen) und gezählt.
  * Ohne `keyMap` (Tests) gilt der Schlüssel unverändert.
+ *
+ * `anzahl` (Schlüssel → Platzzahl des Dienstes): Was dahinter läge, zeigte die
+ * App nicht, hielte die Person aber für beschäftigt. Es wird nicht geschrieben,
+ * sondern in `zaehler.ueberPlatzzahl` gesammelt.
  */
-export function verteileHelpers(meeting, helpers, zaehler, nurLeere, keyMap) {
+export function verteileHelpers(meeting, helpers, zaehler, nurLeere, keyMap, anzahl) {
   meeting.helpers ??= {}
   for (const [key, arr] of Object.entries(helpers)) {
     const zielKey = keyMap ? keyMap[key] : key
@@ -504,8 +522,11 @@ export function verteileHelpers(meeting, helpers, zaehler, nurLeere, keyMap) {
       continue
     }
     let ziel = meeting.helpers[zielKey]
+    const plaetze = anzahl?.[zielKey] ?? Infinity
+    const zuViele = arr.filter((v, pos) => pos >= plaetze && v && v.name).length
+    if (zuViele) (zaehler.ueberPlatzzahl ??= []).push({ key: zielKey, plaetze, zuViele })
     arr.forEach((val, pos) => {
-      if (!val || !val.name) return
+      if (!val || !val.name || pos >= plaetze) return
       if (!ziel) ziel = meeting.helpers[zielKey] = []
       while (ziel.length <= pos) ziel.push({ name: '' })
       if (nurLeere && ziel[pos].name) return
@@ -517,7 +538,7 @@ export function verteileHelpers(meeting, helpers, zaehler, nurLeere, keyMap) {
 }
 
 /** Zuteilungen der Zusammenkunft unter der Woche in `meeting` eintragen. */
-export function verteileMitte(meeting, mid, zaehler, nurLeere, keyMap) {
+export function verteileMitte(meeting, mid, zaehler, nurLeere, keyMap, anzahl) {
   const s = meeting.sections
   const eroeffnung = s[0]
   const abschluss = s[s.length - 1]
@@ -558,11 +579,19 @@ export function verteileMitte(meeting, mid, zaehler, nurLeere, keyMap) {
     setSlotObj(meeting.auxRatgeber, mid.auxCounselor, zaehler, nurLeere)
   }
 
-  verteileHelpers(meeting, mid.helpers, zaehler, nurLeere, keyMap)
+  verteileHelpers(meeting, mid.helpers, zaehler, nurLeere, keyMap, anzahl)
+}
+
+/** Eigener Redner (mit `pid`) ohne Versammlung, sonst Gast mit seiner. */
+function rednerRolle(platz, redner) {
+  const eigen = redner.pid != null
+  platz.rolle = eigen ? REDNER_ROLLE.eigen : REDNER_ROLLE.gast
+  if (!eigen && redner.herkunft) platz.herkunft = redner.herkunft
+  else delete platz.herkunft
 }
 
 /** Zuteilungen des Wochenendes in `meeting` eintragen. */
-export function verteileWochenende(meeting, we, zaehler, nurLeere, keyMap) {
+export function verteileWochenende(meeting, we, zaehler, nurLeere, keyMap, anzahl) {
   const s = meeting.sections
   const eroeffnung = s[0]
   const abschluss = s[s.length - 1]
@@ -578,9 +607,14 @@ export function verteileWochenende(meeting, we, zaehler, nurLeere, keyMap) {
     // Das Thema gehört zum Redner — es wird nur mitgeschrieben, wenn auch sein
     // Name gesetzt wurde. Sonst stünde bei `--nur-leere` das NWS-Thema über dem
     // Redner, den der Planer selbst eingetragen hat.
-    if (setSlot(vortrag.names, 0, we.speaker, zaehler, nurLeere) && we.speaker.theme) {
-      vortrag.title = we.speaker.theme
+    const gesetzt = setSlot(vortrag.names, 0, we.speaker, zaehler, nurLeere)
+    // Die Rolle gehört zur Person: Steht sie schon da, richtet sie sich auch bei
+    // `--nur-leere` — daran hängen Aufgabe, Zusage und Mitteilung.
+    const platz = vortrag.names[0]
+    if (platz && (gesetzt || (we.speaker.pid != null && platz.pid === we.speaker.pid))) {
+      rednerRolle(platz, we.speaker)
     }
+    if (gesetzt && we.speaker.theme) vortrag.title = we.speaker.theme
   }
 
   const wt = partItems(byFarbe(meeting, 'wein') ?? {})
@@ -595,7 +629,7 @@ export function verteileWochenende(meeting, we, zaehler, nurLeere, keyMap) {
     schlussItem.title = mitLiedNummer(schlussItem.title, we.closingSong)
   }
 
-  verteileHelpers(meeting, we.helpers, zaehler, nurLeere, keyMap)
+  verteileHelpers(meeting, we.helpers, zaehler, nurLeere, keyMap, anzahl)
 }
 
 /**
@@ -608,15 +642,17 @@ export function verteileWochenende(meeting, we, zaehler, nurLeere, keyMap) {
  * `main()` ab; hier geht es um einzeln gestrichene Zusammenkünfte, deren Grund
  * kein Anlass der Woche ist („Saal belegt").
  */
-export function verteileWoche(data, gebunden, nurLeere, keyMap) {
-  const zaehler = { gesetzt: 0, ohnePid: 0, fehlplatz: 0, helfer: 0, helferOhnePid: 0, helferOhneDienst: 0, gestrichen: 0 }
+export function verteileWoche(data, gebunden, nurLeere, keyMap, anzahl) {
+  const zaehler = { gesetzt: 0, ohnePid: 0, fehlplatz: 0, helfer: 0, helferOhnePid: 0, helferOhneDienst: 0, gestrichen: 0, ueberPlatzzahl: [] }
   const faelltAus = (tab) => {
     if (!data.dev?.[tab]?.cancelled) return false
     zaehler.gestrichen++
     return true
   }
-  if (data.mid && !faelltAus('mid')) verteileMitte(data.mid, gebunden.mid, zaehler, nurLeere, keyMap)
-  if (data.we && !faelltAus('we')) verteileWochenende(data.we, gebunden.we, zaehler, nurLeere, keyMap)
+  if (data.mid && !faelltAus('mid')) verteileMitte(data.mid, gebunden.mid, zaehler, nurLeere, keyMap, anzahl)
+  for (const z of zaehler.ueberPlatzzahl) z.tab = 'mid'
+  if (data.we && !faelltAus('we')) verteileWochenende(data.we, gebunden.we, zaehler, nurLeere, keyMap, anzahl)
+  for (const z of zaehler.ueberPlatzzahl) z.tab ??= 'we'
   return zaehler
 }
 
@@ -735,7 +771,7 @@ const ANLASS_ANZEIGE = { co: 'Kreisaufseher', mem: 'Gedächtnismahl', kongress: 
 
 /**
  * Was ein Import an einer Woche ändert, Platz für Platz — für den Bericht des
- * Trockenlaufs. Verglichen werden Namen samt Person-Id, Titel und Minuten der
+ * Trockenlaufs. Verglichen werden Namen samt Person-Id, Rolle samt Versammlung, Titel und Minuten der
  * Programmpunkte (das Vortragsthema, die Liednummern), die Hilfsdienste, dazu
  * der Ablauf: ein neuer Anlass, ein verlegter Tag, Punkte, die dazukommen oder
  * wegfallen. Punkte werden über ihre Kennung (`iid`) einander zugeordnet, nicht
@@ -745,6 +781,7 @@ export function wochenUnterschiede(vorher, nachher) {
   const out = []
   const wer = (s) => (s?.name ? s.name : '—')
   const anders = (a, b) => (a?.name ?? '') !== (b?.name ?? '') || (a?.pid ?? null) !== (b?.pid ?? null)
+  const rolle = (s) => [s?.rolle, s?.herkunft].filter(Boolean).join(' · ') || '—'
   const anlass = (w) => ANLASS_ANZEIGE[w?.anlass?.art] ?? w?.anlass?.art ?? '—'
   if (anlass(vorher) !== anlass(nachher)) out.push({ tab: 'woche', punkt: 'Anlass', platz: 'Art', alt: anlass(vorher), neu: anlass(nachher) })
   const tag = (w, tab) => (w?.dev?.[tab]?.wd != null ? WOCHENTAG_NAMEN[w.dev[tab].wd] : '—')
@@ -775,6 +812,7 @@ export function wochenUnterschiede(vorher, nachher) {
         for (let ni = 0; ni < plaetze; ni++) {
           const s = it.names[ni]
           const vorig = alt.names?.[ni]
+          if (vorig && s && rolle(vorig) !== rolle(s)) out.push({ tab, punkt: it.title, platz: 'Rolle', alt: rolle(vorig), neu: rolle(s) })
           if (!anders(vorig, s)) continue
           out.push({ tab, punkt: it.title, platz: (s ?? vorig)?.rolle || `Platz ${ni + 1}`, alt: wer(vorig), neu: s ? wer(s) : 'entfällt' })
         }
@@ -799,6 +837,8 @@ export function wochenUnterschiede(vorher, nachher) {
  * seine NWS-Id und über `uuid5("person:<ID>")` an die App-Person (`appById`:
  * App-Id → Anzeigename); wer dort fehlt, behält seinen Namen aus dem Export.
  * Jede Woche trägt dazu ihre `besonderheit` laut NWS („Kreisaufseher").
+ * `uebersprungen.zweiterRaum`: Montag → Zuteilungen der Zusätzlichen Klasse,
+ * die nicht übernommen werden.
  *
  * `nwsNamen` sind die Namen der NWS-Personen, für die Meldung, wer in der App
  * fehlt.
@@ -811,14 +851,16 @@ export function wochenAusExporten(dateien, personenZeilen, appById) {
   }
   const wochen = new Map()
   let dienste = 0
+  const zweiterRaum = {}
   for (const { name, xml } of dateien) {
     const datum = monatAusDateiname(name)
     if (!datum) throw new Error(`${name}: Monat und Jahr fehlen im Dateinamen („… November 2026 Wochenübersicht.docx").`)
     const { wochen: neu, uebersprungen } = wochenAusUebersicht(xml, { ...datum, person })
     for (const [montag, w] of neu) wochen.set(montag, w)
     dienste += uebersprungen.dienste
+    Object.assign(zweiterRaum, uebersprungen.zweiterRaum)
   }
-  return { wochen, nwsNamen, uebersprungen: { dienste } }
+  return { wochen, nwsNamen, uebersprungen: { dienste, zweiterRaum } }
 }
 
 /* ============================= Ausführung ================================= */
@@ -894,8 +936,12 @@ export async function main(argv = process.argv.slice(2)) {
     console.error('--leben-und-dienst "<a.docx>,<b.docx>" gehört zur Wochenübersicht (--wochenuebersicht, --personen).')
     process.exit(2)
   }
+  const datenDir = typeof arg.daten === 'string' ? arg.daten : null
+  if (!exporte && !datenDir) {
+    console.error('Woher die Zuteilungen kommen, muss dastehen: --wochenuebersicht "<a.docx>,<b.docx>" --personen "<Personen.csv>" oder --daten <ordner mit den NWS-Tabellen>.')
+    process.exit(2)
+  }
   const { url, key } = await zugangsdaten()
-  const datenDir = arg.daten || 'C:/DATA/Claude/nws-export/MyData-decrypted'
   const nurLeere = Boolean(arg['nur-leere'])
   const rest = restKlient(url, key)
 
@@ -1003,6 +1049,7 @@ export async function main(argv = process.argv.slice(2)) {
   // `count` und `groups` für die Plätze der Hilfsdienste (`changedSlotKeys`).
   const services = await rest(`services?select=key,name,count,groups&congregation_id=eq.${cong}&order=position`)
   const keyMap = dienstZuordnung(services)
+  const anzahl = Object.fromEntries(services.map((s) => [s.key, s.count]))
   console.log('\nHilfsdienst-Zuordnung (NWS → App):')
   for (const kanon of Object.keys(DIENST_ANZEIGE)) {
     const k = keyMap[kanon]
@@ -1019,6 +1066,7 @@ export async function main(argv = process.argv.slice(2)) {
   const ohneProgramm = []
   const passtNicht = []
   const nurInDerApp = []
+  const zuViele = []
   for (const [montag, roh] of [...nwsWochen].sort((a, b) => a[0].localeCompare(b[0]))) {
     // Älter als ein Jahr: gar nicht erst hinein (T125).
     if (montag < ab) { zuAlt++; continue }
@@ -1061,7 +1109,11 @@ export async function main(argv = process.argv.slice(2)) {
     const gebunden = loeseWoche(roh, bind)
     // Die Brüder unter „Unser Leben als Christ" gehen an ihren Punkt, nicht an seine Stelle.
     gebunden.mid.living = livingNachReihe(gebunden.mid.living, angeglichen.reihe)
-    const z = verteileWoche(data, gebunden, nurLeere, keyMap)
+    const z = verteileWoche(data, gebunden, nurLeere, keyMap, anzahl)
+    for (const u of z.ueberPlatzzahl) {
+      const dienst = services.find((s) => s.key === u.key)?.name ?? u.key
+      zuViele.push(`${montag} · ${u.tab === 'mid' ? 'Mitte' : 'Wochenende'} · ${dienst}: ${u.zuViele} mehr als die Platzzahl ${u.plaetze}`)
+    }
     gesetzt += z.gesetzt; ohnePid += z.ohnePid; fehlplatz += z.fehlplatz; gestrichen += z.gestrichen
     helfer += z.helfer; helferOhnePid += z.helferOhnePid; helferOhneDienst += z.helferOhneDienst
     // Nach den NWS-Zuteilungen: Wer dort schon eingeteilt ist, leitet nicht.
@@ -1113,6 +1165,15 @@ export async function main(argv = process.argv.slice(2)) {
   console.log(`Programmplätze gesetzt: ${gesetzt} (ohne pid/extern: ${ohnePid}) · Slots fehlten: ${fehlplatz}`)
   console.log(`Hilfsdienst-Plätze gesetzt: ${helfer} (ohne pid: ${helferOhnePid})`)
   if (helferOhneDienst) console.log(`  ! ${helferOhneDienst} Hilfsdienst-Plätze ohne passenden App-Dienst — nicht geschrieben (siehe Zuordnung oben).`)
+  if (zuViele.length) {
+    console.log('  ! Platzzahl prüfen — nicht geschrieben, weil der Dienst weniger Plätze hat:')
+    for (const z of zuViele) console.log(`    ${z}`)
+  }
+  const nebenraum = Object.entries(ausExporten?.uebersprungen.zweiterRaum ?? {})
+  if (nebenraum.length) {
+    const n = nebenraum.reduce((summe, [, zahl]) => summe + zahl, 0)
+    console.log(`  ! Zusätzliche Klasse: ${n} Zuteilungen aus den Exporten nicht übernommen (Wochen ${nebenraum.map(([w]) => w).join(', ')}); auch den Ratgeber liest der Import dort nicht. In der App eintragen.`)
+  }
   console.log(`Leiter des Wachtturm-Studiums eingetragen: ${wtLeiter} (davon Vertreter: ${wtVertreter})`)
   // Hat niemand eine der festen Rollen, bleibt der Platz in jeder Woche offen —
   // das soll auffallen, statt still auszubleiben (etwa: Personen nicht neu erzeugt).

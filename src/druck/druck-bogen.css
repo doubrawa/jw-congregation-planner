@@ -47,6 +47,15 @@
     color-scheme: light;
   }
 
+  /* Auch die Seite selbst läuft links-nach-rechts: Rechts-nach-links richtet
+     Chrome das Blatt am rechten Rand der Standardseite aus, die schmaler ist —
+     es rutschte nach links hinaus, und Arabisch und Persisch druckten ein
+     abgeschnittenes Programm. */
+  :root[data-print='bogen'],
+  :root[data-print='bogen'] body {
+    direction: ltr;
+  }
+
   :root[data-print='bogen'] body {
     background: #fff;
   }
@@ -254,7 +263,8 @@
   color: var(--tinte2);
 }
 
-.druck-ausfall {
+.druck-ausfall,
+.druck-grund {
   margin: 0;
   padding-top: 8px;
   font-size: 13.5px;
@@ -332,6 +342,12 @@
 
 .druck-name {
   font-weight: 600;
+}
+
+/* Linie und Rolle eines freien Platzes brechen nicht auseinander. */
+.druck-frei {
+  display: inline-block;
+  max-inline-size: 100%;
 }
 
 .druck-raum {
@@ -483,6 +499,27 @@
 }
 
 .druck-anders-zeile > :first-child {
+  font-weight: 700;
+}
+
+/* Weitere Termine der Woche: unter beiden Tagen, je Termin eine Zeile. */
+.druck-wochentermine {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--linie);
+  font-size: 13.5px;
+}
+
+.druck-wochentermin {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 8px;
+}
+
+.druck-wochentermin-wann {
   font-weight: 700;
 }
 

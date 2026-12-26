@@ -96,7 +96,9 @@ function stehtAn(wochen: readonly PersonWoche[]): boolean {
  */
 function Schuelerteile({ teile, k }: { teile: readonly Schuelerteil[]; k: Kontext }) {
   const { t } = k
-  const gehalten = teile.filter((x) => !x.geplant).length
+  // Gezählt wie in den Kennzahlen: die laufende Woche erst ab Montag.
+  const { bis } = k.a.grundlage.fenster
+  const gehalten = teile.filter((x) => !x.geplant && bis > x.start).length
   return (
     <AwKarte titel={t.awSchulungImJahr} unter={fill(t.awTeileN, { n: k.zahl(gehalten) })} ebene={2}>
       {teile.map((teil, i) => {
@@ -144,7 +146,7 @@ export function PersonAnsicht({
     () => personBild(k.a.grundlage, weeks, persons, abwesend, pid, { fsWeeks, zeiten }),
     [k.a.grundlage, weeks, fsWeeks, zeiten, persons, abwesend, pid],
   )
-  const teile = useMemo(() => schuelerteileVon(weeks, k.a.grundlage, pid), [weeks, k.a.grundlage, pid])
+  const teile = useMemo(() => schuelerteileVon(weeks, k.a.grundlage, pid, zeiten), [weeks, k.a.grundlage, pid, zeiten])
   if (!bild) return null
   const wochenAria = fill(t.awWochenBild, {
     name: k.name(pid),

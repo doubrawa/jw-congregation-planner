@@ -14,22 +14,26 @@
 //
 // **Mit Sitzung** dazu der eigene Zugang, im Profil: ein Einmal-Code
 // fürs nächste Gerät — kurz gültig, einmal einzulösen, im selben Feld wie der
-// Code vom Zettel — und „Zugang erneuern": Link und Zettel gelten danach nicht
-// mehr, ein Kennwort ist fort, alle übrigen Geräte werden abgemeldet. Konto und
-// Person kommen dabei allein aus der Sitzung, nie aus der Anfrage.
+// Code vom Zettel — und „Zugang erneuern": Link, Zettel und das Kalender-Abo
+// gelten danach nicht mehr, ein Kennwort ist fort, alle übrigen Geräte werden
+// abgemeldet und bekommen keine Mitteilungen mehr. Konto und Person kommen dabei
+// allein aus der Sitzung, nie aus der Anfrage.
 //
 // Request (supabase.functions.invoke):
 //   { aktion: 'link', token }                  Anmelde-Link (Nachricht)
 //   { aktion: 'code', code, pruefen? }         Code vom Zettel oder Einmal-Code (QR
 //                                              oder getippt); `pruefen`: nur Name
-//                                              und Versammlung
+//                                              und Versammlung, `selbst`, wenn
+//                                              er der rufenden Sitzung gehört
 //   { aktion: 'einmalcode' }                   mit Sitzung: ein Code fürs nächste Gerät
-//   { aktion: 'erneuern' }                     mit Sitzung: Link, Zettel und ein
-//                                              Kennwort sperren, die übrigen
-//                                              Geräte abmelden
+//   { aktion: 'erneuern', endpoint? }          mit Sitzung: Link, Zettel, Kennwort
+//                                              und Kalender-Abo sperren, die
+//                                              übrigen Geräte abmelden; ihre
+//                                              Push-Abos fallen (nur das unter
+//                                              `endpoint` bleibt)
 // Response:
 //   200 { ok: true, sitzung: { access_token, refresh_token } }   angemeldet
-//   200 { ok: true, name, versammlung }                          geprüft
+//   200 { ok: true, name, versammlung, selbst? }                 geprüft
 //   200 { ok: true, code, zettelUrl, gueltigBis }                Einmal-Code
 //   200 { ok: true }                                             erneuert
 //   404 { error: 'ungueltig' } · 410 { error: 'abgelaufen' } · 429 { error: 'zu-viele' }
@@ -289,13 +293,25 @@ async function mitCode(req: Request, roh: unknown, pruefen: boolean, jetzt: numb
   if (pruefen) {
     const person = await personZu(zugang)
     if (!person) return json({ error: 'ungueltig' }, 404)
-    return json({ ok: true, name: personDisplayName(person.fn, person.ln), versammlung: await versammlungsName(zugang.congregation_id) })
+    return json({
+      ok: true,
+      name: personDisplayName(person.fn, person.ln),
+      versammlung: await versammlungsName(zugang.congregation_id),
+      // Wer schon angemeldet ist, soll nicht nach dem eigenen Zettel gefragt werden.
+      ...((await gehoertDerSitzung(req, zugang)) ? { selbst: true } : {}),
+    })
   }
   if (link) return anmelden(link, jetzt, { linkVermerken: true })
   const eingeloest = await einmalEinloesen(code, jetzt)
   if (eingeloest === 'fehler') return json({ error: 'server-error' }, 500)
   // Zwischen Lesen und Einlösen eben von einem anderen Gerät verbraucht — oder abgelaufen.
   return eingeloest ? anmelden(eingeloest, jetzt, { linkVermerken: false }) : json({ error: 'abgelaufen' }, 410)
+}
+
+/** Trägt die Anfrage die Sitzung des Kontos dieser Person? Ohne Sitzung: nein. */
+async function gehoertDerSitzung(req: Request, zugang: Zugang): Promise<boolean> {
+  const rufer = await rest.userId(req)
+  return rufer !== null && (await kontoIdDer(zugang.person_id, zugang.congregation_id)) === rufer
 }
 
 /** Wer im Profil fragt: das Konto aus der Sitzung und seine Person. */
@@ -341,21 +357,28 @@ async function einmalCode(req: Request, jetzt: number): Promise<Response> {
 }
 
 /**
- * **Zugang erneuern**: Link und Zettel (und ein offener Einmal-Code) gelten
- * danach nicht mehr, ein Kennwort des Kontos ist fort (`kennwort_entfernen` in
- * schema.sql: Mit einer gestohlenen Sitzung ließe sich eines setzen), und die
- * übrigen Geräte werden abgemeldet; dieses bleibt. Erst sperren, dann abmelden
+ * **Zugang erneuern**: Link, Zettel (und ein offener Einmal-Code) und das
+ * Kalender-Abo der Person gelten danach nicht mehr, ein Kennwort des Kontos ist
+ * fort (`kennwort_entfernen` in schema.sql: Mit einer gestohlenen Sitzung ließe
+ * sich eines setzen), und die übrigen Geräte werden abgemeldet; dieses bleibt.
+ * Ihre Push-Abos fallen mit: Ein verlorenes Gerät bekäme sonst weiter jede
+ * Mitteilung. Stehen bleibt nur das Abo unter `eigenerEndpoint`, dem des
+ * rufenden Geräts. Ohne ihn fallen alle; dieses Gerät trägt seins beim nächsten
+ * Start wieder ein (`pushAboAbgleichen` in der App). Erst sperren, dann abmelden
  * — andersherum könnte sich mit dem alten Code oder dem Kennwort dazwischen
  * noch ein Gerät anmelden. Scheitert ein Schritt, sagt es die Antwort; ein
  * zweiter Versuch macht alles noch einmal.
  */
-async function erneuern(req: Request): Promise<Response> {
+async function erneuern(req: Request, eigenerEndpoint: unknown): Promise<Response> {
   const wer = await eigenePerson(req)
   if (wer instanceof Response) return wer
+  const ausserDiesem = typeof eigenerEndpoint === 'string' && eigenerEndpoint ? `&endpoint=neq.${wert(eigenerEndpoint)}` : ''
   const gesperrt = await Promise.all([
     rest.zeilenSchreiben('DELETE', `anmelde_links?person_id=eq.${wert(wer.personId)}`),
     rest.zeilenSchreiben('DELETE', `anmelde_einmalcodes?person_id=eq.${wert(wer.personId)}`),
     rest.zeilenSchreiben('POST', 'rpc/kennwort_entfernen', { konto: wer.kontoId }),
+    rest.zeilenSchreiben('DELETE', `push_subscriptions?user_id=eq.${wert(wer.kontoId)}${ausserDiesem}`),
+    rest.zeilenSchreiben('DELETE', `kalender_abos?person_id=eq.${wert(wer.personId)}`),
   ])
   if (gesperrt.includes(null)) return json({ error: 'server-error' }, 500)
   if (!(await konten.andereAbmelden(req.headers.get('Authorization') ?? ''))) return json({ error: 'server-error' }, 500)
@@ -375,7 +398,7 @@ Deno.serve(async (req: Request) => {
       case 'einmalcode':
         return await einmalCode(req, jetzt)
       case 'erneuern':
-        return await erneuern(req)
+        return await erneuern(req, anfrage.endpoint)
       default:
         return json({ error: 'bad-request' }, 400)
     }

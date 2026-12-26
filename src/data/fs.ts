@@ -29,6 +29,7 @@ import {
 import { abstandMerken, nachWartezeit, tieHash, wochenVersatz, type Abstaende } from './auslastung'
 import { deutschesDatum, fromIso, istVorbei, kalendertagMs, versatzAbMontag, wocheDavor } from './meeting-dates'
 import { fsKey, schluesselTeile } from '../../supabase/functions/_shared/aufgaben-schluessel.ts'
+import { alsOrt } from '../../supabase/functions/_shared/i18n/freitext.ts'
 // `planung/` kennt `fs.ts` nicht — der Import läuft in eine Richtung, ein Zyklus
 // entsteht nicht. Die Konflikt-Form ist bewusst dieselbe: Zusammenkünfte und Treffpunkte
 // erscheinen im selben Banner und sollen sich für den Planer nicht
@@ -76,7 +77,7 @@ export function fsTag(wochenStart: string, wd: number): Date | null {
  * keinen Tag, und einen zu erfinden wäre schlimmer, als keinen zu nennen.
  */
 export function fsTerminText(tag: Date | null, inst: { time: string; place: string }): string {
-  return [tag ? deutschesDatum(tag) : '', inst.time, inst.place].filter(Boolean).join(' · ')
+  return [tag ? deutschesDatum(tag) : '', inst.time, alsOrt(inst.place)].filter(Boolean).join(' · ')
 }
 
 /** Was `fsSort` vergleicht — ein Treffpunkt oder eine Regel des Grundplans. */
@@ -511,6 +512,23 @@ export function fsRegelAussetzen(rules: FsRule[], ruleId: string, woche: string)
   return rules.map((r) => (r === regel ? { ...r, aus: [...(r.aus ?? []), woche] } : r))
 }
 
+/** Das Aussetzen zurücknehmen. Unverändert (dieselbe Referenz), wo nichts ausgesetzt ist. */
+export function fsRegelAufnehmen(rules: FsRule[], ruleId: string, woche: string): FsRule[] {
+  const regel = rules.find((r) => r.id === ruleId)
+  if (!regel?.aus?.includes(woche)) return rules
+  return rules.map((r) => (r === regel ? { ...r, aus: r.aus?.filter((w) => w !== woche) } : r))
+}
+
+/**
+ * Einen eben entfernten Treffpunkt wieder in seine Woche legen, mit allem, was
+ * an ihm stand. Steht dort schon einer mit dieser Id, bleibt die Woche, wie sie ist.
+ */
+export function fsInstZuruecklegen(fsWeeks: FsInstance[][], wi: number, inst: FsInstance): FsInstance[][] {
+  const woche = fsWeeks[wi]
+  if (!woche || woche.some((i) => i.id === inst.id)) return fsWeeks
+  return fsAddInst(fsWeeks, wi, inst)
+}
+
 /** Manuellen Treffpunkt zu dieser Woche hinzufügen (neu sortiert). */
 export function fsAddInst(fsWeeks: FsInstance[][], wi: number, inst: FsInstance): FsInstance[][] {
   return patchWeek(fsWeeks, wi, (week) => [...week, inst].sort(fsSort))
@@ -855,7 +873,9 @@ export function fsWaehler(daten: FsWahlDaten): FsWaehler {
 /**
  * Besetzt offene Treffpunkt-Leiter der Woche `wi` automatisch — je Treffpunkt
  * mit dem Ersten der Rangfolge (`fsWaehler`). `onlyGroup` grenzt auf eine
- * Gruppe ein (Gruppenaufseher). Bereits gesetzte Leiter bleiben unangetastet.
+ * Gruppe ein (Gruppenaufseher). Bereits gesetzte Leiter bleiben unangetastet,
+ * ebenso gewesene Tage (`fsTagVorbei`): Wer dort geleitet hat, trägt der Planer
+ * von Hand nach — erfunden würde er in Auslastung und Auswertung mitzählen.
  */
 export function fsAutoAssign(
   fsWeeks: FsInstance[][],
@@ -877,7 +897,7 @@ export function fsAutoAssign(
   let besetzt = false
   const offen: string[] = []
   const week = (fsWeeks[wi] ?? []).map((inst) => {
-    if (inst.leader || !fsInGruppe(inst, onlyGroup)) return inst
+    if (inst.leader || !fsInGruppe(inst, onlyGroup) || fsTagVorbei(wochenStart, inst.wd)) return inst
     const pick = w.rangfolge(inst)[0]
     if (!pick) {
       offen.push(inst.id)
@@ -992,6 +1012,8 @@ export function treffpunktAufgabe(kennung: string, inst: FsInstance, confirmatio
  * (`fsLeiterBinden` trägt sie nach, sobald es die Person gibt). Ein
  * Freitext-Leiter ist niemand von hier — der Wechsel zu ihm und
  * von ihm weg ist ein Wechsel. Verschwindet der Treffpunkt, geht die Zusage mit.
+ * Bekommt ein Treffpunkt ohne Leiter einen, zählt auch das: Eine Zusage, die
+ * dort noch liegt, gehört niemandem mehr.
  *
  * **Ebenso ein neuer Termin**: Ändert sich Tag, Uhrzeit oder Ort — meist über
  * den Grundplan —, hat der Leiter zu etwas anderem zugesagt. Er bleibt
@@ -1005,8 +1027,8 @@ export function fsVerwaisteZusagen(
   const jetzt = new Map((nachher ?? []).map((inst) => [inst.id, inst]))
   const out: string[] = []
   for (const alt of vorher ?? []) {
-    if (!alt.leader) continue // kein Leiter, keine Zusage
     const neu = jetzt.get(alt.id)
+    if (!alt.leader && !neu?.leader) continue // weder vorher noch jetzt jemand
     if (neu && dieselbeLeitung(alt, neu) && derselbeTermin(alt, neu)) continue
     out.push(fsKey(kennung, alt.id))
   }
@@ -1182,6 +1204,25 @@ export function fsDropPersonPid(fsWeeks: FsInstance[][], id: string): FsInstance
     if (inst.lpid !== id) return inst
     const { lpid: _weg, ...ohne } = inst
     return ohne
+  })
+}
+
+/**
+ * Die Leiter-Namen aus ihrer `lpid` auffrischen, beim Laden — das Gegenstück zu
+ * `namenAuffrischen` (namensbindung.ts), aus demselben Grund: Ein Umbenennen
+ * oder Entfernen, das an einer Woche scheiterte, ließe dort den alten Namen
+ * oder die Id von niemandem stehen.
+ */
+export function fsNamenAuffrischen(fsWeeks: FsInstance[][], persons: readonly Person[]): FsInstance[][] {
+  const heute = new Map(persons.map((p) => [p.id, displayName(p)]))
+  return mapInsts(fsWeeks, (inst) => {
+    if (!inst.lpid) return inst
+    const name = heute.get(inst.lpid)
+    if (name === undefined) {
+      const { lpid: _weg, ...ohne } = inst
+      return ohne
+    }
+    return name === inst.leader ? inst : { ...inst, leader: name }
   })
 }
 

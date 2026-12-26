@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyQualifications } from './helpers'
-import { fensterJeWoche, lastFenster, lastJeZusammenkunft, partWorkload, wochenAbstand, workloadOf } from './auslastung'
+import { fensterJeWoche, lastFenster, lastJeZusammenkunft, partWorkload, workloadOf } from './auslastung'
 import type { Meeting, Person, Week } from './types'
 
 /**
@@ -35,23 +35,6 @@ function meeting(mitAufgabe: boolean): Meeting {
 function woche(start: string, mitAufgabe: boolean): Week {
   return { range: start, book: '', start, mid: meeting(mitAufgabe), we: meeting(false) }
 }
-
-describe('wochenAbstand', () => {
-  it('misst in Wochen am Startdatum, nicht an der Position', () => {
-    expect(wochenAbstand(woche('2026-06-01', false), woche('2026-06-08', false))).toBe(1)
-    // Zwei Einträge nebeneinander, aber zwei Wochen auseinander.
-    expect(wochenAbstand(woche('2026-06-08', false), woche('2026-06-22', false))).toBe(2)
-    // Der Betrag: Wochen lassen sich in beliebiger Reihenfolge planen.
-    expect(wochenAbstand(woche('2026-06-22', false), woche('2026-06-08', false))).toBe(2)
-  })
-
-  it('überbrückt den Jahreswechsel und die Sommerzeit', () => {
-    expect(wochenAbstand(woche('2026-12-28', false), woche('2027-01-04', false))).toBe(1)
-    // Ende März springt die Uhr — die Differenz ist dann keine glatte Woche
-    // mehr in Millisekunden, gerundet aber sehr wohl.
-    expect(wochenAbstand(woche('2026-03-23', false), woche('2026-03-30', false))).toBe(1)
-  })
-})
 
 /*
  * Die Zahl im Zuteilungs-Blatt und die Auto-Zuteilung rechneten einmal mit
@@ -155,10 +138,3 @@ describe('lastJeZusammenkunft: die Anzeige je Zusammenkunft', () => {
     expect(workloadOf(lastFenster(mitDienst, 1), PERSON)).toBeGreaterThan(partWorkload(lastFenster(mitDienst, 1), PERSON))
   })
 })
-
-/*
- * Hier stand bis T81 die Serie („3 Wochen in Folge"), deren Lauf über
- * `wochenAbstand` bei einer fehlenden Woche brechen musste. Die Meldung ist
- * gestrichen; was `wochenAbstand` heute noch trägt — das Ladefenster und die
- * Quadrate des Personen-Sheets — steht oben und bleibt geprüft.
- */

@@ -5,17 +5,18 @@
  * einer Person freigeben. Wechselt ein Platz den Inhaber, verfällt seine Zusage.
  */
 
-import { abwesenheitenVon } from '../../data/absence'
+import { abwesenheitenVon, istAbwesend } from '../../data/absence'
 import { sichtbareEinschraenkungen } from '../../data/einschraenkungen'
 import { fsSetLeader } from '../../data/fs'
-import { mtab } from '../../data/helpers'
+import { idAufloeser, mtab } from '../../data/helpers'
 import { naechsterOffenerPlatz } from '../../data/plaetze'
 import { diensteDerSprache } from '../useDienste'
 import { vortragsplanAnwenden, vortragsplanVorschau } from '../../data/vortragsplan'
 import { autoAssignMeeting, tabsImUmfang, type Umfang } from '../../data/planung/automatik'
 import { autoZuruecknehmen, neuBesetztePlaetze } from '../../data/planung/auto-zurueck'
-import { assignSlot, changedSlotKeys } from '../../data/planung/zuteilen'
-import type { MeetingKey, Week } from '../../data/types'
+import { istAuswahlDerVorsitz, vorsitzPlatz } from '../../data/planung/vorsitz'
+import { assignSlot, changedSlotKeys, folgeplaetzeMitgeben } from '../../data/planung/zuteilen'
+import type { MeetingKey, MeetingSlotSelection, Week } from '../../data/types'
 import type { AppAction, AppState } from '../context'
 import { dropConfirmations, mitFreienPlaetzen, nachAutomatik, toastKey } from './gemeinsam'
 
@@ -38,9 +39,18 @@ function geaenderteSlots(
   return a && b ? changedSlotKeys(a, b, services, woche, tab) : []
 }
 
+/** Bekommt `pid` hier den Vorsitz eines Abwesenden? */
+function loestAbwesendenVorsitzAb(state: AppState, sel: MeetingSlotSelection, pid: string | undefined): boolean {
+  const meeting = state.weeks[sel.wi]?.[sel.tab]
+  if (!pid || !meeting || !istAuswahlDerVorsitz(meeting, sel)) return false
+  const abwesend = abwesenheitenVon(state.absences, state.weeks, state.congregation.times)
+  const fehlt = (id: string | undefined): boolean => istAbwesend(abwesend, id, sel.wi, sel.tab)
+  return fehlt(idAufloeser(state.persons)(vorsitzPlatz(meeting))) && !fehlt(pid)
+}
+
 /** Die Zusammenkünfte, auf die „Automatisch" wirkt (`tabsImUmfang`). */
 function umfangTabs(state: AppState, umfang: Umfang = 'tag'): MeetingKey[] {
-  return tabsImUmfang(state.weeks[state.week], mtab(state.tab), umfang)
+  return tabsImUmfang(state.weeks[state.week], mtab(state.tab), umfang, state.congregation.times)
 }
 
 /** Die geänderten Plätze aller Zusammenkünfte des Umfangs — deren Zusagen verfallen. */
@@ -92,7 +102,8 @@ export function zuteilen(state: AppState, action: ZuteilenAktion): AppState {
           toast: action.name ? toastKey(state, 'toastZugeteilt') : toastKey(state, 'toastEntfernt'),
         }
       }
-      const weeks = assignSlot(state.weeks, sel, action.name, action.rolle, action.pid, action.herkunft)
+      const zugeteilt = assignSlot(state.weeks, sel, action.name, action.rolle, action.pid, action.herkunft)
+      const weeks = loestAbwesendenVorsitzAb(state, sel, action.pid) ? folgeplaetzeMitgeben(zugeteilt, sel.wi, sel.tab) : zugeteilt
       return {
         ...state,
         weeks,
@@ -169,6 +180,7 @@ export function zuteilen(state: AppState, action: ZuteilenAktion): AppState {
       const vorschau = vortragsplanVorschau(action.plan, {
         weeks: state.weeks,
         vormerkungen: state.vortraege,
+        vorgemerkteAnlaesse: state.vorgemerkteAnlaesse,
         persons: state.persons,
         zeiten: state.congregation.times,
         heute,

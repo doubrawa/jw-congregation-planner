@@ -49,6 +49,12 @@ export const DE = {
     codeUnvollstaendig: 'Der Code hat {m} Zeichen – noch zu tippen: {n}',
     codePasst: 'Der Code passt',
     codeNichtDu: 'Das bist nicht du? Dann frag bitte in deiner Versammlung nach.',
+    // Ein Zettel-Code, während schon jemand angemeldet ist (`ZettelFrage`).
+    zettelGehoert: 'Der Zettel gehört {name}',
+    zettelAnmelden: 'Als {name} anmelden',
+    zettelBleiben: 'Als {name} angemeldet bleiben',
+    zettelBleibenOhneName: 'Angemeldet bleiben',
+    zettelKeinNetz: 'Gerade gibt es keine Verbindung. Deshalb lässt sich nicht prüfen, wem der Zettel gehört.',
     codeUnbekannt: 'Diesen Code gibt es nicht. Prüfe ihn bitte noch einmal.',
     codeAbgelaufen: 'Dieser Code gilt nicht mehr. Einen neuen zeigt das Profil auf einem angemeldeten Gerät — sonst frag die Ältesten.',
     angemeldetBleiben: 'Danach bleibst du auf diesem Gerät angemeldet.',
@@ -145,6 +151,8 @@ export const DE = {
     vpNeu: 'Neu', vpGeaendert: 'Geändert', vpEntfaellt: 'Entfällt', vpNichtUebernommen: 'Nicht übernommen',
     vpUnveraendert: 'Unverändert: {n}',
     vpVergangen: 'Vergangene Wochen, nicht angefasst: {n}',
+    vpZeitraumGilt: 'Zeitraum der Datei: {von} – {bis}. Nur darin kann ein Vortrag entfallen.',
+    vpNichtsEntfaellt: 'Ein Datum ist ungültig – deshalb entfällt nichts: Welche Woche der Eintrag meint, ist nicht bekannt.',
     vpBisher: 'Bisher: {name}',
     vpVorgemerkt: 'Die Woche ist noch nicht angelegt. Der Vortrag wird eingetragen, sobald ihr Programm geholt ist.',
     vpOhnePerson: 'Keine Person mit diesem Namen – ohne Aufgabe und Erinnerung.',
@@ -240,6 +248,10 @@ export const DE = {
     // Der Takt (4.10.2026): je Woche oder je Monat eine Gruppe. „Jede Woche"
     // steht schon bei den Treffpunkten (`fsFreqW`) und wird hier mitbenutzt.
     wpTakt: 'Die Gruppen wechseln', wpJedenMonat: 'Jeden Monat',
+    // Vor einem Wechsel, der Einträge kostet (`taktVerluste`).
+    wpTaktPersonenWeg: 'Personen, die herausfallen: {n}',
+    wpTaktAusWeg: '„Ausgelassen“ geht verloren: {n}',
+    wpTaktNochmal: 'Zum Umstellen noch einmal tippen.',
     wpNamePhSaal: 'z. B. Winterdienst',
     // Seit dem 4.10.2026 auch der Planer (`plan_sichtbar` in schema.sql); seit
     // dem 15.10.2026 veröffentlicht er auch selbst.
@@ -295,7 +307,7 @@ export const DE = {
     planen: 'Planen', offeneZut: 'Offene Zuteilungen: {n}',
     // Der Seitentitel beim Planen (T201); {bereich} ist der Name des Bereichs.
     planenBereich: '{bereich} planen',
-    zuteilenChip: '— zuteilen', offenWort: 'offen', offenDash: '— offen —',
+    offenWort: 'offen', offenDash: '— offen —',
     // Das Schlussgebet am Wochenende plant niemand (T133): Es spricht der Redner,
     // wenn er bleibt, sonst bittet der Studienleiter vor Ort jemanden.
     schlussgebetVorOrt: 'Redner oder vor Ort',
@@ -459,7 +471,6 @@ export const DE = {
     aufZettel: 'Auf einem Zettel', aufZettelHint: 'Mit QR-Code und Code zum Eintippen. Gültig bis {datum}.',
     neuerLinkErsetzt: 'Ein neuer Link ersetzt den alten — auch den auf einem Zettel.',
     ohneKontoHint: 'Ein Konto anlegen oder ein Passwort wählen muss {name} nicht. Nach der Anmeldung bleibt das Gerät angemeldet.',
-    wirdGesendet: 'Wird gesendet …',
     linkFehler: 'Nicht jeder Link ließ sich ausstellen. Versuche es später noch einmal.',
     // „Links senden" für alle, die die Liste „Ohne Link" zeigt (Entwurf
     // GAlleEinladen; seit 31.10.2026 per Nachricht statt E-Mail). Nur Links —
@@ -471,6 +482,9 @@ export const DE = {
     markeKopiert: 'Kopiert', markeGeteilt: 'Geteilt',
     aufZetteln: 'Auf Zetteln',
     zettelListeHint: 'Oder alle, die noch keinen Text bekommen haben, auf Zetteln mit QR-Code. Scannen, und sie sind angemeldet.',
+    zettelPruefen: 'Schau nach, ob die Zettel aus dem Drucker gekommen sind. Noch einmal drucken nimmt dieselben Codes — nur, solange dieses Blatt offen ist.',
+    zettelNochmal: 'Noch einmal drucken',
+    zettelGedruckt: 'Sind gedruckt',
     ohneAppHint: 'Ohne App geht es auch: Beim Senden und bei den Zusagen steht eigens da, wem du die Aufgaben persönlich sagst.',
     // Der Bogen der Anmelde-Zettel (Entwurf GEinladungsZettel), gedruckt in der
     // Sprache der Versammlung. {adresse} ist die der App („versammlung.app"),
@@ -532,7 +546,7 @@ export const DE = {
     codeAnzeigen: 'Code anzeigen',
     einmalCodeGilt: 'Gilt bis {zeit}, nur einmal',
     einmalCodeAnleitung: 'Auf dem anderen Gerät die App öffnen, auf „{knopf}“ tippen und den Code eingeben — oder den QR-Code scannen.',
-    zugangSperrenText: 'Zettel verloren? Nach dem Sperren gelten Zettel und Link nicht mehr, und alle anderen Geräte werden abgemeldet. Dieses Gerät bleibt angemeldet.',
+    zugangSperrenText: 'Zettel verloren? Nach dem Sperren gelten Zettel, Link und Kalender-Abo nicht mehr, und alle anderen Geräte werden abgemeldet. Den Kalender abonnierst du danach neu. Dieses Gerät bleibt angemeldet.',
     zugangSperren: 'Zettel und Link sperren',
     zugangSperrenSicher: 'Wirklich sperren?',
     zugangGesperrt: 'Zettel und Link gesperrt. Die anderen Geräte werden abgemeldet.',
@@ -646,6 +660,7 @@ export const DE = {
     mitgliederN: 'Mitglieder: {n}', gruppeHinzu: 'Gruppe hinzufügen',
     neuerDienstPh: 'Neuer Dienst, z. B. Parkplatz', hinzufuegen: '+ HINZUFÜGEN',
     programmsprachen: 'Programmsprachen', spracheHinzu: 'Sprache hinzufügen',
+    holenSprachenFehlen: 'Noch nicht dabei: {sprachen}',
     versSprache: 'Versammlungssprache',
     versSpracheDesc: 'Bestimmt die Sprache des Arbeitshefts beim Programm-Import.',
     progLangsLbl: 'Weitere Programmsprachen',
@@ -675,6 +690,8 @@ export const DE = {
     heftBefundeText: 'Was die App hier nicht kennt, hat sie geraten. Prüfe diese Stellen nach dem Übernehmen.',
     heftPunkt: 'Punkt {n}',
     heftZeitraum: 'Der Zeitraum der Woche fehlt.',
+    heftOhneSeite: 'Zur Woche gab es keine Seite, und das Datum des Gedächtnismahls ließ sich nicht lesen: Unter der Woche steht nichts. Trag den Anlass unter „Woche einrichten“ ein oder hole vor dem Übernehmen später erneut.',
+    heftStudienartikel: 'Der Studienartikel ließ sich nicht laden: Titel und Lieder des Wachtturm-Studiums fehlen. Holst du vor dem Übernehmen später erneut, können sie da sein.',
     heftLied: 'Kein Lied mit Nummer erkannt.',
     heftLeer: 'Keine Programmpunkte erkannt.',
     heftNummern: 'Davor fehlt womöglich ein Programmpunkt.',
@@ -784,6 +801,7 @@ export const DE = {
     // die Form folgt „Studium leiten“.
     privBesprechung: 'Besprechungen leiten',
     privSchulung: 'Schulungsaufgaben', privStudium: 'Studium leiten',
+    bereichDurch: 'Durch „{bereich}“ immer dabei',
     privBibellesung: 'Bibellesung', privLeser: 'Leser',
     geschlecht: 'Geschlecht', bruder: 'Bruder', schwester: 'Schwester',
     privWtLeiter: 'Wachtturm-Studium-Leiter', privWtVertreter: 'Vertreter (Wachtturm-Studium)',
@@ -1023,6 +1041,7 @@ export const DE = {
     // Toasts, wenn man das Detail mit dieser Meldung verlässt: Der Name springt
     // auf den Stand beim Öffnen zurück, eine neue Person wird nicht angelegt.
     toastNameNichtGeaendert: 'Name nicht geändert: {name} gibt es schon',
+    nameGibtEsSchon: '{name} gibt es schon',
     // Predigtdienstgruppe löschen (Zwei-Tipp-Bestätigung) und Warnung „ohne Gruppe"
     loeschenSicher: 'Wirklich löschen?',
     // Dasselbe für das, was nur herausgenommen wird (`EntfernenKnopf`): eine
@@ -1030,6 +1049,7 @@ export const DE = {
     entfernenSicher: 'Wirklich entfernen?',
     gruppeDelMitglieder: 'Die Mitglieder dieser Gruppe sind danach keiner Gruppe mehr zugeordnet.',
     gruppeDelTreffpunkte: 'Die Treffpunkte dieser Gruppe entfallen.',
+    gruppeDelReinigung: 'Die geplante Reinigung dieser Gruppe ist ab dieser Woche wieder offen.',
     ohneGruppeTitle: 'Ohne Predigtdienstgruppe',
     ohneGruppeHint: 'Jeder Verkündiger gehört zu einer Predigtdienstgruppe. Ohne Zuordnung sieht die Person unter „Predigtdienst“ keine Gruppentreffpunkte. Tippe auf einen Namen, um die Gruppe festzulegen.',
     // Auswertung der Zuteilungen (T126, Entwurf vom 16.10.2026). Mengen von
@@ -1140,6 +1160,7 @@ export const DE = {
     // {stufe} ist der Name der Stufe.
     ansichtTitel: 'Ansicht zum Testen',
     ansichtHinweis: 'Zeigt die App so, wie ein Konto dieser Stufe sie sieht. Was du dabei tust, ist echt und geschieht mit deinen Rechten. Nach dem Neuladen gilt wieder dein eigenes Recht.',
+    ansichtKeinVersand: 'In der Ansicht zum Testen wird nicht gesendet: Es ginge mit deinen eigenen Rechten wirklich hinaus.',
     ansichtAlsLbl: 'Ansehen als', ansichtLeiste: 'Ansicht als {stufe}',
     ansichtLeisteHinweis: 'Was du tust, ist echt – mit deinen Rechten.', ansichtBeenden: 'Beenden'
 }

@@ -28,6 +28,11 @@ export const WOCHEN_SPALTE_BREITE = '(min-width: 1400px)'
  * Für den Fall, dass eine Ansicht am Desktop **anderes** zeigt, nicht nur
  * anders anordnet — dann reicht CSS nicht. Ohne `matchMedia` (jsdom in
  * Proben ohne Attrappe) gilt die Abfrage als nicht erfüllt: die Handy-Fassung.
+ *
+ * **Nicht beim Drucken:** Dann misst der Browser die Breite des Papiers. Baute
+ * die Ansicht dafür um, verschwände der Baustein, der gerade druckt, samt seinem
+ * Bogen (`useDruckBogen`), und aufs Papier käme der Bildschirm. Am PC hält der
+ * Druckdialog die Seite an; wo er das nicht tut (Tablet), käme der Wechsel durch.
  */
 export function useMedia(abfrage: string): boolean {
   const [passt, setPasst] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia(abfrage).matches)
@@ -35,9 +40,12 @@ export function useMedia(abfrage: string): boolean {
     if (typeof window.matchMedia !== 'function') return
     const liste = window.matchMedia(abfrage)
     const pruefen = () => setPasst(liste.matches)
+    const beimWechsel = () => {
+      if (!window.matchMedia('print').matches) pruefen()
+    }
     pruefen()
-    liste.addEventListener?.('change', pruefen)
-    return () => liste.removeEventListener?.('change', pruefen)
+    liste.addEventListener?.('change', beimWechsel)
+    return () => liste.removeEventListener?.('change', beimWechsel)
   }, [abfrage])
   return passt
 }

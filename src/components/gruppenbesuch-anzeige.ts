@@ -12,6 +12,7 @@ import type { FsInstance, Group, Gruppenbesuch, Lang, Person } from '../data/typ
 import { displayName } from '../data/helpers'
 import { ziffernDerSprache } from '../i18n/anzeige-ziffern'
 import { treffpunktTagLabel } from './treffpunkt-beschriftung'
+import { ortText } from '../i18n/translate'
 
 /**
  * Ein Treffpunkt der Besuchswoche: „Samstag, 17. Oktober · 09:15 ·
@@ -23,8 +24,7 @@ export function besuchsTreffpunktText(
   lang: Lang,
   tu: (s: string) => string,
 ): string {
-  // Der Ort ist frei und darf fehlen — auch einer aus Leerzeichen gilt als keiner.
-  return [treffpunktTagLabel(woche, inst.wd, lang), ziffernDerSprache(inst.time, lang), tu(inst.place).trim()].filter(Boolean).join(' · ')
+  return [treffpunktTagLabel(woche, inst.wd, lang), ziffernDerSprache(inst.time, lang), ortText(inst.place, tu)].filter(Boolean).join(' · ')
 }
 
 /** Name der besuchten Gruppe (übersetzt) — die rohe Id, falls es sie nicht mehr gibt. */

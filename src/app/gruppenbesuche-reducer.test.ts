@@ -232,3 +232,18 @@ describe('Wege ohne eigene Aktion', () => {
     expect(next.gruppenbesuche).toEqual([])
   })
 })
+
+describe('Ein Besuch für eine gewesene Woche', () => {
+  const hinzu = { type: 'besuchHinzufuegen', woche: '2026-09-07', grp: 'g2', pid: 'p5' } as const
+
+  it('wird nicht angelegt — er stünde als „vorbei" da und ließe sich nicht mehr entfernen', () => {
+    vi.setSystemTime(new Date(2026, 8, 13, 9, 0)) // Sonntag: Die Gruppe hat sich samstags getroffen
+    const s = zustand()
+    expect(reducer(s, hinzu)).toBe(s)
+  })
+
+  it('am Tag des Treffpunkts selbst geht es noch', () => {
+    vi.setSystemTime(new Date(2026, 8, 12, 9, 0))
+    expect(reducer(zustand(), hinzu).gruppenbesuche).toHaveLength(1)
+  })
+})

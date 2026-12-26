@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { ohneMarken } from '../i18n/translate'
 import { offeneDerWoche } from '../../supabase/functions/_shared/zuteilungen.ts'
 import { STANDARD_ZEITEN } from './vorgaben'
 import { KEINE_EINSCHRAENKUNGEN } from './einschraenkungen'
 import { buildAbsences } from './absence'
 import { setAnlass, setAnlassTermin } from './anlass'
 import { anwesenheitJeMonat, mahlAnwesenheit, type Anwesenheit } from './anwesenheit'
-import { helperWorkload, partWorkload } from './auslastung'
+import { helperWorkload, lastJeZusammenkunft, partWorkload } from './auslastung'
 import { auswerten, personBild } from './auswertung'
 import { syncAuxSlots } from './aux-class'
 import { dienstAusWochenEntfernen, gruppeInWochenUmbenennen } from './dienste'
@@ -43,6 +44,8 @@ import { makeTr } from '../i18n/translate'
  */
 
 const MONTAG = '2027-03-22'
+/** Vor der Woche: Vorbei ist dann keine Zusammenkunft. */
+const VOR_DER_WOCHE = new Date('2027-03-01T12:00:00')
 const MIK: Service & { groups: boolean } = { key: 'mik', name: 'Mikrofone', count: 2, groups: false }
 
 const person = (id: string, fn: string, ln: string, priv: Partial<Person['priv']> = {}): Person => ({
@@ -128,7 +131,7 @@ describe('Das Programm des Abends', () => {
 
   it('er trägt seinen Tag, seine Uhrzeit und seinen Ort — und dauert eine Stunde', () => {
     const [week] = mitMahl()
-    expect(meetingDateText(week!, 'mid', STANDARD_ZEITEN)).toBe('Montag, 22. März · 19:45 · Stadthalle Nordheim')
+    expect(ohneMarken(meetingDateText(week!, 'mid', STANDARD_ZEITEN))).toBe('Montag, 22. März · 19:45 · Stadthalle Nordheim')
     expect(week!.mid.end).toBe('Ende ca. 20:45')
     // Der Ort gilt dem Abend, nicht der anderen Zusammenkunft der Woche.
     expect(meetingDateText(week!, 'we', STANDARD_ZEITEN)).not.toContain('Stadthalle')
@@ -136,7 +139,7 @@ describe('Das Programm des Abends', () => {
 
   it('ohne eingetragene Uhrzeit steht keine da — die der Zusammenkunft wäre geraten', () => {
     const [week] = setAnlassTermin(setAnlass([woche()], 0, 'mem'), 0, { von: MONTAG })
-    expect(meetingDateText(week!, 'mid', STANDARD_ZEITEN)).toBe('Montag, 22. März')
+    expect(ohneMarken(meetingDateText(week!, 'mid', STANDARD_ZEITEN))).toBe('Montag, 22. März')
     expect(week!.mid.end).toBe('')
   })
 
@@ -285,8 +288,8 @@ describe('Geplant wird von Hand', () => {
 
   it('„Automatisch" lässt den Abend aus — die andere Zusammenkunft der Woche nicht', () => {
     const ws = mitMahl()
-    expect(tabsImUmfang(ws[0], 'mid', 'tag')).toEqual([])
-    expect(tabsImUmfang(ws[0], 'mid', 'woche')).toEqual(['we'])
+    expect(tabsImUmfang(ws[0], 'mid', 'tag', STANDARD_ZEITEN, VOR_DER_WOCHE)).toEqual([])
+    expect(tabsImUmfang(ws[0], 'mid', 'woche', STANDARD_ZEITEN, VOR_DER_WOCHE)).toEqual(['we'])
     const lauf = autoAssignMeeting(ws, 0, 'mid', [TIMO, GERD], [MIK], [], 'all', abwesend)
     expect(lauf.count).toBe(0)
     expect(lauf.weeks).toBe(ws)
@@ -314,7 +317,7 @@ describe('Aufgaben und offene Plätze', () => {
     const aufgaben = (p: Person) => deriveMyTasks(geplant(), [MIK], displayName(p), {}, STANDARD_ZEITEN, p.id)
     expect(aufgaben(TIMO).map(aufgabenBezeichnung)).toEqual(['Gedächtnismahl · Gebet für das Brot', 'Gedächtnismahl · Türordner'])
     expect(aufgaben(GERD).map(aufgabenBezeichnung)).toEqual(['Gedächtnismahl · Vorsitz'])
-    expect(aufgaben(GERD)[0]!.date).toBe('Montag, 22. März · 19:45 · Stadthalle Nordheim')
+    expect(ohneMarken(aufgaben(GERD)[0]!.date)).toBe('Montag, 22. März · 19:45 · Stadthalle Nordheim')
   })
 
   it('die Functions sagen dasselbe — in Erinnerung und „Plan gesendet"', () => {
@@ -364,10 +367,16 @@ describe('Was der Abend zählt und was nicht', () => {
     expect(konflikte(setzen(setzen(dienste, 'Gebet für das Brot', GERD), 'Symbole herumreichen', GERD))).toEqual([])
   })
 
-  it('in der Auslastung: das Gebet als Aufgabe, der Türordner als Hilfsdienst', () => {
+  it('nicht in der Auslastung: Wer dort betet oder an der Tür steht, ist an den anderen Tagen nicht später dran', () => {
     const ws = setzen(setzen(mahlDienstHinzu(mitMahl(), 0, 'Türordner'), 'Türordner', TIMO), 'Gebet für das Brot', TIMO)
-    expect(partWorkload(ws, TIMO)).toBe(1)
-    expect(helperWorkload(ws, TIMO, [MIK])).toBe(1)
+    expect(partWorkload(ws, TIMO)).toBe(0)
+    expect(helperWorkload(ws, TIMO, [MIK])).toBe(0)
+    // Das Zuteilen-Blatt zeigt dieselbe Zahl: Der Abend findet statt und zählt null.
+    expect(lastJeZusammenkunft(ws, TIMO, 'gesamt', [MIK])).toEqual([[0, 0]])
+    // Gegenprobe: An einem gewöhnlichen Abend zählt derselbe Name.
+    const gewoehnlich = woche()
+    gewoehnlich.mid.helpers.mik = [{ name: displayName(TIMO), pid: TIMO.id }]
+    expect(helperWorkload([gewoehnlich], TIMO, [MIK])).toBe(1)
   })
 
   it('nicht in der Auswertung: Er sagt nichts darüber, wen die Planung übersieht', () => {

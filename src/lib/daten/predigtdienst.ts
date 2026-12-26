@@ -3,11 +3,12 @@
  * Dienstaufsehers und die Trolleys samt ihren Terminen.
  */
 
+import { geaenderteFelder } from '../../../supabase/functions/_shared/gleicher-inhalt.ts'
 import { kurzeZeit } from '../../../supabase/functions/_shared/planung.ts'
 import type { FsRule, Gruppenbesuch, Trolley, TrolleyTermin } from '../../data/types'
 import { supabase } from '../supabase'
 import { fsRuleToRow, gruppenbesuchToRow } from '../zeilen'
-import { loeschenDannSchreiben, schreibSchlange } from './schreibweg'
+import { loeschenDannSchreiben, schreibSchlange, type Zeilenfehler } from './schreibweg'
 
 /** Ein Trolley: eine Zeile. */
 export interface TrolleyRow {
@@ -77,11 +78,67 @@ export function trolleyTerminFromRow(r: TrolleyTerminRow): TrolleyTermin {
  *
  * Nacheinander, nicht nebeneinander — sonst könnte das Löschen eine gerade
  * erst geschriebene Zeile treffen.
+ *
+ * `vorher` ist der Stand der Regeln vor der Änderung. Eine Regel, die darin
+ * steht, geht nur mit ihren geänderten Spalten hinaus (`regelAendern`); ohne
+ * ihn — und bei einer neuen Regel — geht die ganze Zeile hinaus.
  */
-export function saveFsRules(congregationId: string, rules: FsRule[], entfernt: string[] = []): void {
+export function saveFsRules(
+  congregationId: string,
+  rules: FsRule[],
+  entfernt: string[] = [],
+  vorher: readonly FsRule[] = [],
+): void {
   if (!supabase) return
   const client = supabase
-  regelnNacheinander(() => loeschenDannSchreiben(client, 'fs_rules', congregationId, rules, entfernt, fsRuleToRow))
+  const alt = new Map(vorher.map((r) => [r.id, r]))
+  regelnNacheinander(async () => {
+    const neue = rules.filter((r) => !alt.has(r.id))
+    const antwort = await loeschenDannSchreiben(client, 'fs_rules', congregationId, neue, entfernt, fsRuleToRow)
+    if (antwort.error) return antwort
+    for (const regel of rules) {
+      const davor = alt.get(regel.id)
+      if (!davor) continue
+      const { error } = await regelAendern(client, congregationId, davor, regel)
+      if (error) return { error }
+    }
+    return { error: null }
+  })
+}
+
+/**
+ * **Von einer Regel geht nur hinaus, was sich geändert hat** — sonst nähme die
+ * ganze Zeile zurück, was ein anderer Planer inzwischen an ihr geändert hat.
+ *
+ * Die ausgesetzten Wochen (`aus`) sind eine Liste in einer Spalte: Sie werden
+ * nicht ersetzt, sondern auf den gespeicherten Stand angewendet — was dieser
+ * Planer dazugesetzt oder zurückgenommen hat. Eine inzwischen gelöschte Regel
+ * legt das Ändern nicht wieder an.
+ */
+async function regelAendern(
+  client: NonNullable<typeof supabase>,
+  congregationId: string,
+  davor: FsRule,
+  regel: FsRule,
+): Promise<{ error: Zeilenfehler | null }> {
+  const alt = fsRuleToRow(davor, congregationId)
+  const spalten = geaenderteFelder(alt, fsRuleToRow(regel, congregationId))
+  if (Object.keys(spalten).length === 0) return { error: null }
+  if (spalten.aus) {
+    const { data, error } = await client
+      .from('fs_rules')
+      .select('aus')
+      .eq('congregation_id', congregationId)
+      .eq('id', regel.id)
+      .maybeSingle()
+    if (error) return { error }
+    if (!data) return { error: null }
+    const weg = alt.aus.filter((w) => !regel.aus?.includes(w))
+    const dazu = spalten.aus.filter((w) => !alt.aus.includes(w))
+    const gespeichert = ((data as { aus: string[] | null }).aus ?? []).filter((w) => !weg.includes(w))
+    spalten.aus = [...gespeichert, ...dazu.filter((w) => !gespeichert.includes(w))]
+  }
+  return await client.from('fs_rules').update(spalten).eq('congregation_id', congregationId).eq('id', regel.id)
 }
 
 /*

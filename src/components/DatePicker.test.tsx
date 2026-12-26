@@ -4,10 +4,11 @@
 // `preventDefault` an der Wurzel ankommt — der Browser erst danach. Genau diese
 // Weitergabe misst „Der Datumswähler in einer Marke".
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render } from '@testing-library/react'
+import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { ziffernDerSprache } from '../i18n/anzeige-ziffern'
 import { dict } from '../i18n/ui'
 import { DatePicker } from './DatePicker'
+import { useBackDismiss, zurueckWieDieTaste } from './useBackDismiss'
 import { useEscape } from './useEscape'
 import { zahlBinden } from '../i18n/zahl-binden'
 
@@ -358,5 +359,34 @@ describe('Der Datumswähler in einer Marke (`BlattFeld`)', () => {
     expect(offen()).toBe(true)
     fireEvent.click([...container.querySelectorAll('.dp-day')].find((b) => b.textContent === '21')!)
     expect(offen()).toBe(false)
+  })
+})
+
+describe('Die Zurück-Taste bei offenem Kalender', () => {
+  it('schließt erst den Kalender — das Blatt mit den Eingaben bleibt, der nächste Druck schließt es', () => {
+    const zu = vi.fn()
+    function Blatt({ children }: { children: React.ReactNode }) {
+      useBackDismiss(true, zu)
+      return <>{children}</>
+    }
+    const { container } = render(
+      <Blatt>
+        <DatePicker
+          value="2026-10-20"
+          onChange={vi.fn()}
+          locale="de-DE"
+          placeholder={t.datumPh}
+          ariaLabel={t.trolleyTag}
+          prevLabel={t.a11yPrevMonth}
+          nextLabel={t.a11yNextMonth}
+        />
+      </Blatt>,
+    )
+    fireEvent.click(container.querySelector('.dp-field')!)
+    act(() => zurueckWieDieTaste())
+    expect(container.querySelector('.dp-pop')).toBeNull()
+    expect(zu).not.toHaveBeenCalled()
+    act(() => zurueckWieDieTaste())
+    expect(zu).toHaveBeenCalledTimes(1)
   })
 })

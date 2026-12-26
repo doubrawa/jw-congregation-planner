@@ -48,12 +48,45 @@ describe('versammlung-anlegen: erst die Angaben, dann der Schlüssel', () => {
   })
 })
 
+describe('Importe: keine Eingabe wird geraten', () => {
+  const skripte = [
+    'wochenplanung-importieren.mjs',
+    'abwesenheiten-importieren.mjs',
+    'treffpunkte-importieren.mjs',
+  ] as const
+
+  it.each(skripte)('%s bricht ohne Quelle ab, bevor es nach dem Schlüssel fragt', async (skript) => {
+    const fehler = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+      throw new Error(`exit ${code}`)
+    }) as never)
+    const modul = (await import(/* @vite-ignore */ `./${skript}`)) as { main: (argv: string[]) => Promise<unknown> }
+    for (const argv of [['--cong', 'c-probe'], ['--daten']]) {
+      await expect(modul.main(argv)).rejects.toThrow('exit 2')
+    }
+    expect(fehler.mock.calls.flat().join(' ')).toContain('--daten <ordner')
+    expect(zugangsdaten).not.toHaveBeenCalled()
+  })
+
+  it('neuaufbau-fahren verlangt die Quellen, bevor Schritt 1 läuft', async () => {
+    const fehler = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+      throw new Error(`exit ${code}`)
+    }) as never)
+    await expect(
+      neuaufbau.main(['--name', 'Musterstadt', '--vorname', 'Anna', '--nachname', 'Beispiel', '--sql', 'scripts/neuaufbau-fahren.mjs']),
+    ).rejects.toThrow('exit 2')
+    expect(fehler.mock.calls.flat().join(' ')).toContain('--abwesenheiten')
+    expect(zugangsdaten).not.toHaveBeenCalled()
+  })
+})
+
 describe('neuaufbau-fahren: der Schlüssel geht an jeden Schritt', () => {
   it('jeder Schritt bekommt URL und Schlüssel mit, wie einmal erfragt', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {})
     // Der Bestand vor dem Lauf: keine Versammlung (eine Abfrage ins Leere).
     vi.stubGlobal('fetch', vi.fn(async () => new Response('[]', { status: 200 })))
-    await neuaufbau.main(['--ab-schritt', '2', '--sql', 'scripts/neuaufbau-fahren.mjs', '--trocken'])
+    await neuaufbau.main(['--ab-schritt', '2', '--sql', 'scripts/neuaufbau-fahren.mjs', '--daten', 'scripts', '--trocken'])
     expect(zugangsdaten).toHaveBeenCalledTimes(1)
     const aufrufe = vi.mocked(spawnSync).mock.calls
     expect(aufrufe).toHaveLength(5)

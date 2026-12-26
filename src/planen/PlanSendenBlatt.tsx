@@ -1,7 +1,7 @@
 import { useApp } from '../app/context'
 import { AufgabeTermin, AufgabeText } from '../aufgaben/AufgabeText'
 import { GesperrterKnopf } from '../bausteine/GesperrterKnopf'
-import { Name } from '../bausteine/Name'
+import { Name, SatzMitNamen } from '../bausteine/Name'
 import { Punkt } from '../bausteine/Punkt'
 import { Sheet } from '../components/Sheet'
 import { istZusammenkunft } from '../data/helpers'
@@ -9,7 +9,7 @@ import type { OffeneWochenMeldung } from '../data/plan-versand'
 import { inAnzeigeZiffern } from '../i18n/anzeige-ziffern'
 import { relativeZeit } from '../i18n/zeit'
 import { fill, useT } from '../i18n/useT'
-import type { VersandStand } from './wochen-versand'
+import type { OhneBescheid, VersandStand } from './wochen-versand'
 import { PlanSpur } from './WochenStand'
 import type { PlanArt } from './planen-raster'
 
@@ -37,15 +37,17 @@ const LISTEN_GRENZE = 8
  * der nicht zuteilt, für die Treffpunkte seiner Gruppe (`gruppe`).
  *
  * Meldungen und Versand kommen von der Aktionsleiste (`PlanenAktionen`): Sie
- * bleibt beim Planen stehen, das Blatt nicht. So steht, wen die App nicht
- * erreichen konnte (kein Konto), auch nach dem Schließen wieder da — bis die
- * Woche wechselt. Gesperrt wird der Knopf per `aria-disabled`: Er wird es unter
+ * bleibt beim Planen stehen, das Blatt nicht. Wen die App nicht erreichen
+ * konnte (kein Konto), steht da, solange ihm niemand Bescheid gegeben hat
+ * (`ohneBescheid`) — und so lange heißt es nicht „alle wissen Bescheid".
+ * Gesperrt wird der Knopf per `aria-disabled`: Er wird es unter
  * dem Finger, der gerade gesendet hat (`GesperrterKnopf`).
  */
 export function PlanSendenBlatt({
   art,
   meldungen,
   zuletzt,
+  ohneBescheid,
   versand,
   gruppe = false,
   onClose,
@@ -55,6 +57,7 @@ export function PlanSendenBlatt({
   meldungen: readonly OffeneWochenMeldung[]
   /** Wann für diese Woche zuletzt etwas hinausging — oder `null`. */
   zuletzt: string | null
+  ohneBescheid: OhneBescheid
   versand: VersandStand
   /**
    * Nur die Treffpunkte der eigenen Gruppe (der Gruppenaufseher, der nicht
@@ -71,10 +74,18 @@ export function PlanSendenBlatt({
   const liste = n !== 0 && n <= LISTEN_GRENZE
   const zuletztText = zuletzt ? fill(t.planSendenZuletzt, { zeit: relativeZeit(zuletzt, state.lang) }) : null
   const [offenSatz, alleSatz] = gruppe ? [t.fsSendenOffen, t.fsSendenAlle] : [t.planSendenOffen, t.planSendenAlle]
+  // Dazu die Namen aus dem eben gelaufenen Versand, die das Tagebuch hier noch
+  // nicht führt — bis nachgeladen ist.
+  const ohneKontoNamen = [...new Set([...ohneBescheid.namen, ...ohneKonto.filter((name) => !ohneBescheid.gefuehrt.has(name))])]
+  const ungemeldet = n || ohneBescheid.plaetze
+  // „Alle wissen Bescheid" erst, wenn etwas hinausging — eine Woche, in der
+  // noch niemand eingeteilt ist, beschreibt die Spur darüber.
+  const alleWissen = ohneKontoNamen.length === 0 && zuletzt ? alleSatz : null
+  const satz = ungemeldet > 0 ? fill(offenSatz, { n: ungemeldet }) : alleWissen
 
   // Gesendet wird nur dieser Bereich (`versandBereichVon`) — die Zeile über
   // dem Titel sagt es, sonst läse sich „dieser Woche" wie die ganze Woche.
-  const bereichsName = art === 'treffpunkte' ? t.fsTreffpunkteTab : t.navZusammenkuenfte
+  const bereichsName = art === 'treffpunkte' ? t.awTreffpunkteTitel : t.navZusammenkuenfte
   return (
     <Sheet
       variante="lang"
@@ -89,9 +100,7 @@ export function PlanSendenBlatt({
             Plans, nicht der Reiter: Beim Gruppenaufseher ist es immer der Plan
             der Treffpunkte. */}
         {art === 'zusammenkuenfte' && istZusammenkunft(state.tab) && <PlanSpur />}
-        {/* „Alle wissen Bescheid" erst, wenn etwas hinausging — eine Woche, in
-            der noch niemand eingeteilt ist, beschreibt die Spur darüber. */}
-        {(n > 0 || zuletzt) && <p className="senden-satz">{n > 0 ? fill(offenSatz, { n }) : alleSatz}</p>}
+        {satz && <p className="senden-satz">{satz}</p>}
         {liste && (
           <ul className="senden-liste">
             {meldungen.map((meldung) => {
@@ -119,9 +128,11 @@ export function PlanSendenBlatt({
             Hinweis, der nach drei Sekunden weg ist, hilft dabei nicht. Von hier
             geht es gleich zu den fertigen Nachrichten (T241) — die Zusagen
             führen nur die Plätze der Zusammenkünfte. */}
-        {ohneKonto.length > 0 && (
+        {ohneKontoNamen.length > 0 && (
           <div className="senden-ohne">
-            <p dir="auto">{fill(t.planSendenOhneKonto, { namen: ohneKonto.join(' · ') })}</p>
+            <p dir="auto">
+              <SatzMitNamen vorlage={t.planSendenOhneKonto} werte={{ namen: ohneKontoNamen.join(' · ') }} />
+            </p>
             {art === 'zusammenkuenfte' && (
               <button
                 type="button"
@@ -136,7 +147,11 @@ export function PlanSendenBlatt({
             )}
           </div>
         )}
-        {zuletztText && <p className="klein-text">{n > 0 ? `${t.planSendenAndere} ${zuletztText}` : zuletztText}</p>}
+        {zuletztText && (
+          <p className="klein-text">
+            {n > 0 && ohneKontoNamen.length === 0 ? `${t.planSendenAndere} ${zuletztText}` : zuletztText}
+          </p>
+        )}
       </div>
       <div className="sheet-fuss sheet-fuss--haupt">
         <GesperrterKnopf className="knopf-haupt" gesperrt={laeuft || n === 0} onTipp={() => void senden()}>

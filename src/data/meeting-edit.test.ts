@@ -348,3 +348,121 @@ describe('Kreisaufseher-Woche, wo die umzubauenden Punkte fehlen (T62)', () => {
     expect(aus[0]!.we.sections.some((s) => istArt(s, 'dienstvortrag'))).toBe(false)
   })
 })
+
+describe('Verlegte Uhrzeit — „Ende ca.“ geht mit', () => {
+  const ZEITEN = { mid: { wd: 2, time: '19:00' }, we: { wd: 0, time: '10:00' } }
+  const woche = (start = '2026-09-07'): Week => ({
+    range: '', book: '', start,
+    mid: { date: '', end: 'Ende ca. 20:45', sections: [], helpers: {} },
+    we: { date: '', end: 'Ende ca. 11:45', sections: [], helpers: {} },
+  })
+
+  it('verlegen, die Zeit ändern und zurücknehmen — auf die Minute wie am Anfang', () => {
+    const anfang = [woche()]
+    const spaet = setAbweichung(anfang, 0, 'we', { time: '17:00' }, ZEITEN)
+    expect(spaet[0]!.we.end).toBe('Ende ca. 18:45')
+    const frueh = setAbweichung(spaet, 0, 'we', { time: '09:15' }, ZEITEN)
+    expect(frueh[0]!.we.end).toBe('Ende ca. 11:00')
+    // Das geleerte Feld nimmt die eigene Uhrzeit zurück.
+    const zurueck = setAbweichung(frueh, 0, 'we', { time: '' }, ZEITEN)
+    expect(zurueck[0]!.we.end).toBe('Ende ca. 11:45')
+    expect(zurueck[0]!.mid).toBe(anfang[0]!.mid)
+  })
+
+  it('Gegenprobe: Grund, Tag und Ausfall lassen das Ende stehen', () => {
+    const next = setAbweichung([woche()], 0, 'mid', { wd: 4, cancelled: true, reason: 'Saal belegt' }, ZEITEN)
+    expect(next[0]!.mid.end).toBe('Ende ca. 20:45')
+  })
+
+  it('wechselt die Versammlung inzwischen ihre Zeit, endet die zurückgenommene Woche nach der neuen', () => {
+    const neu = { ...ZEITEN, mid: { wd: 2, time: '18:30' } }
+    const verlegt = setAbweichung([woche()], 0, 'mid', { time: '20:00' }, ZEITEN)
+    const nachWechsel = endenNachziehen(verlegt, ZEITEN, neu)
+    expect(nachWechsel[0]!.mid.end).toBe('Ende ca. 21:45')
+    expect(setAbweichung(nachWechsel, 0, 'mid', { time: '' }, neu)[0]!.mid.end).toBe('Ende ca. 20:15')
+  })
+
+  it('gerechnet wird mit der Zeit, die in dieser Woche gilt (Wechsel ab einem Montag)', () => {
+    const zeiten = { ...ZEITEN, mid: { wd: 2, time: '19:00', spaeter: [{ ab: '2027-01-04', wd: 4, time: '19:30' }] } }
+    const januar = { ...woche('2027-01-04'), mid: { date: '', end: 'Ende ca. 21:15', sections: [], helpers: {} } }
+    expect(setAbweichung([januar], 0, 'mid', { time: '18:00' }, zeiten)[0]!.mid.end).toBe('Ende ca. 19:45')
+  })
+})
+
+describe('Dienstwoche zurücknehmen nach Änderungen am Dienstvortrag', () => {
+  const punkt = (iid: string, num: number, title: string, mins: number, names: PartItem['names'] = []): PartItem => ({
+    iid, num, title, meta: `${mins} Min.`, mins, names,
+  })
+  const englisch = (iid: string, num: number, title: string, meta: string): PartItem => ({ iid, num, title, meta, names: [] })
+  const woche = (): Week => {
+    const vbs = punkt('vbs', 8, 'Versammlungsbibelstudium', 30, [
+      { name: 'A. Leiter', pid: 'p1', rolle: 'Leiter', bereichsKey: 'studium' },
+      { name: 'B. Leser', pid: 'p2', rolle: 'Leser', bereichsKey: 'leser' },
+    ])
+    const lac = (items: PartItem[], label: string) => ({ label, kind: 'lac' as const, farbe: 'wein' as const, items })
+    const leer = { date: '', end: '', sections: [], helpers: {} }
+    return {
+      range: '', book: '', start: '2026-09-07',
+      mid: { ...leer, end: 'Ende ca. 20:45', sections: [lac([punkt('a', 7, 'Aktuelles', 15), vbs], 'UNSER LEBEN ALS CHRIST')] },
+      we: structuredClone(leer),
+      alt: {
+        en: {
+          range: '', book: '',
+          mid: { ...leer, sections: [lac([englisch('x', 7, 'Local Needs', '15 min.'), englisch('vbs', 8, 'Congregation Bible Study', '30 min.; lfb lesson 7')], 'LIVING AS CHRISTIANS')] },
+          we: structuredClone(leer),
+        },
+      },
+    }
+  }
+  const an = () => setDienstwoche([woche()], 0, true)
+  /** Die Woche ohne die Marke „umgebaut“ — die bleibt mit Absicht stehen. */
+  const inhalt = (w: Week) => JSON.parse(JSON.stringify([w.mid, w.alt!.en!.mid], (k, v: unknown) => (k === 'umgebaut' ? undefined : v))) as unknown
+
+  it.each([
+    ['gekürzt', (w: Week[]) => lacMinuten(w, 0, 'mid', 0, 1, 25)],
+    ['verlängert', (w: Week[]) => lacMinuten(w, 0, 'mid', 0, 1, 40)],
+    ['gelöscht', (w: Week[]) => lacRemove(w, 0, 'mid', 0, 1)],
+    ['nach oben verschoben', (w: Week[]) => lacMove(w, 0, 'mid', 0, 1, -1)],
+    ['verschoben und gelöscht', (w: Week[]) => lacRemove(lacMove(w, 0, 'mid', 0, 1, -1), 0, 'mid', 0, 0)],
+  ])('Dienstvortrag %s: Ende, Nummern und Sprachfassung wie vorher', (name, aendern) => {
+    const zurueck = setDienstwoche(aendern(an()), 0, false)[0]!
+    expect(zurueck.mid.end).toBe('Ende ca. 20:45')
+    const items = zurueck.mid.sections[0]!.items as PartItem[]
+    const en = zurueck.alt!.en!.mid.sections[0]!.items as PartItem[]
+    // Gelöscht oder verschoben steht das Studium wieder am Ende bzw. an der Stelle, die Nummern bleiben 7 und 8.
+    expect(items.map((x) => x.num)).toEqual([7, 8])
+    expect(en.map((x) => x.num)).toEqual([7, 8])
+    expect(en).toHaveLength(items.length)
+    if (name !== 'nach oben verschoben') expect(inhalt(zurueck)).toEqual(inhalt(woche()))
+    else expect(items[0]!.title).toBe('Versammlungsbibelstudium')
+  })
+
+  it('Gegenprobe: was an anderen Punkten geändert wurde, bleibt', () => {
+    const zurueck = setDienstwoche(lacMinuten(an(), 0, 'mid', 0, 0, 10), 0, false)[0]!
+    expect(zurueck.mid.end).toBe('Ende ca. 20:40')
+  })
+
+  /*
+   * Der Dienstvortrag dauert 30 Minuten, das Studium an seiner Stelle nicht
+   * immer: Hat der Planer es vorher gekürzt oder verlängert, endet der Abend mit
+   * dem Vortrag später oder früher — und nach dem Zurücknehmen wieder wie davor.
+   */
+  it.each([
+    [25, 'Ende ca. 20:40'],
+    [40, 'Ende ca. 20:55'],
+  ])('dauert das Studium %i Minuten, rückt das Ende mit dem Vortrag — und danach zurück', (minuten, ende) => {
+    const geaendert = lacMinuten([woche()], 0, 'mid', 0, 1, minuten)
+    expect(geaendert[0]!.mid.end).toBe(ende)
+    const mitVortrag = setDienstwoche(geaendert, 0, true)
+    expect(mitVortrag[0]!.mid.end).toBe('Ende ca. 20:45')
+    expect(setDienstwoche(mitVortrag, 0, false)[0]!.mid.end).toBe(ende)
+    // Auch, wenn der Vortrag dazwischen gekürzt wurde.
+    expect(setDienstwoche(lacMinuten(mitVortrag, 0, 'mid', 0, 1, 20), 0, false)[0]!.mid.end).toBe(ende)
+  })
+
+  it('unter dem Dienstvortrag steht in der zweiten Sprache nicht die Quelle des Studiums', () => {
+    const vortrag = an()[0]!.alt!.en!.mid.sections[0]!.items[1] as PartItem
+    expect(vortrag.meta).toBe('30 Min.')
+    expect(vortrag.mins).toBe(30)
+  })
+})

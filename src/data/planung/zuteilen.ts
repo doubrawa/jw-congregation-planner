@@ -4,7 +4,7 @@
  * jemand zuletzt dran war.
  */
 
-import { allePlaetze, platzKey, type Platz } from '../plaetze'
+import { allePlaetze, auswahlFuer, platzKey, type Platz } from '../plaetze'
 import { RATGEBER_ROLLE, ratgeberSlot, slotsOf } from '../aux-class'
 import {
   dieselbePerson,
@@ -245,6 +245,24 @@ function gleicheBesetzung(
   const nachher = { name: b?.name ?? '', pid: b?.pid }
   if (!vorher.name || !nachher.name) return vorher.name === nachher.name
   return dieselbePerson(vorher, nachher)
+}
+
+/**
+ * **Die offenen Plätze, die dem Vorsitz folgen, an den, der ihn jetzt hat** —
+ * wenn er einen Abwesenden ablöst: Dessen wegen hat „Automatisch" sie offen
+ * gelassen (`anVorsitzKoppeln`). Besetzte bleiben, wo sie sind.
+ */
+export function folgeplaetzeMitgeben(weeks: Week[], wi: number, tab: MeetingKey): Week[] {
+  const meeting = weeks[wi]?.[tab]
+  if (!meeting) return weeks
+  const vorsitz = vorsitzPlatz(meeting)
+  if (!vorsitz?.name) return weeks
+  let next = weeks
+  for (const platz of allePlaetze(meeting)) {
+    if (platz.art !== 'programm' || platz.slot.name || !folgtDemVorsitzIn(meeting, platz.section, platz.slot)) continue
+    next = assignSlot(next, auswahlFuer(platz, wi, tab), vorsitz.name, undefined, vorsitz.pid)
+  }
+  return next
 }
 
 /**

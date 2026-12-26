@@ -154,3 +154,27 @@ describe('Wer nicht plant, meldet nicht', () => {
     ])
   })
 })
+
+describe('An der eigenen Mitteilung ändert man nur, ob sie gelesen ist', () => {
+  beforeEach(async () => {
+    await db.query(`insert into public.notifications (congregation_id, user_id, type, title) values ($1, $2, 'anmeldung', 'Neu angemeldet')`, [A, VERKUENDIGER])
+  })
+
+  const aendern = (satz: string, werte: unknown[] = []): Promise<string | null> =>
+    alsKonto(db, VERKUENDIGER, () => fehlercode(() => db.query(`update public.notifications set ${satz}`, werte)))
+
+  it.each([
+    ['als Absage ausgeben', `type = 'verhindert'`],
+    ['auf den Platz eines anderen legen', `task_key = '${PLATZ}'`],
+    ['in die Zukunft datieren, am Aufräumen vorbei', `created_at = '2099-01-01'`],
+    ['umschreiben', `body = 'x'`],
+  ])('%s geht nicht', async (_was, satz) => {
+    expect(await aendern(satz)).toBe('42501')
+    expect(await glocken()).toEqual(['Verkündiger · anmeldung · Neu angemeldet · '])
+  })
+
+  it('Gegenprobe: Als gelesen markieren geht, wie die App es tut', async () => {
+    expect(await aendern('read = true')).toBeNull()
+    expect((await db.query(`select read from public.notifications`)).rows).toEqual([{ read: true }])
+  })
+})

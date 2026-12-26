@@ -19,6 +19,19 @@ describe.each(APP_LANGS.map((l) => l.code))('%s', (code) => {
     expect(t.toastErsatzGesucht.startsWith(`${t.verhindertChip} · `)).toBe(true)
   })
 
+  it('abgesagt: auch die Auswertung nennt den Stand so', () => {
+    expect(klein(t.awAbgesagt)).toBe(klein(t.zusageAbgesagt))
+  })
+
+  // Wer absagt, storniert nichts: „Annulé“ oder „Odwołane“ neben einem Namen
+  // liest sich als gestrichener Termin.
+  it('abgesagt ist nicht das Wort für einen gestrichenen Dienst', () => {
+    // Ohne die Endung, die sich nach dem Hauptwort richtet.
+    const stamm = klein(t.verhindertChip).slice(0, -1)
+    expect(klein(t.notifOzAusfall)).not.toContain(stamm)
+    expect(klein(t.toastZusageZurueck)).not.toContain(stamm)
+  })
+
   it('wartend: der Plan und die Zusagen der Woche', () => {
     expect(klein(t.zusagenWarten)).toBe(klein(t.zusageWartet))
   })

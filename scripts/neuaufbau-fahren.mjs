@@ -24,7 +24,9 @@
  *     --mid "2 19:00" --we "0 10:00" \
  *     --vorname "Anna" --nachname "Beispiel" \
  *     --sql C:\DATA\Claude\nws-export\import-live-personen.sql \
- *     [--wochen 8] [--ab 2025-10-13] [--daten <ordner>] [--sprache de] [--ab-schritt 3] [--cong <id>] [--trocken]
+ *     --daten <ordner> | --wochenuebersicht "<a.docx>,<b.docx>" --personen <csv> --abwesenheiten <docx> \
+ *     [--leben-und-dienst "<a.docx>,<b.docx>"] \
+ *     [--wochen 8] [--ab 2025-10-13] [--sprache de] [--ab-schritt 3] [--cong <id>] [--trocken]
  *
  *   --wochen      wie viele Wochenprogramme von jw.org (Standard 8, mit `--ab`
  *                 60 — sonst holte ein Neuaufbau mit Geschichte nur die ersten
@@ -41,7 +43,11 @@
  *                 (Abwesenheiten, Zuteilungen, Treffpunkte) — für ein Jahr
  *                 Geschichte der vereinte aus `nws-staende-vereinen.mjs`, denn
  *                 was NWS schon gelöscht hat, steht nur in seinen Sicherungen.
- *                 Ohne die Angabe lesen sie `nws-export\MyData-decrypted`.
+ *                 Geraten wird kein Ordner: Ohne die Angabe braucht jeder
+ *                 dieser Schritte seine Exporte.
+ *   --wochenuebersicht, --leben-und-dienst, --abwesenheiten, --personen
+ *                 die Exporte aus NWS, wie die Import-Skripte sie nehmen; sie
+ *                 gehen vor `--daten`.
  *   --ab-schritt  bei Schritt N fortsetzen — für den Fall, dass einer scheitert
  *                 (jw.org nicht erreichbar, Netz weg). Ohne das müsste man von
  *                 vorn anfangen, und Schritt 1 legte eine zweite Versammlung an.
@@ -49,7 +55,8 @@
  *                 daneben steht (die Testversammlung): Ohne die Angabe weist
  *                 jeder Schritt mit „Mehrere Versammlungen" ab. Nicht mit
  *                 Schritt 1, der legt eine neue an.
- *   --trocken     jeden Schritt trocken fahren. Auf einer leeren Datenbank
+ *   --trocken     jeden Schritt trocken fahren. Ohne die Angabe bekommt das
+ *                 Zurücksetzen `--wirklich`. Auf einer leeren Datenbank
  *                 findet ab Schritt 2 nichts statt, was zu zeigen wäre — der
  *                 Trockenlauf lohnt vor allem auf einem bestehenden Bestand.
  *
@@ -81,7 +88,34 @@ export function fehlendeAngaben(arg) {
 }
 
 /** Die Angaben, die einen Wert brauchen — ohne ihn macht `argumente()` aus ihnen `true`. */
-export const MIT_WERT = ['name', 'saal', 'mid', 'we', 'vorname', 'nachname', 'sql', 'wochen', 'ab', 'daten', 'sprache', 'ab-schritt', 'cong']
+export const MIT_WERT = [
+  'name', 'saal', 'mid', 'we', 'vorname', 'nachname', 'sql', 'wochen', 'ab', 'daten', 'sprache', 'ab-schritt', 'cong',
+  'wochenuebersicht', 'leben-und-dienst', 'abwesenheiten', 'personen',
+]
+
+/**
+ * Woraus die NWS-Schritte lesen, muss dastehen, bevor Schritt 1 läuft — sonst
+ * bräche die Kette mittendrin ab. Nennt je fehlender Quelle, was anzugeben ist.
+ */
+export function fehlendeQuellen(arg) {
+  if (typeof arg.daten === 'string') return []
+  const ab = Number(arg['ab-schritt'] ?? 1)
+  const fehlt = []
+  const exporte = (datei) => typeof arg[datei] === 'string' && typeof arg.personen === 'string'
+  if (ab <= 3 && !exporte('abwesenheiten')) fehlt.push('die Abwesenheiten: --abwesenheiten mit --personen, oder --daten')
+  if (ab <= 6 && !exporte('wochenuebersicht')) fehlt.push('die Zuteilungen und Treffpunkte: --wochenuebersicht mit --personen, oder --daten')
+  return fehlt
+}
+
+/** Die Dateien und Ordner, die genannt sind, aber nicht da. */
+export function fehlendeDateien(arg, gibtEs = fs.existsSync) {
+  const einzeln = ['sql', 'daten', 'personen', 'abwesenheiten']
+  const listen = ['wochenuebersicht', 'leben-und-dienst']
+  return [
+    ...einzeln.flatMap((k) => (typeof arg[k] === 'string' ? [arg[k]] : [])),
+    ...listen.flatMap((k) => (typeof arg[k] === 'string' ? arg[k].split(',').map((s) => s.trim()).filter(Boolean) : [])),
+  ].filter((pfad) => !gibtEs(pfad))
+}
 
 /**
  * Welche Angaben stehen ohne Wert da? Bis zum 18.10.2026 lief ein Neuaufbau
@@ -122,6 +156,14 @@ export function schritte(arg) {
   const wochen = String(arg.wochen ?? (seit.length ? 60 : 8))
   // Vereinte NWS-Stände (18.10.2026) gehen an jeden Schritt, der NWS liest.
   const daten = typeof arg.daten === 'string' ? ['--daten', arg.daten] : []
+  // Die Exporte gehen vor: Sie sind, was NWS heute führt.
+  const ausExport = (datei) =>
+    typeof arg[datei] === 'string' && typeof arg.personen === 'string'
+      ? [`--${datei}`, arg[datei], '--personen', arg.personen]
+      : null
+  const abwesenheiten = ausExport('abwesenheiten') ?? daten
+  const uebersicht = ausExport('wochenuebersicht')
+  const lebenUndDienst = uebersicht && typeof arg['leben-und-dienst'] === 'string' ? ['--leben-und-dienst', arg['leben-und-dienst']] : []
   const alle = [
     {
       titel: 'Versammlung, Planer-Person und Standard-Dienste anlegen',
@@ -140,12 +182,12 @@ export function schritte(arg) {
     {
       titel: 'Personen, Gruppen und Haushalte aus den NWS-Daten',
       skript: 'versammlung-zuruecksetzen.mjs',
-      argv: ['--sql', String(arg.sql), ...cong, ...trocken],
+      argv: ['--sql', String(arg.sql), ...cong, ...(arg.trocken ? trocken : ['--wirklich'])],
     },
     {
       titel: 'Abwesenheiten',
       skript: 'abwesenheiten-importieren.mjs',
-      argv: [...seit, ...daten, ...cong, ...trocken],
+      argv: [...seit, ...abwesenheiten, ...cong, ...trocken],
     },
     {
       titel: `Wochenprogramme von jw.org (${wochen}${seit.length ? ` ab ${arg.ab}` : ''})`,
@@ -155,12 +197,12 @@ export function schritte(arg) {
     {
       titel: 'Zuteilungen, Hilfsdienste und Reinigung',
       skript: 'wochenplanung-importieren.mjs',
-      argv: [...daten, ...cong, ...trocken],
+      argv: [...(uebersicht ?? daten), ...lebenUndDienst, ...cong, ...trocken],
     },
     {
       titel: 'Treffpunkte und ihre Leiter',
       skript: 'treffpunkte-importieren.mjs',
-      argv: [...daten, ...cong, ...trocken],
+      argv: [...(uebersicht ?? daten), ...cong, ...trocken],
     },
   ]
   const ab = Number(arg['ab-schritt'] ?? 1)
@@ -222,12 +264,14 @@ export async function main(argv = process.argv.slice(2)) {
     console.error('Beispiel steht im Kopf dieser Datei und im README unter „Neuaufbau".')
     process.exit(2)
   }
-  if (typeof arg.sql === 'string' && !fs.existsSync(arg.sql)) {
-    console.error(`Die Personen-Datei gibt es nicht: ${arg.sql}`)
+  const quellen = fehlendeQuellen(arg)
+  if (quellen.length) {
+    for (const q of quellen) console.error(`Es fehlen ${q}`)
     process.exit(2)
   }
-  if (typeof arg.daten === 'string' && !fs.existsSync(arg.daten)) {
-    console.error(`Den NWS-Ordner gibt es nicht: ${arg.daten}`)
+  const nichtDa = fehlendeDateien(arg)
+  if (nichtDa.length) {
+    console.error(`Gibt es nicht: ${nichtDa.join(', ')}`)
     process.exit(2)
   }
   if (congMitSchrittEins(arg)) {

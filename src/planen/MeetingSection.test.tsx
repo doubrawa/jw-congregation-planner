@@ -549,6 +549,19 @@ describe('Am Wochenende: Vortragsthema und Lieder', () => {
     expect(dispatch).toHaveBeenCalledWith({ type: 'closingSong', song: '100' })
   })
 
+  it('die Überschrift über dem Schlusslied ist in der Sprache groß geschrieben', () => {
+    const s = liedBlock(LABEL_ABSCHLUSS, 'Schlussworte · Lied 100 · Gebet')
+    const ueberschrift = (lang: AppState['lang']) => {
+      const { container } = zeige(s, { lang, tab: 'we', weeks: [woche([], [s])] })
+      const text = container.querySelector('.plan-helper-label')?.textContent
+      cleanup()
+      return text
+    }
+    // Türkisch kennt zwei i: „İlahi“ wird „İLAHİ“, nicht „İLAHI“.
+    expect(ueberschrift('tr')).toBe('İLAHİ')
+    expect(ueberschrift('de')).toBe('LIED')
+  })
+
   it('unter der Woche gibt es die Lied-Nummernfelder nicht — sie stehen im Arbeitsheft', () => {
     const s = liedBlock(LABEL_EROEFFNUNG, 'Lied 44 · Gebet · Einleitende Worte')
     const { container } = zeige(s, { tab: 'mid' })

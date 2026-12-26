@@ -4,6 +4,7 @@ import { ziffernDerSprache } from '../i18n/anzeige-ziffern'
 import { Chevron } from './Chevron'
 import { gebundenesDatum } from './datum-anzeige'
 import { imMonat, monatPlus, monatsRaster, monatVon, wochentagKuerzel } from './kalender'
+import { useBackDismiss } from './useBackDismiss'
 import { useEscape } from './useEscape'
 import './datepicker.css'
 
@@ -57,9 +58,10 @@ export function DatePicker({ value, onChange, locale, min, max, placeholder, ari
     if (open) setView(monatVon(start))
   }, [open, start])
 
-  // Escape gehört dem offenen Kalender, nicht dem Blatt, in dem er steht: Ein
-  // Druck schließt nur ihn, der nächste das Blatt (`useEscape` mit `open`).
+  // Escape und die Zurück-Taste gehören dem offenen Kalender, nicht dem Blatt,
+  // in dem er steht: Ein Druck schließt nur ihn, der nächste das Blatt.
   useEscape(() => setOpen(false), open)
+  useBackDismiss(open, () => setOpen(false))
 
   // Ein Klick außerhalb schließt das Popup.
   useEffect(() => {

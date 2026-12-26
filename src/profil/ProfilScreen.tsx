@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useApp } from '../app/context'
 import { eigenePerson, rolleUndGruppe } from '../app/eigene-person'
 import { Wahl } from '../bausteine/Wahl'
@@ -58,6 +59,7 @@ export function ProfilScreen() {
   const i18n = useT()
   const { t } = i18n
   const me = eigenePerson(state)
+  const [sperrungen, setSperrungen] = useState(0)
   // Konto-E-Mail (nur Produktion; die eigene Mitglieder-Zeile sieht jeder).
   const myEmail = state.members.find((m) => m.userId === state.userId)?.email ?? ''
   const rechte = rechteVon(state)
@@ -188,10 +190,11 @@ export function ProfilScreen() {
             </section>
           )}
 
-          <AnmeldungKarte />
+          <AnmeldungKarte onGesperrt={() => setSperrungen((n) => n + 1)} />
 
           {/* Unter „Anmeldung": Beides verbindet ein Gerät mit dem eigenen Zugang. */}
-          <KalenderKarte />
+          {/* Neu nach dem Sperren: Das Abo ist mit gesperrt, die Karte fragt wieder. */}
+          <KalenderKarte key={sperrungen} />
 
           {/* Das Handbuch gleich über „Erste Schritte" — beides Hilfe. */}
           <HandbuchKarte fuerPlaner={rechte.zuteilen} />

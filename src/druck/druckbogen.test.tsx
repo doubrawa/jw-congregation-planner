@@ -117,6 +117,20 @@ describe('Der Wochenbogen', () => {
     expect(eroeffnung.querySelector('.druck-offen')?.getAttribute('aria-label')).toBe(t.offenWort)
   })
 
+  it('auch an der gepunkteten Linie steht die Rolle — wer von Hand einträgt, weiß, welche Linie wem gehört', () => {
+    const w = woche()
+    const studium = w.mid.sections[2]!.items[0] as PartItem
+    studium.names = [{ name: '', rolle: 'Leiter' }, { name: '', rolle: 'Leser' }]
+    const { container } = zeige(<WochenBogen wi={0} />, { weeks: [w] })
+    const punkt = (titel: string) =>
+      [...container.querySelectorAll('.druck-punkt')].find((p) => p.textContent?.includes(titel))!.querySelector('.druck-personen')!
+    expect(punkt('Versammlungsbibelstudium').textContent).toBe(' Leiter ·  Leser')
+    expect(punkt('Versammlungsbibelstudium').querySelectorAll('.druck-offen')).toHaveLength(2)
+    expect(punkt('Einleitende Worte').textContent).toBe('Vera Vorn Vorsitz ·  Gebet')
+    // Gegenprobe: Ein besetzter Platz hat keine Linie.
+    expect(punkt('Gespräche beginnen').querySelector('.druck-offen')).toBeNull()
+  })
+
   it('beim Gastredner steht seine Versammlung, wie am Bildschirm — ohne sie das Wort', () => {
     const redner = (herkunft?: string) => {
       const w = woche()
@@ -167,6 +181,50 @@ describe('Der Wochenbogen', () => {
     const { container } = zeige(<WochenBogen wi={0} />, { weeks: [w] })
     expect(container.querySelector('.druck-tag-datum s')?.textContent).toBe('Dienstag, 8. September')
     expect(container.querySelector('.druck-ausfall')?.textContent).toBe('Saal belegt')
+  })
+
+  it('ein verlegter Tag nennt den Grund in den Worten des Planers — ohne Grund steht nichts', () => {
+    const grundVon = (dev: Week['dev']) => {
+      const { container } = zeige(<WochenBogen wi={0} />, { weeks: [woche({ dev })] })
+      const gruende = texte(container, '.druck-grund')
+      // Verlegt ist nicht ausgefallen: Das Programm steht da, der Tag nicht gestrichen.
+      expect(container.querySelector('.druck-tag-datum s')).toBeNull()
+      expect(container.textContent).toContain('Sara Schul')
+      cleanup()
+      return gruende
+    }
+    expect(grundVon({ mid: { wd: 4, time: '18:30', reason: 'Saal belegt' } })).toEqual(['Saal belegt'])
+    expect(grundVon({ mid: { wd: 4 } })).toEqual([])
+    // Gegenprobe: Ein Grund ohne Abweichung gehört zu nichts.
+    expect(grundVon({ mid: { reason: 'Saal belegt' } })).toEqual([])
+  })
+
+  describe('die weiteren Termine der Woche', () => {
+    const termine = [
+      { id: 'x2', title: 'Ältestenbesprechung', wd: 4, time: '19:30', place: 'Saal' },
+      { id: 'x1', title: 'Pionierbesprechung', wd: 1, time: '18:00' },
+    ]
+
+    it('stehen auf dem Wochen- und dem Monatsblatt, nach Tag sortiert, mit Uhrzeit und Ort', () => {
+      for (const bogen of [<WochenBogen key="woche" wi={0} />, <MonatsBogen key="monat" monat="2026-09" />]) {
+        const { container } = zeige(bogen, { weeks: [woche({ termine })] })
+        expect(texte(container, '.druck-wochentermin')).toEqual([
+          'Montag · 18:00Pionierbesprechung',
+          'Donnerstag · 19:30ÄltestenbesprechungSaal',
+        ])
+        cleanup()
+      }
+    })
+
+    it('auch in der Kongresswoche', () => {
+      const { container } = zeige(<WochenBogen wi={0} />, { weeks: setAnlass([woche({ termine })], 0, 'kongress') })
+      expect(container.querySelectorAll('.druck-wochentermin')).toHaveLength(2)
+    })
+
+    it('ohne Termine steht nichts da', () => {
+      const { container } = zeige(<WochenBogen wi={0} />)
+      expect(container.querySelector('.druck-wochentermine')).toBeNull()
+    })
   })
 
   /**
@@ -355,6 +413,15 @@ describe('Der Bogen der Treffpunkte', () => {
     STARTS.map((start) => genFsWeek(start, REGELN).map((inst) => (inst.id === 'rv' ? { ...inst, leader: 'Leo Leiter' } : inst)))
   const ICH_IN_G1 = { id: 'p-a', fn: 'Anton', ln: 'Alt', role: 'verkuendiger' as const, female: false, mail: '', priv: demoZustand().persons[0]!.priv, grp: 'g1' }
 
+  // Heute liegt in der ersten der beiden Wochen: Der Grundplan formt beide.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 9, 12))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   const zeigeBogen = (over: Partial<AppState>) =>
     zeige(<TreffpunktBogen wochen={[0, 1]} zeitraum="September 2026" />, {
       weeks: STARTS.map((start) => woche({ start })),
@@ -407,6 +474,24 @@ describe('Der Bogen der Treffpunkte', () => {
     const anders = texte(container, '.druck-anders-zeile')
     expect(anders).toContainEqual(expect.stringContaining(`Gruppe 2 · ${t.druckEntfaellt}`))
     expect(anders).toContainEqual(expect.stringContaining(`Gruppe 1 · ${t.gbMarker}`))
+  })
+
+  it('Wochen vor der laufenden misst er nicht am heutigen Grundplan — dort entfiel nichts und war nichts anders', () => {
+    vi.setSystemTime(new Date(2026, 8, 16, 12))
+    // Heute neu: eine Regel am Freitag, und Gruppe 1 trifft sich später als bisher.
+    const regeln: FsRule[] = [
+      ...REGELN.map((r) => (r.id === 'r1' ? { ...r, time: '11:00' } : r)),
+      { id: 'neu', grp: null, wd: 5, time: '14:00', place: 'Saal', monthly: 0, skipCong: false },
+    ]
+    const extra: FsInstance = { id: 'x1', ruleId: null, grp: null, wd: 4, time: '17:00', place: 'Markt', leader: '' }
+    const [erste, zweite] = fsWeeks()
+    const { container } = zeigeBogen({ admin: true, fsRules: regeln, fsWeeks: [[...erste!, extra], zweite!], gruppenbesuche: [] })
+    const anders = texte(container, '.druck-anders-zeile')
+    // Von der vergangenen Woche nur, was ohne Regel dazukam.
+    expect(anders.filter((z) => / (7|9|10|11|12)\.9\./.test(z))).toEqual([expect.stringContaining(t.druckZusaetzlich)])
+    // Gegenprobe: Die laufende Woche wird am Grundplan gemessen.
+    expect(anders.join('|')).toContain('Sa., 19.9.Gruppe 2 · ' + t.druckEntfaellt)
+    expect(anders.join('|')).toContain('statt 11:00')
   })
 
   it('an einem anderen Tag als im Grundplan: „statt" nennt den Tag — sonst stünden dort dieselben Angaben', () => {

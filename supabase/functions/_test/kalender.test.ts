@@ -31,7 +31,8 @@ import {
   type PlatzDaten,
 } from '../_shared/kalender.ts'
 import { STANDARD_ZEITEN } from '../_shared/planung.ts'
-import { type FsInstance, type ServiceRow, tagebuchSchluessel, uebersetzerFuer, type Week } from '../_shared/zuteilungen.ts'
+import { mitgeteiltAus } from '../_shared/tagebuch.ts'
+import { type FsInstance, type ServiceRow, uebersetzerFuer, type Week } from '../_shared/zuteilungen.ts'
 import { kalenderTexte } from '../kalender/texte.ts'
 import { filterWert, jsonRes, nurSpalten, ohneFragment } from './attrappe.ts'
 
@@ -180,11 +181,11 @@ describe('Die eigenen Plätze', () => {
 
 describe('Was davon in den Kalender kommt', () => {
   const plaetze = eigenePlaetze(daten())
-  const gesendet = (...keys: string[]) => new Set(keys.map((k) => tagebuchSchluessel(k, 'Simon Krüger')))
+  const gesendet = (...keys: string[]) => mitgeteiltAus(keys.map((task_key) => ({ task_key, name: 'Simon Krüger', person_id: null })))
   const TROLLEY = { id: 'r9', datum: '2026-09-19', von: '09:00:00', bis: '11:00:00', name: 'Trolley 3', ort: 'Königreichssaal', hinweis: 'Schlüssel im Fach' }
 
   it('gesendet heißt „offen", zugesagt heißt „bestätigt" — auch ohne Tagebuch', () => {
-    const t = kalenderTermine(plaetze, { zusagen: new Map([[MIK_W1_ENDE, 'bestätigt']]), gesendet: gesendet(BIBEL_W1) }, [], '2026-09-01')
+    const t = kalenderTermine(plaetze, { zusagen: new Map([[MIK_W1_ENDE, 'bestätigt']]), mitgeteilt: gesendet(BIBEL_W1) }, [], '2026-09-01')
     expect(t.map((x) => [x.uid, x.zusage])).toEqual([
       [BIBEL_W1, 'offen'],
       [MIK_W1_ENDE, 'bestätigt'],
@@ -194,7 +195,7 @@ describe('Was davon in den Kalender kommt', () => {
   it('ein Entwurf (nicht gesendet, nicht zugesagt) kommt nicht — eine Absage auch gesendet nicht', () => {
     const t = kalenderTermine(
       plaetze,
-      { zusagen: new Map([[MIK_W1_MITTE, 'verhindert']]), gesendet: gesendet(MIK_W1_MITTE) },
+      { zusagen: new Map([[MIK_W1_MITTE, 'verhindert']]), mitgeteilt: gesendet(MIK_W1_MITTE) },
       [],
       '2026-09-01',
     )
@@ -202,14 +203,14 @@ describe('Was davon in den Kalender kommt', () => {
   })
 
   it('Trolley-Schichten stehen ohne Zusage darin, ab dem ersten Tag, mit Uhrzeit ohne Sekunden', () => {
-    const t = kalenderTermine([], { zusagen: new Map(), gesendet: new Set() }, [TROLLEY, { ...TROLLEY, id: 'r0', datum: '2026-08-01' }], '2026-09-01')
+    const t = kalenderTermine([], { zusagen: new Map(), mitgeteilt: gesendet() }, [TROLLEY, { ...TROLLEY, id: 'r0', datum: '2026-08-01' }], '2026-09-01')
     expect(t).toEqual([
       { uid: 'trolley|r9', tag: '2026-09-19', von: '09:00', bis: '11:00', titel: 'Trolley 3', ort: 'Königreichssaal', art: 'trolley', zusage: null, hinweis: 'Schlüssel im Fach' },
     ])
   })
 
   it('nach Tag und Uhrzeit', () => {
-    const t = kalenderTermine(plaetze, { zusagen: new Map(), gesendet: gesendet(LEITUNG_W1, MIK_W1_ENDE, BIBEL_W1) }, [TROLLEY], '2026-09-01')
+    const t = kalenderTermine(plaetze, { zusagen: new Map(), mitgeteilt: gesendet(LEITUNG_W1, MIK_W1_ENDE, BIBEL_W1) }, [TROLLEY], '2026-09-01')
     expect(t.map((x) => `${x.tag} ${x.von}`)).toEqual(['2026-09-08 19:00', '2026-09-09 09:30', '2026-09-13 10:00', '2026-09-19 09:00'])
   })
 })
@@ -462,6 +463,19 @@ describe('Abrufen — der Link ist der Ausweis', () => {
     expect(zeilen).toContain(`X-WR-CALNAME:Versammlung.app · ${kalenderTexte('ru').meineAufgaben}`)
     // Der Name des Trolleys sind Daten — unübersetzt.
     expect(zeilen).toContain('SUMMARY:Trolley 3')
+  })
+
+  it('das Bibelbuch steht in der Sprache des Abos da — „Jeremiah", nicht „Jeremia"', async () => {
+    const lesung = WOCHEN[0]!.data.mid!.sections![0]!.items![0] as { title: string }
+    const vorher = lesung.title
+    lesung.title = 'Bibellesung · Jeremia 32:6-18'
+    abos[0]!.sprache = 'en'
+    try {
+      const zeilen = aufgefaltet(await (await abrufen(TOKEN)).text())
+      expect(zeilen.find((z) => z.startsWith('SUMMARY:') && z.includes('32:6-18'))).toContain('Jeremiah 32:6-18')
+    } finally {
+      lesung.title = vorher
+    }
   })
 
   it('Zusagen und Tagebuch nur für die eigenen Plätze — beide Tabellen wachsen mit der ganzen Versammlung', async () => {

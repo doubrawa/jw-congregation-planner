@@ -51,6 +51,11 @@ Unter dem Namen der App steht in einem Satz, wofür sie da ist.
   der Code gehört; erst **Anmelden** meldet an. So merkst du es, wenn du den
   Zettel eines anderen erwischt hast. Ein gescannter Code braucht kein
   **Weiter**.
+- **Scannst du einen Zettel, während auf dem Gerät schon jemand angemeldet
+  ist** (etwa auf einem gemeinsamen Gerät), fragt die App: **Als … anmelden**
+  meldet den Bisherigen ab und dich an, **Als … angemeldet bleiben** lässt alles,
+  wie es ist. Beim eigenen Zettel fragt sie nicht. Ohne Netz sagt sie, dass sie
+  den Zettel nicht prüfen kann.
 - **Meldet sich ein Gerät mit deinem Zugang an**, erfährst du es: als
   Mitteilung **Neue Anmeldung** und per Push auf deinen anderen Geräten. Warst
   du das nicht, sag es den Ältesten.
@@ -139,7 +144,8 @@ Darunter stehen die beiden Zusammenkünfte als Karten, je mit Tag, Datum und
 Uhrzeit; die gewählte ist dunkel hinterlegt (in der dunklen Darstellung hell).
 Über ihrem Programm stehen Tag, Uhrzeit und das ungefähre Ende („Dienstag,
 8. September · 19:00 · Ende ca. 20:45"). Fällt eine aus, ist ihr Tag
-durchgestrichen, und im Programm steht der Grund. Im Programm hat jeder
+durchgestrichen, und im Programm steht der Grund. Auch bei einer Verlegung
+steht der Grund dort, wenn einer eingetragen ist. Im Programm hat jeder
 Abschnitt seine Karte mit der Farbe des Arbeitshefts, das Lied steht rechts im
 Kopf. Neben jedem Punkt steht seine Dauer, darunter die Eingeteilten, ihre
 Aufgabe (Vorsitz, Gebet, Partner …) rechts am Rand wie das Lied – **dein
@@ -261,8 +267,9 @@ der Bühne") und wer dabei ist.
   Vortag erinnert die App euch beide.
 - Was vorbei ist, steht nur noch da.
 
-**Ohne Trolley-Recht** siehst du den Plan, kannst dich aber nicht eintragen.
-Statt des Knopfs **Eintragen** (am Computer statt des Formulars) steht:
+**Ohne Trolley-Recht** gibt es das Feld nicht. Nur wenn du planst oder dort noch
+einen Termin hast, siehst du den Plan, kannst dich aber nicht eintragen. Statt
+des Knopfs **Eintragen** (am Computer statt des Formulars) steht:
 „Eintragen kann sich, wer mit dem Trolley gehen darf. Sprich dafür die
 Ältesten an." Das Recht ist der Aufgabenbereich **Trolley** bei deiner Person;
 ihn vergibt der Admin.
@@ -331,7 +338,7 @@ dieser Woche** und zur **nächsten Zusammenkunft**, die stattfindet.
 Neben dem Termin jeder Zusammenkunft und über den Treffpunkten steht das
 **Drucker**‑Zeichen, ab dem Tablet der Knopf **Drucken** rechts neben der Woche.
 Er öffnet ein Blatt: **Diese Woche** ist vorgewählt – beide Zusammenkünfte auf
-einem Blatt, ohne die Hilfsdienste –, oder du wählst den **ganzen Monat**,
+einem Blatt, mit den weiteren Terminen der Woche und ohne die Hilfsdienste –, oder du wählst den **ganzen Monat**,
 Woche für Woche im selben Aussehen. Erst **Drucken** druckt. Gedruckt wird ein eigener
 Bogen auf A4, nicht der Bildschirm; freie Plätze stehen gepunktet da. Wo bei
 dir **„Du"** steht, druckt der Bogen deinen Namen; der Aushang gilt allen. Auch
@@ -352,6 +359,12 @@ auf der Startseite nicht mehr mit. Was du für andere übernehmen kannst, steht
 gleich darunter im Menü unter **Freie Plätze** (siehe
 [Einspringen](#einspringen-für-jemand-anderen) und
 [Freie Plätze übernehmen](#freie-plätze-übernehmen)).
+
+Eine Zuteilung steht hier erst, wenn sie dir **mitgeteilt** ist: Der Planer hat
+sie mit „Plan senden" verschickt, oder du hast sie selbst übernommen,
+getauscht, bestätigt oder abgesagt. Vorher zeigt sie nur das Programm – auch
+die Startseite, das Blatt beim Öffnen und die Zahl am App-Symbol kennen sie
+noch nicht.
 
 ### Wie du von einer Zuteilung erfährst
 
@@ -485,8 +498,9 @@ einem anderen Tag, den jetzt jemand anderes hat.
 Ein Tipp auf **Tauschen** öffnet ein Blatt: oben **Du gibst ab** mit deiner
 Aufgabe, darunter **Du übernimmst dafür** – wer denselben Dienst an einem
 anderen Tag hat, mit Name und Termin. Dort steht nur, wer an deinem Tag kann
-und an dessen Tag du kannst, wer für den Dienst freigegeben ist und an seinem
-neuen Tag nicht schon eingeteilt ist. Kann gerade niemand, sagt das Blatt es.
+und an dessen Tag du kannst, wer für den Dienst freigegeben ist, an seinem
+neuen Tag nicht schon eingeteilt ist und von seinem Platz schon weiß. Kann gerade
+niemand, sagt das Blatt es.
 
 **Hat die Person kein App-Konto**, steht darunter **Ohne App-Konto – vorher
 persönlich absprechen**: Sie sähe keine Anfrage. Sprecht euch ab; dann tippst
@@ -648,8 +662,10 @@ eingeteilt.
 Deine Zeiträume, die anstehen oder gerade laufen, stehen in der Karte und
 lassen sich mit dem ✕ wieder entfernen. Der erste Tipp fragt „Wirklich
 löschen?", erst der zweite entfernt den Eintrag; ein Tipp daneben bricht ab.
-Was vorbei ist, steht nicht mehr da. Acht Wochen nach seinem Ende löscht die
-App einen Zeitraum samt Grund von selbst; danach braucht ihn niemand mehr.
+Was vorbei ist, steht nicht mehr da. Den Grund löscht die App acht Wochen nach
+dem Ende von selbst, den Zeitraum selbst erst nach einem Jahr: Die Auswertung
+rechnet mit ihm. Ab acht Wochen nach dem Ende sehen den Zeitraum nur noch du,
+Admins und Planer.
 
 Dort stehen auch Zeiträume, die **nicht du** eingetragen hast: Ein Admin oder
 Planer kann sie für dich erfassen (etwa wenn du angerufen hast), und beim Umstieg von einem
@@ -746,9 +762,11 @@ am Handy hier auch **Personen** und **Einstellungen**.
     Zettel zeigt die App vorher, wem der Code gehört. Danach steht, wie bei
     jeder weiteren Anmeldung, **Neue Anmeldung** in deinen Mitteilungen.
   - **Zettel und Link sperren** – für einen verlorenen Zettel oder wenn jemand
-    deinen Link kennt. Danach gelten Zettel und Link aus der Nachricht nicht mehr, und
-    alle anderen Geräte werden abgemeldet – spätestens nach einer Stunde sind
-    sie draußen. Dieses Gerät bleibt angemeldet. Der erste Tipp fragt „Wirklich
+    deinen Link kennt. Danach gelten Zettel, Link aus der Nachricht und
+    Kalender‑Abo nicht mehr, und alle anderen Geräte werden abgemeldet –
+    spätestens nach einer Stunde sind sie draußen. Mitteilungen bekommen sie
+    sofort keine mehr. Den Kalender abonnierst du danach neu (siehe unten).
+    Dieses Gerät bleibt angemeldet. Der erste Tipp fragt „Wirklich
     sperren?", erst der zweite sperrt. Einen neuen Zettel brauchst du danach
     nicht: Ein weiteres Gerät meldest du mit **Code anzeigen** an. Nur wenn du
     auf keinem Gerät mehr angemeldet bist, geben dir die Ältesten einen neuen

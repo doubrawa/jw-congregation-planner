@@ -43,6 +43,16 @@ function wochenHerkunft(state: AppState, screen: Screen, von: AppState['planenVo
   return vonDenWochenUndZurueck ? state.wochenVon : null
 }
 
+/**
+ * **Darf dieser Bildschirm unter den jetzigen Rechten stehen bleiben?** Eine
+ * Wache für die Wege, auf denen sich die Rechte unter einem offenen Bildschirm
+ * ändern: die Ansicht einer anderen Stufe und das Nachladen.
+ */
+export function bildschirmErlaubt(state: AppState): boolean {
+  const rechte = rechteVon(state)
+  return erlaubteScreens(rechte).includes(state.screen) && (state.screen !== 'planen' || darfPlanen(rechte, themaVon(state.tab)))
+}
+
 type AnsichtAktion = Extract<
   AppAction,
   {
@@ -69,6 +79,8 @@ type AnsichtAktion = Extract<
       | 'closeUebernehmen'
       | 'speicherFehler'
       | 'speicherFehlerWeg'
+      | 'bescheidSagen'
+      | 'bescheidSagenWeg'
       | 'openS89'
       | 'closeS89'
       | 'setLang'
@@ -208,10 +220,7 @@ export function ansicht(state: AppState, action: AnsichtAktion): AppState {
       const nachher = { ...state, ansicht: action.ansicht }
       // Fällt der Bildschirm unter der Ansicht weg, geht es zum Start — dieselbe
       // Wache wie `navigate`, mit demselben Aufräumen.
-      const rechte = rechteVon(nachher)
-      const bleibt =
-        erlaubteScreens(rechte).includes(state.screen) && (state.screen !== 'planen' || darfPlanen(rechte, themaVon(state.tab)))
-      return bleibt ? nachher : ansicht(nachher, { type: 'navigate', screen: 'start' })
+      return bildschirmErlaubt(nachher) ? nachher : ansicht(nachher, { type: 'navigate', screen: 'start' })
     }
     case 'setFontScale':
       return { ...state, fontScale: action.scale }
@@ -244,6 +253,11 @@ export function ansicht(state: AppState, action: AnsichtAktion): AppState {
       return state.speicherFehler ? state : { ...state, speicherFehler: true }
     case 'speicherFehlerWeg':
       return { ...state, speicherFehler: false }
+    case 'bescheidSagen':
+      // Mehrere Umbesetzungen nacheinander: Die Namen sammeln sich, jeder einmal.
+      return { ...state, bescheidSagen: [...new Set([...state.bescheidSagen, ...action.namen])] }
+    case 'bescheidSagenWeg':
+      return { ...state, bescheidSagen: [] }
     case 'openS89':
       return { ...state, s89: action.payload }
     case 'closeS89':

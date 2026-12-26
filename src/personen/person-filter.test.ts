@@ -37,6 +37,25 @@ describe('Volltextsuche', () => {
     expect(passtOhneAuswahl(p, filter({ q: 'krüger t' }))).toBe(false)
   })
 
+  it('findet wie das Zuteilen-Blatt: Wörter einzeln, auch Wortanfänge in beliebiger Reihenfolge', () => {
+    for (const q of ['s krüger', 'sim kru', 'krueger sim']) expect(passtOhneAuswahl(p, filter({ q })), q).toBe(true)
+    expect(passtOhneAuswahl(p, filter({ q: 'sim kra' }))).toBe(false)
+  })
+
+  it('türkisches ı und İ: ohne diese Zeichen getippt findet man den Namen', () => {
+    const yildiz = person({ fn: 'İlkay', ln: 'Yıldız' })
+    for (const q of ['yildiz', 'Yildiz', 'ilkay', 'YILDIZ']) expect(passtOhneAuswahl(yildiz, filter({ q })), q).toBe(true)
+    expect(passtOhneAuswahl(yildiz, filter({ q: 'yaldiz' }))).toBe(false)
+  })
+
+  it('wer Schulungsaufgaben übernimmt, steht auch unter „Gesprächspartner" — ohne eigenen Schalter', () => {
+    const nur = person({ priv: { ...emptyQualifications(), schulung: true } })
+    expect(passtOhneAuswahl(nur, filter({ priv: 'schulungPartner' }))).toBe(true)
+    // Gegenprobe: andersherum folgt nichts.
+    const partner = person({ priv: { ...emptyQualifications(), schulungPartner: true } })
+    expect(passtOhneAuswahl(partner, filter({ priv: 'schulung' }))).toBe(false)
+  })
+
   it('Umlaute und ß: mit Umlaut, ohne und in Umschrift', () => {
     for (const q of ['krüger', 'kruger', 'krueger', 'KRUGER']) {
       expect(passtOhneAuswahl(p, filter({ q })), q).toBe(true)

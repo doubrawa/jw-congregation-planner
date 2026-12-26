@@ -8,6 +8,7 @@ import { inAnzeigeZiffern } from '../i18n/anzeige-ziffern'
 import { versammlungsSprache } from '../i18n/langs'
 import { useProgWeek, useT } from '../i18n/useT'
 import { zahlBinden } from '../i18n/zahl-binden'
+import { ortText } from '../i18n/translate'
 
 /** Der Kopf des Zuteilen-Blatts — und die Zeile eines offenen Platzes nach „Automatisch". */
 export interface Kopf {
@@ -40,7 +41,7 @@ export function useZuteilenKopf(sel: SlotSelection): Kopf {
     const inst = state.fsWeeks[sel.wi]?.find((i) => i.id === sel.instId)
     const label = mitRolle(tu(sel.label))
     // Der Ort ist frei und darf fehlen — dann nur die Zeit, ohne Punkt am Ende.
-    return { label, titel: label, sub: inst ? [inAnzeigeZiffern(inst.time), tu(inst.place).trim()].filter(Boolean).join(' · ') : '' }
+    return { label, titel: label, sub: inst ? [inAnzeigeZiffern(inst.time), ortText(inst.place, tu)].filter(Boolean).join(' · ') : '' }
   }
 
   const datum = rawWeek ? gebundenesDatum(meetingDate(rawWeek, sel.tab, state.congregation.times), state.lang, 'tag') : ''

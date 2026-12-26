@@ -31,6 +31,8 @@
  * bevor es jemand im Betrieb merkt.
  */
 
+import { alsOrt } from './i18n/freitext.ts'
+
 /**
  * Rollen, die von außen kommen: kein Bestätigungs-Flow, keine Erinnerung,
  * keine Anrechnung auf die Auslastung.
@@ -574,7 +576,7 @@ export function terminText(
   const ms = Date.parse(startISO)
   if (Number.isNaN(ms)) return taskDateText(dateFeld)
   const d = new Date(ms + offset * 864e5)
-  return [deutschesDatum(d, true), zeit, ort].filter(Boolean).join(' · ')
+  return [deutschesDatum(d, true), zeit, alsOrt(ort)].filter(Boolean).join(' · ')
 }
 
 /**

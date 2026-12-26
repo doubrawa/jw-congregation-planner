@@ -366,3 +366,31 @@ describe('Ränder', () => {
     expect(sec?.items.filter(isSong)).toHaveLength(0)
   })
 })
+
+describe('Kongress wieder abwählen — ein früherer Ausfall bleibt', () => {
+  it('was vorher ausfiel, fällt weiter aus; nur der Strich des Kongresses geht', () => {
+    const vorher = setAbweichung([makeWeek()], 0, 'mid', { cancelled: true, reason: 'Saal belegt' })
+    const kongress = setAnlassTermin(setAnlass(vorher, 0, 'kongress'), 0, { von: '2026-09-12' })
+    const weg = setAnlass(kongress, 0, null)
+    expect(weg[0]!.dev).toEqual(vorher[0]!.dev)
+  })
+
+  it('Gegenprobe: ohne früheren Ausfall finden nach dem Abwählen beide statt', () => {
+    const weg = setAnlass(setAnlass([makeWeek()], 0, 'kongress'), 0, null)
+    expect(istAusgefallen(weg[0], 'mid')).toBe(false)
+    expect(istAusgefallen(weg[0], 'we')).toBe(false)
+  })
+})
+
+describe('Gedächtnismahl — ein Abend, kein Zeitraum', () => {
+  it('den Tag früher legen verschiebt ihn, statt einen Zeitraum zu bilden', () => {
+    const spaet = setAnlassTermin(setAnlass([makeWeek()], 0, 'mem'), 0, { von: '2026-09-12' })
+    const frueh = setAnlassTermin(spaet, 0, { von: '2026-09-10' })
+    expect(frueh[0]!.anlass).toMatchObject({ von: '2026-09-10', bis: '2026-09-10' })
+  })
+
+  it('Gegenprobe: beim Kongress bleibt das spätere Ende', () => {
+    const k = setAnlassTermin(setAnlass([makeWeek()], 0, 'kongress'), 0, { von: '2026-09-11', bis: '2026-09-13' })
+    expect(setAnlassTermin(k, 0, { von: '2026-09-10' })[0]!.anlass?.bis).toBe('2026-09-13')
+  })
+})

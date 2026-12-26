@@ -358,3 +358,36 @@ describe('Der Planer bei den Gruppenbesuchen (15.10.2026)', () => {
     expect(blatt()!.querySelector('.knopf-entfernen')).not.toBeNull()
   })
 })
+
+describe('Die laufende Woche, nachdem sich die Gruppe getroffen hat', () => {
+  const option = (woche: string) => [...feld(t.gbWoche)!.options].find((o) => o.value === woche)!
+
+  it('ist mit Grund gesperrt, vorgeschlagen wird die nächste', () => {
+    vi.setSystemTime(new Date(2026, 8, 13, 9, 0)) // Sonntag
+    const { container, dispatch } = zeige()
+    neu(container)
+    fireEvent.change(feld(t.gbBesucher)!, { target: { value: MANFRED.id } })
+    expect(option(KENN[0]!).disabled).toBe(true)
+    expect(option(KENN[0]!).textContent).toContain(t.gbVorbei)
+    expect(feld(t.gbWoche)!.value > KENN[0]!).toBe(true)
+    fireEvent.click(knopf(blatt()!, t.hinzufuegenKnopf)!)
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'besuchHinzufuegen' }))
+    expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ woche: KENN[0] }))
+  })
+
+  it('steht die Woche noch bevor, ist sie vorgeschlagen und offen', () => {
+    const { container } = zeige()
+    neu(container)
+    expect(option(KENN[0]!).disabled).toBe(false)
+    expect(option(KENN[0]!).textContent).not.toContain(t.gbVorbei)
+    expect(feld(t.gbWoche)!.value).toBe(KENN[0])
+  })
+
+  it('auch verlegen lässt sich ein Besuch nicht dorthin', () => {
+    vi.setSystemTime(new Date(2026, 8, 13, 9, 0))
+    const { container } = zeige({ gruppenbesuche: [besuch(W1)] })
+    oeffne(container)
+    expect(option(KENN[0]!).disabled).toBe(true)
+    expect(option(W1).disabled).toBe(false)
+  })
+})

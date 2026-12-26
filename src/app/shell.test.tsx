@@ -13,6 +13,7 @@ import { NBSP, zahlBinden } from '../i18n/zahl-binden'
 import { emptyQualifications } from '../data/helpers'
 import type { Group, Notification, Person, SlotSelection } from '../data/types'
 import { mitverfolgen } from '../lib/schreiben-unterwegs'
+import { fill } from '../i18n/useT'
 
 /**
  * **Das App-Gerüst — die Hälfte der Rechteprüfung, die niemand gesehen hat.**
@@ -958,6 +959,18 @@ describe('Eine Änderung ist nicht gespeichert (T187)', () => {
     ])
     fireEvent.click(banner.querySelector(`[aria-label="${t.a11yClose}"]`)!)
     expect(dispatch).toHaveBeenCalledWith({ type: 'speicherFehlerWeg' })
+  })
+})
+
+describe('Ohne Konto einen Platz verloren', () => {
+  it('nennt alle Namen in einer Leiste, bis man sie schließt', () => {
+    expect(zeige().container.querySelector('[role="alert"]')).toBeNull()
+    cleanup()
+    const { container, dispatch } = zeige({ bescheidSagen: ['Konto A', 'Konto B'] })
+    const leiste = container.querySelector('[role="alert"]')!
+    expect(leiste.textContent).toContain(fill(t.planSendenOhneKonto, { namen: 'Konto A · Konto B' }))
+    fireEvent.click(leiste.querySelector(`[aria-label="${t.a11yClose}"]`)!)
+    expect(dispatch).toHaveBeenCalledWith({ type: 'bescheidSagenWeg' })
   })
 })
 

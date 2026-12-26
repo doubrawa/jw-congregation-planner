@@ -8,6 +8,7 @@ import { Wahl } from '../bausteine/Wahl'
 import { Zeichen } from '../bausteine/Zeichen'
 import { ZeitraumKalender } from '../bausteine/ZeitraumKalender'
 import { EntfernenKnopf } from '../components/EntfernenKnopf'
+import { useZweiTipp } from '../components/useZweiTipp'
 import type { ZeitraumEnde } from '../components/kalender'
 import { Sheet } from '../components/Sheet'
 import { UnteransichtKopf } from '../components/UnteransichtKopf'
@@ -23,6 +24,7 @@ import {
   planStand,
   spanneVon,
   spannenImPlan,
+  taktVerluste,
   taktVon,
   vorschauSpannen,
   type Belegung,
@@ -30,7 +32,7 @@ import {
 import type { PlanEintrag, PlanTakt, WeitererPlan } from '../data/types'
 import { PlanBogen } from '../druck/PlanBogen'
 import { useDruckBogen } from '../druck/useDruckBogen'
-import { useT } from '../i18n/useT'
+import { fill, useT } from '../i18n/useT'
 import { DruckKnopf } from '../programm/DruckKnopf'
 import { spurDesPlans } from './plan-spur'
 import '../components/weitere-plaene.css'
@@ -133,6 +135,14 @@ function PlanFelder({ plan }: { plan: WeitererPlan }) {
   const [zeitraum, setZeitraum] = useState<ZeitraumEnde | null>(null)
   const aendern = (patch: PlanAenderung): void => dispatch({ type: 'wpPlanAendern', id: plan.id, patch })
   const takt = taktVon(plan)
+  const andererTakt: PlanTakt = takt === 'monat' ? 'woche' : 'monat'
+  // Ein Wechsel, bei dem Personen oder ausgelassene Spannen verloren gehen,
+  // fragt nach (`taktVerluste`); eine reine Reihe von Gruppen stellt sofort um.
+  const tag = useKalendertag()
+  const verluste = taktVerluste({ plan, eintraege: state.planEintraege, groups: state.groups, heute: fromIso(tag) })
+  const fragt = verluste.personen > 0 || verluste.ausgelassen > 0
+  const bestaetigt = useZweiTipp(() => aendern({ takt: andererTakt }))
+  const geschaerft = fragt && bestaetigt.armed
   // Kurz wie im Entwurf („31. Okt. 2027"): Die beiden Felder stehen nebeneinander.
   // Gebunden (T128): „5 окт. 2026 г." brach bei 320 px zwischen Jahr und „г.".
   const datum = (tag: string): string => gebundenesDatum(fromIso(tag), state.lang, 'tagKurzJahr')
@@ -173,10 +183,28 @@ function PlanFelder({ plan }: { plan: WeitererPlan }) {
             { wert: 'monat', text: t.wpJedenMonat },
           ]}
           wert={takt}
-          onWahl={(neu) => {
-            if (neu !== takt) aendern({ takt: neu })
+          geschaerft={geschaerft ? andererTakt : undefined}
+          onBlur={bestaetigt.onBlur}
+          onWahl={(neu, e) => {
+            if (neu === takt) return
+            if (fragt) bestaetigt.onClick(e)
+            else aendern({ takt: neu })
           }}
         />
+        {/* Steht immer da, damit ein Vorleseprogramm die Frage ansagt. */}
+        <div role="status">
+          {geschaerft && (
+            <p className="klein-text">
+              {[
+                verluste.personen > 0 && fill(t.wpTaktPersonenWeg, { n: verluste.personen }),
+                verluste.ausgelassen > 0 && fill(t.wpTaktAusWeg, { n: verluste.ausgelassen }),
+                t.wpTaktNochmal,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          )}
+        </div>
       </div>
       {zeitraum && <ZeitraumBlatt plan={plan} start={zeitraum} onClose={() => setZeitraum(null)} />}
     </>

@@ -218,6 +218,17 @@ export function bewerteEinfuegen(status, nachsehen) {
   return { ok: true, angekommen, wie: `abgewiesen (${status})` }
 }
 
+/**
+ * Eine Abfrage **ohne Anmeldung** bewerten. Dicht ist eine Tabelle, an der
+ * `anon` kein Recht hat (42501, bei PostgREST ein 401). Ein 401 ohne diesen
+ * Code heißt, dass schon der Schlüssel nicht gilt — dann ist nichts gemessen.
+ * Zeilen, die ankommen, sind ein Durchfall.
+ */
+export function bewerteOhneAnmeldung(status, daten) {
+  if (status < 400) return { gemessen: true, zeilen: Array.isArray(daten) ? daten.length : 0 }
+  return { gemessen: !anfrageKaputt(status) && daten?.code === '42501', zeilen: 0 }
+}
+
 /* ===================== Zugang ============================================= */
 
 /**
@@ -323,15 +334,16 @@ export async function main(arg = process.argv.slice(2)) {
   console.log('Was der anon-Key ohne Anmeldung sieht (muss überall null sein):')
   let anonZeilen = 0
   // Eine gescheiterte Abfrage zählt nicht als „null Zeilen": Sie hat nichts
-  // gesehen, weil sie gar nicht gefragt hat. 401/403 dagegen sind die Sperre.
+  // gesehen, weil sie gar nicht gefragt hat (`bewerteOhneAnmeldung`).
   const nichtGemessen = []
   // Derselbe Klient wie unten, nur ohne Nutzer-Token: Der anon-Schlüssel weist
   // sich selbst aus — genau das, was ein Besucher in der Hand hat.
   const ohneAnmeldung = pruefKlient(url, anon, anon)
   for (const t of RLS_TABELLEN) {
     const { status, daten } = await ohneAnmeldung(`${t.name}?select=${t.spalte}&limit=1000`)
-    if (anfrageKaputt(status)) nichtGemessen.push(`${t.name} (${status})`)
-    anonZeilen += status < 400 && Array.isArray(daten) ? daten.length : 0
+    const e = bewerteOhneAnmeldung(status, daten)
+    if (!e.gemessen) nichtGemessen.push(`${t.name} (${status})`)
+    anonZeilen += e.zeilen
   }
   zeile(
     anonZeilen === 0 && nichtGemessen.length === 0,

@@ -41,6 +41,10 @@ export type Fehlend = 'nummer' | 'titel' | 'minuten' | 'plaetze'
  * Kennung bleibt (Review Nr. 4, 1.11.2026).
  */
 export type Befund =
+  /** Zur Woche gibt es keine Seite, und das Datum des Gedächtnismahls ließ sich nicht lesen. */
+  | { art: 'ohne-seite' }
+  /** Die Seite des Studienartikels hat nicht geantwortet — Titel und Lieder des Studiums fehlen. */
+  | { art: 'studienartikel' }
   /** Die Woche hat keinen Zeitraum — das erste `h1` fehlt. */
   | { art: 'zeitraum' }
   /** Eröffnung oder Abschluss ohne Liednummer (es kam die Rückfall-Zeile) oder kein Lied unter „Unser Leben als Christ". */
@@ -205,6 +209,10 @@ const FEHLEND_DE: Record<Fehlend, string> = { nummer: 'Nummer', titel: 'Titel', 
 export function befundAufDeutsch(b: Befund, woche: ImportedWeek): string {
   const name = (kind: string) => abschnitt(woche, kind)?.label ?? kind
   switch (b.art) {
+    case 'ohne-seite':
+      return 'keine Wochenseite und kein Datum des Gedächtnismahls — unter der Woche leer'
+    case 'studienartikel':
+      return 'Studienartikel nicht abrufbar — Titel und Lieder des Studiums fehlen'
     case 'zeitraum':
       return 'kein Zeitraum'
     case 'lied':

@@ -18,7 +18,7 @@
  * auswärtigen Rednern dürfen nur Name und Versammlung in die Cloud.
  */
 
-import { fromIso, isoDay, montagVon } from '../data/meeting-dates'
+import { fromIso, isoDay, montagVon, tagNach } from '../data/meeting-dates'
 import type { PlanVortrag, Vortragsplan } from '../data/vortragsplan'
 
 /** Warum ein einzelner Vortrag nicht übernommen wird. */
@@ -28,6 +28,8 @@ export interface LeseFehler {
   /** Das Datum, wie es in der Datei steht (kann selbst der Fehler sein). */
   datum: string
   grund: LeseFehlerGrund
+  /** Bei unlesbarem Datum der Redner — am Datum allein ist der Eintrag sonst nicht zu finden. */
+  redner?: string
 }
 
 /** Warum die ganze Datei nicht gelesen werden kann. */
@@ -47,9 +49,10 @@ const BEKANNT = {
 
 /**
  * Bytes als Text, in der Kodierung, die die Datei selbst angibt: zuerst die
- * Bytefolge am Anfang (BOM), dann die XML-Deklaration, sonst UTF-8. Ein
- * Programm unter Windows schreibt gern `windows-1252` — als UTF-8 gelesen
- * würden daraus die Umlaute der Namen zerbrechen.
+ * Bytefolge am Anfang (BOM), dann die XML-Deklaration. Ohne Angabe — oder mit
+ * der Angabe UTF-8 — wird streng als UTF-8 gelesen, und was das nicht ist, als
+ * `windows-1252`: Ein Programm unter Windows schreibt gern so, ohne es zu
+ * sagen, und nachsichtig als UTF-8 gelesen zerbrächen die Umlaute der Namen.
  */
 function alsText(daten: ArrayBuffer): string {
   const bytes = new Uint8Array(daten)
@@ -58,12 +61,40 @@ function alsText(daten: ArrayBuffer): string {
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes)
   const kopf = new TextDecoder('windows-1252').decode(bytes.subarray(0, 256))
   const kodierung = /^<\?xml[^>]*\bencoding\s*=\s*["']([A-Za-z0-9._-]+)["']/.exec(kopf.trimStart())?.[1]
-  try {
-    return new TextDecoder(kodierung ?? 'utf-8').decode(bytes)
-  } catch {
-    // Eine Kodierung, die der Browser nicht kennt: lieber UTF-8 als gar nichts.
-    return new TextDecoder('utf-8').decode(bytes)
+  if (kodierung) {
+    try {
+      const angegeben = new TextDecoder(kodierung)
+      if (angegeben.encoding !== 'utf-8') return angegeben.decode(bytes)
+    } catch {
+      // Eine Kodierung, die der Browser nicht kennt: wie ohne Angabe.
+    }
   }
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes)
+  }
+}
+
+/** So weit dürfen zwei Vorträge auseinanderliegen und noch zum selben Zeitraum gehören. */
+const LUECKE_TAGE = 8 * 7
+
+/**
+ * Erster und letzter Tag des größten zusammenhängenden Blocks (bei Gleichstand
+ * des früheren) — leer ohne Tage. Für eine Datei, die ihren Zeitraum nicht
+ * nennt: Ein einzelnes Ausreißer-Datum, etwa ein Tippfehler im Jahr, darf ihn
+ * nicht dehnen, denn alles darin Fehlende entfällt.
+ */
+function groessterBlock(tage: readonly string[]): { erster: string; letzter: string } {
+  const bloecke: string[][] = []
+  for (const tag of [...tage].sort()) {
+    const block = bloecke.at(-1)
+    const davor = block?.at(-1)
+    if (block && davor && tag <= tagNach(davor, LUECKE_TAGE)) block.push(tag)
+    else bloecke.push([tag])
+  }
+  const groesster = bloecke.reduce<string[]>((a, b) => (b.length > a.length ? b : a), [])
+  return { erster: groesster[0] ?? '', letzter: groesster.at(-1) ?? '' }
 }
 
 /** Text eines Elements, Leerraum zusammengezogen (Zeilenumbrüche aus eingerücktem XML). */
@@ -142,7 +173,7 @@ export function vortragsplanLesen(daten: ArrayBuffer | string): LeseErgebnis {
             ? 'lied'
             : null
     if (grund) {
-      fehler.push({ datum, grund })
+      fehler.push({ datum, grund, ...(grund === 'datum' && redner ? { redner } : {}) })
       continue
     }
     gelesen.push({
@@ -169,17 +200,19 @@ export function vortragsplanLesen(daten: ArrayBuffer | string): LeseErgebnis {
   vortraege.sort((a, b) => a.datum.localeCompare(b.datum))
   fehler.sort((a, b) => a.datum.localeCompare(b.datum))
 
-  // Ohne Angabe gilt der Zeitraum der Vorträge selbst; ein Vortrag außerhalb
-  // einer Angabe erweitert ihn, statt verloren zu gehen.
-  const tage = [von, bis, ...vortraege.map((v) => v.datum)].filter(Boolean).sort()
-  const erster = tage[0] ?? ''
-  const letzter = tage[tage.length - 1] ?? ''
+  // Was die Datei als Zeitraum nennt, gilt: Ein Vortrag außerhalb kommt an,
+  // dehnt ihn aber nicht. Ein fehlendes Ende kommt aus den Vorträgen.
+  const block = groessterBlock(vortraege.map((v) => v.datum))
+  const erster = von || [block.erster, bis].filter(Boolean).sort()[0] || ''
+  const letzter = bis || [block.letzter, von].filter(Boolean).sort().at(-1) || ''
   // Wo die Datei etwas sagen wollte, das nicht lesbar war, bleibt die Woche,
   // wie sie ist — sonst entfiele dort ein Vortrag, nur weil die Datei Fehler hat.
+  // Ein unlesbares Datum nennt keine Woche: Dann entfällt nirgends etwas.
+  const datumUnlesbar = fehler.some((f) => f.grund === 'datum')
   const fehlerWochen = [...new Set(fehler.filter((f) => istDatum(f.datum)).map((f) => montagVon(f.datum)))].sort()
   return {
     ok: true,
-    plan: { von: erster, bis: letzter, vortraege, fehlerWochen },
+    plan: { von: erster, bis: letzter, vortraege, fehlerWochen, ...(datumUnlesbar ? { datumUnlesbar } : {}) },
     fehler,
     ignoriert: [...ignoriert].sort(),
   }

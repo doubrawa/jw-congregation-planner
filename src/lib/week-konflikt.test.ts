@@ -273,7 +273,7 @@ describe('Gelungen oder nicht', () => {
 describe('Woche und Zusagen in einem Aufruf', () => {
   it('die verfallenen Zusagen reisen mit dem Schreiben der Woche', async () => {
     stub.antworten = [ok('S1')]
-    await saveWeek('c1', woche('erste', '2026-03-30'), ['2026-03-30|mid|part|a1|0'])
+    await saveWeek('c1', woche('erste', '2026-03-30'), () => ['2026-03-30|mid|part|a1|0'])
     expect(stub.aufrufe).toHaveLength(1)
     expect(stub.aufrufe[0]).toMatchObject({ funktion: 'woche_speichern', verfallen: ['2026-03-30|mid|part|a1|0'] })
   })

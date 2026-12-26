@@ -893,7 +893,7 @@ describe('Tauschen (93)–(110): jeder Versuch trifft genau die Regel, die er me
     services: [{ key: svc, name: 'Mikrofone', count: 2, groups: false }],
     personen: new Map(personen.map((x) => [x.id, x])),
     abwesend: () => false,
-    gesendet: new Set(a.senden.map((w) => w.start)),
+    weiss: (key) => a.senden.some((w) => key.startsWith(`${w.start}|`)),
     zeiten: STANDARD_ZEITEN,
     heute,
     ...patch,

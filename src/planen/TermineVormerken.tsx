@@ -12,7 +12,7 @@ import { EntfernenKnopf } from '../components/EntfernenKnopf'
 import { Sheet } from '../components/Sheet'
 import { anlassOhneLeere, ORT_HOECHSTENS } from '../data/anlass'
 import { MAHL_TERMINE } from '../data/gedaechtnismahl'
-import { montagVon } from '../data/meeting-dates'
+import { fromIso, montagVon, tageZwischen, tagNach } from '../data/meeting-dates'
 import type { Anlass, AnlassArt } from '../data/types'
 import { kommendeAnlaesse, type KommenderAnlass } from '../data/vorgemerkte-anlaesse'
 import { LOCALES } from '../i18n/langs'
@@ -82,6 +82,21 @@ function TermineBlatt({ onClose }: { onClose: () => void }) {
     const ziel = art ? '.termin-formular > h3' : `[data-art="${geoeffnet.current}"]`
     inhalt.current?.querySelector<HTMLElement>(ziel)?.focus({ preventScroll: true })
   }, [art])
+  // Mit einer gelöschten Zeile verschwindet der fokussierte Knopf: Der Fokus
+  // geht an den Eintrag, der an ihre Stelle rückt, sonst an die Überschrift —
+  // nie aus dem Blatt.
+  const [entfernt, setEntfernt] = useState<number | null>(null)
+  useEffect(() => {
+    if (entfernt === null) return
+    const zeilen = inhalt.current?.querySelectorAll<HTMLElement>('.termin-karte')
+    const nachbar = zeilen?.[Math.min(entfernt, zeilen.length - 1)]?.querySelector('button')
+    const ziel = nachbar ?? inhalt.current?.closest('.sheet')?.querySelector<HTMLElement>('.sheet-title')
+    if (ziel) {
+      if (ziel !== nachbar) ziel.tabIndex = -1
+      ziel.focus({ preventScroll: true })
+    }
+    setEntfernt(null)
+  }, [entfernt])
   const kommende = kommendeAnlaesse(state.weeks, state.vorgemerkteAnlaesse, heute)
   const zurWoche = (k: KommenderAnlass): void => {
     const wi = state.weeks.findIndex((w) => w.start === k.woche)
@@ -95,7 +110,7 @@ function TermineBlatt({ onClose }: { onClose: () => void }) {
           <TerminFormular art={art} heute={heute} onFertig={() => setArt(null)} />
         ) : (
           <>
-            {kommende.map((k) => (
+            {kommende.map((k, i) => (
               <div key={k.woche} className="termin-karte">
                 {k.id === undefined ? (
                   <button type="button" className="termin-weg" onClick={() => zurWoche(k)}>
@@ -108,7 +123,11 @@ function TermineBlatt({ onClose }: { onClose: () => void }) {
                     <EntfernenKnopf
                       className="rund-knopf rund-knopf--feld"
                       label={`${anlassName(k.anlass.art, t)}: ${t.a11yRemove}`}
-                      onEntfernen={() => k.id && dispatch({ type: 'anlassVormerkungWeg', id: k.id })}
+                      onEntfernen={() => {
+                        if (!k.id) return
+                        setEntfernt(i)
+                        dispatch({ type: 'anlassVormerkungWeg', id: k.id })
+                      }}
                     />
                   </>
                 )}
@@ -159,6 +178,13 @@ function TerminFormular({ art, heute, onFertig }: { art: AnlassArt; heute: strin
     prevLabel: t.a11yPrevMonth,
     nextLabel: t.a11yNextMonth,
   }
+  // Mit „Von" wandert „Bis": Der Kongress behält seine Dauer. Ein „Bis", zu
+  // dem es noch kein „Von" gab, fällt weg, wenn es davor läge.
+  const vonWaehlen = (neu: string): void => {
+    if (von && bis) setBis(tagNach(neu, tageZwischen(fromIso(von), fromIso(bis))))
+    else if (bis < neu) setBis('')
+    setVon(neu)
+  }
   const eintragen = (e: FormEvent): void => {
     e.preventDefault()
     if (!von) return
@@ -175,7 +201,7 @@ function TerminFormular({ art, heute, onFertig }: { art: AnlassArt; heute: strin
       <div className="sonder-row sonder-row--termin">
         <div className="sonder-feld">
           <span className="sonder-label">{vonName}</span>
-          <DatePicker value={von} onChange={setVon} min={heute} {...dp} ariaLabel={vonName} />
+          <DatePicker value={von} onChange={vonWaehlen} min={heute} {...dp} ariaLabel={vonName} />
         </div>
         {art === 'kongress' && (
           <div className="sonder-feld">

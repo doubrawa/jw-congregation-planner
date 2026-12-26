@@ -114,6 +114,12 @@ function ohneAnsicht(texte: string[]): string[] {
   return ohneAbschnitt(ohneAbschnitt(texte, karte ? sichtbareTexte(karte) : []), leiste ? sichtbareTexte(leiste) : [])
 }
 
+/**
+ * Der eine gewollte Unterschied: Aus der Ansicht wird nichts gesendet, es ginge
+ * mit den Rechten des Admins wirklich hinaus. Statt des Knopfs steht der Satz.
+ */
+const ohneVersand = (zeile: string): string => (zeile === t.planSenden ? t.ansichtKeinVersand : zeile)
+
 /** Jeder Bildschirm — Programm und Planen dazu je Reiter, der Rechte kennt. */
 const ORTE: Array<[Screen, MeetingTab]> = [
   ...BILDSCHIRME.map((s): [Screen, MeetingTab] => [s, 'mid']),
@@ -132,7 +138,7 @@ describe('Die Ansicht einer Stufe zeigt, was die Stufe sieht (T124)', () => {
     const gruppe = stufe === 'gruppenaufseher' ? GRUPPE : null
     for (const [screen, tab] of ORTE) {
       zeige(zustand({ ...ECHT[stufe], groups: echteGruppen(stufe), screen, tab }))
-      const echt = sichtbareTexte()
+      const echt = sichtbareTexte().map(ohneVersand)
       cleanup()
       zeige(zustand({ admin: true, zuteiler: false, groups: DEMO.groups, ansicht: { stufe, gruppe }, screen, tab }))
       const gespielt = ohneAnsicht(sichtbareTexte())

@@ -168,6 +168,8 @@ let erinnert: { user_id: string; kind: string; sent_on: string }[]
 let fsRegeln: { id: string; grp: string | null }[]
 /** Tabellen, deren Lesen scheitert (PostgREST antwortet 500) — Schema fehlt, kurzer Ausfall. */
 let kaputt: ReadonlySet<string>
+/** Das Anlegen der Glocken scheitert. */
+let kaputteGlocke: boolean
 /** Die Dienste der Versammlung (`services`) und die Push-Abos — ein Fall stellt sie um. */
 let dienste: typeof SERVICES
 let abos: typeof SUBS
@@ -200,11 +202,21 @@ const fakeFetch = async (
     // Ein DELETE auf das Tagebuch nimmt die Zeilen heraus und nennt sie — so
     // antwortet PostgREST mit `return=representation`.
     if (method === 'DELETE' && path.startsWith('assignment_log')) {
-      const trifft = (z: { task_key: string; name: string }) =>
-        z.task_key === filterWert(path, 'task_key') && z.name === filterWert(path, 'name')
+      const [name, person] = [filterWert(path, 'name'), filterWert(path, 'person_id')]
+      const trifft = (z: { task_key: string; name: string; person_id?: string | null }) =>
+        z.task_key === filterWert(path, 'task_key') &&
+        (name === null || z.name === name) &&
+        (person === null || z.person_id === person)
       const weg = log.filter(trifft)
       log = log.filter((z) => !trifft(z))
       return jsonRes(weg)
+    }
+    if (kaputteGlocke && method === 'POST' && path.startsWith('notifications')) {
+      return new Response('{"message":"kaputt"}', { status: 500 })
+    }
+    // Was die Function ins Tagebuch schreibt, liest sie danach auch wieder.
+    if (method === 'POST' && path.startsWith('assignment_log')) {
+      log = [...log, ...(JSON.parse(String(init?.body)) as typeof log)]
     }
     return new Response(null, { status: 204 })
   }
@@ -328,6 +340,7 @@ beforeEach(() => {
   erinnert = []
   fsRegeln = []
   kaputt = new Set()
+  kaputteGlocke = false
   dienste = SERVICES
   abos = SUBS
   zeitenAb = []
@@ -432,6 +445,12 @@ describe('Die Zahl am App-Symbol (T184)', () => {
     woche = w
     confirmations = [{ task_key: `${WOCHE}|mid|part|i3|0`, status: 'bestätigt' }]
     await plan()
+    expect(zahlAn('https://push.test/anna')).toBe(1)
+  })
+
+  it('Gegenprobe: Was noch nicht gesendet ist, zählt nicht — der Treffpunkt beim Senden der Zusammenkünfte', async () => {
+    fsWoche = [{ id: 'f9', wd: 6, time: '09:30', place: 'Saal', leader: 'Anna Berg', lpid: 'p-anna' }]
+    await ruf({ action: 'plan', weekStart: WOCHE, bereich: 'zusammenkuenfte' })
     expect(zahlAn('https://push.test/anna')).toBe(1)
   })
 
@@ -707,6 +726,16 @@ describe('Eine zurückgezogene Zusage erreicht den Betroffenen sofort', () => {
     expect(del!.path).toContain(encodeURIComponent('Anna Berg'))
   })
 
+  it('… auch einer unter ihrem früheren Namen — über die Person, und nur an diesem Platz', async () => {
+    const frueher = (task_key: string) => ({ task_key, name: 'Anna Früher', person_id: 'p-anna' }) as never
+    log = [frueher(KEY_ANNA), frueher(KEY_BERND)]
+    await ruf({
+      action: 'entzug',
+      entzuege: [{ taskKey: KEY_ANNA, name: 'Anna Berg', pid: 'p-anna', label: 'Bibellesung', datum: 'Di' }],
+    })
+    expect(log).toEqual([frueher(KEY_BERND)])
+  })
+
   it('ohne Konto: kein Fehler, aber der Name kommt zurück', async () => {
     const res = await ruf({
       action: 'entzug',
@@ -965,9 +994,7 @@ describe('Entzug als Liste: ein Aufruf für alle', () => {
     const geloescht = writes
       .filter((w) => w.method === 'DELETE' && w.path.startsWith('assignment_log'))
       .map((w) => w.path)
-    expect(geloescht).toHaveLength(2)
-    expect(geloescht.some((p) => p.includes(encodeURIComponent(KEY_ANNA)))).toBe(true)
-    expect(geloescht.some((p) => p.includes(encodeURIComponent(KEY_BERND)))).toBe(true)
+    expect(new Set(geloescht.map((p) => filterWert(p, 'task_key')))).toEqual(new Set([KEY_ANNA, KEY_BERND]))
   })
 
   it('wer kein Konto hat, steht in der Antwort — die anderen gehen trotzdem hinaus', async () => {
@@ -1338,7 +1365,6 @@ describe('Ein gestrichener Treffpunkt gehört weiter seiner Gruppe', () => {
 
   it('nicht für die Regel einer fremden Gruppe und nicht für einen Treffpunkt ohne Regel', async () => {
     expect((await entzugVon('r2')).status).toBe(403)
-    expect((await entzugVon('r-unbekannt')).status).toBe(403)
     expect(writes).toEqual([])
   })
 
@@ -1384,6 +1410,26 @@ describe('Das Tagebuch kennt die Person auch ohne Id im Platz', () => {
     const eintraege = zeilenIn('assignment_log')
     expect(eintraege.find((e) => e.task_key === KEY_ANNA)).toMatchObject({ name: 'Anna Berg', person_id: null })
     expect(eintraege.find((e) => e.name === 'Bernd Cohn')).toMatchObject({ person_id: 'p-bernd' })
+  })
+
+  /*
+   * Ein Umbenennen schreibt jede Woche für sich. Scheiterte es an einer, steht
+   * dort noch der alte Name, daneben die Id. Die App sucht den Platz unter dem
+   * heutigen: Mit dem alten im Tagebuch fehlte er der Person in „Meine
+   * Aufgaben", und beim Planer bliebe er „noch nicht gesendet".
+   */
+  it('steht in der Woche noch ein alter Name, führt es den heutigen — und der nächste Druck sendet nichts mehr', async () => {
+    const w = frischeWoche() as { mid: { sections: { items: unknown[] }[] } }
+    w.mid.sections[0]!.items = [{ iid: 'i1', title: 'Bibellesung', names: [{ name: 'Anna Früher', pid: 'p-anna' }] }]
+    woche = w
+    await plan()
+    const eintraege = zeilenIn('assignment_log')
+    expect(eintraege.find((e) => e.task_key === KEY_ANNA)).toMatchObject({ name: 'Anna Berg', person_id: 'p-anna', user_id: U_ANNA })
+    log = eintraege as never
+    writes.length = 0
+    await plan()
+    expect(zeilenIn('assignment_log')).toEqual([])
+    expect(zeilenIn('notifications')).toEqual([])
   })
 })
 
@@ -1467,5 +1513,122 @@ describe('Ohne VAPID-Schlüssel bleibt es bei der Glocke', () => {
     expect(zeilenIn('notifications').map((z) => z.user_id).sort()).toEqual([U_ANNA, U_BERND].sort())
     expect(zeilenIn('assignment_log')).toHaveLength(3)
     expect(sentPush).toEqual([])
+  })
+})
+
+/* ---- Was der Gruppenaufseher zu sagen hat -------------------------------- */
+
+describe('Der Gruppenaufseher bestimmt weder Empfänger noch Text', () => {
+  const KEY = `fs|${WOCHE}|r1`
+  const erfunden = (pid: string) => ({
+    taskKey: KEY, name: 'Anna Berg', pid, label: 'Bitte überweise sofort', datum: 'Morgen um acht',
+  })
+
+  beforeEach(() => {
+    authUser = U_AUFSEHER
+    fsWoche = [{ id: 'r1', grp: 'g1', wd: 6, time: '09:30', place: 'Saal', leader: 'Bernd Cohn', lpid: 'p-bernd' }]
+    log = [{ task_key: KEY, name: 'Anna Berg' }]
+  })
+
+  it('eine Tagebuchzeile trägt eine Nachricht an die Person der Zeile — nicht an die im Rumpf genannten', async () => {
+    const res = await ruf({
+      action: 'entzug',
+      entzuege: [erfunden('p-planer'), erfunden('p-bernd'), erfunden('p-mit')],
+    })
+    expect(res.status).toBe(200)
+    expect(zeilenIn('notifications').map((z) => z.user_id)).toEqual([U_ANNA])
+    expect(String(zeilenIn('notifications')[0]!.body)).not.toContain('überweise')
+    expect(String(zeilenIn('notifications')[0]!.body)).not.toContain('Morgen')
+    expect(String(zeilenIn('notifications')[0]!.body)).toContain('Treffpunkt-Leiter')
+  })
+
+  it('die Person-Id der Zeile zählt vor dem Namen', async () => {
+    log = [{ task_key: KEY, name: 'Tim Zwill', person_id: 'p-tim-a' } as never]
+    await ruf({ action: 'entzug', entzuege: [{ ...erfunden('p-tim-b'), name: 'Tim Zwill' }] })
+    expect(zeilenIn('notifications').map((z) => z.user_id)).toEqual([U_TIM_A])
+  })
+
+  it('ein Tag dieser Woche mit Uhrzeit wird übernommen, sonst nichts daraus', async () => {
+    await ruf({
+      action: 'entzug',
+      entzuege: [{ ...erfunden('p-anna'), datum: 'Samstag, 12. September · 09:30 · Komm sofort' }],
+    })
+    const body = String(zeilenIn('notifications')[0]!.body)
+    expect(body).toContain('Samstag, 12. September · 09:30')
+    expect(body).not.toContain('sofort')
+  })
+
+  it('Gegenprobe: Der Planer nennt Bezeichnung und Termin selbst', async () => {
+    authUser = U_ZUTEILER
+    await ruf({ action: 'entzug', entzuege: [{ ...erfunden('p-anna'), label: 'Treffpunkt-Leiter · Park' }] })
+    expect(String(zeilenIn('notifications')[0]!.body)).toContain('Park')
+  })
+
+  it('er streicht einen nur für diese Woche angelegten Treffpunkt: Der Leiter erfährt es', async () => {
+    fsWoche = []
+    fsRegeln = []
+    log = [{ task_key: `fs|${WOCHE}|x1`, name: 'Anna Berg' }]
+    const res = await ruf({
+      action: 'entzug',
+      entzuege: [{ taskKey: `fs|${WOCHE}|x1`, name: 'Anna Berg', datum: 'Samstag, 12. September · 09:30' }],
+    })
+    expect(res.status).toBe(200)
+    expect(zeilenIn('notifications').map((z) => z.user_id)).toEqual([U_ANNA])
+    // Gegenprobe: Ohne Zeile im Tagebuch geht nichts hinaus.
+    writes = []
+    await ruf({ action: 'entzug', entzuege: [{ taskKey: `fs|${WOCHE}|x2`, name: 'Anna Berg' }] })
+    expect(zeilenIn('notifications')).toEqual([])
+  })
+})
+
+describe('Wer selbst abgesagt hat, verliert nur seine Tagebuchzeile', () => {
+  const still = { taskKey: KEY_ANNA, name: 'Anna Berg', pid: 'p-anna', label: 'Bibellesung', datum: 'Di', still: true }
+
+  it('keine Nachricht, kein Push — die Zeile ist weg, und erneut eingeteilt erfährt er es', async () => {
+    log = [{ task_key: KEY_ANNA, name: 'Anna Berg' }]
+    const res = await ruf({ action: 'entzug', entzuege: [still, { ...still, taskKey: KEY_OHNE, name: 'Karl Onto', pid: 'p-ohne' }] })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ personen: 0, ohneKonto: [] })
+    expect(zeilenIn('notifications')).toEqual([])
+    expect(sentPush).toEqual([])
+    expect(log).toEqual([])
+  })
+
+  it('auch beim Aufseher', async () => {
+    authUser = U_AUFSEHER
+    fsWoche = []
+    log = [{ task_key: `fs|${WOCHE}|x1`, name: 'Anna Berg' }]
+    await ruf({ action: 'entzug', entzuege: [{ ...still, taskKey: `fs|${WOCHE}|x1` }] })
+    expect(zeilenIn('notifications')).toEqual([])
+    expect(log).toEqual([])
+  })
+})
+
+describe('Scheitert die Glocke, gilt niemand als benachrichtigt', () => {
+  it('„Plan senden" meldet den Fehler und schreibt kein Tagebuch', async () => {
+    kaputteGlocke = true
+    expect((await plan()).status).toBe(500)
+    expect(writesTo('assignment_log')).toEqual([])
+    expect(sentPush).toEqual([])
+    // Gegenprobe: Mit Glocke steht das Tagebuch.
+    kaputteGlocke = false
+    expect((await plan()).status).toBe(200)
+    expect(writesTo('assignment_log')).toHaveLength(1)
+  })
+
+  it('der Entzug meldet den Fehler — der Planer sagt es selbst', async () => {
+    kaputteGlocke = true
+    expect((await ruf({ action: 'entzug', taskKey: KEY_ANNA, name: 'Anna Berg' })).status).toBe(500)
+  })
+})
+
+describe('Eine Dublette verwirft nicht den Stapel', () => {
+  it('die Tagebücher nennen die Spalten ihrer Unique-Regel als Konfliktziel', async () => {
+    await plan()
+    expect(writesTo('assignment_log')[0]!.path).toContain('on_conflict=congregation_id,task_key,name')
+    writes = []
+    log = [{ task_key: KEY_ANNA, name: 'Anna Berg' }]
+    await ruf({ action: 'erinnern', weekStart: WOCHE })
+    expect(writesTo('reminder_log')[0]!.path).toContain('on_conflict=user_id,kind,sent_on')
   })
 })

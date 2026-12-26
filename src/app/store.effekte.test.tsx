@@ -86,7 +86,9 @@ vi.mock('./persist', () => ({ persist: vi.fn(), ausstehendesSchreiben: () => aus
 const kalender = vi.hoisted(() => ({ tag: '2026-10-16' }))
 vi.mock('./useKalendertag', () => ({ useKalendertag: () => kalender.tag }))
 const pushAboAbgleichen = vi.fn((_cong: string, _user: string, _lang: string) => Promise.resolve())
+const pushAboBeenden = vi.fn(() => Promise.resolve())
 vi.mock('../lib/push-abo', () => ({
+  pushAboBeenden: () => pushAboBeenden(),
   pushAboAbgleichen: (cong: string, user: string, lang: string) => pushAboAbgleichen(cong, user, lang),
 }))
 
@@ -101,7 +103,7 @@ type Konfliktmelder = (grund?: Abweisung) => void
 const melder = {
   schreibfehler: null as (() => void) | null,
   konflikt: null as Konfliktmelder | null,
-  entzug: null as (() => void) | null,
+  entzug: null as ((ohneKonto?: readonly string[]) => void) | null,
 }
 vi.mock('../lib/daten/schreibweg', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
@@ -175,6 +177,7 @@ beforeEach(() => {
   abgelegt.wert = null
   getSession.mockClear().mockResolvedValue({ data: { session: null } })
   mitLinkAnmelden.mockClear()
+  pushAboBeenden.mockClear()
   // Ohne Link in der Adresse, wie jeder gewöhnliche Start.
   window.history.replaceState(null, '', '/')
   anmeldeAdresseVergessen()
@@ -194,6 +197,18 @@ describe('Fehlgeschlagene Schreibvorgänge werden gemeldet', () => {
       melder.entzug?.()
     })
     expect(result.current.state.toast?.text).toBe(DE.toastEntzugNichtGemeldet)
+  })
+
+  it('wer ohne Konto seinen Platz verlor, steht mit Namen in einer Leiste, die bleibt — ohne Toast', () => {
+    const { result } = starte()
+    act(() => {
+      melder.entzug?.(['Konto A'])
+      melder.entzug?.(['Konto A', 'Konto B'])
+    })
+    expect(result.current.state.bescheidSagen).toEqual(['Konto A', 'Konto B'])
+    expect(result.current.state.toast).toBeNull()
+    act(() => result.current.dispatch({ type: 'bescheidSagenWeg' }))
+    expect(result.current.state.bescheidSagen).toEqual([])
   })
 
   it('ein Fehlschlag setzt das Banner — nicht einen Toast, der nach Sekunden verschwindet (T187)', () => {
@@ -1352,5 +1367,68 @@ describe('Die drei Kontexte liegen an', () => {
   it('die Kinder werden gerendert', () => {
     const { container } = render(<AppProvider><p className="kind">da</p></AppProvider>)
     expect(container.querySelector('.kind')?.textContent).toBe('da')
+  })
+})
+
+describe('Anmeldung und Abmeldung von woanders', () => {
+  it('in einem anderen Fenster angemeldet: Die Anmeldeseite weicht', async () => {
+    const { result } = starte()
+    await abwarten()
+    expect(result.current.state.screen).toBe('login')
+    act(() => {
+      authListener.fn?.('SIGNED_IN', { user: { id: 'u2' } })
+    })
+    expect(result.current.state.screen).toBe('start')
+    expect(ladeweise('u2')).toBe('sichtbar')
+  })
+
+  it('Gegenprobe: ein SIGNED_IN beim Zurückwechseln in den Tab führt nicht von der Ansicht weg', async () => {
+    getSession.mockResolvedValue({ data: { session: { user: { id: 'u7' } } } })
+    const { result } = starte()
+    await abwarten()
+    act(() => {
+      result.current.dispatch({ type: 'navigate', screen: 'profil' })
+      authListener.fn?.('SIGNED_IN', { user: { id: 'u7' } })
+    })
+    expect(result.current.state.screen).toBe('profil')
+  })
+
+  it('von einem anderen Gerät gesperrt oder abgelaufen: Das Gerät beendet sein Push-Abo', async () => {
+    getSession.mockResolvedValue({ data: { session: { user: { id: 'u7' } } } })
+    starte()
+    await abwarten()
+    expect(pushAboBeenden).not.toHaveBeenCalled()
+    act(() => {
+      authListener.fn?.('SIGNED_OUT', null)
+    })
+    expect(pushAboBeenden).toHaveBeenCalledTimes(1)
+  })
+
+  it('„nicht gespeichert" aus der vorigen Sitzung steht nach der nächsten Anmeldung nicht mehr da', async () => {
+    getSession.mockResolvedValue({ data: { session: { user: { id: 'u7' } } } })
+    const { result } = starte()
+    await abwarten()
+    act(() => {
+      result.current.dispatch({ type: 'logout' })
+    })
+    // Offline abgemeldet: Das Löschen des Abos scheitert erst nach dem Abmelden.
+    act(() => {
+      melderAufrufen('schreibfehler')
+    })
+    act(() => {
+      result.current.dispatch({ type: 'login' })
+    })
+    expect(result.current.state.speicherFehler).toBe(false)
+  })
+
+  it('Gegenprobe: in der laufenden Sitzung bleibt das Banner stehen', async () => {
+    getSession.mockResolvedValue({ data: { session: { user: { id: 'u7' } } } })
+    const { result } = starte()
+    await abwarten()
+    act(() => {
+      melderAufrufen('schreibfehler')
+      result.current.dispatch({ type: 'navigate', screen: 'profil' })
+    })
+    expect(result.current.state.speicherFehler).toBe(true)
   })
 })

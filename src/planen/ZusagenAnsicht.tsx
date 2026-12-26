@@ -9,6 +9,7 @@ import { Name, NamenSatz } from '../bausteine/Name'
 import { Punkt, type PunktArt } from '../bausteine/Punkt'
 import { Spur } from '../bausteine/Spur'
 import { wochentagDer } from '../components/datum-anzeige'
+import { aktiveAnsicht } from '../data/ansicht'
 import { UnteransichtKopf } from '../components/UnteransichtKopf'
 import { WochenWahl } from '../components/WochenWahl'
 import { fromIso, meetingDateMs } from '../data/meeting-dates'
@@ -102,7 +103,8 @@ export function ZusagenAnsicht({ week, rawWeek, tpw, sprache }: { week: Week; ra
     <section className="screen prog zusagen">
       <UnteransichtKopf titel={t.spurZusagen} onZurueck={zumPlan} abTablet />
       <WochenWahl week={week} rawWeek={rawWeek} tpw={tpw} sprache={sprache} />
-      <Spur schritte={spurDerWoche(zahlen, t, { zuteilen: zumPlan })} label={t.spurWoche} />
+      {/* Ist alles vorbei oder ausgefallen, gibt es nichts zu besetzen (wie `PlanSpur` und die Wochen). */}
+      {zahlen.gesamt > 0 && <Spur schritte={spurDerWoche(zahlen, t, { zuteilen: zumPlan })} label={t.spurWoche} />}
       {plaetze.length === 0 ? (
         <section className="karte zusagen-leer">
           <p className="prog-meta">{t.zusagenLeer}</p>
@@ -216,9 +218,13 @@ function WartenZeile({ platz, aufgabe }: { platz: ZusagePlatz; aufgabe: ReactNod
 
 /**
  * Unter den Wartenden (Phase 5g-3): wann die nächste Erinnerung von selbst
- * hinausgeht — und „Jetzt erinnern", sobald einer von ihnen die Nachricht
- * schon hat. Wer sie noch nicht hat, bekommt zuerst „Plan senden", keine
- * Erinnerung; so sieht es auch die Function.
+ * hinausgeht — und „Jetzt erinnern". Beides nur für die, die die Nachricht
+ * schon haben: Wer sie noch nicht hat, bekommt zuerst „Plan senden", keine
+ * Erinnerung; so sieht es auch die Function (`send-reminders`).
+ *
+ * Den Knopf gibt es nur auf frischem Stand und nicht in der Ansicht einer
+ * anderen Stufe: Er ruft die Function unmittelbar auf, am Reducer vorbei, und
+ * die Nachrichten gingen wirklich hinaus.
  */
 function ErinnernZeile({ warten, rawWeek }: { warten: readonly ZusagePlatz[]; rawWeek: Week }) {
   const { state } = useApp()
@@ -226,11 +232,13 @@ function ErinnernZeile({ warten, rawWeek }: { warten: readonly ZusagePlatz[]; ra
   const tag = useKalendertag()
   const { laeuft, erinnern } = useErinnern(rawWeek, tag)
   const zeiten = state.congregation.times
-  const termine = [...new Set(warten.map((p) => meetingDateMs(rawWeek, p.tab, zeiten)))].filter(
+  const gemeldet = warten.filter((p) => p.gesendet !== null)
+  if (gemeldet.length === 0) return null
+  const termine = [...new Set(gemeldet.map((p) => meetingDateMs(rawWeek, p.tab, zeiten)))].filter(
     (ms): ms is number => ms !== null,
   )
   const satz = erinnerungsSatz(naechsteErinnerung(termine, state.reminders, new Date()), state.lang, t)
-  const kannErinnern = warten.some((p) => p.gesendet !== null)
+  const kannErinnern = !state.staleAt && !aktiveAnsicht(state)
   if (!satz && !kannErinnern) return null
   return (
     <div className="zusagen-erinnern">

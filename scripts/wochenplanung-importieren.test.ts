@@ -18,7 +18,11 @@ import {
   livingNachReihe,
   wochenAusExporten,
   wochenUnterschiede,
+  REDNER_ROLLE,
 } from './wochenplanung-importieren.mjs'
+import { offeneDerWoche } from '../supabase/functions/_shared/zuteilungen.ts'
+import { gleicherInhalt } from '../supabase/functions/_shared/gleicher-inhalt.ts'
+import { weekendTemplate } from '../supabase/functions/import-week/parse.ts'
 import { abschnitt, dokument, tabelle, wochenKopf } from './wochenuebersicht-attrappe'
 import type { HelperSlot, SlotAssignment, Week } from '../src/data/types'
 import * as helpers from '../src/data/helpers'
@@ -390,7 +394,7 @@ describe('verteileWoche', () => {
     expect(data.we.sections[0]!.items[0]!.title).toBe('Lied 5 · Gebet')
 
     const vortrag = data.we.sections[1]!.items[0]!
-    expect(vortrag.names![0]).toEqual({ name: 'Gustav Gast', rolle: 'Gastredner', bereichsKey: 'vortrag' })
+    expect(vortrag.names![0]).toEqual({ name: 'Gustav Gast', rolle: 'Gastredner', herkunft: 'Nachbarstadt', bereichsKey: 'vortrag' })
     expect(vortrag.names![0]!.pid).toBeUndefined() // externer Redner
     expect(vortrag.title).toBe('Ein Thema')
 
@@ -582,7 +586,7 @@ describe('wochenAusExporten — die Exporte an die Personen der App gebunden', (
     )
     expect([...wochen.keys()]).toEqual(['2026-11-30', '2026-12-07'])
     expect([...wochen.values()].map((w) => w.besonderheit)).toEqual([null, 'Kreisaufseher'])
-    expect(uebersprungen).toEqual({ dienste: 2 })
+    expect(uebersprungen).toEqual({ dienste: 2, zweiterRaum: {} })
   })
 
   it('ohne Monat und Jahr im Dateinamen bricht es ab — das Jahr wird nicht geraten', () => {
@@ -769,5 +773,96 @@ describe('wochenUnterschiede — was sich am Ablauf ändert', () => {
       { tab: 'mid', punkt: 'Zusammenkunft', platz: 'verlegt auf', alt: '—', neu: 'Dienstag' },
       { tab: 'mid', punkt: 'Probe-Punkt', platz: 'Punkt', alt: 'da', neu: 'entfällt' },
     ])
+  })
+})
+
+describe('der öffentliche Vortrag: ein Bruder der Versammlung ist kein Gast', () => {
+  const zeiten = { mid: { wd: 2, time: '19:00' }, we: { wd: 0, time: '10:00' }, ab: [] }
+  const leereMitte = { chairman: null, openingPrayer: null, closingPrayer: null, auxCounselor: null, treasuresTalk: null, spiritualGems: null, bibleReading: null, apply: [], living: [], cbs: null, cbsReader: null, helpers: {}, cleaning: null }
+  const eigener = { name: 'Probe Redner', external: false, theme: 'Probe-Thema', herkunft: 'Probeversammlung', number: null }
+  const gast = { name: 'Probe Gast', external: true, theme: 'Probe-Thema', herkunft: 'Probeversammlung', number: null }
+  const importiere = (data: ReturnType<typeof woche>, speaker: typeof eigener, nurLeere = false) => {
+    const roh = { mid: leereMitte, we: { chairman: null, watchtowerReader: null, speaker, openingSong: null, closingSong: null, helpers: {}, cleaning: null } }
+    const bind = (name: string) => (name === 'Probe Redner' ? { name, pid: 'id-r' } : { name })
+    verteileWoche(data, loeseWoche(roh, bind), nurLeere, {})
+    return data
+  }
+  const woche = () => ({
+    start: '2027-01-11',
+    mid: { date: '', end: '', sections: [], helpers: {} } as unknown as Zusammenkunft,
+    // Die Vorlage des Imports: „Plan senden" liest, was die App wirklich anlegt.
+    we: weekendTemplate('11.–17. Januar') as unknown as Zusammenkunft,
+  })
+  const platz = (data: ReturnType<typeof woche>) => data.we.sections[1]!.items[0]!.names![0]!
+  const planSenden = (data: ReturnType<typeof woche>) =>
+    offeneDerWoche('2027-01-11', data as never, [], [], new Map(), zeiten as never, Date.UTC(2027, 0, 4)).map((p) => p.name)
+
+  it('die Rollen sind die der App', () => {
+    expect(REDNER_ROLLE).toEqual({ eigen: helpers.ROLE_OWN_SPEAKER, gast: helpers.ROLE_GUEST_SPEAKER })
+  })
+
+  it('er bekommt „Plan senden" wie in der App, ohne Versammlung am Platz', () => {
+    const data = importiere(woche(), eigener)
+    expect(platz(data)).toMatchObject({ name: 'Probe Redner', pid: 'id-r', rolle: 'Redner' })
+    expect(platz(data).herkunft).toBeUndefined()
+    expect(planSenden(data)).toEqual(['Probe Redner'])
+  })
+
+  it('ein Gast bleibt Gast — mit seiner Versammlung, ohne Mitteilung', () => {
+    const data = importiere(woche(), gast)
+    expect(platz(data)).toMatchObject({ name: 'Probe Gast', rolle: 'Gastredner', herkunft: 'Probeversammlung' })
+    expect(planSenden(data)).toEqual([])
+  })
+
+  it('ein Gast nach einem eigenen Redner und umgekehrt: nichts vom Vorigen bleibt stehen', () => {
+    const data = importiere(importiere(woche(), gast), eigener)
+    expect(platz(data).herkunft).toBeUndefined()
+    const zurueck = importiere(data, { ...gast, herkunft: null as unknown as string })
+    expect(platz(zurueck)).toMatchObject({ rolle: 'Gastredner' })
+    expect(platz(zurueck).pid).toBeUndefined()
+    expect(platz(zurueck).herkunft).toBeUndefined()
+  })
+
+  it.each([false, true])('eine schon als Gast importierte Woche berichtigt der nächste Lauf (nur-leere: %s)', (nurLeere) => {
+    const alt = woche()
+    Object.assign(platz(alt), { name: 'Probe Redner', pid: 'id-r' })
+    const vorher = structuredClone(alt)
+    const neu = importiere(alt, eigener, nurLeere)
+    expect(platz(neu).rolle).toBe('Redner')
+    // Daran entscheidet das Skript, ob es schreibt — und der Trockenlauf nennt es.
+    expect(gleicherInhalt(vorher, neu)).toBe(false)
+    expect(wochenUnterschiede(vorher, neu)).toContainEqual(
+      expect.objectContaining({ platz: 'Rolle', alt: 'Gastredner', neu: 'Redner' }),
+    )
+  })
+
+  it('`--nur-leere` rührt den Redner nicht an, den der Planer selbst eingetragen hat', () => {
+    const alt = woche()
+    Object.assign(platz(alt), { name: 'Probe Gast', herkunft: 'Probeort' })
+    const neu = importiere(alt, eigener, true)
+    expect(platz(neu)).toMatchObject({ name: 'Probe Gast', rolle: 'Gastredner', herkunft: 'Probeort' })
+  })
+})
+
+describe('Hilfsdienste: mehr Eingeteilte als Plätze', () => {
+  const lauf = (anzahl: Record<string, number> | undefined) => {
+    const leer = { chairman: null, openingPrayer: null, closingPrayer: null, auxCounselor: null, treasuresTalk: null, spiritualGems: null, bibleReading: null, apply: [], living: [], cbs: null, cbsReader: null, helpers: {}, cleaning: null }
+    const roh = { mid: leer, we: { chairman: null, watchtowerReader: null, speaker: null, openingSong: null, closingSong: null, helpers: { saal: ['Probe Eins', 'Probe Zwei'] }, cleaning: null } }
+    const data = { mid: mitteWoche(), we: wochenendWoche() }
+    const z = verteileWoche(data, loeseWoche(roh, (name: string) => ({ name, pid: `id-${name}` })), false, { saal: 'saal' }, anzahl)
+    return { data, z }
+  }
+
+  it('schreibt keinen unsichtbaren zweiten Platz, sondern meldet Dienst, Zusammenkunft und Anzahl', () => {
+    const { data, z } = lauf({ saal: 1 })
+    expect(data.we.helpers.saal).toEqual([{ name: 'Probe Eins', pid: 'id-Probe Eins' }])
+    expect(z.helfer).toBe(1)
+    expect(z.ueberPlatzzahl).toEqual([{ key: 'saal', plaetze: 1, zuViele: 1, tab: 'we' }])
+  })
+
+  it('reicht die Platzzahl, kommen beide hinein und nichts wird gemeldet', () => {
+    const { data, z } = lauf({ saal: 2 })
+    expect(data.we.helpers.saal).toHaveLength(2)
+    expect(z.ueberPlatzzahl).toEqual([])
   })
 })

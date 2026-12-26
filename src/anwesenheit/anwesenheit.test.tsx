@@ -10,12 +10,13 @@ import {
   useApp,
   useStaticStore,
 } from '../app/context'
+import { WeekStrip } from '../components/WeekStrip'
 import { demoZustand } from '../../tests/testdaten/demo-start'
 import { setAnlass, setAnlassTermin } from '../data/anlass'
 import type { Anwesenheit } from '../data/anwesenheit'
 import type { Person, Week } from '../data/types'
 import { LOCALES } from '../i18n/langs'
-import { dict } from '../i18n/ui'
+import { dict, loadOverlay } from '../i18n/ui'
 import { fill } from '../i18n/useT'
 import { zahlBinden } from '../i18n/zahl-binden'
 import { AnwesenheitAnsicht as AnwesenheitInDerAuswertung } from './AnwesenheitAnsicht'
@@ -220,6 +221,93 @@ describe('Die Zeile im Programm', () => {
   })
 })
 
+describe('Das Blatt aus dem Programm und der Wochenstreifen', () => {
+  const beruehre = (el: Element, type: string, x: number) => {
+    const e = new Event(type, { bubbles: true, cancelable: true })
+    const finger = [{ clientX: x, clientY: 500 }]
+    Object.assign(e, { touches: type === 'touchend' ? [] : finger, changedTouches: finger })
+    fireEvent(el, e)
+  }
+  const wischen = (el: Element) => {
+    beruehre(el, 'touchstart', 300)
+    beruehre(el, 'touchmove', 200)
+    beruehre(el, 'touchmove', 150)
+    beruehre(el, 'touchend', 150)
+  }
+  const imStreifen = () => {
+    vi.setSystemTime(new Date(2026, 8, 8, 21, 0))
+    const z = zeige(
+      <WeekStrip>
+        <AnwesenheitZeile week={woche('2026-09-07')} tab="mid" />
+      </WeekStrip>,
+      zustand({ week: 0, weeks: [woche('2026-09-07'), woche('2026-09-14')] }),
+    )
+    const streifen = z.container.querySelector<HTMLElement>('.week-viewport')!
+    fireEvent.click([...streifen.querySelectorAll('button')].find((b) => !b.closest('[inert]'))!)
+    return { ...z, streifen, blatt: document.querySelector('[role="dialog"]')! }
+  }
+
+  it('hängt außerhalb des Streifens — ein Wisch darauf blättert die Woche nicht', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    const { streifen, blatt, dispatch } = imStreifen()
+    expect(streifen.contains(blatt)).toBe(false)
+    wischen(blatt.querySelector('.sheet-inhalt')!)
+    vi.advanceTimersByTime(1000)
+    expect(dispatch).not.toHaveBeenCalledWith({ type: 'nextWeek' })
+  })
+
+  it('Gegenprobe: ein Wisch auf dem Streifen selbst blättert', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    const { streifen, dispatch } = imStreifen()
+    wischen(streifen.querySelector('.anwesend-zeile')!)
+    vi.advanceTimersByTime(1000)
+    expect(dispatch).toHaveBeenCalledWith({ type: 'nextWeek' })
+  })
+
+  it('das offene Blatt wandert nicht zu einer anderen Woche mit', () => {
+    vi.setSystemTime(new Date(2026, 8, 15, 21, 0))
+    const state = zustand()
+    function Buehne({ start }: { start: string }) {
+      const store = useStaticStore(state)
+      return (
+        <AppDispatchContext.Provider value={vi.fn()}>
+          <AppStoreContext.Provider value={store}>
+            <AppStateContext.Provider value={state}>
+              <AnwesenheitZeile week={woche(start)} tab="mid" />
+            </AppStateContext.Provider>
+          </AppStoreContext.Provider>
+        </AppDispatchContext.Provider>
+      )
+    }
+    const r = render(<Buehne start="2026-09-07" />)
+    fireEvent.click(knopf(t.anwesendEintragen)!)
+    r.rerender(<Buehne start="2026-09-14" />)
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+  })
+
+  it('was für eine Woche getippt ist, steht nicht in den Feldern der nächsten', () => {
+    const state = zustand()
+    function Buehne({ woche: start }: { woche: string }) {
+      const store = useStaticStore(state)
+      return (
+        <AppDispatchContext.Provider value={vi.fn()}>
+          <AppStoreContext.Provider value={store}>
+            <AppStateContext.Provider value={state}>
+              <AnwesenheitFormular woche={start} tab="mid" eintrag={undefined} />
+            </AppStateContext.Provider>
+          </AppStoreContext.Provider>
+        </AppDispatchContext.Provider>
+      )
+    }
+    const r = render(<Buehne woche="2026-09-07" />)
+    fireEvent.change(feld(r.container, t.anwesendSaal), { target: { value: '57' } })
+    r.rerender(<Buehne woche="2026-09-07" />)
+    expect(feld(r.container, t.anwesendSaal).value, 'Gegenprobe: dieselbe Woche behält die Eingabe').toBe('57')
+    r.rerender(<Buehne woche="2026-09-14" />)
+    expect(feld(r.container, t.anwesendSaal).value).toBe('')
+  })
+})
+
 describe('Die Anwesenheit in der Auswertung', () => {
   /**
    * Wie die Auswertung die Ansicht einbindet: die Monate des Jahres
@@ -360,5 +448,15 @@ describe('Die Anwesenheit in der Auswertung', () => {
     const { container } = zeige(<AnwesenheitAnsicht />, zustand({ admin: true, weeks, anwesenheit: [] }))
     expect(container.querySelector('.aw-leer')?.textContent).toBe(t.awAnwesenheitKeine)
     expect(knopf(t.awAnwesenheitDrucken)).toBeUndefined()
+  })
+})
+
+describe('Die Spaltenköpfe auf Rumänisch', () => {
+  it('die Spalte für unter der Woche liest sich nicht als „die Woche“', async () => {
+    await loadOverlay('ro')
+    const ro = dict('ro')
+    // `gbWoche` ist das Wort für die ganze Woche.
+    expect(ro.awSpalteWoche).not.toBe(ro.gbWoche)
+    expect(ro.awSpalteWoche).not.toBe(ro.awSpalteWochenende)
   })
 })

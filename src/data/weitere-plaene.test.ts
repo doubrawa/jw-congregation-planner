@@ -15,6 +15,7 @@ import {
   spannenImPlan,
   spanneVon,
   taktVon,
+  taktVerluste,
   taktWechseln,
   vorschauSpannen,
   weiterePlaeneImMenue,
@@ -193,6 +194,32 @@ describe('Den Takt wechseln', () => {
     const start = [woche('2026-09-01', 'g1'), woche('2026-10-01', 'g2'), woche('2026-11-01', 'g3')]
     const wochen = wechseln({ ...monate, takt: 'woche' }, start).eintraege
     expect(zeilen(wechseln(monate, wochen).eintraege)).toEqual(zeilen(start))
+  })
+})
+
+describe('Was ein Wechsel des Takts kostet', () => {
+  const verluste = (plan: WeitererPlan, eintraege: PlanEintrag[]) => taktVerluste({ plan, eintraege, groups: G, heute: HEUTE })
+  const person = (datum: string, pid: string): PlanEintrag => ({ ...woche(datum, null), pid })
+  const aus = (datum: string): PlanEintrag => ({ ...woche(datum, null), aus: true })
+
+  it('eine reine Reihe von Gruppen kostet nichts', () => {
+    expect(verluste(saal(), [woche('2026-09-07', 'g1'), woche('2026-09-14', 'g2')])).toEqual({ personen: 0, ausgelassen: 0 })
+  })
+
+  it('zählt jede Person einmal — und die ausgelassenen Spannen', () => {
+    const plan = saal({ von: '2026-09-07', bis: '2026-10-04' })
+    expect(verluste(plan, [person('2026-09-07', 'a'), person('2026-09-14', 'b'), person('2026-09-21', 'a'), aus('2026-09-28')]))
+      .toEqual({ personen: 2, ausgelassen: 1 })
+  })
+
+  it('Vergangenes, das ins neue Raster mitgeht, ist nicht verloren', () => {
+    const plan = saal({ takt: 'monat', von: '2026-08-01', bis: '2026-08-31' })
+    expect(verluste(plan, [person('2026-08-01', 'a')])).toEqual({ personen: 0, ausgelassen: 0 })
+  })
+
+  it('wird aus vergangenen Wochen ein Monat, bleibt nur eine Person je Monat', () => {
+    const plan = saal({ von: '2026-08-03', bis: '2026-08-30' })
+    expect(verluste(plan, [person('2026-08-03', 'a'), person('2026-08-10', 'b')])).toEqual({ personen: 1, ausgelassen: 0 })
   })
 })
 

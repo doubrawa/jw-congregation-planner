@@ -130,8 +130,11 @@ export function wochenSpanne(montagISO: string): string {
  * Das Wochenende bekommt dieselbe Vorlage wie jede importierte Woche — es
  * findet ganz normal statt, und der Wachtturm-Studienartikel wird vom Aufrufer
  * genauso eingetragen wie sonst.
+ *
+ * Ohne `memISO` ließ sich das Datum nicht lesen: Die Woche kommt ohne Anlass,
+ * den trägt der Planer selbst ein.
  */
-export function gedaechtnismahlWoche(montagISO: string, memISO: string): MemWoche {
+export function gedaechtnismahlWoche(montagISO: string, memISO?: string): MemWoche {
   const range = wochenSpanne(montagISO)
   return {
     range,
@@ -140,14 +143,14 @@ export function gedaechtnismahlWoche(montagISO: string, memISO: string): MemWoch
     mid: { date: range, end: '', sections: [], helpers: {} },
     we: weekendTemplate(range),
     start: montagISO,
-    anlass: { art: 'mem', von: memISO },
+    ...(memISO ? { anlass: { art: 'mem', von: memISO } } : {}),
   }
 }
 
-/** Eine erzeugte Gedächtnismahl-Woche: Woche plus Kennung und Anlass. */
+/** Eine erzeugte Gedächtnismahl-Woche: Woche plus Kennung und, wenn das Datum feststeht, Anlass. */
 export type MemWoche = ImportedWeek & {
   start: string
-  anlass: { art: 'mem'; von: string }
+  anlass?: { art: 'mem'; von: string }
 }
 
 /** UTC-Millisekunden → ISO-Tag. */

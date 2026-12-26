@@ -7,12 +7,14 @@
 //     Nach „Ich kann nicht" bei einem Hilfsdienst: benachrichtigt alle
 //     qualifizierten Personen (gleicher Dienst, am Tag nicht abwesend) per
 //     In-App-Mitteilung + Web-Push, dass ein Ersatz gesucht wird.
-//     Auslösen darf nur, wer in dem Slot steht oder für ihn abgesagt hat.
+//     Auslösen darf nur, wer in dem Slot steht. Je offenem Gesuch geht es
+//     einmal hinaus, für Vergangenes nicht.
 //
 //   { action: 'take', congregationId, taskKey }
 //     Jemand springt ein: trägt den Aufrufer in den Hilfsdienst-Slot ein
 //     (Woche wird aktualisiert), setzt seine Bestätigung, entfernt die alte
 //     Bestätigung und informiert Ursprungsperson + Planer (In-App + Push).
+//     Nur, wenn der jetzige Inhaber abgesagt hat.
 //     Läuft mit Service-Role, weil Wochen/Bestätigungen nur der Planer schreibt.
 //     Die Woche wird bedingt geschrieben (409, wenn jemand schneller war).
 //
@@ -34,6 +36,9 @@
 //     Gehilfe —, dazu je Empfänger ein Push mit allen Plätzen, bei denen er neu
 //     zuteilen muss (nicht bei Hilfsdiensten). Melden darf nur, wer an dem
 //     Platz steht — und jede Absage geht einmal hinaus.
+//
+// Plätze hinter der eingestellten Platzzahl gibt es für 'seek' und 'take'
+// nicht (404 'slot-not-found').
 //
 // Alle fünf Aktionen weisen eine **ausgefallene** Zusammenkunft ab (T30, 409
 // 'meeting-cancelled'): dort ist nichts zu vertreten. Die App zeigt solche
@@ -72,8 +77,10 @@ import {
 import { abosJeKonto, kontoAufloeser } from '../_shared/konten.ts'
 import { alsFreitext } from '../_shared/i18n/freitext.ts'
 import { type SubscriptionRow, uebersetzerFuer } from '../_shared/zuteilungen.ts'
+import { bibelbuecherLaden } from '../_shared/i18n/translate.ts'
 import { substituteTexte, TITEL_GEFUNDEN, TITEL_GESUCHT } from './texte.ts'
 import { platzFuellen } from './fuellen.ts'
+import { uebernahmeVermerken } from './uebernommen.ts'
 import { absageMelden, absageSchluessel, type Sendung } from './absage.ts'
 import { HINDERNIS_STATUS, stehtImDienst, uebernahmeHindernis } from '../_shared/freie-plaetze.ts'
 
@@ -197,6 +204,8 @@ function parseKey(
  */
 async function pushen(sendungen: readonly Sendung[]): Promise<void> {
   if (!vapidSetzen(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY)) return
+  // Ohne die Tabellen blieben Buchnamen in den Rümpfen deutsch.
+  await bibelbuecherLaden()
   const trFuer = uebersetzerFuer()
   const zustellungen: Zustellung[] = sendungen.flatMap(({ subs, titel, rumpf, url, tag }) =>
     subs.map((s) => ({
@@ -335,8 +344,8 @@ Deno.serve(async (req: Request) => {
       rest.get<{ start: string; data: Week; updated_at: string }[]>(
         `weeks?select=start,data,updated_at&congregation_id=eq.${wert(cong)}&start=eq.${wert(parts.woche)}`,
       ),
-      rest.get<{ key: string; name: string; groups?: boolean }[]>(
-        `services?select=key,name,groups&congregation_id=eq.${wert(cong)}`,
+      rest.get<{ key: string; name: string; count?: number; groups?: boolean }[]>(
+        `services?select=key,name,count,groups&congregation_id=eq.${wert(cong)}`,
       ),
       rest.get<Person[]>(`persons?select=id,fn,ln,priv&congregation_id=eq.${wert(cong)}`),
       rest.get<SubscriptionRow[]>(
@@ -356,7 +365,14 @@ Deno.serve(async (req: Request) => {
       return json({ error: 'meeting-cancelled' }, 409)
     }
 
-    const svc = services.find((s) => s.key === parts.svc) ?? { key: parts.svc, name: parts.svc }
+    const svc: { key: string; name: string; count?: number; groups?: boolean } =
+      services.find((s) => s.key === parts.svc) ?? { key: parts.svc, name: parts.svc }
+    // Wird ein Dienst verkleinert, bleiben die Namen hinter der Grenze in der
+    // Woche stehen, stehen aber in keinem Plan: Dort ist nichts zu suchen und
+    // nichts zu übernehmen. Aufräumen ('withdraw') geht weiter.
+    if (payload.action !== 'withdraw' && svc.count !== undefined && parts.pos >= svc.count) {
+      return json({ error: 'slot-not-found' }, 404)
+    }
     const svcName = svc.name
     // Wochentag und Uhrzeit dieser einen Zusammenkunft — einmal gerechnet und
     // zweimal gebraucht: für die Abwesenheitsprüfung (welcher Kalendertag?)
@@ -403,33 +419,19 @@ Deno.serve(async (req: Request) => {
     const callerPerson = caller.person_id ? personById.get(caller.person_id) : undefined
     const taskKeyEnc = wert(payload.taskKey!)
 
-    // Eine Ersatzsuche verschickt an alle Qualifizierten die Aussage
-    // „<Name> kann nicht". Bisher genügte dafür die blosse Mitgliedschaft —
-    // jedes Konto konnte das für jeden beliebigen Slot auslösen. Erlaubt ist
-    // es dem, der eingeteilt ist, oder wer für genau diesen Slot bereits
-    // abgesagt hat (der Slot behält den Namen, kann aber inzwischen neu
-    // besetzt sein).
-    //
-    // **Id vor Name** — dieselbe Rangfolge wie in `gehoertZu` (helpers.ts)
-    // und wie in `istAbsager` ein paar Zeilen tiefer. Hier stand ein Oder,
-    // und damit kam der Namensvetter durch: Er konnte für einen fremden Platz
-    // an alle Qualifizierten schicken lassen, „<Name> kann nicht". Trägt der
-    // Platz eine Id, ist entschieden, wem er gehört; der Name ist nur dort
-    // ein Anhalt, wo es keine Id gibt (Altbestand).
-    //
-    // Dieselbe Grenze gilt fürs **Zurückziehen** ('withdraw'): Wer das Gesuch
-    // nicht auslösen dürfte, darf es auch nicht beenden.
-    const istEingeteilt =
-      callerPerson !== undefined &&
-      (slot.pid ? slot.pid === callerPerson.id : slot.name === displayName(callerPerson))
-    const darfGesuchFuehren = async (): Promise<boolean> => {
-      if (istEingeteilt) return true
-      const eigeneAbsage = await rest.get<{ user_id: string }[]>(
-        `confirmations?select=user_id&congregation_id=eq.${wert(cong)}` +
-          `&task_key=eq.${taskKeyEnc}&status=eq.verhindert&user_id=eq.${wert(userId)}`,
-      )
-      return eigeneAbsage.length > 0
-    }
+    /**
+     * **Gehört der Platz dieser Person?** Id vor Name, wie in `gehoertZu` der
+     * App: Trägt der Platz eine Id, ist entschieden, wem er gehört; der Name ist
+     * nur dort ein Anhalt, wo es keine Id gibt (Altbestand). Mit einem Oder
+     * käme der Namensvetter durch.
+     */
+    const haelt = (p: Person | undefined): boolean =>
+      p !== undefined && (slot.pid ? slot.pid === p.id : slot.name === displayName(p))
+    // Ein Gesuch verschickt an alle Qualifizierten „<Name> kann nicht", und wer
+    // es zurückzieht, räumt deren Glocken. Beides darf nur, wer in dem Platz
+    // steht: Wer früher darin stand, spricht nicht für den jetzigen Inhaber,
+    // auch wenn seine Absage noch dasteht.
+    const darfGesuchFuehren = haelt(callerPerson)
     /**
      * Die Zeilen „Ersatz gesucht" zu genau diesem Platz aus den Glocken ALLER
      * Qualifizierten (T86) — beim Einspringen wie beim Zurückziehen. Nur die
@@ -455,15 +457,27 @@ Deno.serve(async (req: Request) => {
        * Die eigene Bestätigung schreibt der Client selbst (RLS erlaubt ihm die
        * eigene Zeile); hier geht es nur um die fremden Glocken.
        */
-      if (!(await darfGesuchFuehren())) return json({ error: 'forbidden' }, 403)
+      if (!darfGesuchFuehren) return json({ error: 'forbidden' }, 403)
       await gesuchZeilenLoeschen()
       return json({ ok: true, withdrawn: true })
     }
 
     if (payload.action === 'seek') {
-      if (!(await darfGesuchFuehren())) return json({ error: 'forbidden' }, 403)
+      if (!darfGesuchFuehren) return json({ error: 'forbidden' }, 403)
 
       const declinedBy = slot.name ?? ''
+      /*
+       * **Jedes Gesuch einmal**: Solange „Ersatz gesucht" zu diesem Platz mit
+       * diesem Namen in einer Glocke steht, ist er gesucht — sonst schickte
+       * jeder weitere Aufruf allen dieselbe Nachricht noch einmal. Die Zeilen
+       * gehen, sobald die Absage geht ('withdraw', Einspringen, Umteilen); eine
+       * neue Absage sucht also wieder. Zeilen zum Vorgänger zählen nicht.
+       */
+      const offen = await rest.get<{ body: string }[]>(
+        `notifications?select=body&congregation_id=eq.${wert(cong)}&task_key=eq.${taskKeyEnc}` +
+          `&title=eq.${wert(TITEL_GESUCHT)}`,
+      )
+      if (offen.some((z) => z.body.includes(alsFreitext(declinedBy)))) return json({ ok: true, notified: 0 })
       const abwesende = await abwesendeAm(cong, tagISO)
       /*
        * Das Gesuch erreicht, wer den Platz übernehmen dürfte — dieselbe Regel,
@@ -475,7 +489,10 @@ Deno.serve(async (req: Request) => {
        * ausgerechnet der, der ihn am ehesten vertreten könnte.
        */
       const peers = persons
-        .filter((p) => hindernisFuer(p, { abwesend: abwesende.has(p.id), vorbei: false }) === null)
+        .filter(
+          (p) =>
+            hindernisFuer(p, { abwesend: abwesende.has(p.id), vorbei: tagISO !== null && tagISO < heute }) === null,
+        )
         .map((p) => kontoFuer(p.id, displayName(p)))
         .filter((u): u is string => Boolean(u) && u !== userId)
       await notifyUsers(
@@ -532,14 +549,20 @@ Deno.serve(async (req: Request) => {
     // Der Knopf dafür steht in der App zwar nur bei offenen Gesuchen
     // (`deriveSubstituteReqs`), aber ein Knopf ist keine Rechteprüfung.
     //
-    // Dieselbe Überlegung wie bei 'seek' oben, dieselbe Quelle: die Absage.
-    // Der leere Platz fällt damit von selbst weg — für ihn gibt es keine.
+    // Es zählt **allein die Absage dessen, der jetzt im Platz steht** (Konto →
+    // Person → Platz): Die eines Vorgängers, den der Planer inzwischen ersetzt
+    // hat, nähme sonst dem neu Eingeteilten den Platz weg. Der leere Platz
+    // fällt damit von selbst weg — für ihn gibt es keine.
     if (!originalName) return json({ error: 'not-sought' }, 409)
     const absagen = await rest.get<{ user_id: string }[]>(
       `confirmations?select=user_id&congregation_id=eq.${wert(cong)}` +
         `&task_key=eq.${taskKeyEnc}&status=eq.verhindert`,
     )
-    if (absagen.length === 0) return json({ error: 'not-sought' }, 409)
+    const inhaberSagteAb = absagen.some((a) => {
+      const personId = members.find((m) => m.user_id === a.user_id)?.person_id
+      return haelt(personId ? personById.get(personId) : undefined)
+    })
+    if (!inhaberSagteAb) return json({ error: 'not-sought' }, 409)
 
     /*
      * Slot auf den Aufrufer umschreiben — aber nur, solange die Woche auf dem
@@ -565,15 +588,7 @@ Deno.serve(async (req: Request) => {
     // mehr zu übernehmen gab — und wer darauf tippte, fand nichts.
     await gesuchZeilenLoeschen()
 
-    // Alte Bestätigung(en) dieses Slots weg, eigene „bestätigt" setzen.
-    // Ungefährlich, weil oben nur ein einziger Aufruf durchkommt.
-    await rest.send(
-      'DELETE',
-      `confirmations?congregation_id=eq.${wert(cong)}&task_key=eq.${taskKeyEnc}`,
-    )
-    await rest.insert('confirmations', [
-      { congregation_id: cong, user_id: userId, task_key: payload.taskKey, status: 'bestätigt' },
-    ])
+    await uebernahmeVermerken(rest, cong, payload.taskKey!, { userId, personId: callerPerson.id, name: callerName })
 
     /*
      * Ursprungsperson + Planer informieren — die Ursprungsperson **über ihre

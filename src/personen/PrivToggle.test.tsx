@@ -67,6 +67,30 @@ describe('PrivToggle — Kopplung Schulungsaufgaben → Partner', () => {
   })
 })
 
+describe('PrivToggle — was aus einem anderen Bereich folgt', () => {
+  const zeige = (patch: Partial<Person['priv']>, update = vi.fn()) =>
+    render(<PrivToggle qkey="schulungPartner" label="Partner" person={person(patch)} update={update} abgeleitetHinweis="Grund" />)
+
+  it('steht bei Schulungsaufgaben an und gesperrt, mit Grund — ein Tipp ändert nichts', () => {
+    const update = vi.fn()
+    const { getByRole, getByText } = zeige({ schulung: true }, update)
+    const schalter = getByRole('switch') as HTMLButtonElement
+    expect(schalter.getAttribute('aria-checked')).toBe('true')
+    expect(schalter.disabled).toBe(true)
+    expect(getByText('Grund')).toBeTruthy()
+    fireEvent.click(schalter)
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('Gegenprobe: ohne Schulungsaufgaben ist er frei und sagt, was gespeichert ist', () => {
+    const { getByRole, queryByText } = zeige({})
+    const schalter = getByRole('switch') as HTMLButtonElement
+    expect(schalter.getAttribute('aria-checked')).toBe('false')
+    expect(schalter.disabled).toBe(false)
+    expect(queryByText('Grund')).toBeNull()
+  })
+})
+
 describe('PrivToggle — Hinweis auf Brüder-Bereiche (F4)', () => {
   const schwester = (patch: Partial<Person['priv']> = {}): Person => ({
     ...person(patch),

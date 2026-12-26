@@ -25,14 +25,14 @@ export function jsonRes(body: unknown, status = 200): Response {
 
 /**
  * Wert eines `spalte=eq.…`-Filters aus dem Pfad, dekodiert — oder null. Mit
- * `op` ebenso für die anderen Vergleiche (`lte`, `gte`).
+ * `op` ebenso für die anderen Vergleiche (`neq`, `lte`, `gte`).
  *
  * Die Attrappe wertet Filter aus, statt jede Tabelle pauschal auszugeben. Erst
  * dadurch kann ein fehlender oder abgeschnittener Filter im Test überhaupt
  * auffallen: Gäbe sie weiterhin alles zurück, sähe „Filter weg" genauso aus
  * wie „Filter da".
  */
-export function filterWert(path: string, spalte: string, op: 'eq' | 'lte' | 'gte' = 'eq'): string | null {
+export function filterWert(path: string, spalte: string, op: 'eq' | 'neq' | 'lte' | 'gte' = 'eq'): string | null {
   const m = new RegExp(`[?&]${spalte}=${op}\\.([^&]*)`).exec(path)
   return m ? decodeURIComponent(m[1]!) : null
 }

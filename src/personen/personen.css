@@ -696,7 +696,9 @@
   display: inline-flex;
 }
 
-/* Das eigene Recht und das Planer-Recht eines Admins lassen sich nicht umlegen. */
+/* Nicht umzulegen: das eigene Recht, das Planer-Recht eines Admins und ein
+   Bereich, der aus einem anderen folgt. */
+.bereich-zeile.is-gesperrt .switch,
 .recht-zeile.is-gesperrt .switch {
   opacity: 0.45;
 }
