@@ -13390,13 +13390,26 @@ Typen, Lint und Bau ohne Befund; die volle Laufzeit-Messung mit axe (900 Läufe,
 zwölf Sprachen) ohne Befund; das Zuteilen, Senden und Zusagen in 360 zufälligen
 Abläufen mit Netzausfällen gegen eine nachgebaute Datenbank; die neuen Abläufe im
 Browser durchgeklickt; Woche, Monat (deutsch und arabisch),
-Treffpunkte, S-89 und Anmelde-Zettel als A4-PDF angesehen. **Nicht geprüft:** nichts gegen die
-echte Datenbank, kein echtes Handy, die neuen Sätze liest noch kein
+Treffpunkte, S-89 und Anmelde-Zettel als A4-PDF angesehen. Direkt vor dem
+Ausrollen in echtem Chrome: der Wechsel von der Live-Fassung auf den neuen Bau,
+danach der Start ohne Netz.
+
+**Am selben Tag ausgerollt** (`3800dea6`; sieben Migrationen, alle neun Functions,
+das Frontend) und live geprüft: die CI grün (Bauen, Ausrollen, Pages,
+Laufzeit-Messung im Kernsatz mit 210 Läufen ohne Befund),
+`ausrollen-pruefen.mjs` ohne Abweichung, die ausgelieferten Dateien gleich dem Bau
+am Commit, in echtem Chrome startet die Seite mit leerer Konsole. Die
+Mitgliedsrechte-Probe ist grün: 0 von 64 verbotenen Versuchen kamen durch, alle 51
+Gegenproben gingen. Ohne Anmeldung weist die Datenbank jede der 34 Tabellen ab.
+
+**Nicht geprüft:** kein echtes Handy; die neuen Sätze liest noch kein
 Muttersprachler.
 
-**Offen:** das Ausrollen (Migrationen, Functions und Frontend zusammen), danach
-die Mitgliedsrechte-Probe. Die Wochenplanung für August bis Dezember einmal mit
-`--nur-leere` nachfahren — sie trägt die eigenen Redner noch als Gastredner.
+**Offen (Betreiber):**
+- „Plan senden" für die nächsten Wochen: Was nie gesendet und nicht beantwortet
+  wurde, steht seit dem Ausrollen nicht mehr in „Meine Aufgaben".
+- Die Wochenplanung für August bis Dezember einmal mit `--nur-leere` nachfahren —
+  sie trägt die eigenen Redner noch als Gastredner.
 
 ## Was bewusst offen bleibt
 
@@ -13492,7 +13505,10 @@ Liste sortiert, oben der Vorschlag — am selben Tag ausgerollt (`8e0fc0ad`);
 offen ist nur der Blick am echten Gerät. Zuletzt **T247** vom 26. Dezember: das
 sechste Gesamt-Review mit 112 Befunden, alle behoben bis auf einen, den der
 Betreiber so lässt, danach /simplify und ein zweites Review über die Änderungen —
-**noch nicht ausgerollt**.
+am selben Tag ausgerollt (`3800dea6`) und live geprüft, die volle Laufzeit-Messung
+ohne Befund, die Mitgliedsrechte-Probe live grün; offen sind beim Betreiber „Plan
+senden" für die nächsten Wochen und die Wochenplanung noch einmal mit
+`--nur-leere`, dazu der Blick am echten Gerät.
 **T226** vom 1. Dezember: die Auswertung neu gedacht, sieben Fragen statt
 Kennzahlen — am selben Tag ausgerollt (`1af351c0`), die Mitgliedsrechte-Probe
 ist live grün; nach dem ersten Blick auf die echten Daten stehen „Noch nie dran"
